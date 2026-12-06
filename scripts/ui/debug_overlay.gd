@@ -1,0 +1,198 @@
+extends CanvasLayer
+## Outils de debug, disponibles partout (autoload) :
+## - statistiques de performance en haut à gauche ;
+## - bouton « Debug » en haut à droite qui ouvre un menu de réglages et de triche.
+##
+## Indispensable pour mesurer et régler le jeu directement sur le téléphone.
+
+const STATS_INTERVAL := 0.25
+
+var _stats: Label
+var _menu_button: Button
+var _menu: PanelContainer
+var _items: Array[Dictionary] = []
+var _timer := 0.0
+
+
+func _ready() -> void:
+	layer = 100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
+
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = _make_theme()
+	add_child(root)
+
+	_stats = Label.new()
+	_stats.position = Vector2(12, 8)
+	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ls := LabelSettings.new()
+	ls.font_size = 15
+	ls.outline_size = 5
+	ls.outline_color = Color(0, 0, 0, 0.85)
+	_stats.label_settings = ls
+	root.add_child(_stats)
+
+	_menu_button = Button.new()
+	_menu_button.text = "Debug"
+	_menu_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_menu_button.offset_left = -120
+	_menu_button.offset_top = 8
+	_menu_button.offset_right = -12
+	_menu_button.offset_bottom = 56
+	_menu_button.focus_mode = Control.FOCUS_NONE
+	_menu_button.add_to_group(TouchControls.BLOCKER_GROUP)
+	_menu_button.pressed.connect(toggle_menu)
+	root.add_child(_menu_button)
+
+	_menu = PanelContainer.new()
+	_menu.set_anchors_preset(Control.PRESET_CENTER)
+	_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_menu.visible = false
+	_menu.add_to_group(TouchControls.BLOCKER_GROUP)
+	root.add_child(_menu)
+	_build_menu()
+	_refresh_stats_visibility()
+	_handle_screenshot_arg()
+
+
+## « -- --screenshot=chemin.png » : capture l'écran après 2 s puis quitte.
+## Sert aux vérifications automatiques du rendu.
+func _handle_screenshot_arg() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--screenshot="):
+			var path := arg.trim_prefix("--screenshot=")
+			await get_tree().create_timer(2.0).timeout
+			await RenderingServer.frame_post_draw
+			var image := get_viewport().get_texture().get_image()
+			image.save_png(path)
+			print("Capture enregistrée : ", path, " (", RenderingServer.get_current_rendering_method(), ")")
+			get_tree().quit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"toggle_debug"):
+		toggle_menu()
+
+
+func toggle_menu() -> void:
+	_menu.visible = not _menu.visible
+	if _menu.visible:
+		_refresh_items()
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _process(delta: float) -> void:
+	if not _stats.visible:
+		return
+	_timer -= delta
+	if _timer > 0.0:
+		return
+	_timer = STATS_INTERVAL
+	_stats.text = _stats_text()
+
+
+func _stats_text() -> String:
+	var vp := get_tree().root.get_viewport_rid()
+	var fps := Performance.get_monitor(Performance.TIME_FPS)
+	var frame_ms := 1000.0 / maxf(fps, 1.0)
+	var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	var render_cpu_ms := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var objects := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+	var prims := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0
+	var ram := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	var win := DisplayServer.window_get_size()
+	var lines := PackedStringArray([
+		"%d FPS (%.1f ms)" % [int(fps), frame_ms],
+		"CPU : jeu %.1f · physique %.1f · rendu %.1f ms" % [process_ms, physics_ms, render_cpu_ms],
+		"GPU : %.1f ms" % gpu_ms,
+		"Draw calls %d · objets %d · %.0fk triangles" % [draws, objects, prims],
+		"RAM %.0f Mo · VRAM %.0f Mo" % [ram, vram],
+		"%s · %dx%d · 3D %d %%" % [RenderingServer.get_current_rendering_method(), win.x, win.y, roundi(Settings.render_scale * 100.0)],
+	])
+	return "\n".join(lines)
+
+
+func _build_menu() -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	_menu.add_child(box)
+
+	var title := Label.new()
+	title.text = "Menu de debug"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+
+	_add_item(grid, func() -> String: return "Stats : %s" % _on_off(Settings.show_stats),
+		func() -> void: Settings.show_stats = not Settings.show_stats)
+	_add_item(grid, func() -> String: return "Résolution 3D : %d %%" % roundi(Settings.render_scale * 100.0),
+		func() -> void: Settings.render_scale = Settings.next_in(Settings.RENDER_SCALES, Settings.render_scale))
+	_add_item(grid, func() -> String: return "FPS max : %d" % Settings.max_fps,
+		func() -> void: Settings.max_fps = Settings.next_in(Settings.FPS_CAPS, Settings.max_fps))
+	_add_item(grid, func() -> String: return "Ombres : %s" % _on_off(Settings.shadows),
+		func() -> void: Settings.shadows = not Settings.shadows)
+	_add_item(grid, func() -> String: return "Anti-aliasing : %s" % Settings.MSAA_LABELS[Settings.msaa],
+		func() -> void: Settings.msaa = (Settings.msaa + 1) % Settings.MSAA_LABELS.size())
+	_add_item(grid, func() -> String: return "Sensibilité caméra : %.1f" % Settings.camera_sensitivity,
+		func() -> void: Settings.camera_sensitivity = Settings.next_in([0.5, 0.75, 1.0, 1.5, 2.0], Settings.camera_sensitivity))
+	_add_item(grid, func() -> String: return "Tactile forcé : %s" % _on_off(Settings.force_touch_controls),
+		func() -> void: Settings.force_touch_controls = not Settings.force_touch_controls)
+	_add_item(grid, func() -> String: return "Ralenti : %s" % _on_off(Engine.time_scale < 1.0),
+		func() -> void: Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else 0.3)
+	_add_item(grid, func() -> String: return "Réapparaître",
+		func() -> void: EventBus.respawn_requested.emit())
+	_add_item(grid, func() -> String: return "Fermer",
+		func() -> void: _menu.visible = false)
+
+
+func _add_item(parent: Control, label_fn: Callable, action: Callable) -> void:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(280, 52)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		action.call()
+		Settings.apply()
+		Settings.save_settings()
+		_refresh_stats_visibility()
+		_refresh_items())
+	parent.add_child(button)
+	_items.append({"button": button, "label": label_fn})
+	button.text = label_fn.call()
+
+
+func _refresh_items() -> void:
+	for item in _items:
+		item["button"].text = item["label"].call()
+
+
+func _refresh_stats_visibility() -> void:
+	_stats.visible = Settings.show_stats
+
+
+static func _on_off(value: bool) -> String:
+	return "oui" if value else "non"
+
+
+func _make_theme() -> Theme:
+	var theme := Theme.new()
+	theme.default_font_size = 20
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.08, 0.07, 0.1, 0.92)
+	panel.set_corner_radius_all(12)
+	panel.set_content_margin_all(16)
+	theme.set_stylebox("panel", "PanelContainer", panel)
+	return theme

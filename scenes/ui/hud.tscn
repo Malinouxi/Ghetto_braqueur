@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://scripts/ui/touch_controls.gd" id="2_touch"]
+
+[sub_resource type="LabelSettings" id="Help_settings"]
+font_size = 16
+outline_size = 5
+outline_color = Color(0, 0, 0, 0.85)
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="TouchControls" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_touch")
+
+[node name="Help" type="Label" parent="."]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -40.0
+offset_right = 900.0
+offset_bottom = -12.0
+grow_vertical = 0
+text = "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sprint · F1 : debug · Échap : libérer la souris"
+label_settings = SubResource("Help_settings")

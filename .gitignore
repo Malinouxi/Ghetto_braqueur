@@ -1,0 +1,14 @@
+# Godot
+.godot/
+/android/build/
+*.translation
+
+# Builds
+/build/
+*.apk
+*.aab
+*.idsig
+
+# Système
+.DS_Store
+Thumbs.db

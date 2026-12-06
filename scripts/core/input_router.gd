@@ -1,0 +1,117 @@
+extends Node
+## Unifie les entrées : clavier/souris, manette et commandes tactiles.
+##
+## Les actions sont déclarées ici en code (plutôt que dans project.godot)
+## pour rester lisibles et faciles à modifier. Les commandes tactiles écrivent
+## dans `touch_move` et appellent `add_look_delta()` ; le reste du jeu ne lit
+## que `get_move_vector()`, `get_look_stick()` et `consume_look_delta()`.
+
+const STICK_DEADZONE := 0.2
+
+## Vecteur de déplacement venant du joystick tactile (x : droite, y : arrière).
+var touch_move := Vector2.ZERO
+
+var _look_accum := Vector2.ZERO
+
+
+func _enter_tree() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_register_actions()
+
+
+func _register_actions() -> void:
+	_axis_action(&"move_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
+	_axis_action(&"move_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
+	_axis_action(&"move_forward", [KEY_W, KEY_UP], JOY_AXIS_LEFT_Y, -1.0)
+	_axis_action(&"move_back", [KEY_S, KEY_DOWN], JOY_AXIS_LEFT_Y, 1.0)
+	_axis_action(&"look_left", [], JOY_AXIS_RIGHT_X, -1.0)
+	_axis_action(&"look_right", [], JOY_AXIS_RIGHT_X, 1.0)
+	_axis_action(&"look_up", [], JOY_AXIS_RIGHT_Y, -1.0)
+	_axis_action(&"look_down", [], JOY_AXIS_RIGHT_Y, 1.0)
+	_button_action(&"jump", [KEY_SPACE], [JOY_BUTTON_A])
+	_button_action(&"sprint", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_B])
+	_button_action(&"interact", [KEY_E, KEY_F], [JOY_BUTTON_Y])
+	_button_action(&"attack", [], [JOY_BUTTON_RIGHT_SHOULDER], [MOUSE_BUTTON_LEFT])
+	_button_action(&"aim", [], [JOY_BUTTON_LEFT_SHOULDER], [MOUSE_BUTTON_RIGHT])
+	_button_action(&"toggle_debug", [KEY_F1], [JOY_BUTTON_BACK])
+	_button_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START])
+
+
+func _axis_action(action: StringName, keys: Array, axis: JoyAxis, direction: float) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, STICK_DEADZONE)
+	for key: Key in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		InputMap.action_add_event(action, ev)
+	var joy := InputEventJoypadMotion.new()
+	joy.axis = axis
+	joy.axis_value = direction
+	InputMap.action_add_event(action, joy)
+
+
+func _button_action(action: StringName, keys: Array, joy_buttons: Array, mouse_buttons: Array = []) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action)
+	for key: Key in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		InputMap.action_add_event(action, ev)
+	for button: JoyButton in joy_buttons:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = button
+		InputMap.action_add_event(action, jb)
+	for button: MouseButton in mouse_buttons:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = button
+		InputMap.action_add_event(action, mb)
+
+
+## Déplacement demandé, longueur ≤ 1 (x : droite, y : arrière).
+func get_move_vector() -> Vector2:
+	var v := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
+	if touch_move.length_squared() > v.length_squared():
+		v = touch_move
+	return v.limit_length(1.0)
+
+
+## Stick droit de la manette (rotation continue de la caméra).
+func get_look_stick() -> Vector2:
+	return Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
+
+
+## Ajoute un glissement de caméra en pixels (doigt ou souris).
+func add_look_delta(pixels: Vector2) -> void:
+	_look_accum += pixels
+
+
+## Renvoie le glissement accumulé depuis le dernier appel, puis le remet à zéro.
+func consume_look_delta() -> Vector2:
+	var d := _look_accum
+	_look_accum = Vector2.ZERO
+	return d
+
+
+## Vrai si on doit afficher les commandes tactiles.
+func uses_touch() -> bool:
+	return DisplayServer.is_touchscreen_available() or Settings.force_touch_controls
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Souris sur PC : on capture le curseur au clic pour piloter la caméra.
+	if uses_touch():
+		return
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		add_look_delta(event.relative)
+	elif event.is_action_pressed(&"pause"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		touch_move = Vector2.ZERO
+		_look_accum = Vector2.ZERO

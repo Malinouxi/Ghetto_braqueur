@@ -1,0 +1,59 @@
+; Fichier de configuration du projet Godot.
+; Les actions d'entrée (clavier, manette) sont déclarées dans scripts/core/input_router.gd.
+
+config_version=5
+
+[application]
+
+config/name="Ghetto Braqueur"
+config/description="GTA-like parodique sur une petite île, pour Android."
+config/version="0.1.0"
+run/main_scene="res://scenes/test/test_level.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.07, 0.06, 0.09, 1)
+config/icon="res://icon.svg"
+
+[autoload]
+
+EventBus="*res://scripts/core/event_bus.gd"
+GameState="*res://scripts/core/game_state.gd"
+InputRouter="*res://scripts/core/input_router.gd"
+Settings="*res://scripts/core/settings.gd"
+DebugOverlay="*res://scripts/ui/debug_overlay.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[layer_names]
+
+3d_physics/layer_1="monde"
+3d_physics/layer_2="joueur"
+3d_physics/layer_3="vehicules"
+3d_physics/layer_4="pnj"
+3d_physics/layer_5="objets_dynamiques"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=60
+common/physics_jitter_fix=0.0
+common/physics_interpolation=true
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+environment/defaults/default_clear_color=Color(0.07, 0.06, 0.09, 1)

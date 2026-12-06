@@ -1,0 +1,114 @@
+# Construit l'APK Android à chaque push : import, tests unitaires, export.
+# L'APK est disponible :
+#  - en artefact du run (onglet Actions) ;
+#  - dans la pré-version « dev » (onglet Releases), pratique à télécharger depuis le téléphone.
+name: Android
+
+on:
+  push:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  APK_NAME: ghetto-braqueur
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache de Godot et des modèles d'export
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android
+
+      - name: Installer Godot et les modèles d'export Android
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          templates=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$templates"
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz "templates/android_*" "templates/version.txt" -d "$templates"
+          rm /tmp/templates.tpz
+          ls -la "$templates"
+
+      - name: Configurer l'éditeur (SDK Android, clé de debug)
+        run: |
+          minor=$(echo "$GODOT_VERSION" | cut -d. -f1,2)
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${minor}.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${GITHUB_WORKSPACE}/ci/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          cat ~/.config/godot/editor_settings-${minor}.tres
+          # Numéro de version Android croissant : l'APK s'installe par-dessus le précédent.
+          sed -i "s/^version\/code=.*/version\/code=${GITHUB_RUN_NUMBER}/" export_presets.cfg
+
+      - name: Importer le projet
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Tests unitaires
+        run: ~/godot/godot --headless --path . --script res://tests/run_tests.gd
+
+      - name: Exporter l'APK (debug)
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/ci/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          ~/godot/godot --headless --path . --export-debug "Android" "build/${APK_NAME}.apk"
+          test -f "build/${APK_NAME}.apk"
+          ls -la build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}-${{ github.run_number }}
+          path: build/${{ env.APK_NAME }}.apk
+          retention-days: 14
+
+      - name: Publier la pré-version « dev »
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short=$(git rev-parse --short HEAD)
+          cp "build/${APK_NAME}.apk" "build/${APK_NAME}-dev.apk"
+          gh release delete dev --yes --cleanup-tag || true
+          gh release create dev "build/${APK_NAME}-dev.apk" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Version de test (build ${GITHUB_RUN_NUMBER}, ${short})" \
+            --notes "APK construit automatiquement depuis la branche ${GITHUB_REF_NAME} (commit ${short}). Sur le téléphone : télécharger ${APK_NAME}-dev.apk puis l'ouvrir pour l'installer."
