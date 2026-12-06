@@ -41,6 +41,9 @@ func _ready() -> void:
 	# « -- --touch » en ligne de commande : affiche les commandes tactiles sur PC.
 	if "--touch" in OS.get_cmdline_user_args():
 		force_touch_controls = true
+	# « -- --no-shadows » : coupe les ombres (comparaisons de rendu).
+	if "--no-shadows" in OS.get_cmdline_user_args():
+		shadows = false
 	apply()
 
 

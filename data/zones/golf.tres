@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ZoneData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island/zone_data.gd" id="1_ww61q"]
+
+[resource]
+script = ExtResource("1_ww61q")
+id = &"golf"
+display_name = "Golf du Flamant Rose"
+wealth = 0.95
+map_color = Color(0.45, 0.82, 0.45, 1)
+base_height = 16.0
+beach_width = 30.0
+relief = 3.0
+ground_color = Color(0.33, 0.7, 0.3, 1)
+building_chance = 0.04
+building_width = Vector2(20, 30)
+building_depth = Vector2(16, 22)
+building_height = Vector2(6, 8)
+building_gap = Vector2(60, 120)
+building_setback = 10.0
+building_colors = PackedColorArray(1, 0.7, 0.78, 1)
+window_size = 0.8
+parking_chance = 0.15
+vehicle_weights = {
+"sedanita": 40,
+"vendetta_turbo": 60
+}
+vehicle_colors = PackedColorArray(1, 1, 1, 1, 0.85, 0.05, 0.05, 1, 0.05, 0.05, 0.05, 1)
+palm_chance = 0.5
+police_response_s = 15.0

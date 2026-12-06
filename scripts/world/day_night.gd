@@ -1,0 +1,138 @@
+class_name DayNight
+extends Node3D
+## Cycle jour/nuit : soleil, lune, couleurs du ciel, brouillard, ambiance.
+##
+## Une journée de jeu dure `day_minutes` minutes réelles. La variable globale
+## de shader `night` (0 = plein jour, 1 = nuit noire) allume les fenêtres et
+## assombrit la mer ; les autres systèmes lisent `DayNight.night`.
+
+## Heure, ciel en haut, horizon, couleur et énergie du soleil, lumière ambiante.
+## Le coucher de soleil est volontairement rose et violet : années 80 oblige.
+const KEYS := [
+	[0.0, Color(0.01, 0.015, 0.05), Color(0.05, 0.05, 0.13), Color(1, 1, 1), 0.0, 0.25],
+	[5.0, Color(0.04, 0.04, 0.12), Color(0.15, 0.1, 0.2), Color(1, 0.6, 0.4), 0.0, 0.3],
+	[6.0, Color(0.25, 0.3, 0.55), Color(0.95, 0.55, 0.45), Color(1, 0.6, 0.4), 0.6, 0.45],
+	[8.0, Color(0.28, 0.5, 0.85), Color(0.8, 0.82, 0.85), Color(1, 0.93, 0.82), 1.0, 0.55],
+	[12.0, Color(0.22, 0.48, 0.9), Color(0.75, 0.85, 0.92), Color(1, 0.98, 0.92), 1.05, 0.55],
+	[16.5, Color(0.28, 0.45, 0.82), Color(0.92, 0.82, 0.65), Color(1, 0.88, 0.7), 1.05, 0.55],
+	[18.2, Color(0.3, 0.22, 0.55), Color(1.0, 0.45, 0.35), Color(1, 0.5, 0.3), 0.7, 0.55],
+	[19.2, Color(0.1, 0.06, 0.25), Color(0.5, 0.18, 0.38), Color(1, 0.4, 0.3), 0.0, 0.4],
+	[20.5, Color(0.02, 0.02, 0.07), Color(0.07, 0.05, 0.16), Color(1, 1, 1), 0.0, 0.28],
+	[24.0, Color(0.01, 0.015, 0.05), Color(0.05, 0.05, 0.13), Color(1, 1, 1), 0.0, 0.25],
+]
+const TIME_SCALES: Array[float] = [1.0, 10.0, 0.0]
+
+static var night := 0.0
+
+## Heure de la journée (0 à 24).
+@export var hour := 17.0
+## Durée d'une journée en minutes réelles.
+@export var day_minutes := 24.0
+## Accélération du temps (0 = figé).
+var time_scale := 1.0
+
+var _sun: DirectionalLight3D
+var _moon: DirectionalLight3D
+var _sky: ProceduralSkyMaterial
+var _env: Environment
+
+
+func _ready() -> void:
+	add_to_group(&"day_night")
+	_sky = ProceduralSkyMaterial.new()
+	_sky.sun_angle_max = 20.0
+	var sky := Sky.new()
+	sky.sky_material = _sky
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_depth_begin = 350.0
+	_env.fog_depth_end = 1500.0
+	_env.fog_depth_curve = 1.4
+	_env.fog_sky_affect = 0.0
+	var world_env := WorldEnvironment.new()
+	world_env.environment = _env
+	add_child(world_env)
+
+	_sun = DirectionalLight3D.new()
+	_sun.name = "Soleil"
+	_sun.shadow_enabled = Settings.shadows
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 80.0
+	_sun.add_to_group(&"sun")
+	add_child(_sun)
+	_moon = DirectionalLight3D.new()
+	_moon.name = "Lune"
+	_moon.light_color = Color(0.55, 0.65, 1.0)
+	_moon.light_energy = 0.25
+	_moon.shadow_enabled = false
+	add_child(_moon)
+	_apply()
+
+
+func _process(delta: float) -> void:
+	if time_scale <= 0.0:
+		return
+	hour = fmod(hour + delta * time_scale * 24.0 / (day_minutes * 60.0), 24.0)
+	_apply()
+
+
+func set_hour(value: float) -> void:
+	hour = fposmod(value, 24.0)
+	_apply()
+
+
+## Direction vers le soleil : il se lève à l'est (+x) à 6 h, passe au sud
+## (+z) à midi et se couche à l'ouest à 18 h.
+static func sun_direction(at_hour: float) -> Vector3:
+	var phase := (at_hour - 6.0) / 12.0 * PI
+	var elevation := sin(phase) * deg_to_rad(70.0)
+	return Vector3(cos(elevation) * cos(phase), sin(elevation), cos(elevation) * sin(phase) + 0.25).normalized()
+
+
+func _apply() -> void:
+	var k := _keyframe(hour)
+	_sky.sky_top_color = k[1]
+	_sky.sky_horizon_color = k[2]
+	_sky.ground_horizon_color = k[2]
+	_sky.ground_bottom_color = (k[2] as Color).darkened(0.6)
+	_env.fog_light_color = k[2]
+	# Ambiance : couleur du ciel adoucie vers le gris, sinon tout vire au bleu.
+	_env.ambient_light_color = (k[1] as Color).lerp(k[2], 0.5).lerp(Color(0.75, 0.75, 0.75), 0.35)
+	_env.ambient_light_energy = k[5]
+	var to_sun := sun_direction(hour)
+	night = 1.0 - smoothstep(-0.12, 0.1, to_sun.y)
+	var energy: float = k[4]
+	_sun.visible = energy > 0.01 and to_sun.y > -0.05
+	_sun.light_color = k[3]
+	_sun.light_energy = energy
+	if _sun.visible:
+		_sun.basis = Basis.looking_at(-to_sun, Vector3.UP)
+	_moon.visible = night > 0.3
+	if _moon.visible:
+		_moon.basis = Basis.looking_at(Vector3(-0.3, -0.8, 0.5).normalized(), Vector3.UP)
+	_sky.sun_curve = 0.1
+	RenderingServer.global_shader_parameter_set(&"night", night)
+
+
+static func _keyframe(at_hour: float) -> Array:
+	for i in range(1, KEYS.size()):
+		var b: Array = KEYS[i]
+		if at_hour <= b[0]:
+			var a: Array = KEYS[i - 1]
+			var t := inverse_lerp(a[0], b[0], at_hour)
+			return [at_hour, (a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t),
+					(a[3] as Color).lerp(b[3], t), lerpf(a[4], b[4], t), lerpf(a[5], b[5], t)]
+	return KEYS[0]
+
+
+## Texte de l'heure pour le menu (« 17 h 30 »).
+static func format_hour(value: float) -> String:
+	var minutes := int(value * 60.0) % (24 * 60)
+	return "%d h %02d" % [minutes / 60, minutes % 60]

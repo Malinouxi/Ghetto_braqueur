@@ -1,0 +1,300 @@
+class_name IslandMap
+extends RefCounted
+## L'île générée : grilles (altitude, quartier, sol, distance à la côte) et
+## tout ce qui a été placé (routes, carrefours, bâtiments, places de parking,
+## palmiers, lieux nommés). Toutes les questions du jeu passent par ici :
+## « quelle altitude ? », « quel quartier ? », « quel sol sous la roue ? ».
+##
+## La grille est faite de sommets espacés de `cell` mètres ; chaque maille est
+## coupée en deux triangles selon la diagonale (i + 1, j) → (i, j + 1) : c'est
+## celle du HeightMapShape3D de Jolt (vérifié par un test), reprise par le
+## maillage affiché.
+
+## Index de quartier réservé à la mer.
+const SEA := 0
+
+var origin := Vector2.ZERO
+var cell := 8.0
+## Nombre de sommets en x et en z.
+var width := 0
+var depth := 0
+var heights := PackedFloat32Array()
+## Distance signée au rivage (m) : positive sur terre, négative en mer.
+var coast := PackedFloat32Array()
+## 0 = mer, sinon index + 1 dans `zones`.
+var zone_ids := PackedByteArray()
+var surfaces := PackedByteArray()
+var zones: Array[ZoneData] = []
+
+var roads: Array[Road] = []
+var junctions: Array[Junction] = []
+var buildings: Array[Building] = []
+var parking: Array[ParkingSpot] = []
+var palms: Array[Transform3D] = []
+## Lieux nommés : {"name", "position" (Vector3), "yaw"}.
+var landmarks: Array[Dictionary] = []
+var graph := RoadGraph.new()
+
+
+## Un tronçon de route entre deux carrefours, échantillonné tous les ~4 m.
+class Road:
+	extends RefCounted
+	var name := ""
+	var type: StringName
+	var half_width := 4.5
+	var surface: Surfaces.Type = Surfaces.Type.ASPHALT
+	var lines := 1
+	## Points du milieu de la chaussée, à l'altitude de la chaussée.
+	var points := PackedVector3Array()
+	## Distance cumulée de chaque point depuis le début.
+	var distances := PackedFloat32Array()
+	## Longueur à retirer au début et à la fin (recouverte par un carrefour).
+	var trim_start := 0.0
+	var trim_end := 0.0
+	var from_node: StringName
+	var to_node: StringName
+
+	func length() -> float:
+		return distances[distances.size() - 1] if distances.size() > 0 else 0.0
+
+
+class Junction:
+	extends RefCounted
+	var node: StringName
+	var position := Vector3.ZERO
+	var radius := 6.0
+
+
+class Building:
+	extends RefCounted
+	## Centre de la base (au niveau le plus bas du terrain dessous).
+	var position := Vector3.ZERO
+	## Largeur (le long de la route), hauteur totale, profondeur.
+	var size := Vector3.ONE
+	var yaw := 0.0
+	var color := Color.WHITE
+	var window_size := 0.5
+	var zone_index := 0
+
+	func transform() -> Transform3D:
+		var r := Basis(Vector3.UP, yaw)
+		var b := Basis(r.x * size.x, r.y * size.y, r.z * size.z)
+		return Transform3D(b, position + Vector3(0, size.y * 0.5, 0))
+
+
+class ParkingSpot:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	var zone_index := 0
+
+
+## Graphe routier pour le GPS : les carrefours sont les points, chaque tronçon
+## est une arête dont le coût est sa vraie longueur.
+class RoadGraph:
+	extends AStar2D
+	var node_ids := {}
+	var lengths := {}
+	## Clé "a:b" (a < b) → points du tronçon de a vers b (PackedVector2Array).
+	var polylines := {}
+
+	func key(a: int, b: int) -> String:
+		return "%d:%d" % [mini(a, b), maxi(a, b)]
+
+	func _compute_cost(from_id: int, to_id: int) -> float:
+		return lengths.get(key(from_id, to_id), get_point_position(from_id).distance_to(get_point_position(to_id)))
+
+	## Point du réseau le plus proche : {"key", "low", "high" (identifiants
+	## des deux bouts), "index" (segment), "point", "to_low", "to_high"
+	## (distances le long de la route jusqu'à chaque bout)}.
+	func snap(p: Vector2) -> Dictionary:
+		var best := {}
+		var best_d2 := INF
+		for k: String in polylines:
+			var line: PackedVector2Array = polylines[k]
+			for i in line.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+				var d2 := q.distance_squared_to(p)
+				if d2 < best_d2:
+					best_d2 = d2
+					best = {"key": k, "index": i, "point": q}
+		if best.is_empty():
+			return best
+		var ends := (best["key"] as String).split(":")
+		best["low"] = ends[0].to_int()
+		best["high"] = ends[1].to_int()
+		var line: PackedVector2Array = polylines[best["key"]]
+		var along := 0.0
+		for i in best["index"]:
+			along += line[i].distance_to(line[i + 1])
+		along += line[best["index"]].distance_to(best["point"])
+		var total := 0.0
+		for i in line.size() - 1:
+			total += line[i].distance_to(line[i + 1])
+		best["to_low"] = along
+		best["to_high"] = total - along
+		return best
+
+	## Morceau de tronçon entre le point accroché et l'un de ses bouts,
+	## dans le sens point → bout.
+	func _partial(s: Dictionary, toward_low: bool) -> PackedVector2Array:
+		var line: PackedVector2Array = polylines[s["key"]]
+		var out := PackedVector2Array([s["point"]])
+		if toward_low:
+			for i in range(s["index"], -1, -1):
+				out.append(line[i])
+		else:
+			for i in range(s["index"] + 1, line.size()):
+				out.append(line[i])
+		return out
+
+	func _path_cost(ids: PackedInt64Array) -> float:
+		var cost := 0.0
+		for i in range(1, ids.size()):
+			cost += _compute_cost(ids[i - 1], ids[i])
+		return cost
+
+	## Itinéraire routier entre deux positions (plan horizontal x, z) : on
+	## rejoint la route la plus proche, on suit le réseau, et on finit sur la
+	## route la plus proche de l'arrivée.
+	func route(from: Vector2, to: Vector2) -> PackedVector2Array:
+		var result := PackedVector2Array()
+		var s := snap(from)
+		var e := snap(to)
+		if s.is_empty() or e.is_empty():
+			return result
+		if s["key"] == e["key"]:
+			# Même tronçon : on le suit directement d'un point à l'autre.
+			var line: PackedVector2Array = polylines[s["key"]]
+			result.append(s["point"])
+			if s["index"] < e["index"]:
+				for i in range(s["index"] + 1, e["index"] + 1):
+					result.append(line[i])
+			elif s["index"] > e["index"]:
+				for i in range(s["index"], e["index"], -1):
+					result.append(line[i])
+			result.append(e["point"])
+			return result
+		var best_cost := INF
+		var best_ids := PackedInt64Array()
+		var best_start := true
+		var best_end := true
+		for start_low in [true, false]:
+			var a: int = s["low"] if start_low else s["high"]
+			var cost_a: float = s["to_low"] if start_low else s["to_high"]
+			for end_low in [true, false]:
+				var b: int = e["low"] if end_low else e["high"]
+				var cost_b: float = e["to_low"] if end_low else e["to_high"]
+				var ids := get_id_path(a, b)
+				if ids.is_empty():
+					continue
+				var cost := cost_a + _path_cost(ids) + cost_b
+				if cost < best_cost:
+					best_cost = cost
+					best_ids = ids
+					best_start = start_low
+					best_end = end_low
+		if best_ids.is_empty():
+			return result
+		result.append_array(_partial(s, best_start))
+		for i in range(1, best_ids.size()):
+			var line: PackedVector2Array = polylines.get(key(best_ids[i - 1], best_ids[i]), PackedVector2Array())
+			if line.is_empty():
+				result.append(get_point_position(best_ids[i]))
+				continue
+			# Les points sont rangés du plus petit identifiant au plus grand.
+			if best_ids[i - 1] > best_ids[i]:
+				line = line.duplicate()
+				line.reverse()
+			result.append_array(line.slice(1))
+		var tail := _partial(e, best_end)
+		tail.reverse()
+		result.append_array(tail.slice(1))
+		return result
+
+	## Longueur d'une polyligne (m).
+	static func length_of(line: PackedVector2Array) -> float:
+		var total := 0.0
+		for i in range(1, line.size()):
+			total += line[i - 1].distance_to(line[i])
+		return total
+
+
+func setup(grid_origin: Vector2, cell_size: float, cells: Vector2i) -> void:
+	origin = grid_origin
+	cell = cell_size
+	width = cells.x + 1
+	depth = cells.y + 1
+	var n := width * depth
+	heights.resize(n)
+	coast.resize(n)
+	zone_ids.resize(n)
+	surfaces.resize(n)
+
+
+func index(i: int, j: int) -> int:
+	return j * width + i
+
+
+func vertex_position(i: int, j: int) -> Vector2:
+	return origin + Vector2(i, j) * cell
+
+
+func size_meters() -> Vector2:
+	return Vector2(width - 1, depth - 1) * cell
+
+
+## Altitude du terrain (m), interpolée exactement comme les triangles affichés.
+func height_at(x: float, z: float) -> float:
+	var gx := (x - origin.x) / cell
+	var gz := (z - origin.y) / cell
+	if gx < 0.0 or gz < 0.0 or gx >= width - 1 or gz >= depth - 1:
+		return -30.0
+	var i := int(gx)
+	var j := int(gz)
+	var u := gx - i
+	var v := gz - j
+	var k := j * width + i
+	var h00 := heights[k]
+	var h10 := heights[k + 1]
+	var h01 := heights[k + width]
+	var h11 := heights[k + width + 1]
+	if u + v <= 1.0:
+		return h00 + u * (h10 - h00) + v * (h01 - h00)
+	return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+
+
+func _nearest(x: float, z: float) -> int:
+	var i := clampi(roundi((x - origin.x) / cell), 0, width - 1)
+	var j := clampi(roundi((z - origin.y) / cell), 0, depth - 1)
+	return j * width + i
+
+
+## Index du quartier (0 = mer).
+func zone_index_at(x: float, z: float) -> int:
+	return zone_ids[_nearest(x, z)]
+
+
+## Quartier à cet endroit, ou null en mer.
+func zone_at(x: float, z: float) -> ZoneData:
+	var id := zone_index_at(x, z)
+	return zones[id - 1] if id > 0 else null
+
+
+func surface_at(x: float, z: float) -> Surfaces.Type:
+	return surfaces[_nearest(x, z)] as Surfaces.Type
+
+
+func coast_distance_at(x: float, z: float) -> float:
+	return coast[_nearest(x, z)]
+
+
+func is_land(x: float, z: float) -> bool:
+	return coast_distance_at(x, z) > 0.0
+
+
+func landmark(name: String) -> Dictionary:
+	for l in landmarks:
+		if l["name"] == name:
+			return l
+	return {}

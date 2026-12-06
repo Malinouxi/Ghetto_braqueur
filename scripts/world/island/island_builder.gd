@@ -1,0 +1,527 @@
+class_name IslandBuilder
+extends RefCounted
+## Construit les nœuds de l'île (affichage et collisions) à partir d'IslandMap.
+##
+## Tout est découpé en morceaux de 256 m (CHUNK_CELLS mailles) pour que le
+## moteur ne dessine que ce qui est proche :
+## - terrain : un maillage par morceau, collision en carte de hauteurs ;
+## - routes : un maillage par morceau (une surface par style de marquage),
+##   collision en triangles avec la surface (asphalte, terre, béton) ;
+## - bâtiments et palmiers : un MultiMesh par morceau (un seul appel de dessin
+##   pour des dizaines d'objets), collisions ajoutées directement au serveur
+##   physique (pas de nœud par objet).
+
+const L := preload("res://scripts/world/island/island_layout.gd")
+const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
+const WATER_SHADER := preload("res://shaders/water.gdshader")
+const ROAD_SHADER := preload("res://shaders/road.gdshader")
+const BUILDING_SHADER := preload("res://shaders/building.gdshader")
+
+const TERRAIN_VISIBILITY := 1700.0
+const ROAD_VISIBILITY := 900.0
+const BUILDING_VISIBILITY := 1200.0
+const PALM_VISIBILITY := 420.0
+## Bas-côté de part et d'autre de la chaussée (m).
+const SHOULDER := 1.6
+## La chaussée est posée un peu au-dessus de son profil.
+const ROAD_LIFT := 0.02
+
+const SAND_COLOR := Color(0.93, 0.84, 0.62)
+const DIRT_COLOR := Color(0.55, 0.42, 0.28)
+const MUD_COLOR := Color(0.3, 0.22, 0.15)
+const ROCK_COLOR := Color(0.38, 0.35, 0.34)
+
+## Styles de chaussée : marquage du shader et couleurs.
+const ROAD_STYLES := {
+	&"avenue": {"lines": 2, "surface": Color(0.2, 0.2, 0.22), "shoulder": Color(0.62, 0.6, 0.56)},
+	&"rue": {"lines": 1, "surface": Color(0.22, 0.22, 0.24), "shoulder": Color(0.62, 0.6, 0.56)},
+	&"piste": {"lines": 0, "surface": Color(0.58, 0.44, 0.3), "shoulder": Color(0.5, 0.48, 0.3)},
+	&"piste_avion": {"lines": 1, "surface": Color(0.36, 0.36, 0.38), "shoulder": Color(0.5, 0.55, 0.38)},
+}
+
+var map: IslandMap
+## Racine de tous les nœuds construits.
+var root := Node3D.new()
+var height_texture: ImageTexture
+
+var _road_materials := {}
+var _chunk_count := Vector2i.ZERO
+## Garde les formes de collision ajoutées directement au serveur physique.
+var _shapes: Array[Shape3D] = []
+
+
+func _init(island_map: IslandMap) -> void:
+	map = island_map
+	root.name = "Ile"
+	_chunk_count = Vector2i((map.width - 1) / L.CHUNK_CELLS, (map.depth - 1) / L.CHUNK_CELLS)
+
+
+## Construit tout. Coroutine : rend la main régulièrement (écran de chargement)
+## et appelle `progress(fraction)`.
+func build(tree: SceneTree, progress := Callable()) -> void:
+	_build_height_texture()
+	_build_water()
+	var terrain := _new_body("Terrain", TerrainBody.new())
+	(terrain as TerrainBody).map = map
+	var steps := _chunk_count.x * _chunk_count.y
+	var done := 0
+	for cz in _chunk_count.y:
+		for cx in _chunk_count.x:
+			_build_terrain_chunk(terrain, cx, cz)
+			done += 1
+			if done % 12 == 0:
+				_report(progress, 0.6 * done / steps)
+				await tree.process_frame
+	_build_roads()
+	_report(progress, 0.75)
+	await tree.process_frame
+	_build_buildings()
+	_report(progress, 0.9)
+	await tree.process_frame
+	_build_palms()
+	_report(progress, 1.0)
+
+
+func _report(progress: Callable, value: float) -> void:
+	if progress.is_valid():
+		progress.call(value)
+
+
+func _new_body(body_name: String, body: StaticBody3D = null, surface := -1) -> StaticBody3D:
+	if body == null:
+		body = StaticBody3D.new()
+	body.name = body_name
+	body.collision_layer = 1
+	body.collision_mask = 0
+	if surface >= 0:
+		body.set_meta(Surfaces.META_KEY, surface)
+	root.add_child(body)
+	return body
+
+
+func _chunk_of(p: Vector3) -> Vector2i:
+	var size := L.CHUNK_CELLS * map.cell
+	return Vector2i(
+			clampi(int((p.x - map.origin.x) / size), 0, _chunk_count.x - 1),
+			clampi(int((p.z - map.origin.y) / size), 0, _chunk_count.y - 1))
+
+
+# --- Eau -------------------------------------------------------------------------
+
+func _build_height_texture() -> void:
+	var image := Image.create_from_data(map.width, map.depth, false, Image.FORMAT_RF, map.heights.to_byte_array())
+	image.convert(Image.FORMAT_RH)
+	height_texture = ImageTexture.create_from_image(image)
+
+
+func _build_water() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(12000, 12000)
+	var material := ShaderMaterial.new()
+	material.shader = WATER_SHADER
+	material.set_shader_parameter(&"height_map", height_texture)
+	material.set_shader_parameter(&"map_origin", map.origin)
+	material.set_shader_parameter(&"map_size", map.size_meters())
+	plane.material = material
+	var water := MeshInstance3D.new()
+	water.name = "Mer"
+	water.mesh = plane
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var center := map.origin + map.size_meters() * 0.5
+	water.position = Vector3(center.x, 0.0, center.y)
+	root.add_child(water)
+
+
+# --- Terrain ---------------------------------------------------------------------
+
+static var _chunk_indices := PackedInt32Array()
+
+
+static func chunk_indices(n: int) -> PackedInt32Array:
+	if _chunk_indices.size() == (n - 1) * (n - 1) * 6:
+		return _chunk_indices
+	_chunk_indices = PackedInt32Array()
+	for b in n - 1:
+		for a in n - 1:
+			var k00 := b * n + a
+			var k10 := k00 + 1
+			var k01 := k00 + n
+			var k11 := k01 + 1
+			# Diagonale (i + 1, j) → (i, j + 1), comme IslandMap.height_at
+			# et comme le HeightMapShape3D de Jolt.
+			_chunk_indices.append_array([k00, k10, k01, k10, k11, k01])
+	return _chunk_indices
+
+
+func _build_terrain_chunk(body: StaticBody3D, cx: int, cz: int) -> void:
+	var c := L.CHUNK_CELLS
+	var n := c + 1
+	var i0 := cx * c
+	var j0 := cz * c
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var collision := PackedFloat32Array()
+	verts.resize(n * n)
+	normals.resize(n * n)
+	colors.resize(n * n)
+	collision.resize(n * n)
+	var highest := -INF
+	var w := map.width
+	for b in n:
+		for a in n:
+			var i := i0 + a
+			var j := j0 + b
+			var k := j * w + i
+			var h := map.heights[k]
+			highest = maxf(highest, h)
+			var p := map.vertex_position(i, j)
+			var idx := b * n + a
+			verts[idx] = Vector3(p.x, h, p.y)
+			collision[idx] = h / map.cell
+			var hl := map.heights[k - 1] if i > 0 else h
+			var hr := map.heights[k + 1] if i < w - 1 else h
+			var hu := map.heights[k - w] if j > 0 else h
+			var hd := map.heights[k + w] if j < map.depth - 1 else h
+			normals[idx] = Vector3(hl - hr, 2.0 * map.cell, hu - hd).normalized()
+			colors[idx] = _ground_color(k, h)
+	# Collision : carte de hauteurs de 33 × 33, mise à l'échelle d'une maille.
+	var shape := HeightMapShape3D.new()
+	shape.map_width = n
+	shape.map_depth = n
+	shape.map_data = collision
+	var holder := CollisionShape3D.new()
+	holder.shape = shape
+	var center := map.vertex_position(i0, j0) + Vector2(c, c) * map.cell * 0.5
+	holder.position = Vector3(center.x, 0.0, center.y)
+	holder.scale = Vector3.ONE * map.cell
+	body.add_child(holder)
+	if highest < -0.8:
+		return  # entièrement sous l'eau (opaque) : rien à dessiner
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = chunk_indices(n)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _terrain_material())
+	var instance := MeshInstance3D.new()
+	instance.name = "Sol_%d_%d" % [cx, cz]
+	instance.mesh = mesh
+	instance.visibility_range_end = TERRAIN_VISIBILITY
+	body.add_child(instance)
+
+
+static var _terrain_mat: ShaderMaterial
+
+
+static func _terrain_material() -> ShaderMaterial:
+	if _terrain_mat == null:
+		_terrain_mat = ShaderMaterial.new()
+		_terrain_mat.shader = TERRAIN_SHADER
+	return _terrain_mat
+
+
+func _ground_color(k: int, h: float) -> Color:
+	var zid := map.zone_ids[k]
+	# Petite variation par sommet, pour éviter les aplats trop lisses.
+	var jitter := 0.94 + 0.12 * float((k * 2654435761) % 1000) / 1000.0
+	if zid == IslandMap.SEA:
+		return SAND_COLOR.darkened(clampf(-h / 25.0, 0.0, 0.6))
+	var zone := map.zones[zid - 1]
+	var color := zone.ground_color
+	match map.surfaces[k] as Surfaces.Type:
+		Surfaces.Type.SAND:
+			color = SAND_COLOR
+		Surfaces.Type.DIRT:
+			color = DIRT_COLOR
+		Surfaces.Type.MUD:
+			color = MUD_COLOR
+		Surfaces.Type.GRAVEL:
+			color = ROCK_COLOR
+	return Color(color.r * jitter, color.g * jitter, color.b * jitter)
+
+
+# --- Routes ----------------------------------------------------------------------
+
+func _road_style(type: StringName) -> StringName:
+	if type == &"route":
+		return &"rue"
+	return type
+
+
+func _road_material(style: StringName) -> ShaderMaterial:
+	if not _road_materials.has(style):
+		var spec: Dictionary = ROAD_STYLES[style]
+		var m := ShaderMaterial.new()
+		m.shader = ROAD_SHADER
+		m.set_shader_parameter(&"lines", spec["lines"])
+		m.set_shader_parameter(&"surface_color", spec["surface"])
+		m.set_shader_parameter(&"shoulder_color", spec["shoulder"])
+		_road_materials[style] = m
+	return _road_materials[style]
+
+
+## Point et direction d'une route à la distance `s` de son début.
+static func road_point(road: IslandMap.Road, s: float) -> Array:
+	var d := road.distances
+	var n := d.size()
+	s = clampf(s, 0.0, d[n - 1])
+	var i := d.bsearch(s)
+	i = clampi(i, 1, n - 1)
+	var t := (s - d[i - 1]) / maxf(d[i] - d[i - 1], 0.0001)
+	var p := road.points[i - 1].lerp(road.points[i], t)
+	var dir := road.points[i] - road.points[i - 1]
+	return [p, Vector3(dir.x, 0, dir.z).normalized()]
+
+
+func _build_roads() -> void:
+	# Par morceau : un MeshKit par style, et les triangles de collision par surface.
+	var meshes := {}
+	var faces := {}
+	for road in map.roads:
+		var style := _road_style(road.type)
+		var hw := road.half_width
+		var s0 := road.trim_start
+		var s1 := road.length() - road.trim_end
+		if s1 - s0 < 0.5:
+			continue
+		# Points de la chaussée : début et fin exacts, échantillons entre les deux.
+		var stations := PackedFloat32Array([s0])
+		for d in road.distances:
+			if d > s0 + 0.5 and d < s1 - 0.5:
+				stations.append(d)
+		stations.append(s1)
+		var prev_cross: Array = []
+		for idx in stations.size():
+			var at: Array = road_point(road, stations[idx])
+			var p: Vector3 = at[0]
+			var dir: Vector3 = at[1]
+			var right := Vector3(-dir.z, 0, dir.x)
+			var y := p.y + ROAD_LIFT
+			var base := Vector3(p.x, y, p.z)
+			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - 0.03), 0)
+			var cross := [
+				base - right * (hw + SHOULDER) + shoulder_y,
+				base - right * hw,
+				base + right * hw,
+				base + right * (hw + SHOULDER) + shoulder_y,
+			]
+			if idx > 0:
+				var mid: Vector3 = (base + prev_cross[1]) * 0.5
+				var chunk := _chunk_of(mid)
+				var kit := _kit_for(meshes, chunk, style)
+				var face_list := _faces_for(faces, chunk, road.surface)
+				var v0 := stations[idx - 1]
+				var v1 := stations[idx]
+				var us := [-1.0 - SHOULDER / hw, -1.0, 1.0, 1.0 + SHOULDER / hw]
+				for col in 3:
+					var a: Vector3 = prev_cross[col]
+					var b: Vector3 = cross[col]
+					var c: Vector3 = cross[col + 1]
+					var d: Vector3 = prev_cross[col + 1]
+					kit.add_quad(a, b, c, d, Color.WHITE,
+							Vector2(us[col], v0), Vector2(us[col], v1), Vector2(us[col + 1], v1), Vector2(us[col + 1], v0))
+					face_list.append_array([a, b, c, a, c, d])
+			prev_cross = cross
+	for j in map.junctions:
+		_add_junction(meshes, faces, j)
+	# Nœuds : un maillage par morceau, un corps physique par surface.
+	var roads_node := Node3D.new()
+	roads_node.name = "Routes"
+	root.add_child(roads_node)
+	for chunk: Vector2i in meshes:
+		var mesh: ArrayMesh = null
+		for style: StringName in meshes[chunk]:
+			mesh = (meshes[chunk][style] as MeshKit).commit(_road_material(style), mesh)
+		var instance := MeshInstance3D.new()
+		instance.name = "Route_%d_%d" % [chunk.x, chunk.y]
+		instance.mesh = mesh
+		instance.visibility_range_end = ROAD_VISIBILITY
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		roads_node.add_child(instance)
+	var bodies := {}
+	for key: String in faces:
+		var surface := int(key.get_slice(":", 0))
+		if not bodies.has(surface):
+			bodies[surface] = _new_body("Routes_%s" % Surfaces.NAMES[surface], null, surface)
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(faces[key])
+		var holder := CollisionShape3D.new()
+		holder.shape = shape
+		(bodies[surface] as Node).add_child(holder)
+
+
+func _kit_for(meshes: Dictionary, chunk: Vector2i, style: StringName) -> MeshKit:
+	if not meshes.has(chunk):
+		meshes[chunk] = {}
+	if not meshes[chunk].has(style):
+		var kit := MeshKit.new()
+		kit.with_uv = true
+		meshes[chunk][style] = kit
+	return meshes[chunk][style]
+
+
+func _faces_for(faces: Dictionary, chunk: Vector2i, surface: int) -> PackedVector3Array:
+	var key := "%d:%d:%d" % [surface, chunk.x, chunk.y]
+	if not faces.has(key):
+		faces[key] = PackedVector3Array()
+	return faces[key]
+
+
+## Carrefour : disque de chaussée sans marquage, entouré d'un bas-côté.
+func _add_junction(meshes: Dictionary, faces: Dictionary, j: IslandMap.Junction) -> void:
+	var chunk := _chunk_of(j.position)
+	# Style et surface de la route la plus large qui arrive ici.
+	var style := &"rue"
+	var surface := Surfaces.Type.ASPHALT
+	var widest := 0.0
+	for road in map.roads:
+		if (road.from_node == j.node or road.to_node == j.node) and road.half_width > widest:
+			widest = road.half_width
+			style = _road_style(road.type)
+			surface = road.surface
+	var kit := _kit_for(meshes, chunk, style)
+	var face_list := _faces_for(faces, chunk, surface)
+	# Un peu plus haut que les chaussées qui arrivent : pas de scintillement.
+	var center := j.position + Vector3(0, ROAD_LIFT + 0.015, 0)
+	var drop := Vector3(0, -(ROAD_LIFT + 0.015 + IslandGenerator.ROAD_SINK - 0.03), 0)
+	var segments := 20
+	for k in segments:
+		var a0 := TAU * k / segments
+		var a1 := TAU * (k + 1) / segments
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var p0 := center + d0 * j.radius
+		var p1 := center + d1 * j.radius
+		var q0 := center + d0 * (j.radius + SHOULDER) + drop
+		var q1 := center + d1 * (j.radius + SHOULDER) + drop
+		kit.add_triangle(center, p0, p1, Color.WHITE, Vector2(0, -1), Vector2(0, -1), Vector2(0, -1))
+		kit.add_quad(p0, q0, q1, p1, Color.WHITE, Vector2(0, -1), Vector2(1.5, -1), Vector2(1.5, -1), Vector2(0, -1))
+		face_list.append_array([center, p0, p1, p0, q0, q1, p0, q1, p1])
+
+
+# --- Bâtiments ---------------------------------------------------------------------
+
+func _build_buildings() -> void:
+	var by_chunk := {}
+	for b in map.buildings:
+		var chunk := _chunk_of(b.position)
+		if not by_chunk.has(chunk):
+			by_chunk[chunk] = []
+		by_chunk[chunk].append(b)
+	var material := ShaderMaterial.new()
+	material.shader = BUILDING_SHADER
+	var box := BoxMesh.new()
+	box.material = material
+	var node := Node3D.new()
+	node.name = "Batiments"
+	root.add_child(node)
+	var body := _new_body("Batiments_collisions", null, Surfaces.Type.CONCRETE)
+	var rid := body.get_rid()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED
+	for chunk: Vector2i in by_chunk:
+		var list: Array = by_chunk[chunk]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = box
+		mm.instance_count = list.size()
+		for i in list.size():
+			var b: IslandMap.Building = list[i]
+			var xform := b.transform()
+			mm.set_instance_transform(i, xform)
+			mm.set_instance_color(i, b.color)
+			mm.set_instance_custom_data(i, Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y))
+			var shape := BoxShape3D.new()
+			shape.size = b.size
+			_shapes.append(shape)
+			PhysicsServer3D.body_add_shape(rid, shape.get_rid(),
+					Transform3D(Basis(Vector3.UP, b.yaw), xform.origin))
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Batiments_%d_%d" % [chunk.x, chunk.y]
+		instance.multimesh = mm
+		instance.visibility_range_end = BUILDING_VISIBILITY
+		node.add_child(instance)
+	body.set_meta(&"shapes", _shapes)
+
+
+# --- Palmiers ----------------------------------------------------------------------
+
+func _build_palms() -> void:
+	var by_chunk := {}
+	for xform in map.palms:
+		var chunk := _chunk_of(xform.origin)
+		if not by_chunk.has(chunk):
+			by_chunk[chunk] = []
+		by_chunk[chunk].append(xform)
+	var mesh := palm_mesh()
+	var node := Node3D.new()
+	node.name = "Palmiers"
+	root.add_child(node)
+	var body := _new_body("Palmiers_collisions", null, Surfaces.Type.WOOD)
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.3
+	trunk.height = 5.0
+	var palm_shapes: Array[Shape3D] = [trunk]
+	body.set_meta(&"shapes", palm_shapes)
+	for chunk: Vector2i in by_chunk:
+		var list: Array = by_chunk[chunk]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			var xform: Transform3D = list[i]
+			mm.set_instance_transform(i, xform)
+			PhysicsServer3D.body_add_shape(body.get_rid(), trunk.get_rid(),
+					Transform3D(Basis.IDENTITY, xform.origin + Vector3(0, 2.5, 0)))
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Palmiers_%d_%d" % [chunk.x, chunk.y]
+		instance.multimesh = mm
+		instance.visibility_range_end = PALM_VISIBILITY
+		node.add_child(instance)
+
+
+## Palmier low-poly (tronc courbé + 7 palmes), environ 7 m de haut.
+static func palm_mesh() -> ArrayMesh:
+	var trunk := MeshKit.new()
+	var leaves := MeshKit.new()
+	var bark := Color(0.47, 0.35, 0.23)
+	var y := 0.0
+	var top := Vector3.ZERO
+	for k in 4:
+		var h := 1.8
+		var r0 := lerpf(0.3, 0.17, k / 4.0)
+		var r1 := lerpf(0.3, 0.17, (k + 1) / 4.0)
+		var x := 0.06 * k * k
+		var shade := 1.0 if k % 2 == 0 else 0.85
+		trunk.add_cylinder(r0, r1, h, 6, Transform3D(Basis.IDENTITY, Vector3(x, y + h * 0.5, 0)),
+				Color(bark.r * shade, bark.g * shade, bark.b * shade), false)
+		y += h
+		top = Vector3(x, y, 0)
+	for k in 7:
+		var b := Basis(Vector3.UP, TAU * k / 7.0 + 0.3)
+		var green := Color(0.18, 0.5 + 0.06 * (k % 3), 0.2)
+		var base := top
+		var mid := top + b * Vector3(1.6, 0.35, 0)
+		var tip := top + b * Vector3(3.1, -1.1, 0)
+		var side := b * Vector3(0, 0, 0.5)
+		leaves.add_triangle(base, mid - side, mid + side, green)
+		leaves.add_triangle(mid - side, tip, mid + side, green)
+	var mesh := trunk.commit(MeshKit.vertex_color_material(0.9))
+	return leaves.commit(MeshKit.vertex_color_material(0.8, false, true), mesh)
+
+
+## Corps du terrain : répond à la question « quel sol à cet endroit ? ».
+class TerrainBody:
+	extends StaticBody3D
+	var map: IslandMap
+
+	func surface_at(p: Vector3) -> Surfaces.Type:
+		return map.surface_at(p.x, p.z)

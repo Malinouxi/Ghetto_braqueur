@@ -1,0 +1,293 @@
+class_name IslandWorld
+extends Node3D
+## Scène principale : génère Puerto Ghetto, la construit, place l'héroïne.
+##
+## La génération (données pures) tourne dans un fil d'exécution séparé pendant
+## que l'écran de chargement s'affiche ; la construction des nœuds se fait
+## ensuite par morceaux, en rendant la main à chaque étape.
+##
+## Ici aussi : téléportation (menu de debug), quartier courant (bannière),
+## et retour sur la terre ferme quand on tombe à l'eau.
+##
+## Arguments de ligne de commande (après « -- ») pour les captures :
+## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
+## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
+## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
+## --quit-after-ready=<images> (quitte après N images à 60 i/s, pour les tests).
+
+const SPAWN := "Planque (Ghetto)"
+## Sous cette altitude, en mer, on se noie (m).
+const DROWN_DEPTH := -1.2
+## Véhicules demandés au menu de debug gardés en même temps.
+const MAX_SPAWNED := 4
+
+static var current: IslandWorld
+
+var map: IslandMap
+var day_night: DayNight
+var parked_cars: ParkedCars
+var gps: Gps
+## Carte dessinée (radar et carte plein écran).
+var map_painter: IslandMapImage
+var map_texture: ImageTexture
+var is_ready := false
+
+var _loading: CanvasLayer
+var _progress: ProgressBar
+var _zone: ZoneData
+var _zone_timer := 0.0
+var _safe_timer := 0.0
+var _safe_transform := Transform3D.IDENTITY
+var _drown_timer := 0.0
+var _spawned: Array[Vehicle] = []
+
+@onready var player: Player = $Player
+
+
+func _ready() -> void:
+	current = self
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	_show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var generator := IslandGenerator.new()
+	generator.load_zones()
+	# Pas de lambda ici : une lambda créée dans une coroutine et appelée depuis
+	# un autre fil fait planter Godot. On relit `generator.map` une fois fini.
+	await _run_in_thread(generator.generate, 25.0)
+	map = generator.map
+	print("Île générée en %d ms : %s" % [roundi(_sum(generator.timings)), generator.timings])
+	map_painter = IslandMapImage.new(map)
+	await _run_in_thread(map_painter.paint, 30.0)
+	map_texture = ImageTexture.create_from_image(map_painter.image)
+	var started := Time.get_ticks_msec()
+	var builder := IslandBuilder.new(map)
+	add_child(builder.root)
+	await builder.build(get_tree(), func(f: float) -> void: _progress.value = 30.0 + f * 65.0)
+	print("Île construite en %d ms" % (Time.get_ticks_msec() - started))
+	day_night = DayNight.new()
+	day_night.name = "JourNuit"
+	add_child(day_night)
+	parked_cars = ParkedCars.new()
+	parked_cars.name = "VoituresGarees"
+	parked_cars.map = map
+	add_child(parked_cars)
+	gps = Gps.new()
+	gps.name = "GPS"
+	gps.map = map
+	gps.tracked = actor_position
+	add_child(gps)
+	EventBus.teleport_requested.connect(teleport)
+	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
+	_apply_command_line()
+	_loading.queue_free()
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	is_ready = true
+	EventBus.island_ready.emit(map)
+	_zone = null
+	_update_zone()
+
+
+## Lance un calcul dans un autre fil et fait avancer la barre de chargement
+## (jusqu'à `progress_to` %) en attendant qu'il se termine.
+func _run_in_thread(job: Callable, progress_to: float) -> void:
+	var task := WorkerThreadPool.add_task(job, true, "Chargement de l'île")
+	var step := (progress_to - _progress.value) / 90.0
+	while not WorkerThreadPool.is_task_completed(task):
+		_progress.value = minf(_progress.value + step, progress_to)
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	_progress.value = progress_to
+
+
+static func _sum(values: Dictionary) -> float:
+	var total := 0.0
+	for v: float in values.values():
+		total += v
+	return total
+
+
+func _apply_command_line() -> void:
+	var at := SPAWN
+	var yaw_override := NAN
+	var gps_target := Vector2.INF
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--at="):
+			at = arg.trim_prefix("--at=")
+		elif arg.begins_with("--hour="):
+			day_night.set_hour(arg.trim_prefix("--hour=").to_float())
+		elif arg.begins_with("--yaw="):
+			yaw_override = deg_to_rad(arg.trim_prefix("--yaw=").to_float())
+		elif arg.begins_with("--overview="):
+			_overview(arg.trim_prefix("--overview=").split_floats(","))
+		elif arg.begins_with("--gps="):
+			var l := map.landmark(arg.trim_prefix("--gps="))
+			if not l.is_empty():
+				gps_target = Vector2(l["position"].x, l["position"].z)
+		elif arg.begins_with("--quit-after-ready="):
+			# Minuteur qui tourne aussi pendant la pause (carte ouverte).
+			var frames := arg.trim_prefix("--quit-after-ready=").to_int()
+			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
+	var spawn := map.landmark(SPAWN)
+	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
+	teleport(at)
+	if not is_nan(yaw_override):
+		player.camera_rig.yaw = yaw_override
+	if gps_target != Vector2.INF:
+		gps.set_target(gps_target)
+
+
+## Place l'héroïne (et sa voiture si elle conduit) sur un lieu nommé.
+func teleport(landmark_name: String) -> void:
+	var l := map.landmark(landmark_name)
+	if l.is_empty():
+		push_warning("Lieu inconnu : %s" % landmark_name)
+		return
+	var xform := Transform3D(Basis(Vector3.UP, l["yaw"]), l["position"])
+	_place(xform)
+
+
+func _place(xform: Transform3D) -> void:
+	if player.vehicle:
+		var v := player.vehicle
+		v.global_transform = xform.translated(Vector3.UP * 0.4)
+		v.linear_velocity = Vector3.ZERO
+		v.angular_velocity = Vector3.ZERO
+		v.reset_physics_interpolation()
+	else:
+		player.global_transform = xform
+		player.velocity = Vector3.ZERO
+		player.reset_physics_interpolation()
+	player.camera_rig.yaw = xform.basis.get_euler().y
+	player.camera_rig.snap()
+	_safe_transform = xform
+	_drown_timer = 0.0
+	if parked_cars:
+		parked_cars.refresh_now()
+
+
+## Menu de debug : pose un véhicule du catalogue devant la caméra.
+func _spawn_vehicle(index: int) -> void:
+	var catalog := VehicleCatalog.load_all()
+	if catalog.is_empty():
+		return
+	var yaw := player.camera_rig.yaw
+	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var at := actor().global_position + forward * 7.0
+	at.y = maxf(at.y, map.height_at(at.x, at.z)) + 1.0
+	var v := Vehicle.create(catalog[index % catalog.size()])
+	v.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+	add_child(v)
+	_spawned.append(v)
+	while _spawned.size() > MAX_SPAWNED:
+		var old: Vehicle = _spawned.pop_front()
+		if is_instance_valid(old) and old.driver == null:
+			old.queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	if not is_ready:
+		return
+	_zone_timer -= delta
+	if _zone_timer <= 0.0:
+		_zone_timer = 0.25
+		_update_zone()
+	_check_water(delta)
+
+
+func actor_position() -> Vector3:
+	return actor().global_position
+
+
+## Vue aérienne pour vérifier l'île : caméra fixe, sans brouillard, et tout
+## est affiché quelle que soit la distance (sauf les palmiers).
+func _overview(v: PackedFloat64Array) -> void:
+	if v.size() < 5:
+		push_warning("--overview=x,z,hauteur,cap,inclinaison")
+		return
+	var cam := Camera3D.new()
+	cam.name = "VueAerienne"
+	cam.far = 8000.0
+	add_child(cam)
+	cam.global_position = Vector3(v[0], v[2], v[1])
+	cam.rotation = Vector3(deg_to_rad(v[4]), deg_to_rad(v[3]), 0.0)
+	cam.make_current()
+	var env := get_world_3d().environment
+	if env:
+		env.fog_enabled = false
+	for node in find_children("*", "GeometryInstance3D", true, false):
+		if not String(node.name).begins_with("Palmiers"):
+			(node as GeometryInstance3D).visibility_range_end = 0.0
+
+
+## Ce que l'héroïne contrôle : elle-même ou sa voiture.
+func actor() -> Node3D:
+	return player.vehicle if player.vehicle else player
+
+
+func _update_zone() -> void:
+	var p := actor().global_position
+	var zone := map.zone_at(p.x, p.z)
+	if zone != _zone:
+		_zone = zone
+		EventBus.zone_changed.emit(zone)
+
+
+## Retient la dernière position sûre sur la terre ferme ; ramène l'héroïne si
+## elle tombe à l'eau (la nage et les bateaux viendront plus tard).
+func _check_water(delta: float) -> void:
+	var body := actor()
+	var p := body.global_position
+	_safe_timer -= delta
+	if _safe_timer <= 0.0:
+		_safe_timer = 1.0
+		var on_land := map.coast_distance_at(p.x, p.z) > 6.0 and p.y > 0.8
+		var still := player.vehicle == null or player.vehicle.get_speed_kmh() < 80.0
+		if on_land and still and (player.vehicle != null or player.is_on_floor()):
+			var forward := -body.global_basis.z
+			_safe_transform = Transform3D(Basis(Vector3.UP, atan2(-forward.x, -forward.z)), p + Vector3.UP * 0.3)
+	if p.y < DROWN_DEPTH and map.coast_distance_at(p.x, p.z) < 0.0:
+		_drown_timer += delta
+		if _drown_timer > 1.0:
+			if player.vehicle:
+				player.exit_vehicle()
+			_place(_safe_transform)
+			EventBus.toast_requested.emit("Plouf ! Marisol ne sait pas encore nager.")
+	else:
+		_drown_timer = 0.0
+
+
+# --- Écran de chargement -----------------------------------------------------------
+
+func _show_loading() -> void:
+	_loading = CanvasLayer.new()
+	_loading.layer = 90
+	add_child(_loading)
+	var bg := ColorRect.new()
+	bg.color = Color(0.08, 0.04, 0.12)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.add_child(bg)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 18)
+	_loading.add_child(box)
+	var title := Label.new()
+	title.text = "PUERTO GHETTO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.7))
+	title.add_theme_color_override("font_outline_color", Color(0.2, 0.9, 0.95))
+	title.add_theme_constant_override("outline_size", 6)
+	box.add_child(title)
+	var sub := Label.new()
+	sub.text = "1980 · L'île est à vous (à crédit)"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 26)
+	sub.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
+	box.add_child(sub)
+	_progress = ProgressBar.new()
+	_progress.custom_minimum_size = Vector2(520, 18)
+	_progress.show_percentage = false
+	box.add_child(_progress)
+	box.position -= box.get_combined_minimum_size() * 0.5

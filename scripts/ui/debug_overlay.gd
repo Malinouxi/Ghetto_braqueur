@@ -1,11 +1,13 @@
 extends CanvasLayer
 ## Outils de debug, disponibles partout (autoload) :
-## - statistiques de performance en haut à gauche ;
+## - statistiques de performance en haut, à droite du radar ;
 ## - bouton « Debug » en haut à droite qui ouvre un menu de réglages et de triche.
 ##
 ## Indispensable pour mesurer et régler le jeu directement sur le téléphone.
 
 const STATS_INTERVAL := 0.25
+const ISLAND := "res://scenes/world/island.tscn"
+const TEST_TRACK := "res://scenes/test/test_level.tscn"
 
 var _stats: Label
 var _menu_button: Button
@@ -13,6 +15,7 @@ var _menu: PanelContainer
 var _items: Array[Dictionary] = []
 var _timer := 0.0
 var _spawn_index := 0
+var _teleport_index := 0
 
 
 func _ready() -> void:
@@ -27,7 +30,8 @@ func _ready() -> void:
 	add_child(root)
 
 	_stats = Label.new()
-	_stats.position = Vector2(12, 8)
+	# À droite du radar (en haut à gauche sur l'île).
+	_stats.position = Vector2(250, 8)
 	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ls := LabelSettings.new()
 	ls.font_size = 15
@@ -61,7 +65,8 @@ func _ready() -> void:
 
 
 ## « -- --screenshot=chemin.png » : capture l'écran puis quitte
-## (après 2 s, ou la durée donnée par « --screenshot-delay=3.5 »).
+## (après 2 s, ou la durée donnée par « --screenshot-delay=3.5 », comptée à
+## partir de la fin du chargement de l'île).
 ## Sert aux vérifications automatiques du rendu.
 func _handle_screenshot_arg() -> void:
 	var delay := 2.0
@@ -71,6 +76,10 @@ func _handle_screenshot_arg() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			var path := arg.trim_prefix("--screenshot=")
+			await get_tree().process_frame
+			var world := get_tree().current_scene as IslandWorld
+			if world and not world.is_ready:
+				await EventBus.island_ready
 			await get_tree().create_timer(delay).timeout
 			await RenderingServer.frame_post_draw
 			var image := get_viewport().get_texture().get_image()
@@ -169,6 +178,25 @@ func _build_menu() -> void:
 		func() -> void:
 			EventBus.vehicle_spawn_requested.emit(_spawn_index)
 			_spawn_index = (_spawn_index + 1) % VehicleCatalog.PATHS.size())
+	_add_item(grid, func() -> String: return "Téléporter : %s" % _next_landmark_name(),
+		_teleport_next)
+	_add_item(grid, func() -> String: return "Heure : %s (+2 h)" % _hour_label(),
+		func() -> void:
+			var world := _island()
+			if world:
+				world.day_night.set_hour(world.day_night.hour + 2.0))
+	_add_item(grid, func() -> String: return "Temps : %s" % _time_scale_label(),
+		func() -> void:
+			var world := _island()
+			if world:
+				var scales := DayNight.TIME_SCALES
+				world.day_night.time_scale = scales[(scales.find(world.day_night.time_scale) + 1) % scales.size()])
+	_add_item(grid, func() -> String: return "Aller au circuit d'essai" if _island() else "Aller sur l'île",
+		func() -> void:
+			_menu.visible = false
+			get_tree().paused = false
+			var path := TEST_TRACK if _island() else ISLAND
+			get_tree().change_scene_to_file.call_deferred(path))
 	_add_item(grid, func() -> String: return "Ralenti : %s" % _on_off(Engine.time_scale < 1.0),
 		func() -> void: Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else 0.3)
 	_add_item(grid, func() -> String: return "Réapparaître",
@@ -199,6 +227,43 @@ func _refresh_items() -> void:
 
 func _refresh_stats_visibility() -> void:
 	_stats.visible = Settings.show_stats
+
+
+## L'île si elle est chargée (sinon null : circuit d'essai).
+func _island() -> IslandWorld:
+	var world := IslandWorld.current
+	if is_instance_valid(world) and world.is_inside_tree() and world.is_ready:
+		return world
+	return null
+
+
+func _next_landmark_name() -> String:
+	var world := _island()
+	if world == null:
+		return "(sur l'île)"
+	return world.map.landmarks[_teleport_index % world.map.landmarks.size()]["name"]
+
+
+func _teleport_next() -> void:
+	var world := _island()
+	if world == null:
+		return
+	var landmarks := world.map.landmarks
+	world.teleport(landmarks[_teleport_index % landmarks.size()]["name"])
+	_teleport_index = (_teleport_index + 1) % landmarks.size()
+
+
+func _hour_label() -> String:
+	var world := _island()
+	return DayNight.format_hour(world.day_night.hour) if world else "-"
+
+
+func _time_scale_label() -> String:
+	var world := _island()
+	if world == null:
+		return "-"
+	var t := world.day_night.time_scale
+	return "figé" if t <= 0.0 else "×%d" % roundi(t)
 
 
 func _next_vehicle_name() -> String:

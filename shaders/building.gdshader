@@ -1,0 +1,65 @@
+// Bâtiments « maquette » : une boîte par bâtiment (MultiMesh), avec fenêtres
+// dessinées en coordonnées du monde, toit plus sombre, et fenêtres allumées
+// au hasard la nuit.
+// INSTANCE_CUSTOM : r = taille des fenêtres, g = graine, b = altitude du sol,
+// a = altitude du toit.
+shader_type spatial;
+render_mode cull_back;
+
+global uniform float night;
+
+varying vec3 world_pos;
+varying vec3 world_normal;
+// « flat » : la même valeur exacte sur toute la face. Interpolée, elle varie
+// d'un chouïa d'un pixel à l'autre, et le hachage transforme ce chouïa en
+// fenêtres rayées.
+varying flat vec4 custom;
+
+// Hachage sans sinus (stable sur tous les GPU, y compris mobiles).
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	custom = INSTANCE_CUSTOM;
+}
+
+void fragment() {
+	vec3 base = COLOR.rgb;
+	vec3 col = base;
+	float lit = 0.0;
+	float glass = 0.0;
+	float win = custom.r;
+	if (world_normal.y > 0.5) {
+		col = base * 0.72;
+	} else if (win > 0.0) {
+		vec2 tangent = normalize(vec2(-world_normal.z, world_normal.x));
+		float along = dot(world_pos.xz, tangent);
+		float up = world_pos.y - custom.b;
+		vec2 cell = vec2(along / 3.6, up / 3.2);
+		vec2 f = fract(cell);
+		vec2 id = floor(cell) + vec2(custom.g * 97.0, 0.0);
+		float margin = mix(0.4, 0.12, win);
+		bool inside = f.x > margin && f.x < 1.0 - margin && f.y > 0.3 && f.y < 0.85
+				&& up > 2.5 && world_pos.y < custom.a - 1.0;
+		if (inside) {
+			glass = 1.0;
+			float sky = clamp(world_normal.y + 0.5, 0.0, 1.0);
+			col = mix(vec3(0.1, 0.14, 0.2), vec3(0.42, 0.55, 0.7), 0.3 + 0.2 * hash(id));
+			lit = step(0.5, hash(id + 0.37)) * night;
+			col = mix(col, vec3(1.0, 0.82, 0.5), lit);
+		}
+		// Bande sombre au pied (porches, vitrines).
+		if (up < 2.5 && up > 0.4) {
+			col = mix(col, base * 0.55, 0.6);
+		}
+	}
+	ALBEDO = col;
+	EMISSION = col * lit * 1.4;
+	ROUGHNESS = mix(0.85, 0.45, glass);
+	SPECULAR = mix(0.12, 0.5, glass);
+}

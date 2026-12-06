@@ -1,0 +1,80 @@
+class_name ZoneData
+extends Resource
+## Un quartier de l'île : relief, sol, bâtiments, voitures garées, police.
+##
+## La richesse pilote ce qu'on voit : bâtiments, couleurs et modèles des
+## voitures garées, et plus tard PNJ, trafic et vitesse de la police.
+
+@export var id: StringName
+@export var display_name := ""
+## 0 = misère, 1 = opulence.
+@export_range(0.0, 1.0) var wealth := 0.5
+## Couleur sur le radar et la carte.
+@export var map_color := Color(0.5, 0.5, 0.5)
+
+@export_group("Relief et sol")
+## Altitude moyenne du quartier (m).
+@export var base_height := 4.0
+## Largeur de la pente entre la mer et l'altitude du quartier (m) : grande pour
+## une plage douce, petite pour une falaise ou un quai.
+@export var beach_width := 40.0
+## Amplitude des bosses (m).
+@export var relief := 1.0
+@export var ground: Surfaces.Type = Surfaces.Type.GRASS
+## Teinte du sol (herbe grillée du ghetto, gazon des riches...).
+@export var ground_color := Color(0.4, 0.58, 0.28)
+## Le bord de mer de ce quartier est une plage de sable.
+@export var sandy_shore := true
+
+@export_group("Bâtiments")
+## Probabilité de construire sur chaque terrain le long des routes.
+@export_range(0.0, 1.0) var building_chance := 0.0
+## Largeur de façade, profondeur et hauteur (min, max) en mètres.
+@export var building_width := Vector2(10, 20)
+@export var building_depth := Vector2(10, 16)
+@export var building_height := Vector2(4, 9)
+## Espace entre deux bâtiments (min, max).
+@export var building_gap := Vector2(2, 6)
+## Retrait par rapport au bord de la route.
+@export var building_setback := 3.0
+## Probabilité qu'un bâtiment soit une tour (hauteur × 2 à 3).
+@export_range(0.0, 1.0) var tower_chance := 0.0
+@export var building_colors := PackedColorArray([Color(0.8, 0.78, 0.72)])
+## Largeur relative des fenêtres (0 = aucune) ; ghetto : petites, riches : baies.
+@export_range(0.0, 1.0) var window_size := 0.5
+
+@export_group("Voitures garées")
+## Probabilité d'une place occupée tous les ~12 m de trottoir.
+@export_range(0.0, 1.0) var parking_chance := 0.0
+## Poids de chaque modèle du catalogue (nom du fichier .tres sans extension).
+@export var vehicle_weights := {}
+@export var vehicle_colors := PackedColorArray()
+
+@export_group("Décor")
+## Palmiers le long des routes, tous les ~15 m.
+@export_range(0.0, 1.0) var palm_chance := 0.0
+
+@export_group("Police")
+## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.
+@export var police_response_s := 60.0
+
+
+## Tire un modèle de voiture selon les poids du quartier (nom de fichier ou "").
+func pick_vehicle(rng: RandomNumberGenerator) -> String:
+	var total := 0.0
+	for weight: float in vehicle_weights.values():
+		total += weight
+	if total <= 0.0:
+		return ""
+	var roll := rng.randf() * total
+	for key: String in vehicle_weights:
+		roll -= float(vehicle_weights[key])
+		if roll <= 0.0:
+			return key
+	return vehicle_weights.keys().back()
+
+
+func pick_vehicle_color(rng: RandomNumberGenerator) -> Color:
+	if vehicle_colors.is_empty():
+		return Color(-1, 0, 0)
+	return vehicle_colors[rng.randi() % vehicle_colors.size()]

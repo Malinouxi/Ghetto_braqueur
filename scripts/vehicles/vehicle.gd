@@ -22,8 +22,15 @@ const BODY_MASK := 1 | (1 << 2) | (1 << 4)
 ## Glisse au-delà de laquelle on laisse des traces et de la fumée.
 const SKID_THRESHOLD := 0.25
 const FLIP_DELAY := 1.5
+## Immobile sans conducteur pendant ce temps : le véhicule s'endort (plus aucun
+## calcul tant que rien ne le touche). Indispensable pour les voitures garées.
+const REST_DELAY := 1.0
+## Les phares s'allument au-delà de ce niveau de nuit (0 à 1).
+const HEADLIGHTS_NIGHT := 0.35
 
 @export var data: VehicleData
+## Couleur de carrosserie à la place de celle des données (r < 0 : aucune).
+@export var paint := Color(-1, 0, 0)
 
 # --- Entrées du conducteur ---------------------------------------------------
 ## Accélérateur, 0 à 1.
@@ -50,6 +57,8 @@ var wheels: Array[Wheel] = []
 
 var _steer_angle := 0.0
 var _flip_timer := 0.0
+var _rest_time := 0.0
+var _headlights: SpotLight3D
 var _drag := 0.0
 var _spring := 0.0
 var _damper := 0.0
@@ -121,7 +130,7 @@ func _ready() -> void:
 	_ray_query.exclude = [get_rid()]
 
 	_build_collision()
-	_visual = VehicleModel.build(data)
+	_visual = VehicleModel.build(data, paint)
 	add_child(_visual)
 	_build_wheels()
 	add_child(VehicleAudio.new())
@@ -159,6 +168,10 @@ func flip_upright() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Voiture garée endormie : rien à calculer (le moteur physique la réveille
+	# si on la percute).
+	if sleeping and driver == null:
+		return
 	var xform := global_transform
 	var up := xform.basis.y
 	var forward := -xform.basis.z
@@ -174,6 +187,41 @@ func _physics_process(delta: float) -> void:
 	_update_engine()
 	_update_wheel_visuals(delta)
 	_update_effects()
+	_update_headlights()
+	_update_rest(delta)
+
+
+## Phares la nuit, seulement pour la voiture conduite (une vraie lumière par
+## voiture garée coûterait trop cher sur téléphone).
+func _update_headlights() -> void:
+	var on := driver != null and DayNight.night > HEADLIGHTS_NIGHT
+	if on and _headlights == null:
+		_headlights = SpotLight3D.new()
+		_headlights.name = "Phares"
+		_headlights.light_color = Color(1.0, 0.92, 0.75)
+		_headlights.light_energy = 5.0
+		_headlights.spot_range = 45.0
+		_headlights.spot_angle = 34.0
+		_headlights.spot_attenuation = 0.7
+		_headlights.shadow_enabled = false
+		_headlights.position = Vector3(0.0, data.ground_clearance + data.body_size.y * 0.6, -data.body_size.z * 0.5 - 0.2)
+		_headlights.rotation.x = deg_to_rad(-7.0)
+		add_child(_headlights)
+	if _headlights:
+		_headlights.visible = on
+
+
+func _update_rest(delta: float) -> void:
+	var still := linear_velocity.length_squared() < 0.02 and angular_velocity.length_squared() < 0.02
+	if driver == null and still and grounded_wheels == wheels.size():
+		_rest_time += delta
+		if _rest_time >= REST_DELAY:
+			_rest_time = 0.0
+			for w in wheels:
+				w.particles.emitting = false
+			sleeping = true
+	else:
+		_rest_time = 0.0
 
 
 func _update_steering(delta: float) -> void:
@@ -203,7 +251,7 @@ func _update_suspension(delta: float, xform: Transform3D, up: Vector3) -> void:
 		grounded_wheels += 1
 		w.contact = hit["position"]
 		w.normal = hit["normal"]
-		w.surface = Surfaces.from_collider(hit["collider"])
+		w.surface = Surfaces.from_hit(hit["collider"], hit["position"])
 		w.compression = clampf(ray_length - origin.distance_to(w.contact), 0.0, data.suspension_rest)
 		var compression_speed := (w.compression - previous) / delta
 		w.load = VehicleMath.suspension_force(w.compression, compression_speed, _spring, _damper, max_force)

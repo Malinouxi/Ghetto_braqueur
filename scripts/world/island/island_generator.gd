@@ -1,0 +1,830 @@
+class_name IslandGenerator
+extends RefCounted
+## Fabrique l'île à partir du plan (IslandLayout) et des quartiers (ZoneData).
+##
+## Étapes, toutes déterministes (même graine = même île) :
+## 1. terres : remplissage du contour de la côte, distance au rivage ;
+## 2. quartiers : remplissage des polygones, puis altitude, largeur de plage et
+##    relief de chaque quartier, adoucis pour des transitions douces ;
+## 3. altitude : plage → plateau du quartier, bosses, volcan, fonds marins ;
+## 4. routes : tronçons entre carrefours, virages adoucis, profil en long
+##    lissé, terrain aplani dessous ;
+## 5. sols (sable, terre, boue, gravier...) ;
+## 6. bâtiments, places de parking et palmiers le long des routes ;
+## 7. graphe routier (GPS) et lieux nommés.
+
+const L := preload("res://scripts/world/island/island_layout.gd")
+## Altitude du sable au ras de l'eau (m).
+const SHORE_HEIGHT := 0.6
+## Distance (m) sur laquelle la plage monte de 0 à SHORE_HEIGHT depuis l'eau.
+const SHORE_RAMP := 6.0
+## Le terrain est aplani sous la route jusqu'à cette distance au-delà du bord
+## (au moins la diagonale d'une maille, sinon il percerait la chaussée)...
+const ROAD_CORE := 12.0
+## ... puis rejoint le relief naturel sur cette distance.
+const ROAD_BLEND := 18.0
+## Le terrain sous la chaussée est un peu plus bas qu'elle.
+const ROAD_SINK := 0.15
+## Pas d'échantillonnage des routes (m).
+const SAMPLE_STEP := 4.0
+## Trottoir entre la chaussée et les bâtiments (m).
+const SIDEWALK := 2.0
+## Maille de la grille d'occupation (bâtiments, palmiers, routes) en m.
+const OCC_CELL := 2.0
+## Distance au rivage calculée exactement jusqu'à ce nombre de mailles.
+const EXACT_COAST_CELLS := 6.0
+const COAST_GRID := 64.0
+## Altitude minimale d'une route (au-dessus de la mer).
+const ROAD_MIN_HEIGHT := 1.2
+const ZONE_BLUR_RADIUS := 6
+const ZONE_BLUR_PASSES := 3
+
+var map := IslandMap.new()
+## Durée de chaque étape (ms), pour suivre les performances.
+var timings := {}
+## Pente maximale (en %) de chaque type de route, mesurée après lissage.
+var max_grades := {}
+## Affiche la durée de chaque étape.
+var verbose := false
+
+var _rng := RandomNumberGenerator.new()
+var _noise := FastNoiseLite.new()
+var _detail := FastNoiseLite.new()
+var _land := PackedByteArray()
+var _zone_raw := PackedByteArray()
+var _zone_index := {}
+var _base := PackedFloat32Array()
+var _beach := PackedFloat32Array()
+var _relief := PackedFloat32Array()
+var _occ := PackedByteArray()
+var _occ_size := Vector2i.ZERO
+var _node_height := {}
+var _key_nodes := {}
+var _chains: Array[Dictionary] = []
+var _clock := 0
+
+
+func generate() -> IslandMap:
+	_rng.seed = L.SEED
+	_noise.seed = L.SEED
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.frequency = 1.0 / 260.0
+	_noise.fractal_octaves = 3
+	_detail.seed = L.SEED + 1
+	_detail.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	_detail.frequency = 1.0 / 70.0
+	map.setup(L.GRID_ORIGIN, L.CELL, L.GRID_CELLS)
+	_clock = Time.get_ticks_usec()
+	if map.zones.is_empty():
+		load_zones()
+	_rasterize_land()
+	_lap("terres")
+	_distance_field()
+	_lap("rivage")
+	_rasterize_zones()
+	_zone_fields()
+	_lap("quartiers")
+	_compute_heights()
+	_lap("altitude")
+	_build_chains()
+	_flatten_under_roads()
+	_lap("routes")
+	_compute_surfaces()
+	_lap("sols")
+	_init_occupancy()
+	_place_buildings()
+	_place_parking()
+	_place_palms()
+	_lap("bâtiments")
+	_build_graph()
+	_place_landmarks()
+	_lap("graphe")
+	return map
+
+
+func _lap(step: String) -> void:
+	var now := Time.get_ticks_usec()
+	timings[step] = (now - _clock) / 1000.0
+	if OS.is_debug_build() and verbose:
+		print("  île : %s en %.0f ms" % [step, timings[step]])
+	_clock = now
+
+
+# --- 1. Terres et rivage -------------------------------------------------------
+
+## Charge les quartiers. À appeler sur le fil principal avant de lancer
+## `generate()` dans un autre fil : charger des ressources hors du fil principal
+## pendant que celui-ci exécute des scripts fait planter Godot.
+func load_zones() -> void:
+	var ids: Array[StringName] = [L.ZONE_DEFAULT]
+	for z in L.ZONES:
+		ids.append(z["id"])
+	for id in ids:
+		var zone := load("res://data/zones/%s.tres" % id) as ZoneData
+		map.zones.append(zone)
+		_zone_index[id] = map.zones.size()
+
+
+## Lignes de mailles couvertes par un polygone : [rangée, début, fin] inclus.
+func _polygon_spans(polygon: PackedVector2Array) -> Array[Vector3i]:
+	var spans: Array[Vector3i] = []
+	var n := polygon.size()
+	for j in map.depth:
+		var z := map.origin.y + j * map.cell
+		var xs: Array[float] = []
+		for e in n:
+			var a := polygon[e]
+			var b := polygon[(e + 1) % n]
+			if (a.y <= z and z < b.y) or (b.y <= z and z < a.y):
+				xs.append(a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x))
+		xs.sort()
+		for p in range(0, xs.size() - 1, 2):
+			var i0 := maxi(ceili((xs[p] - map.origin.x) / map.cell), 0)
+			var i1 := mini(floori((xs[p + 1] - map.origin.x) / map.cell), map.width - 1)
+			if i1 >= i0:
+				spans.append(Vector3i(j, i0, i1))
+	return spans
+
+
+func _rasterize_land() -> void:
+	_land.resize(map.width * map.depth)
+	_land.fill(0)
+	for polygon in L.coast_polygons():
+		for s in _polygon_spans(polygon):
+			var row := s.x * map.width
+			for i in range(s.y, s.z + 1):
+				_land[row + i] = 1
+
+
+## Distance au rivage par transformée de chanfrein (deux passes), puis un peu
+## de bruit pour que la côte ne soit pas trop régulière.
+func _distance_field() -> void:
+	var w := map.width
+	var d := map.depth
+	var n := w * d
+	var dist := PackedFloat32Array()
+	dist.resize(n)
+	const FAR := 1.0e6
+	const DIAG := 1.41421
+	# Les mailles au bord (voisine de l'autre type) partent à une demi-maille.
+	for j in d:
+		for i in w:
+			var k := j * w + i
+			var me := _land[k]
+			var edge := (i > 0 and _land[k - 1] != me) or (i < w - 1 and _land[k + 1] != me) \
+					or (j > 0 and _land[k - w] != me) or (j < d - 1 and _land[k + w] != me)
+			dist[k] = 0.5 if edge else FAR
+	for j in d:
+		for i in w:
+			var k := j * w + i
+			var v := dist[k]
+			if i > 0:
+				v = minf(v, dist[k - 1] + 1.0)
+			if j > 0:
+				v = minf(v, dist[k - w] + 1.0)
+				if i > 0:
+					v = minf(v, dist[k - w - 1] + DIAG)
+				if i < w - 1:
+					v = minf(v, dist[k - w + 1] + DIAG)
+			dist[k] = v
+	for j in range(d - 1, -1, -1):
+		for i in range(w - 1, -1, -1):
+			var k := j * w + i
+			var v := dist[k]
+			if i < w - 1:
+				v = minf(v, dist[k + 1] + 1.0)
+			if j < d - 1:
+				v = minf(v, dist[k + w] + 1.0)
+				if i < w - 1:
+					v = minf(v, dist[k + w + 1] + DIAG)
+				if i > 0:
+					v = minf(v, dist[k + w - 1] + DIAG)
+			dist[k] = v
+	# Près du rivage, la distance exacte au polygone de la côte : la transformée
+	# seule fait des marches d'escalier de la taille d'une maille.
+	var grid := _coast_segment_grid()
+	for j in d:
+		for i in w:
+			var k := j * w + i
+			var p := map.vertex_position(i, j)
+			var meters := dist[k] * map.cell
+			if dist[k] <= EXACT_COAST_CELLS:
+				var exact := _exact_coast_distance(p, grid)
+				if exact < INF:
+					var t := clampf((dist[k] - (EXACT_COAST_CELLS - 2.0)) / 2.0, 0.0, 1.0)
+					meters = lerpf(exact, meters, t)
+			var signed := meters * (1.0 if _land[k] else -1.0)
+			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0
+
+
+## Segments de la côte rangés par cases de COAST_GRID mètres : chaque case
+## connaît tous les segments à moins de EXACT_COAST_CELLS mailles d'elle.
+func _coast_segment_grid() -> Dictionary:
+	var grid := {}
+	var reach := (EXACT_COAST_CELLS + 1.0) * map.cell
+	for polygon in L.coast_polygons():
+		var n := polygon.size()
+		for e in n:
+			var a := polygon[e]
+			var b := polygon[(e + 1) % n]
+			var lo := Vector2i(((a.min(b) - Vector2(reach, reach)) / COAST_GRID).floor())
+			var hi := Vector2i(((a.max(b) + Vector2(reach, reach)) / COAST_GRID).floor())
+			for cz in range(lo.y, hi.y + 1):
+				for cx in range(lo.x, hi.x + 1):
+					# Un tableau « Packed » est copié quand on le sort du
+					# dictionnaire : on le modifie puis on le remet.
+					var cell := Vector2i(cx, cz)
+					var list: PackedVector2Array = grid.get(cell, PackedVector2Array())
+					list.append(a)
+					list.append(b)
+					grid[cell] = list
+	return grid
+
+
+func _exact_coast_distance(p: Vector2, grid: Dictionary) -> float:
+	var segments: PackedVector2Array = grid.get(Vector2i((p / COAST_GRID).floor()), PackedVector2Array())
+	var best := INF
+	for s in range(0, segments.size(), 2):
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, segments[s], segments[s + 1])))
+	return best
+
+
+# --- 2. Quartiers ---------------------------------------------------------------
+
+func _rasterize_zones() -> void:
+	var n := map.width * map.depth
+	_zone_raw.resize(n)
+	_zone_raw.fill(_zone_index[L.ZONE_DEFAULT])
+	for z in L.ZONES:
+		var id: int = _zone_index[z["id"]]
+		for s in _polygon_spans(PackedVector2Array(z["polygon"])):
+			var row := s.x * map.width
+			for i in range(s.y, s.z + 1):
+				_zone_raw[row + i] = id
+	for k in n:
+		map.zone_ids[k] = _zone_raw[k] if map.coast[k] > 0.0 else IslandMap.SEA
+
+
+func _zone_fields() -> void:
+	var n := map.width * map.depth
+	_base.resize(n)
+	_beach.resize(n)
+	_relief.resize(n)
+	for k in n:
+		var zone := map.zones[_zone_raw[k] - 1]
+		_base[k] = zone.base_height
+		_beach[k] = zone.beach_width
+		_relief[k] = zone.relief
+	for pass_index in ZONE_BLUR_PASSES:
+		_base = _box_blur(_base, ZONE_BLUR_RADIUS)
+		_beach = _box_blur(_beach, ZONE_BLUR_RADIUS)
+		_relief = _box_blur(_relief, ZONE_BLUR_RADIUS)
+
+
+## Flou en boîte séparable (moyenne glissante), en O(n).
+func _box_blur(src: PackedFloat32Array, radius: int) -> PackedFloat32Array:
+	var w := map.width
+	var d := map.depth
+	var tmp := PackedFloat32Array()
+	tmp.resize(src.size())
+	var span := 2 * radius + 1
+	for j in d:
+		var row := j * w
+		var sum := 0.0
+		for i in range(-radius, radius + 1):
+			sum += src[row + clampi(i, 0, w - 1)]
+		for i in w:
+			tmp[row + i] = sum / span
+			sum += src[row + mini(i + radius + 1, w - 1)] - src[row + maxi(i - radius, 0)]
+	var out := PackedFloat32Array()
+	out.resize(src.size())
+	for i in w:
+		var sum := 0.0
+		for j in range(-radius, radius + 1):
+			sum += tmp[clampi(j, 0, d - 1) * w + i]
+		for j in d:
+			out[j * w + i] = sum / span
+			sum += tmp[mini(j + radius + 1, d - 1) * w + i] - tmp[maxi(j - radius, 0) * w + i]
+	return out
+
+
+# --- 3. Altitude ----------------------------------------------------------------
+
+func _compute_heights() -> void:
+	for j in map.depth:
+		for i in map.width:
+			var k := j * map.width + i
+			var p := map.vertex_position(i, j)
+			var d := map.coast[k]
+			var beach := maxf(_beach[k], 4.0)
+			var h: float
+			# L'altitude est continue au rivage (0 m pile au bord de l'eau) : un
+			# saut entre deux sommets ferait suivre à la ligne d'eau les mailles
+			# de la grille, en escalier.
+			if d >= 0.0:
+				var t := smoothstep(0.0, beach, d)
+				var bumps := _noise.get_noise_2d(p.x, p.y) * _relief[k]
+				var shore := SHORE_HEIGHT * clampf(d / SHORE_RAMP, 0.0, 1.0)
+				h = lerpf(shore, _base[k] + bumps, t)
+				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
+			else:
+				# Fonds marins : pente douce devant une plage, chute rapide de
+				# 5 m au pied d'une falaise ou d'un quai.
+				var depth := -d
+				if beach < 15.0:
+					h = -(minf(depth * 0.8, 5.0) + maxf(depth - 6.25, 0.0) * 0.12)
+				else:
+					h = -depth * 0.12
+				h = maxf(h, -30.0)
+			map.heights[k] = h
+
+
+static func volcano_height(p: Vector2) -> float:
+	var r := p.distance_to(L.VOLCANO_CENTER)
+	if r >= L.VOLCANO_RADIUS:
+		return 0.0
+	var h := L.VOLCANO_HEIGHT * pow(1.0 - r / L.VOLCANO_RADIUS, 1.4)
+	h -= L.CRATER_DEPTH * smoothstep(L.CRATER_RADIUS * 1.6, L.CRATER_RADIUS * 0.6, r)
+	return h
+
+
+## Altitude du terrain lissée sur un petit disque (pour les routes).
+func _smoothed_height(p: Vector2, radius: float) -> float:
+	var sum := 0.0
+	for o: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1),
+			Vector2(0.7, 0.7), Vector2(-0.7, 0.7), Vector2(0.7, -0.7), Vector2(-0.7, -0.7)]:
+		sum += map.height_at(p.x + o.x * radius, p.y + o.y * radius)
+	return sum / 9.0
+
+
+# --- 4. Routes ------------------------------------------------------------------
+
+func _build_chains() -> void:
+	# Un carrefour est un point utilisé par plusieurs routes, ou une extrémité.
+	var degree := {}
+	var users := {}
+	for road_index in L.ROADS.size():
+		var nodes: Array = L.ROADS[road_index]["nodes"]
+		for idx in nodes.size():
+			var node: StringName = nodes[idx]
+			var add := 1 if idx == 0 or idx == nodes.size() - 1 else 2
+			degree[node] = degree.get(node, 0) + add
+			if not users.has(node):
+				users[node] = {}
+			users[node][road_index] = true
+	for node: StringName in degree:
+		if degree[node] != 2 or users[node].size() >= 2:
+			_key_nodes[node] = degree[node]
+	for node: StringName in _key_nodes:
+		var p: Vector2 = L.NODES[node]
+		_node_height[node] = maxf(_smoothed_height(p, 14.0), ROAD_MIN_HEIGHT)
+
+	for road in L.ROADS:
+		var nodes: Array = road["nodes"]
+		var chain: Array[StringName] = [nodes[0]]
+		for idx in range(1, nodes.size()):
+			chain.append(nodes[idx])
+			if _key_nodes.has(nodes[idx]):
+				_add_chain(road, chain)
+				chain = [nodes[idx]]
+
+	# Carrefours : un disque d'asphalte à chaque croisement.
+	for node: StringName in _key_nodes:
+		if _key_nodes[node] < 2:
+			continue
+		var radius := 0.0
+		for c in _chains:
+			if c["from"] == node or c["to"] == node:
+				radius = maxf(radius, (c["road"] as IslandMap.Road).half_width)
+		var j := IslandMap.Junction.new()
+		j.node = node
+		var p: Vector2 = L.NODES[node]
+		j.position = Vector3(p.x, _node_height[node], p.y)
+		j.radius = radius + 1.5
+		map.junctions.append(j)
+		for c in _chains:
+			var road: IslandMap.Road = c["road"]
+			if c["from"] == node:
+				road.trim_start = maxf(road.trim_start, j.radius - 1.0)
+			if c["to"] == node:
+				road.trim_end = maxf(road.trim_end, j.radius - 1.0)
+
+
+func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
+	var type: StringName = road_def["type"]
+	var spec: Dictionary = L.ROAD_TYPES[type]
+	var pts := PackedVector2Array()
+	for node in nodes:
+		pts.append(L.NODES[node])
+	pts = _chaikin(pts, 3)
+	pts = _resample(pts, SAMPLE_STEP)
+
+	var road := IslandMap.Road.new()
+	road.name = road_def["name"]
+	road.type = type
+	road.half_width = spec["half_width"]
+	road.surface = spec["surface"]
+	road.lines = spec["lines"]
+	road.from_node = nodes[0]
+	road.to_node = nodes[nodes.size() - 1]
+
+	# Profil en long : altitude du terrain lissée, extrémités calées sur les carrefours.
+	var n := pts.size()
+	var hs := PackedFloat32Array()
+	hs.resize(n)
+	for i in n:
+		hs[i] = _smoothed_height(pts[i], road.half_width + 4.0)
+	var window := maxi(int(spec["smooth"] / SAMPLE_STEP), 1)
+	hs = _moving_average(_moving_average(hs, window), window)
+	var start_fix: float = _node_height.get(road.from_node, hs[0]) - hs[0]
+	var end_fix: float = _node_height.get(road.to_node, hs[n - 1]) - hs[n - 1]
+	var dist := 0.0
+	for i in n:
+		if i > 0:
+			dist += pts[i].distance_to(pts[i - 1])
+		road.distances.append(dist)
+	for i in n:
+		var t := road.distances[i] / maxf(dist, 0.001)
+		var h := maxf(hs[i] + lerpf(start_fix, end_fix, t), ROAD_MIN_HEIGHT)
+		road.points.append(Vector3(pts[i].x, h, pts[i].y))
+	for i in range(1, n):
+		var run := road.distances[i] - road.distances[i - 1]
+		if run > 0.5:
+			var grade := absf(road.points[i].y - road.points[i - 1].y) / run * 100.0
+			max_grades[type] = maxf(max_grades.get(type, 0.0), grade)
+	map.roads.append(road)
+	_chains.append({"road": road, "from": road.from_node, "to": road.to_node})
+
+
+## Coupe les coins (Chaikin) en gardant les extrémités.
+static func _chaikin(pts: PackedVector2Array, iterations: int) -> PackedVector2Array:
+	for it in iterations:
+		if pts.size() < 3:
+			return pts
+		var out := PackedVector2Array([pts[0]])
+		for i in pts.size() - 1:
+			var a := pts[i]
+			var b := pts[i + 1]
+			if i > 0:
+				out.append(a.lerp(b, 0.25))
+			if i < pts.size() - 2:
+				out.append(a.lerp(b, 0.75))
+		out.append(pts[pts.size() - 1])
+		pts = out
+	return pts
+
+
+## Points régulièrement espacés le long d'une polyligne.
+static func _resample(pts: PackedVector2Array, step: float) -> PackedVector2Array:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+	var count := maxi(ceili(total / step), 1)
+	var spacing := total / count
+	var out := PackedVector2Array([pts[0]])
+	var seg := 0
+	var seg_start := 0.0
+	var seg_len := pts[1].distance_to(pts[0]) if pts.size() > 1 else 0.0
+	for k in range(1, count):
+		var target := k * spacing
+		while seg < pts.size() - 2 and seg_start + seg_len < target:
+			seg_start += seg_len
+			seg += 1
+			seg_len = pts[seg + 1].distance_to(pts[seg])
+		var t := (target - seg_start) / maxf(seg_len, 0.0001)
+		out.append(pts[seg].lerp(pts[seg + 1], clampf(t, 0.0, 1.0)))
+	out.append(pts[pts.size() - 1])
+	return out
+
+
+static func _moving_average(values: PackedFloat32Array, radius: int) -> PackedFloat32Array:
+	var n := values.size()
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var sum := 0.0
+		var count := 0
+		for k in range(maxi(i - radius, 0), mini(i + radius + 1, n)):
+			sum += values[k]
+			count += 1
+		out[i] = sum / count
+	return out
+
+
+## Aplanit le terrain sous les routes et les carrefours (un peu sous la chaussée).
+func _flatten_under_roads() -> void:
+	var n := map.width * map.depth
+	var target := PackedFloat32Array()
+	target.resize(n)
+	var weight := PackedFloat32Array()
+	weight.resize(n)
+	weight.fill(0.0)
+	for road in map.roads:
+		var pts := road.points
+		var stride := 4
+		var i := 0
+		while i < pts.size() - 1:
+			var k := mini(i + stride, pts.size() - 1)
+			_flatten_segment(pts[i], pts[k], road.half_width, target, weight)
+			i = k
+	for j in map.junctions:
+		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight)
+	for k in n:
+		if weight[k] > 0.0:
+			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
+
+
+func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
+		target: PackedFloat32Array, weight: PackedFloat32Array) -> void:
+	var reach := half_width + ROAD_CORE + ROAD_BLEND
+	var lo := Vector2(minf(a.x, b.x) - reach, minf(a.z, b.z) - reach)
+	var hi := Vector2(maxf(a.x, b.x) + reach, maxf(a.z, b.z) + reach)
+	var i0 := maxi(ceili((lo.x - map.origin.x) / map.cell), 0)
+	var i1 := mini(floori((hi.x - map.origin.x) / map.cell), map.width - 1)
+	var j0 := maxi(ceili((lo.y - map.origin.y) / map.cell), 0)
+	var j1 := mini(floori((hi.y - map.origin.y) / map.cell), map.depth - 1)
+	var a2 := Vector2(a.x, a.z)
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var len2 := maxf(ab.length_squared(), 0.0001)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var p := map.vertex_position(i, j)
+			var t := clampf((p - a2).dot(ab) / len2, 0.0, 1.0)
+			var dist := p.distance_to(a2 + ab * t)
+			if dist >= reach:
+				continue
+			var w := 1.0 - smoothstep(half_width + ROAD_CORE, reach, dist)
+			var k := j * map.width + i
+			if w > weight[k] + 0.001:
+				weight[k] = w
+				target[k] = lerpf(a.y, b.y, t) - ROAD_SINK
+
+
+# --- 5. Sols --------------------------------------------------------------------
+
+func _compute_surfaces() -> void:
+	var w := map.width
+	for j in map.depth:
+		for i in w:
+			var k := j * w + i
+			var zid := map.zone_ids[k]
+			if zid == IslandMap.SEA:
+				map.surfaces[k] = Surfaces.Type.SAND
+				continue
+			var zone := map.zones[zid - 1]
+			var h := map.heights[k]
+			var surface := zone.ground
+			var p := map.vertex_position(i, j)
+			var n := _detail.get_noise_2d(p.x, p.y)
+			var slope := 0.0
+			if i > 0 and j > 0 and i < w - 1 and j < map.depth - 1:
+				slope = maxf(absf(map.heights[k + 1] - map.heights[k - 1]),
+						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
+			if zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
+				surface = Surfaces.Type.SAND
+			elif zone.id == &"volcan":
+				if h > 120.0 or (slope > 0.45 and n < -0.2):
+					surface = Surfaces.Type.GRAVEL
+				elif n > 0.45 and slope < 0.15:
+					surface = Surfaces.Type.MUD
+			elif zone.id == &"ghetto" or zone.id == &"campagne":
+				if n > 0.4:
+					surface = Surfaces.Type.DIRT
+			map.surfaces[k] = surface
+
+
+# --- 6. Bâtiments, parkings, palmiers -------------------------------------------
+
+func _init_occupancy() -> void:
+	var size := map.size_meters()
+	_occ_size = Vector2i(ceili(size.x / OCC_CELL) + 1, ceili(size.y / OCC_CELL) + 1)
+	_occ.resize(_occ_size.x * _occ_size.y)
+	_occ.fill(0)
+	for road in map.roads:
+		var pts := road.points
+		var reach := road.half_width + SIDEWALK
+		for i in pts.size():
+			_mark_disc(Vector2(pts[i].x, pts[i].z), reach)
+	for j in map.junctions:
+		_mark_disc(Vector2(j.position.x, j.position.z), j.radius + SIDEWALK)
+
+
+func _occ_index(p: Vector2) -> int:
+	var i := int((p.x - map.origin.x) / OCC_CELL)
+	var j := int((p.y - map.origin.y) / OCC_CELL)
+	if i < 0 or j < 0 or i >= _occ_size.x or j >= _occ_size.y:
+		return -1
+	return j * _occ_size.x + i
+
+
+func _mark_disc(center: Vector2, radius: float) -> void:
+	var r := ceili(radius / OCC_CELL)
+	for dj in range(-r, r + 1):
+		for di in range(-r, r + 1):
+			var p := center + Vector2(di, dj) * OCC_CELL
+			if p.distance_to(center) <= radius:
+				var k := _occ_index(p)
+				if k >= 0:
+					_occ[k] = 1
+
+
+## Visite les points d'un rectangle orienté (centre, axe u, demi-tailles).
+func _rect_points(center: Vector2, u: Vector2, half: Vector2, step: float) -> PackedVector2Array:
+	var v := Vector2(-u.y, u.x)
+	var out := PackedVector2Array()
+	var nu := maxi(ceili(half.x * 2.0 / step), 1)
+	var nv := maxi(ceili(half.y * 2.0 / step), 1)
+	for a in nu + 1:
+		for b in nv + 1:
+			out.append(center + u * lerpf(-half.x, half.x, float(a) / nu) + v * lerpf(-half.y, half.y, float(b) / nv))
+	return out
+
+
+func _place_buildings() -> void:
+	for road in map.roads:
+		if not L.ROAD_TYPES[road.type]["buildings"]:
+			continue
+		var next := [road.trim_start + 6.0, road.trim_start + 6.0]
+		var end := road.length() - road.trim_end - 6.0
+		for idx in range(1, road.points.size() - 1):
+			var s := road.distances[idx]
+			if s > end:
+				break
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+					- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+			var right := Vector2(-t.y, t.x)
+			for side_i in 2:
+				if s < next[side_i]:
+					continue
+				var side := 1.0 if side_i == 0 else -1.0
+				var probe := p + right * side * (road.half_width + 10.0)
+				var zone := map.zone_at(probe.x, probe.y)
+				if zone == null or zone.building_chance <= 0.0:
+					next[side_i] = s + 10.0
+					continue
+				if _rng.randf() > zone.building_chance:
+					next[side_i] = s + _rng.randf_range(zone.building_gap.x, zone.building_gap.y) + 8.0
+					continue
+				var w := _rng.randf_range(zone.building_width.x, zone.building_width.y)
+				var d := _rng.randf_range(zone.building_depth.x, zone.building_depth.y)
+				var h := _rng.randf_range(zone.building_height.x, zone.building_height.y)
+				if _rng.randf() < zone.tower_chance:
+					h = minf(h * _rng.randf_range(2.0, 3.0), 110.0)
+				var offset := road.half_width + SIDEWALK + zone.building_setback + d * 0.5
+				var center := p + t * (w * 0.5) + right * side * offset
+				if _try_building(center, t, w, d, h, zone):
+					next[side_i] = s + w + _rng.randf_range(zone.building_gap.x, zone.building_gap.y)
+				else:
+					next[side_i] = s + 4.0
+
+
+func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zone: ZoneData) -> bool:
+	var zid := map.zone_index_at(center.x, center.y)
+	if zid == IslandMap.SEA or map.zones[zid - 1] != zone:
+		return false
+	var lowest := INF
+	var highest := -INF
+	for q in _rect_points(center, t, Vector2(w, d) * 0.5, 3.0):
+		var k := _occ_index(q)
+		if k < 0 or _occ[k] != 0 or map.coast_distance_at(q.x, q.y) < 4.0:
+			return false
+		var gh := map.height_at(q.x, q.y)
+		lowest = minf(lowest, gh)
+		highest = maxf(highest, gh)
+	if highest - lowest > 5.0:
+		return false
+	for q in _rect_points(center, t, Vector2(w + 3.0, d + 3.0) * 0.5, 2.0):
+		var k := _occ_index(q)
+		if k >= 0:
+			_occ[k] = 1
+	var b := IslandMap.Building.new()
+	b.position = Vector3(center.x, lowest - 0.5, center.y)
+	b.size = Vector3(w, h + (highest - lowest) + 0.5, d)
+	b.yaw = atan2(-t.y, t.x)
+	b.color = zone.building_colors[_rng.randi() % zone.building_colors.size()]
+	b.window_size = zone.window_size
+	b.zone_index = zid
+	map.buildings.append(b)
+	return true
+
+
+func _place_parking() -> void:
+	for road in map.roads:
+		if road.type == &"piste" or road.type == &"piste_avion":
+			continue
+		var s := road.trim_start + 12.0
+		var end := road.length() - road.trim_end - 12.0
+		var idx := 1
+		while s < end:
+			while idx < road.points.size() - 2 and road.distances[idx] < s:
+				idx += 1
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+					- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+			var right := Vector2(-t.y, t.x)
+			for side: float in [1.0, -1.0]:
+				var probe := p + right * side * (road.half_width + 8.0)
+				var zid := map.zone_index_at(probe.x, probe.y)
+				if zid == IslandMap.SEA:
+					continue
+				var zone := map.zones[zid - 1]
+				if _rng.randf() >= zone.parking_chance:
+					continue
+				var spot := IslandMap.ParkingSpot.new()
+				var at := p + right * side * (road.half_width - 1.4)
+				spot.position = Vector3(at.x, road.points[idx].y, at.y)
+				# On se gare dans le sens de la circulation (à droite).
+				var facing := t * side
+				spot.yaw = atan2(-facing.x, -facing.y)
+				spot.zone_index = zid
+				map.parking.append(spot)
+			s += _rng.randf_range(9.0, 16.0)
+
+
+func _place_palms() -> void:
+	# Le long des routes.
+	for road in map.roads:
+		if road.type == &"piste_avion":
+			continue
+		var s := road.trim_start + 8.0
+		var end := road.length() - road.trim_end - 8.0
+		var idx := 1
+		while s < end:
+			while idx < road.points.size() - 2 and road.distances[idx] < s:
+				idx += 1
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+					- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+			var right := Vector2(-t.y, t.x)
+			for side: float in [1.0, -1.0]:
+				var at := p + right * side * (road.half_width + SIDEWALK + 1.0)
+				var zone := map.zone_at(at.x, at.y)
+				if zone and _rng.randf() < zone.palm_chance:
+					_try_palm(at)
+			s += _rng.randf_range(12.0, 18.0)
+	# Sur les plages et dans la jungle.
+	for j in range(0, map.depth, 2):
+		for i in range(0, map.width, 2):
+			var k := j * map.width + i
+			var zid := map.zone_ids[k]
+			if zid == IslandMap.SEA:
+				continue
+			var zone := map.zones[zid - 1]
+			var p := map.vertex_position(i, j) + Vector2(_rng.randf_range(-6, 6), _rng.randf_range(-6, 6))
+			var c := map.coast[k]
+			var beach := map.surfaces[k] == Surfaces.Type.SAND and c > 12.0 and c < 90.0
+			var jungle := zone.id == &"volcan" and map.heights[k] < 110.0
+			if beach and _rng.randf() < zone.palm_chance * 0.25:
+				_try_palm(p)
+			elif jungle and _rng.randf() < 0.14:
+				_try_palm(p)
+
+
+func _try_palm(at: Vector2) -> void:
+	var k := _occ_index(at)
+	if k < 0 or _occ[k] != 0 or map.coast_distance_at(at.x, at.y) < 3.0:
+		return
+	_occ[k] = 1
+	var tilt := Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.0, 0.18))
+	var basis := tilt * Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * _rng.randf_range(0.8, 1.3))
+	map.palms.append(Transform3D(basis, Vector3(at.x, map.height_at(at.x, at.y) - 0.2, at.y)))
+
+
+# --- 7. Graphe routier et lieux -------------------------------------------------
+
+func _build_graph() -> void:
+	var g := map.graph
+	var next_id := 0
+	for node: StringName in _key_nodes:
+		g.node_ids[node] = next_id
+		g.add_point(next_id, L.NODES[node])
+		next_id += 1
+	for c in _chains:
+		var road: IslandMap.Road = c["road"]
+		var a: int = g.node_ids[c["from"]]
+		var b: int = g.node_ids[c["to"]]
+		if a == b:
+			continue
+		var k := g.key(a, b)
+		if g.lengths.has(k) and g.lengths[k] <= road.length():
+			continue
+		var line := PackedVector2Array()
+		for p in road.points:
+			line.append(Vector2(p.x, p.z))
+		if a > b:
+			line.reverse()
+		g.lengths[k] = road.length()
+		g.polylines[k] = line
+		g.connect_points(a, b)
+
+
+func _place_landmarks() -> void:
+	for l in L.LANDMARKS:
+		var at: Vector2 = l["at"]
+		var heading: Vector2 = l["heading"]
+		map.landmarks.append({
+			"name": l["name"],
+			"position": Vector3(at.x, map.height_at(at.x, at.y) + ROAD_SINK + 0.3, at.y),
+			"yaw": atan2(-heading.x, -heading.y),
+		})

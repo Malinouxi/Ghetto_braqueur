@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ZoneData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island/zone_data.gd" id="1_i4lbh"]
+
+[resource]
+script = ExtResource("1_i4lbh")
+id = &"ghetto"
+display_name = "Le Ghetto"
+wealth = 0.15
+map_color = Color(0.66, 0.52, 0.42, 1)
+base_height = 3.5
+ground_color = Color(0.53, 0.5, 0.32, 1)
+building_chance = 0.85
+building_width = Vector2(10, 22)
+building_height = Vector2(6, 14)
+building_gap = Vector2(1, 4)
+building_setback = 2.0
+tower_chance = 0.08
+building_colors = PackedColorArray(0.78, 0.62, 0.5, 1, 0.72, 0.55, 0.55, 1, 0.62, 0.62, 0.6, 1, 0.6, 0.42, 0.35, 1, 0.75, 0.72, 0.6, 1, 0.55, 0.65, 0.62, 1)
+window_size = 0.35
+parking_chance = 0.3
+vehicle_weights = {
+"grosso_familia": 65,
+"mulo_4x4": 5,
+"sedanita": 30
+}
+vehicle_colors = PackedColorArray(0.45, 0.35, 0.25, 1, 0.35, 0.4, 0.33, 1, 0.55, 0.5, 0.4, 1, 0.42, 0.26, 0.2, 1, 0.6, 0.58, 0.5, 1, 0.3, 0.32, 0.4, 1, 0.55, 0.3, 0.12, 1)
+palm_chance = 0.05
+police_response_s = 90.0

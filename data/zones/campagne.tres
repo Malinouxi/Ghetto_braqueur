@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ZoneData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island/zone_data.gd" id="1_hdcu7"]
+
+[resource]
+script = ExtResource("1_hdcu7")
+id = &"campagne"
+display_name = "La Brousse"
+wealth = 0.3
+map_color = Color(0.47, 0.6, 0.36, 1)
+base_height = 10.0
+beach_width = 50.0
+relief = 6.0
+ground_color = Color(0.45, 0.56, 0.28, 1)
+building_chance = 0.06
+building_width = Vector2(6, 9)
+building_depth = Vector2(6, 8)
+building_height = Vector2(3, 4)
+building_gap = Vector2(20, 60)
+building_setback = 6.0
+building_colors = PackedColorArray(0.55, 0.42, 0.3, 1, 0.62, 0.62, 0.58, 1, 0.5, 0.36, 0.26, 1)
+window_size = 0.3
+parking_chance = 0.04
+vehicle_weights = {
+"grosso_familia": 50,
+"mulo_4x4": 50
+}
+vehicle_colors = PackedColorArray(0.45, 0.35, 0.25, 1, 0.35, 0.42, 0.3, 1, 0.6, 0.55, 0.45, 1)
+palm_chance = 0.15
+police_response_s = 120.0

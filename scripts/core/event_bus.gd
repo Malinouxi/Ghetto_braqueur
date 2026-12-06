@@ -32,4 +32,19 @@ signal interaction_hint_changed(text: String)
 ## Menu de debug : faire apparaître un véhicule du catalogue devant le joueur.
 signal vehicle_spawn_requested(index: int)
 
+## L'île est générée et construite ; le jeu peut commencer.
+signal island_ready(map: RefCounted)
+
+## Le joueur entre dans un autre quartier (ZoneData, ou null en mer).
+signal zone_changed(zone: Resource)
+
+## Menu de debug : se téléporter à un lieu nommé de l'île.
+signal teleport_requested(landmark: String)
+
+## Bref message affiché au centre de l'écran (« Plouf ! »).
+signal toast_requested(text: String)
+
+## La destination ou l'itinéraire du GPS a changé.
+signal gps_changed
+
 @warning_ignore_restore("unused_signal")

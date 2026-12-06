@@ -1,0 +1,194 @@
+class_name IslandLayout
+extends RefCounted
+## Plan de Puerto Ghetto, dessiné à la main : côte, quartiers, routes, lieux.
+##
+## Coordonnées en mètres dans le plan horizontal : x vers l'est, z vers le sud
+## (le nord est donc vers les z négatifs, comme l'axe « avant » de Godot).
+## Tout le reste (relief, bâtiments, voitures garées, palmiers, radar) en est
+## déduit par IslandGenerator. Pour modifier l'île, on modifie ce fichier.
+##
+##                               N ↑
+##        AÉRODROME          VOLCAN ET JUNGLE
+##        PORT    GHETTO    PALMIERS    LES HAUTS
+##                     CENTRE-VILLE   GOLF   MARINA
+##               GRANDE PLAGE                      ◊ îlot
+
+## Taille d'une maille de la grille du terrain (m).
+const CELL := 8.0
+## Coin nord-ouest de la grille et nombre de mailles (multiples de CHUNK_CELLS).
+const GRID_ORIGIN := Vector2(-1600.0, -1400.0)
+const GRID_CELLS := Vector2i(448, 352)
+## Le terrain est découpé en morceaux de 32 × 32 mailles (256 m).
+const CHUNK_CELLS := 32
+const SEED := 1980
+
+## Contour de l'île principale (sens horaire vu de dessus), avec la baie du
+## port à l'ouest et le bassin de la marina au sud-est.
+## (Tableau non typé de tableaux de Vector2, converti à l'usage par
+## `coast_polygons()` : en Godot 4.7, une constante Array[PackedVector2Array]
+## écrite avec des tableaux littéraux se relit remplie de zéros.)
+const COAST := [
+	[
+		Vector2(-1300, -1000), Vector2(-1100, -1090), Vector2(-800, -1110), Vector2(-400, -1080),
+		Vector2(-50, -1130), Vector2(300, -1090), Vector2(650, -1010), Vector2(950, -860),
+		Vector2(1150, -660), Vector2(1290, -400), Vector2(1340, -100), Vector2(1330, 200),
+		Vector2(1260, 400),
+		# Bassin de la marina (entrée à l'est, entre deux jetées).
+		Vector2(1200, 470), Vector2(1100, 440), Vector2(950, 430), Vector2(880, 480),
+		Vector2(880, 560), Vector2(950, 610), Vector2(1150, 620), Vector2(1210, 560),
+		Vector2(1260, 640), Vector2(1150, 760), Vector2(900, 850), Vector2(600, 900),
+		Vector2(300, 930), Vector2(-100, 940), Vector2(-500, 910), Vector2(-850, 830),
+		Vector2(-1050, 720), Vector2(-1200, 520), Vector2(-1260, 320),
+		# Baie du port, ouverte vers l'ouest.
+		Vector2(-1270, 100), Vector2(-1080, 90), Vector2(-1050, 0), Vector2(-1050, -200),
+		Vector2(-1080, -290), Vector2(-1270, -280),
+		Vector2(-1320, -500), Vector2(-1320, -760),
+	],
+	# L'îlot des contrebandiers, au large du sud-est.
+	[
+		Vector2(1840, 1120), Vector2(1800, 1210), Vector2(1700, 1260), Vector2(1590, 1230),
+		Vector2(1560, 1120), Vector2(1600, 1020), Vector2(1700, 980), Vector2(1800, 1030),
+	],
+]
+
+## Quartiers, peints dans l'ordre (le dernier l'emporte). Ce qui n'est couvert
+## par aucun polygone est la « campagne ». Les polygones débordent sur la mer
+## pour que l'altitude du quartier aille jusqu'au rivage.
+const ZONE_DEFAULT := &"campagne"
+const ZONES: Array[Dictionary] = [
+	{"id": &"volcan", "polygon": [Vector2(-480, -1400), Vector2(1100, -1400), Vector2(1500, -800),
+		Vector2(1150, -560), Vector2(700, -420), Vector2(-150, -400), Vector2(-480, -640)]},
+	{"id": &"aerodrome", "polygon": [Vector2(-1600, -1400), Vector2(-480, -1400), Vector2(-480, -760), Vector2(-1600, -760)]},
+	{"id": &"port", "polygon": [Vector2(-1600, -760), Vector2(-860, -760), Vector2(-860, 140), Vector2(-1600, 140)]},
+	{"id": &"ghetto", "polygon": [Vector2(-860, -420), Vector2(-390, -420), Vector2(-390, 210), Vector2(-480, 210),
+		Vector2(-480, 650), Vector2(-1600, 650), Vector2(-1600, 140), Vector2(-860, 140)]},
+	{"id": &"moyen", "polygon": [Vector2(-390, -420), Vector2(430, -420), Vector2(430, 210), Vector2(-390, 210)]},
+	{"id": &"centre", "polygon": [Vector2(-480, 210), Vector2(430, 210), Vector2(430, 650), Vector2(-480, 650)]},
+	{"id": &"plage", "polygon": [Vector2(-1600, 650), Vector2(760, 650), Vector2(760, 1450), Vector2(-1600, 1450)]},
+	{"id": &"riche", "polygon": [Vector2(430, -420), Vector2(700, -420), Vector2(1150, -560), Vector2(1600, -560),
+		Vector2(1600, 330), Vector2(800, 330), Vector2(800, 210), Vector2(430, 210)]},
+	{"id": &"golf", "polygon": [Vector2(430, 210), Vector2(800, 210), Vector2(800, 650), Vector2(430, 650)]},
+	{"id": &"marina", "polygon": [Vector2(800, 330), Vector2(1600, 330), Vector2(1600, 950), Vector2(760, 950),
+		Vector2(760, 650), Vector2(800, 650)]},
+	{"id": &"ilot", "polygon": [Vector2(1500, 950), Vector2(1950, 950), Vector2(1950, 1400), Vector2(1500, 1400)]},
+]
+
+## Le volcan : cône avec un cratère, au centre-nord de l'île.
+const VOLCANO_CENTER := Vector2(250, -760)
+const VOLCANO_RADIUS := 400.0
+const VOLCANO_HEIGHT := 160.0
+const CRATER_RADIUS := 70.0
+const CRATER_DEPTH := 30.0
+
+## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
+const ROAD_TYPES := {
+	&"avenue": {"half_width": 6.5, "surface": Surfaces.Type.ASPHALT, "smooth": 120.0, "lines": 2, "buildings": true},
+	&"route": {"half_width": 5.0, "surface": Surfaces.Type.ASPHALT, "smooth": 150.0, "lines": 1, "buildings": true},
+	&"rue": {"half_width": 4.5, "surface": Surfaces.Type.ASPHALT, "smooth": 80.0, "lines": 1, "buildings": true},
+	&"piste": {"half_width": 3.0, "surface": Surfaces.Type.DIRT, "smooth": 70.0, "lines": 0, "buildings": false},
+	&"piste_avion": {"half_width": 15.0, "surface": Surfaces.Type.CONCRETE, "smooth": 200.0, "lines": 1, "buildings": false},
+}
+
+## Carrefours et points de passage des routes.
+const NODES := {
+	# Route de la corniche (tour de l'île).
+	&"port_n": Vector2(-1050, -640), &"port_c": Vector2(-930, -320), &"port_m": Vector2(-930, -150),
+	&"port_50": Vector2(-930, 50), &"port_s": Vector2(-930, 250), &"ghetto_sw": Vector2(-1020, 430),
+	&"plage_w": Vector2(-780, 700), &"plage_g": Vector2(-560, 740), &"plage_1": Vector2(-350, 770),
+	&"plage_2": Vector2(-50, 790), &"plage_3": Vector2(250, 790), &"plage_4": Vector2(580, 770),
+	&"marina_w": Vector2(790, 660), &"marina_n": Vector2(820, 380), &"riche_se": Vector2(1150, 300),
+	&"riche_e": Vector2(1200, 0), &"riche_ne": Vector2(1120, -330), &"jungle_e": Vector2(900, -620),
+	&"volcan_ne": Vector2(580, -900), &"cap_n": Vector2(150, -1000), &"aero_e": Vector2(-450, -930),
+	&"aero_s": Vector2(-800, -800),
+	# Aérodrome.
+	&"rw_w": Vector2(-1180, -960), &"rw_m": Vector2(-800, -960), &"rw_e": Vector2(-620, -960),
+	# Avenida Central, d'ouest en est.
+	&"g_a1": Vector2(-750, -150), &"g_a2": Vector2(-560, -150), &"m_a0": Vector2(-380, -150),
+	&"m_a1": Vector2(-200, -150), &"m_a2": Vector2(-50, -150), &"m_a3": Vector2(100, -150),
+	&"m_a4": Vector2(350, -150), &"r_a1": Vector2(600, -120), &"r_a2": Vector2(900, -80),
+	# Ghetto et quartier des Palmiers.
+	&"g_n1": Vector2(-750, -300), &"g_n2": Vector2(-560, -300), &"m_n0": Vector2(-380, -300),
+	&"m_n1": Vector2(-200, -300), &"m_n2": Vector2(-50, -300), &"m_n3": Vector2(100, -300), &"m_n4": Vector2(350, -300),
+	&"g_c1": Vector2(-750, 50), &"g_c2": Vector2(-560, 50), &"m_c0": Vector2(-380, 50), &"m_c1": Vector2(-200, 50),
+	&"m_c2": Vector2(-50, 50), &"m_c3": Vector2(100, 50), &"m_c4": Vector2(350, 50),
+	&"g_s1": Vector2(-750, 280), &"g_s2": Vector2(-560, 280),
+	&"g_t1": Vector2(-750, 450), &"g_t2": Vector2(-560, 450),
+	# Centre-ville (grille).
+	&"d_00": Vector2(-350, 280), &"d_10": Vector2(-200, 280), &"d_20": Vector2(-50, 280), &"d_30": Vector2(100, 280), &"d_40": Vector2(250, 280),
+	&"d_01": Vector2(-350, 420), &"d_11": Vector2(-200, 420), &"d_21": Vector2(-50, 420), &"d_31": Vector2(100, 420), &"d_41": Vector2(250, 420),
+	&"d_02": Vector2(-350, 560), &"d_12": Vector2(-200, 560), &"d_22": Vector2(-50, 560), &"d_32": Vector2(100, 560), &"d_42": Vector2(250, 560),
+	# Golf et Les Hauts.
+	&"golf_w": Vector2(450, 300), &"golf_c": Vector2(680, 290), &"r_c1": Vector2(560, 150),
+	&"r_n1": Vector2(650, -350), &"r_n2": Vector2(900, -400), &"r_s1": Vector2(950, 150),
+	&"r_v1": Vector2(1050, -180), &"r_v2": Vector2(1100, 130),
+	# Volcan et jungle.
+	&"v_s": Vector2(-50, -430), &"v_1": Vector2(-120, -650), &"v_2": Vector2(30, -880),
+	&"v_3": Vector2(300, -930), &"v_4": Vector2(430, -760), &"v_5": Vector2(340, -600),
+	&"v_top": Vector2(190, -660), &"j_1": Vector2(700, -600), &"j_2": Vector2(560, -780), &"j_s": Vector2(450, -470),
+	&"j_w0": Vector2(-700, -560), &"j_w1": Vector2(-300, -720),
+}
+
+const ROADS: Array[Dictionary] = [
+	{"name": "Route de la Corniche", "type": &"route", "nodes": [
+		&"port_n", &"port_c", &"port_m", &"port_50", &"port_s", &"ghetto_sw", &"plage_w"]},
+	{"name": "Boulevard du Front de Mer", "type": &"avenue", "nodes": [
+		&"plage_w", &"plage_g", &"plage_1", &"plage_2", &"plage_3", &"plage_4", &"marina_w"]},
+	{"name": "Route de la Corniche", "type": &"route", "nodes": [
+		&"marina_w", &"marina_n", &"riche_se", &"riche_e", &"riche_ne", &"jungle_e", &"volcan_ne",
+		&"cap_n", &"aero_e", &"aero_s", &"port_n"]},
+	{"name": "Piste d'envol", "type": &"piste_avion", "nodes": [&"rw_w", &"rw_m", &"rw_e"]},
+	{"name": "Chemin de l'Aérodrome", "type": &"rue", "nodes": [&"aero_s", &"rw_m"]},
+	{"name": "Avenida Central", "type": &"avenue", "nodes": [
+		&"port_m", &"g_a1", &"g_a2", &"m_a0", &"m_a1", &"m_a2", &"m_a3", &"m_a4", &"r_a1", &"r_a2", &"riche_e"]},
+	{"name": "Rue des Docks", "type": &"rue", "nodes": [
+		&"port_c", &"g_n1", &"g_n2", &"m_n0", &"m_n1", &"m_n2", &"m_n3", &"m_n4"]},
+	{"name": "Calle de las Palmas", "type": &"rue", "nodes": [
+		&"port_50", &"g_c1", &"g_c2", &"m_c0", &"m_c1", &"m_c2", &"m_c3", &"m_c4", &"r_c1"]},
+	{"name": "Avenue du Flamant Rose", "type": &"avenue", "nodes": [
+		&"port_s", &"g_s1", &"g_s2", &"d_00", &"d_10", &"d_20", &"d_30", &"d_40", &"golf_w", &"golf_c"]},
+	{"name": "Rue de la Laverie", "type": &"rue", "nodes": [
+		&"ghetto_sw", &"g_t1", &"g_t2", &"d_01", &"d_11", &"d_21", &"d_31", &"d_41"]},
+	{"name": "Rue de la Banque", "type": &"rue", "nodes": [&"d_02", &"d_12", &"d_22", &"d_32", &"d_42"]},
+	{"name": "Rue du Garage", "type": &"rue", "nodes": [&"g_n1", &"g_a1", &"g_c1", &"g_s1", &"g_t1", &"plage_w"]},
+	{"name": "Rue de la Mamie", "type": &"rue", "nodes": [&"g_n2", &"g_a2", &"g_c2", &"g_s2", &"g_t2", &"plage_g"]},
+	{"name": "Rue du Marché", "type": &"rue", "nodes": [&"m_n0", &"m_a0", &"m_c0", &"d_00", &"d_01", &"d_02", &"plage_1"]},
+	{"name": "Rue de l'Arcade", "type": &"rue", "nodes": [&"m_n1", &"m_a1", &"m_c1", &"d_10", &"d_11", &"d_12"]},
+	{"name": "Boulevard du Volcan", "type": &"avenue", "nodes": [
+		&"m_n2", &"m_a2", &"m_c2", &"d_20", &"d_21", &"d_22", &"plage_2"]},
+	{"name": "Rue du Vidéo-Club", "type": &"rue", "nodes": [&"m_n3", &"m_a3", &"m_c3", &"d_30", &"d_31", &"d_32"]},
+	{"name": "Rue de la Mairie", "type": &"rue", "nodes": [&"m_n4", &"m_a4", &"m_c4", &"d_40", &"d_41", &"d_42", &"plage_3"]},
+	{"name": "Chemin des Villas", "type": &"rue", "nodes": [&"r_a1", &"r_n1", &"r_n2", &"riche_ne"]},
+	{"name": "Allée des Millionnaires", "type": &"rue", "nodes": [&"r_a2", &"r_s1", &"riche_se"]},
+	{"name": "Allée du Golf", "type": &"rue", "nodes": [&"r_a1", &"r_c1", &"golf_c", &"marina_n"]},
+	{"name": "Impasse Fortuna", "type": &"rue", "nodes": [&"r_a2", &"r_v1"]},
+	{"name": "Impasse du Yacht", "type": &"rue", "nodes": [&"r_s1", &"r_v2"]},
+	{"name": "Piste du Volcan", "type": &"piste", "nodes": [&"m_n2", &"v_s", &"v_1", &"v_2", &"v_3", &"v_4", &"v_5", &"v_top"]},
+	{"name": "Piste du Cap", "type": &"piste", "nodes": [&"v_2", &"cap_n"]},
+	{"name": "Piste de la Jungle", "type": &"piste", "nodes": [&"jungle_e", &"j_1", &"j_2", &"v_3"]},
+	{"name": "Piste des Hauts", "type": &"piste", "nodes": [&"m_n4", &"j_s", &"j_1"]},
+	{"name": "Piste de la Brousse", "type": &"piste", "nodes": [&"port_n", &"j_w0", &"j_w1", &"v_1"]},
+	{"name": "Piste de l'Aérodrome", "type": &"piste", "nodes": [&"aero_e", &"j_w1"]},
+]
+
+## Lieux nommés (téléportation du menu de debug, missions plus tard).
+## La position est sur une route ; `heading` est la direction du regard.
+const LANDMARKS: Array[Dictionary] = [
+	{"name": "Planque (Ghetto)", "at": Vector2(-560, 160), "heading": Vector2(0, -1)},
+	{"name": "Centre-ville", "at": Vector2(-50, 420), "heading": Vector2(0, -1)},
+	{"name": "Grande Plage", "at": Vector2(-150, 783), "heading": Vector2(1, 0)},
+	{"name": "Port", "at": Vector2(-930, -60), "heading": Vector2(0, -1)},
+	{"name": "Quartier des Palmiers", "at": Vector2(-50, -100), "heading": Vector2(1, 0)},
+	{"name": "Les Hauts", "at": Vector2(860, -85), "heading": Vector2(1, 0)},
+	{"name": "Golf", "at": Vector2(640, 292), "heading": Vector2(1, 0)},
+	{"name": "Marina", "at": Vector2(816, 420), "heading": Vector2(0, 1)},
+	{"name": "Sommet du volcan", "at": Vector2(265, -630), "heading": Vector2(-1, 0)},
+	{"name": "Aérodrome", "at": Vector2(-1100, -960), "heading": Vector2(1, 0)},
+]
+
+
+## Polygones de la côte, convertis.
+static func coast_polygons() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for polygon: Array in COAST:
+		out.append(PackedVector2Array(polygon))
+	return out

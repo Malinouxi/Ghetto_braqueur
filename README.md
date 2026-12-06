@@ -20,7 +20,32 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Ce qu'il y a dans la version actuelle (jalon J1 : la conduite)
+## Ce qu'il y a dans la version actuelle (jalon J2 : l'île)
+
+Le jeu démarre maintenant sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto.
+
+- **L'île entière** (environ 2,7 × 2,1 km plus un îlot, 4,7 km² de terre), générée au lancement à partir
+  d'un plan fixe (toujours la même île) : 12 quartiers (Ghetto, Centre-ville et ses tours,
+  Quartier des Palmiers, Les Hauts, Grande Plage, Port, Marina, Golf, Aérodrome, Volcan et
+  jungle, la Brousse, l'Îlot des Contrebandiers), environ 1 000 bâtiments, 1 400 palmiers,
+  29 km de routes (avenues, rues, corniche, pistes de terre jusqu'au sommet du volcan, piste
+  d'avion), la mer avec écume et hauts-fonds.
+- **Voitures garées selon la richesse du quartier** : épaves et breaks au ghetto, berlines au
+  Quartier des Palmiers, sportives rouges dans Les Hauts. Toutes se volent. Une voiture volée
+  ne réapparaît pas tant qu'on reste dans le coin.
+- **Cycle jour/nuit** (une journée = 24 min) : coucher de soleil rose et violet, fenêtres
+  allumées la nuit, phares de la voiture qu'on conduit.
+- **Radar** en haut à gauche : il tourne avec la caméra, dézoome avec la vitesse, montre la
+  planque (vert) et l'itinéraire GPS (rose). Le toucher ouvre la carte.
+- **Carte** plein écran (touche M sur PC) : glisser pour se déplacer, pincer pour zoomer,
+  toucher un endroit pour y poser une destination ; le **GPS** trace l'itinéraire par la
+  route et le recalcule en roulant.
+- Nom du quartier affiché quand on y entre. Tomber à l'eau ramène sur la terre ferme
+  (Marisol ne sait pas encore nager).
+- Menu **Debug** : téléportation vers chaque lieu, heure (+2 h), vitesse du temps (×1, ×10,
+  figé), passage au circuit d'essai du J1 (et retour).
+
+## Jalon J1 : la conduite (toujours disponible dans le circuit d'essai)
 
 - Terrain d'essai avec toutes les surfaces (asphalte, terre, sable, herbe, boue, gravier,
   béton, bois), tremplins, escalier, caisses et barils à renverser.
@@ -72,14 +97,20 @@ godot --path . -- --touch
 # Capture d'écran automatique après 2 s (vérification du rendu)
 godot --path . -- --screenshot=/chemin/capture.png
 
-# Démonstrations automatiques : dérapage en sportive, ou 4x4 dans le sable
-godot --path . -- --touch --demo-drive --screenshot=/chemin/derapage.png --screenshot-delay=3.4
-godot --path . -- --touch --demo-sand --screenshot=/chemin/sable.png --screenshot-delay=3
+# Démonstrations automatiques sur le circuit d'essai : dérapage en sportive, 4x4 dans le sable
+godot --path . res://scenes/test/test_level.tscn -- --touch --demo-drive --screenshot=/chemin/derapage.png --screenshot-delay=3.4
+godot --path . res://scenes/test/test_level.tscn -- --touch --demo-sand --screenshot=/chemin/sable.png --screenshot-delay=3
+
+# Sur l'île : lieu de départ, heure, destination GPS, carte ouverte, vue aérienne
+# (le délai de capture compte à partir de la fin du chargement)
+godot --path . -- --at=Centre-ville --hour=21.5 --screenshot=/chemin/nuit.png
+godot --path . -- --gps="Les Hauts" --map --screenshot=/chemin/carte.png --screenshot-delay=1
+godot --path . -- --overview=-150,1500,700,0,-32 --hour=11 --screenshot=/chemin/ile.png
 ```
 
 Sur PC : clic pour contrôler la caméra, ZQSD pour bouger, Espace pour sauter, Maj pour
-sprinter, E pour voler une voiture ou en sortir, F1 pour le menu de debug, Échap pour libérer
-la souris. En voiture : Z/S (ou flèches) pour accélérer et freiner, Q/D pour tourner, Espace
+sprinter, E pour voler une voiture ou en sortir, M pour la carte, F1 pour le menu de debug,
+Échap pour libérer la souris. En voiture : Z/S (ou flèches) pour accélérer et freiner, Q/D pour tourner, Espace
 pour le frein à main. Une manette fonctionne aussi (gâchettes, stick gauche, RB).
 
 ### Arborescence
@@ -87,7 +118,8 @@ pour le frein à main. Une manette fonctionne aussi (gâchettes, stick gauche, R
 ```
 scenes/    scènes Godot (joueur, interface, niveaux)
 scripts/   code GDScript (core = services globaux, actors, ui, vehicles, world)
-data/      données (véhicules en .tres)
+data/      données (véhicules et quartiers en .tres)
+shaders/   terrain, mer, routes, bâtiments, radar
 tests/     tests unitaires et simulations (tests/unit/test_*.gd)
 docs/      plan et histoire
 ci/        clé de signature de debug Android (mot de passe public « android »)

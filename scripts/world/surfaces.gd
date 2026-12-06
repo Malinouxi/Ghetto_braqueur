@@ -108,6 +108,14 @@ static func is_loose(surface: Type) -> bool:
 	return surface in LOOSE
 
 
+## Surface au point touché par un rayon : le terrain de l'île répond selon
+## l'endroit (méthode `surface_at`), les autres objets par leur métadonnée.
+static func from_hit(collider: Object, position: Vector3) -> Type:
+	if collider != null and collider.has_method(&"surface_at"):
+		return collider.call(&"surface_at", position)
+	return from_collider(collider)
+
+
 ## Surface d'un objet touché par un rayon (asphalte par défaut).
 static func from_collider(collider: Object) -> Type:
 	if collider != null and collider.has_meta(META_KEY):

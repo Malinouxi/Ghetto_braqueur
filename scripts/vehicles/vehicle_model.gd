@@ -4,100 +4,104 @@ extends RefCounted
 ##
 ## Ils seront remplacés par de vrais modèles 3D ; le reste du code n'en dépend pas.
 
-static var _materials := {}
 static var _puff: GradientTexture2D
+## Maillages déjà construits (partagés entre les voitures identiques).
+static var _meshes := {}
+
+const DARK := Color(0.08, 0.08, 0.1)
+const TRIM := Color(0.25, 0.25, 0.27)
+const GLASS := Color(0.12, 0.16, 0.22)
+const CHROME := Color(0.8, 0.8, 0.82)
+const WOOD := Color(0.45, 0.27, 0.12)
+const HEADLIGHT := Color(1.0, 0.95, 0.75)
+const TAILLIGHT := Color(0.9, 0.08, 0.05)
+const TIRE := Color(0.07, 0.07, 0.08)
+const RIM := Color(0.7, 0.7, 0.72)
 
 
-static func build(data: VehicleData) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Modele"
+## Carrosserie complète en un seul maillage (deux surfaces : peinture et
+## feux lumineux), soit deux appels de dessin par voiture.
+## `paint` remplace la couleur des données (voitures garées variées).
+static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
+	var color := data.body_color if paint.r < 0.0 else paint
+	var key := "%s/%s" % [data.resource_path if data.resource_path else str(data.get_instance_id()), color.to_html()]
+	if not _meshes.has(key):
+		_meshes[key] = _build_body_mesh(data, color)
+	var instance := MeshInstance3D.new()
+	instance.name = "Modele"
+	instance.mesh = _meshes[key]
+	return instance
+
+
+static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
 	var s := data.body_size
 	var bottom := data.ground_clearance
-	var paint := material(data.body_color)
-	var dark := material(Color(0.08, 0.08, 0.1))
-	var trim := material(Color(0.25, 0.25, 0.27))
-	var glass := material(Color(0.12, 0.16, 0.22), 0.15)
-	var chrome := material(Color(0.8, 0.8, 0.82), 0.25)
-	var head := emissive(Color(1.0, 0.95, 0.75))
-	var tail := emissive(Color(0.9, 0.08, 0.05))
-
 	var body_y := bottom + s.y * 0.5
 	var cabin := data.cabin_size
 	var cabin_y := bottom + s.y + cabin.y * 0.5
-	_box(root, s, Vector3(0, body_y, 0), paint)
-	_box(root, cabin, Vector3(0, cabin_y, data.cabin_offset_z), paint)
+	var cz := data.cabin_offset_z
+	kit.add_box(s, _at(0, body_y, 0), paint)
+	kit.add_box(cabin, _at(0, cabin_y, cz), paint)
 	# Vitres : une bande sombre un peu plus large que l'habitacle.
-	_box(root, Vector3(cabin.x * 1.02, cabin.y * 0.62, cabin.z * 0.9),
-			Vector3(0, cabin_y + cabin.y * 0.05, data.cabin_offset_z), glass)
-	_box(root, Vector3(cabin.x * 0.92, cabin.y * 0.62, cabin.z * 1.02),
-			Vector3(0, cabin_y + cabin.y * 0.05, data.cabin_offset_z), glass)
+	kit.add_box(Vector3(cabin.x * 1.02, cabin.y * 0.62, cabin.z * 0.9), _at(0, cabin_y + cabin.y * 0.05, cz), GLASS)
+	kit.add_box(Vector3(cabin.x * 0.92, cabin.y * 0.62, cabin.z * 1.02), _at(0, cabin_y + cabin.y * 0.05, cz), GLASS)
 	# Pare-chocs.
 	var bumper_y := bottom + 0.12
-	var bumper_mat := chrome if data.wealth_tier >= 1 else trim
-	_box(root, Vector3(s.x * 1.01, 0.16, 0.14), Vector3(0, bumper_y, -s.z * 0.5 - 0.04), bumper_mat)
-	_box(root, Vector3(s.x * 1.01, 0.16, 0.14), Vector3(0, bumper_y, s.z * 0.5 + 0.04), bumper_mat)
-	# Phares et feux.
+	var bumper := CHROME if data.wealth_tier >= 1 else TRIM
+	kit.add_box(Vector3(s.x * 1.01, 0.16, 0.14), _at(0, bumper_y, -s.z * 0.5 - 0.04), bumper)
+	kit.add_box(Vector3(s.x * 1.01, 0.16, 0.14), _at(0, bumper_y, s.z * 0.5 + 0.04), bumper)
+	# Phares et feux (surface lumineuse à part).
 	var light_y := bottom + s.y * 0.6
-	for side in [-1.0, 1.0]:
-		_box(root, Vector3(0.36, 0.12, 0.04), Vector3(side * (s.x * 0.5 - 0.28), light_y, -s.z * 0.5 - 0.01), head)
-		_box(root, Vector3(0.36, 0.12, 0.04), Vector3(side * (s.x * 0.5 - 0.28), light_y, s.z * 0.5 + 0.01), tail)
+	for side: float in [-1.0, 1.0]:
+		lights.add_box(Vector3(0.36, 0.12, 0.04), _at(side * (s.x * 0.5 - 0.28), light_y, -s.z * 0.5 - 0.01), HEADLIGHT)
+		lights.add_box(Vector3(0.36, 0.12, 0.04), _at(side * (s.x * 0.5 - 0.28), light_y, s.z * 0.5 + 0.01), TAILLIGHT)
 
 	match data.body_style:
 		&"wagon":
 			# Panneaux en faux bois sur les flancs, comme il se doit.
-			var wood := material(Color(0.45, 0.27, 0.12))
-			for side in [-1.0, 1.0]:
-				_box(root, Vector3(0.03, s.y * 0.45, s.z * 0.8), Vector3(side * (s.x * 0.5 + 0.01), body_y, 0.1), wood)
-			_box(root, Vector3(cabin.x * 0.9, 0.05, cabin.z * 0.8), Vector3(0, bottom + s.y + cabin.y + 0.05, data.cabin_offset_z), chrome)
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(0.03, s.y * 0.45, s.z * 0.8), _at(side * (s.x * 0.5 + 0.01), body_y, 0.1), WOOD)
+			kit.add_box(Vector3(cabin.x * 0.9, 0.05, cabin.z * 0.8), _at(0, bottom + s.y + cabin.y + 0.05, cz), CHROME)
 		&"sport":
 			# Aileron arrière et phares escamotables.
-			_box(root, Vector3(s.x * 0.95, 0.05, 0.35), Vector3(0, bottom + s.y + 0.22, s.z * 0.5 - 0.2), paint)
-			for side in [-1.0, 1.0]:
-				_box(root, Vector3(0.06, 0.2, 0.06), Vector3(side * s.x * 0.35, bottom + s.y + 0.1, s.z * 0.5 - 0.2), dark)
-				_box(root, Vector3(0.4, 0.05, 0.3), Vector3(side * (s.x * 0.5 - 0.3), bottom + s.y + 0.02, -s.z * 0.5 + 0.35), dark)
+			kit.add_box(Vector3(s.x * 0.95, 0.05, 0.35), _at(0, bottom + s.y + 0.22, s.z * 0.5 - 0.2), paint)
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(0.06, 0.2, 0.06), _at(side * s.x * 0.35, bottom + s.y + 0.1, s.z * 0.5 - 0.2), DARK)
+				kit.add_box(Vector3(0.4, 0.05, 0.3), _at(side * (s.x * 0.5 - 0.3), bottom + s.y + 0.02, -s.z * 0.5 + 0.35), DARK)
 		&"offroad":
-			# Arceau, roue de secours et galerie.
-			_box(root, Vector3(cabin.x * 0.95, 0.06, cabin.z * 0.9), Vector3(0, bottom + s.y + cabin.y + 0.08, data.cabin_offset_z), dark)
-			var spare := CylinderMesh.new()
-			spare.top_radius = data.wheel_radius
-			spare.bottom_radius = data.wheel_radius
-			spare.height = data.wheel_width
-			spare.radial_segments = 12
-			var spare_mesh := MeshInstance3D.new()
-			spare_mesh.mesh = spare
-			spare_mesh.material_override = dark
-			spare_mesh.rotation_degrees = Vector3(90, 0, 0)
-			spare_mesh.position = Vector3(0, body_y + 0.1, s.z * 0.5 + data.wheel_width * 0.5 + 0.02)
-			root.add_child(spare_mesh)
-	return root
+			# Arceau et roue de secours.
+			kit.add_box(Vector3(cabin.x * 0.95, 0.06, cabin.z * 0.9), _at(0, bottom + s.y + cabin.y + 0.08, cz), DARK)
+			var spare := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, body_y + 0.1, s.z * 0.5 + data.wheel_width * 0.5 + 0.02))
+			kit.add_cylinder(data.wheel_radius, data.wheel_radius, data.wheel_width, 12, spare, TIRE)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
+	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
 
 
+## Roue (pneu + jante à rayons, pour qu'on la voie tourner), axe le long de X.
 static func build_wheel(data: VehicleData, left: bool) -> Node3D:
-	var holder := Node3D.new()
-	var tire := CylinderMesh.new()
-	tire.top_radius = data.wheel_radius
-	tire.bottom_radius = data.wheel_radius
-	tire.height = data.wheel_width
-	tire.radial_segments = 14
-	tire.rings = 1
-	var tire_mesh := MeshInstance3D.new()
-	tire_mesh.mesh = tire
-	tire_mesh.material_override = material(Color(0.07, 0.07, 0.08))
-	tire_mesh.rotation_degrees = Vector3(0, 0, 90)
-	holder.add_child(tire_mesh)
-	# Jante, décalée vers l'extérieur.
-	var hub := CylinderMesh.new()
-	hub.top_radius = data.wheel_radius * 0.55
-	hub.bottom_radius = data.wheel_radius * 0.55
-	hub.height = 0.02
-	hub.radial_segments = 8
-	var hub_mesh := MeshInstance3D.new()
-	hub_mesh.mesh = hub
-	hub_mesh.material_override = material(Color(0.7, 0.7, 0.72), 0.3)
-	hub_mesh.rotation_degrees = Vector3(0, 0, 90)
-	hub_mesh.position.x = (-1.0 if left else 1.0) * data.wheel_width * 0.5
-	holder.add_child(hub_mesh)
+	var key := "roue/%s/%.2f/%.2f/%s" % [data.wealth_tier, data.wheel_radius, data.wheel_width, left]
+	if not _meshes.has(key):
+		var kit := MeshKit.new()
+		var r := data.wheel_radius
+		var w := data.wheel_width
+		var axis := Basis(Vector3.BACK, PI * 0.5)
+		kit.add_cylinder(r, r, w, 14, Transform3D(axis, Vector3.ZERO), TIRE)
+		var outside := (-1.0 if left else 1.0) * (w * 0.5 + 0.01)
+		kit.add_cylinder(r * 0.55, r * 0.55, 0.02, 8, Transform3D(axis, Vector3(outside, 0, 0)), RIM)
+		var spoke := CHROME if data.wealth_tier >= 2 else TRIM
+		for i in 3:
+			var b := Basis(Vector3.RIGHT, PI * i / 3.0)
+			kit.add_box(Vector3(0.03, r * 1.0, 0.06), Transform3D(b, Vector3(outside * 1.05, 0, 0)), spoke)
+		_meshes[key] = kit.commit(MeshKit.vertex_color_material(0.8))
+	var holder := MeshInstance3D.new()
+	holder.mesh = _meshes[key]
 	return holder
+
+
+static func _at(x: float, y: float, z: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 
 
 static func build_wheel_particles() -> CPUParticles3D:
@@ -169,35 +173,3 @@ static func dust_color(surface: Surfaces.Type) -> Color:
 			return Color(0.6, 0.58, 0.55)
 	# Fumée de pneus sur les surfaces dures.
 	return Color(0.9, 0.9, 0.9)
-
-
-static func material(color: Color, roughness: float = 0.7) -> StandardMaterial3D:
-	var key := "%s/%.2f" % [color.to_html(), roughness]
-	if not _materials.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.roughness = roughness
-		_materials[key] = m
-	return _materials[key]
-
-
-static func emissive(color: Color) -> StandardMaterial3D:
-	var key := "emissive/%s" % color.to_html()
-	if not _materials.has(key):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = 1.5
-		_materials[key] = m
-	return _materials[key]
-
-
-static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = mat
-	instance.position = pos
-	parent.add_child(instance)

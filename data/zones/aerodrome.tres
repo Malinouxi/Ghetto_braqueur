@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="ZoneData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island/zone_data.gd" id="1_u85ix"]
+
+[resource]
+script = ExtResource("1_u85ix")
+id = &"aerodrome"
+display_name = "Aérodrome"
+wealth = 0.4
+map_color = Color(0.64, 0.66, 0.56, 1)
+base_height = 6.0
+relief = 0.2
+ground_color = Color(0.5, 0.62, 0.35, 1)
+building_chance = 0.5
+building_width = Vector2(30, 45)
+building_depth = Vector2(24, 32)
+building_height = Vector2(9, 13)
+building_gap = Vector2(10, 20)
+building_setback = 10.0
+building_colors = PackedColorArray(0.75, 0.78, 0.8, 1, 0.55, 0.6, 0.65, 1, 0.85, 0.3, 0.2, 1)
+window_size = 0.1
+parking_chance = 0.2
+vehicle_weights = {
+"grosso_familia": 20,
+"mulo_4x4": 40,
+"sedanita": 40
+}
+vehicle_colors = PackedColorArray(0.92, 0.92, 0.9, 1, 0.3, 0.35, 0.4, 1, 0.85, 0.65, 0.12, 1)
+palm_chance = 0.05

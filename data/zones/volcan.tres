@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="ZoneData" format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island/zone_data.gd" id="1_f0q7o"]
+
+[resource]
+script = ExtResource("1_f0q7o")
+id = &"volcan"
+display_name = "Volcan et Jungle"
+wealth = 0.2
+map_color = Color(0.33, 0.5, 0.3, 1)
+base_height = 14.0
+beach_width = 50.0
+relief = 8.0
+ground = 2
+ground_color = Color(0.35, 0.47, 0.24, 1)
+building_chance = 0.05
+building_width = Vector2(6, 9)
+building_depth = Vector2(6, 8)
+building_height = Vector2(3, 4)
+building_gap = Vector2(40, 90)
+building_setback = 6.0
+building_colors = PackedColorArray(0.5, 0.38, 0.26, 1, 0.42, 0.45, 0.4, 1)
+window_size = 0.3
+parking_chance = 0.08
+vehicle_weights = {
+"mulo_4x4": 100
+}
+vehicle_colors = PackedColorArray(0.3, 0.45, 0.25, 1, 0.8, 0.7, 0.5, 1, 0.9, 0.5, 0.1, 1)
+palm_chance = 0.4
+police_response_s = 150.0

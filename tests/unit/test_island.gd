@@ -1,0 +1,304 @@
+extends TestSuite
+## Tests de l'île générée : déterminisme, lieux, routes, bâtiments, collisions,
+## GPS, carte dessinée, voitures selon la richesse.
+## L'île est générée une seule fois et partagée entre les tests.
+
+const IslandLayoutScript := preload("res://scripts/world/island/island_layout.gd")
+
+## Quartier attendu pour chaque lieu nommé.
+const LANDMARK_ZONES := {
+	"Planque (Ghetto)": &"ghetto",
+	"Centre-ville": &"centre",
+	"Grande Plage": &"plage",
+	"Port": &"port",
+	"Quartier des Palmiers": &"moyen",
+	"Les Hauts": &"riche",
+	"Golf": &"golf",
+	"Marina": &"marina",
+	"Sommet du volcan": &"volcan",
+	"Aérodrome": &"aerodrome",
+}
+## Pente maximale tolérée par type de route.
+const MAX_GRADE := {
+	&"avenue": 0.12,
+	&"rue": 0.12,
+	&"route": 0.15,
+	&"piste": 0.28,
+	&"piste_avion": 0.01,
+}
+
+static var _shared: IslandMap
+
+
+static func _map() -> IslandMap:
+	if _shared == null:
+		_shared = IslandGenerator.new().generate()
+	return _shared
+
+
+func test_generation_is_deterministic() -> void:
+	var a := _map()
+	var b := IslandGenerator.new().generate()
+	assert_eq(hash(b.heights), hash(a.heights), "mêmes altitudes")
+	assert_eq(b.buildings.size(), a.buildings.size(), "mêmes bâtiments")
+	assert_eq(b.parking.size(), a.parking.size(), "mêmes places")
+	assert_eq(b.roads.size(), a.roads.size(), "mêmes routes")
+
+
+func test_island_has_a_sensible_size() -> void:
+	var map := _map()
+	var land := 0
+	for c in map.coast:
+		if c > 0.0:
+			land += 1
+	var km2 := land * map.cell * map.cell / 1.0e6
+	print("      %.1f km² de terre, %d routes, %d bâtiments, %d places, %d palmiers" % [km2, map.roads.size(),
+			map.buildings.size(), map.parking.size(), map.palms.size()])
+	assert_between(km2, 3.5, 7.0, "surface de l'île")
+	assert_true(map.buildings.size() > 600, "assez de bâtiments")
+	assert_true(map.parking.size() > 300, "assez de places de parking")
+
+
+func test_landmarks_are_on_land_in_their_district() -> void:
+	var map := _map()
+	assert_eq(map.landmarks.size(), LANDMARK_ZONES.size(), "nombre de lieux")
+	for l in map.landmarks:
+		var p: Vector3 = l["position"]
+		assert_true(map.is_land(p.x, p.z), "%s est sur terre" % l["name"])
+		var zone := map.zone_at(p.x, p.z)
+		assert_eq(zone.id if zone else &"", LANDMARK_ZONES.get(l["name"], &"?"), "quartier de %s" % l["name"])
+		assert_almost(p.y, map.height_at(p.x, p.z) + 0.45, 0.01, "%s posé au sol" % l["name"])
+
+
+func test_roads_stay_on_land_with_gentle_slopes() -> void:
+	var map := _map()
+	var worst := {}
+	for road in map.roads:
+		for i in range(1, road.points.size()):
+			var a := road.points[i - 1]
+			var b := road.points[i]
+			assert_true(map.coast_distance_at(b.x, b.z) > 10.0, "%s loin de l'eau" % road.name)
+			var flat := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+			if flat > 0.5:
+				worst[road.type] = maxf(worst.get(road.type, 0.0), absf(b.y - a.y) / flat)
+		if not failures.is_empty():
+			return
+	for type: StringName in worst:
+		print("      pente max %s : %.1f %%" % [type, worst[type] * 100.0])
+		assert_true(worst[type] <= MAX_GRADE[type], "pente des %s" % type)
+
+
+func test_buildings_keep_off_the_roads() -> void:
+	var map := _map()
+	# Points de route rangés par cases de 32 m.
+	var grid := {}
+	for road in map.roads:
+		for p in road.points:
+			var cell := Vector2i(floori(p.x / 32.0), floori(p.z / 32.0))
+			if not grid.has(cell):
+				grid[cell] = []
+			grid[cell].append([Vector2(p.x, p.z), road.half_width])
+	var bad := 0
+	for b in map.buildings:
+		var center := Vector2(b.position.x, b.position.z)
+		var axis_x := Vector2(cos(b.yaw), -sin(b.yaw))
+		var axis_z := Vector2(sin(b.yaw), cos(b.yaw))
+		var half := Vector2(b.size.x, b.size.z) * 0.5
+		var c := Vector2i(floori(center.x / 32.0), floori(center.y / 32.0))
+		for dz in range(-3, 4):
+			for dx in range(-3, 4):
+				for entry: Array in grid.get(c + Vector2i(dx, dz), []):
+					var rel: Vector2 = entry[0] - center
+					# Distance du point de route au rectangle du bâtiment.
+					var local := Vector2(absf(rel.dot(axis_x)) - half.x, absf(rel.dot(axis_z)) - half.y)
+					var outside := Vector2(maxf(local.x, 0.0), maxf(local.y, 0.0)).length()
+					if outside < float(entry[1]) - 0.5:
+						bad += 1
+	assert_eq(bad, 0, "aucun bâtiment sur une chaussée")
+
+
+func test_buildings_do_not_overlap() -> void:
+	var map := _map()
+	var grid := {}
+	for i in map.buildings.size():
+		var p := map.buildings[i].position
+		var cell := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
+		if not grid.has(cell):
+			grid[cell] = []
+		grid[cell].append(i)
+	var overlaps := 0
+	for i in map.buildings.size():
+		var a := map.buildings[i]
+		var c := Vector2i(floori(a.position.x / 64.0), floori(a.position.z / 64.0))
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				for j: int in grid.get(c + Vector2i(dx, dz), []):
+					if j > i and _footprints_overlap(a, map.buildings[j]):
+						overlaps += 1
+	assert_eq(overlaps, 0, "bâtiments qui se chevauchent (murs confondus)")
+
+
+func test_physics_ground_matches_height_at() -> void:
+	var map := _map()
+	var builder := IslandBuilder.new(map)
+	add_node(builder.root)
+	await builder.build(tree)
+	await physics_frames(2)
+	var space := builder.root.get_world_3d().direct_space_state
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var checked := 0
+	var worst := 0.0
+	for n in 600:
+		var x := rng.randf_range(map.origin.x, map.origin.x + map.size_meters().x)
+		var z := rng.randf_range(map.origin.y, map.origin.y + map.size_meters().y)
+		if not map.is_land(x, z):
+			continue
+		var query := PhysicsRayQueryParameters3D.create(Vector3(x, 400.0, z), Vector3(x, -60.0, z))
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			_fail("aucun sol sous (%.0f, %.0f)" % [x, z])
+			continue
+		if hit["collider"] is IslandBuilder.TerrainBody:
+			checked += 1
+			worst = maxf(worst, absf(hit["position"].y - map.height_at(x, z)))
+	print("      %d points vérifiés, écart max %.3f m" % [checked, worst])
+	assert_true(checked > 100, "assez de points sur le terrain")
+	assert_true(worst < 0.05, "le sol physique suit height_at()")
+
+
+func test_gps_connects_every_landmark() -> void:
+	var map := _map()
+	var g := map.graph
+	for a in map.landmarks:
+		for b in map.landmarks:
+			if a == b:
+				continue
+			var pa: Vector3 = a["position"]
+			var pb: Vector3 = b["position"]
+			var from := Vector2(pa.x, pa.z)
+			var to := Vector2(pb.x, pb.z)
+			var route := g.route(from, to)
+			var label := "%s → %s" % [a["name"], b["name"]]
+			if route.size() < 2:
+				_fail("pas d'itinéraire " + label)
+				continue
+			assert_true(route[0].distance_to(from) < 20.0, "départ près de " + label)
+			assert_true(route[route.size() - 1].distance_to(to) < 20.0, "arrivée près de " + label)
+			for i in range(1, route.size()):
+				if route[i - 1].distance_to(route[i]) > 10.0:
+					_fail("itinéraire troué " + label)
+					break
+			assert_true(IslandMap.RoadGraph.length_of(route) >= from.distance_to(to) - 1.0, "longueur de " + label)
+		if not failures.is_empty():
+			return
+
+
+func test_gps_route_from_middle_of_a_street() -> void:
+	var map := _map()
+	# Milieu d'une longue route : il faut partir de là, pas du carrefour le plus proche.
+	var road: IslandMap.Road = null
+	for r in map.roads:
+		if r.type == &"route" and r.length() > 400.0:
+			road = r
+			break
+	assert_true(road != null, "une longue route")
+	if road == null:
+		return
+	var mid := road.points[road.points.size() / 2]
+	var dest: Vector3 = map.landmark("Centre-ville")["position"]
+	var route := map.graph.route(Vector2(mid.x, mid.z), Vector2(dest.x, dest.z))
+	assert_true(route.size() > 2, "itinéraire trouvé")
+	assert_true(route[0].distance_to(Vector2(mid.x, mid.z)) < 1.0, "part du milieu de la route")
+
+
+func test_map_image_shows_land_and_sea() -> void:
+	var map := _map()
+	var painter := IslandMapImage.new(map)
+	painter.paint()
+	var img := painter.image
+	assert_eq(img.get_size(), Vector2i(map.size_meters() / IslandMapImage.METERS_PER_PIXEL), "taille de l'image")
+	var corner := img.get_pixel(2, 2)
+	assert_true(_color_distance(corner, IslandMapImage.SEA_DEEP) < 0.05, "le large est bleu nuit")
+	for l in map.landmarks:
+		var p: Vector3 = l["position"]
+		var px := painter.to_pixel(Vector2(p.x, p.z))
+		var col := img.get_pixelv(Vector2i(px))
+		assert_true(_color_distance(col, IslandMapImage.SEA_DEEP) > 0.2 and _color_distance(col, IslandMapImage.SEA_SHALLOW) > 0.1,
+				"%s n'est pas dans la mer sur la carte" % l["name"])
+
+
+func test_parked_cars_follow_district_wealth() -> void:
+	var map := _map()
+	var catalog := {}
+	for path in VehicleCatalog.PATHS:
+		catalog[path.get_file().get_basename()] = load(path) as VehicleData
+	var mean_power := {}
+	for zone in map.zones:
+		for model: String in zone.vehicle_weights:
+			assert_true(catalog.has(model), "%s existe (quartier %s)" % [model, zone.id])
+		if zone.vehicle_weights.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var total := 0.0
+		for i in 400:
+			var model := zone.pick_vehicle(rng)
+			total += (catalog[model] as VehicleData).power_kw if catalog.has(model) else 0.0
+		mean_power[zone.id] = total / 400.0
+	print("      puissance moyenne des voitures garées : ghetto %.0f kW, palmiers %.0f kW, centre %.0f kW, hauts %.0f kW" % [
+			mean_power[&"ghetto"], mean_power[&"moyen"], mean_power[&"centre"], mean_power[&"riche"]])
+	assert_true(mean_power[&"ghetto"] < mean_power[&"centre"], "le ghetto roule moins fort que le centre")
+	assert_true(mean_power[&"centre"] < mean_power[&"riche"], "le centre roule moins fort que les Hauts")
+
+
+func test_mesh_kit_faces_point_outward() -> void:
+	var kit := MeshKit.new()
+	var center := Vector3(1, 2, 3)
+	kit.add_box(Vector3(2, 1, 3), Transform3D(Basis(), center), Color.WHITE)
+	kit.add_cylinder(0.5, 0.4, 2.0, 8, Transform3D(Basis(), center), Color.WHITE, true, Color.WHITE)
+	var wrong := 0
+	for t in kit.vertices.size() / 3:
+		var a := kit.vertices[t * 3]
+		var b := kit.vertices[t * 3 + 1]
+		var c := kit.vertices[t * 3 + 2]
+		# Face avant de Godot : sens horaire, normale (c - a) × (b - a).
+		var n := (c - a).cross(b - a)
+		var centroid := (a + b + c) / 3.0
+		if n.dot(centroid - center) <= 0.0 or kit.normals[t * 3].dot(n) <= 0.0:
+			wrong += 1
+	assert_eq(wrong, 0, "triangles tournés vers l'intérieur")
+
+
+func test_radar_clips_lines_on_its_rim() -> void:
+	var hits := Radar._circle_hits(Vector2(-20, 0), Vector2(20, 0), 10.0)
+	assert_eq(hits.size(), 2, "deux points sur le bord")
+	if hits.size() == 2:
+		assert_almost(hits[0].x, -10.0, 0.001)
+		assert_almost(hits[1].x, 10.0, 0.001)
+	assert_eq(Radar._circle_hits(Vector2(-20, 15), Vector2(20, 15), 10.0).size(), 0, "ligne hors du radar")
+	assert_eq(Radar._circle_hits(Vector2(0, 0), Vector2(20, 0), 10.0).size(), 1, "sortie du radar")
+
+
+static func _footprints_overlap(a: IslandMap.Building, b: IslandMap.Building) -> bool:
+	# Test des axes séparateurs sur les deux rectangles (plan x, z).
+	var axes := [Vector2(cos(a.yaw), -sin(a.yaw)), Vector2(sin(a.yaw), cos(a.yaw)),
+			Vector2(cos(b.yaw), -sin(b.yaw)), Vector2(sin(b.yaw), cos(b.yaw))]
+	var ca := Vector2(a.position.x, a.position.z)
+	var cb := Vector2(b.position.x, b.position.z)
+	for axis: Vector2 in axes:
+		var ra := _projected_radius(a, axis)
+		var rb := _projected_radius(b, axis)
+		if absf((cb - ca).dot(axis)) >= ra + rb - 0.01:
+			return false
+	return true
+
+
+static func _projected_radius(b: IslandMap.Building, axis: Vector2) -> float:
+	var ax := Vector2(cos(b.yaw), -sin(b.yaw)) * b.size.x * 0.5
+	var az := Vector2(sin(b.yaw), cos(b.yaw)) * b.size.z * 0.5
+	return absf(ax.dot(axis)) + absf(az.dot(axis))
+
+
+static func _color_distance(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()

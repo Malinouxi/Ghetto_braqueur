@@ -131,6 +131,23 @@ func test_upside_down_car_flips_back() -> void:
 
 # --- Outils -------------------------------------------------------------------
 
+func test_parked_car_falls_asleep_and_wakes_up_when_hit() -> void:
+	_ground(Surfaces.Type.ASPHALT)
+	var v := _spawn(SEDAN)
+	v.input_handbrake = true
+	await physics_frames(180)
+	assert_true(v.sleeping, "endormie après 3 s sans conducteur")
+	var y := v.global_position.y
+	await physics_frames(60)
+	assert_almost(v.global_position.y, y, 0.001, "ne s'enfonce pas en dormant")
+	v.apply_central_impulse(Vector3(v.mass * 3.0, 0, 0))
+	await physics_frames(10)
+	assert_false(v.sleeping, "réveillée par un choc")
+	assert_true(v.linear_velocity.length() > 0.5, "poussée par le choc")
+	await physics_frames(240)
+	assert_true(v.sleeping, "se rendort après le choc")
+
+
 func _ground(surface: Surfaces.Type) -> void:
 	var body := StaticBody3D.new()
 	body.set_meta(Surfaces.META_KEY, surface)
