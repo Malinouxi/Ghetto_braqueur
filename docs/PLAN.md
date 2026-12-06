@@ -25,10 +25,10 @@
 
 ## 1. Vision et piliers du fun
 
-**Pitch** : Rémy « Petit Rémy » Lacombe sort de prison sans un sou. Du ghetto aux villas
-de Santa Combina, il gravit un à un les échelons de la mafia de l'île jusqu'à devenir le
-Parrain, avant que tout ne s'effondre. Parodie et humour noir, sang compris.
-Voir [`HISTOIRE.md`](HISTOIRE.md).
+**Pitch** : 1980. Marisol « La Chispa » Vega, jeune mécanicienne cubaine, débarque sur l'île
+de **Puerto Ghetto** avec une dette envers des contrebandiers. Du ghetto aux villas, elle
+gravit un à un les échelons de la mafia jusqu'à devenir **la Marraine**, avant que tout ne
+s'effondre en 1986. Parodie et humour noir, sang compris. Voir [`HISTOIRE.md`](HISTOIRE.md).
 
 À côté de l'histoire, des **missions annexes** rapportent de l'argent ou des **armes
 inédites** (fusil-harpon, club de golf, lance-flammes artisanal…).
@@ -43,6 +43,21 @@ inédites** (fusil-harpon, club de golf, lance-flammes artisanal…).
 
 **Règle d'or : le fun d'abord, le réalisme ensuite.** Chaque jalon se termine par une session
 de jeu sur le Poco F5 avec une seule question : « est-ce qu'on a envie de rejouer ? ».
+
+### Les années 80, partout dans le jeu
+
+L'époque n'est pas qu'un décor : elle change aussi les mécaniques.
+
+| Domaine | Ce que ça donne |
+|---|---|
+| **Pas de téléphone portable** | Les témoins doivent **courir jusqu'à une cabine téléphonique** (ou un téléphone fixe) pour appeler la police : on peut les rattraper, couper la ligne ou casser la cabine. |
+| **Missions** | Des **cabines qui sonnent** quand on passe à côté, et un **bipeur** qui affiche un numéro à rappeler. |
+| **Véhicules** | Berlines carrées, breaks à panneaux bois, muscle cars, supercars en coin, Jeeps, hors-bords de course « cigarette », hélicos et hydravions d'époque. Noms parodiques inventés. |
+| **Ambiance** | Néons la nuit, couleurs pastel, palmiers, couchers de soleil dégradés ; mode à épaulettes, chemises hawaïennes, coupes mulet, survêtements. |
+| **Radio** | Autoradio à cassette, stations parodiques : synthpop, salsa, disco tardive, hip-hop naissant, talk-show. Musiques libres de droits dans le style. |
+| **Lieux** | Salle d'arcade (mini-jeux), vidéo-club, boîte disco, magasin de hi-fi, laverie. |
+| **Objectifs** | L'appareil photo est un Polaroid ; pas de GPS dans la fiction (le radar reste une convention de jeu). |
+| **Interface** | Polices d'époque sous licence libre (style néon, terminal, arcade), compteur de vitesse digital. |
 
 ---
 
@@ -291,9 +306,11 @@ devient un vrai choix tactique.**
   (maison, travail, bar).
 - **Perception et réactions** : les événements (coup de feu, explosion, accident, vol, arme brandie)
   sont des « stimuli » avec un rayon. Les témoins, par la vue (cône) ou l'ouïe, réagissent selon
-  leur archétype : fuir, se cacher, filmer, s'interposer, riposter (gangs, gardes), ou
-  **appeler la police**. Un appel prend 5 à 10 s : si tu empêches le témoin d'appeler, il n'y a pas
-  de signalement. C'est une vraie mécanique de jeu.
+  leur archétype : fuir, se cacher, s'interposer, riposter (gangs, gardes), ou
+  **appeler la police**. Années 80 obligent, le témoin doit d'abord **courir jusqu'à la cabine
+  téléphonique** ou au téléphone fixe le plus proche, puis appeler pendant 5 à 10 s. Si tu le
+  rattrapes avant, ou si la cabine est hors service, il n'y a pas de signalement. C'est une
+  vraie mécanique de jeu.
 - **Variété** : personnages modulaires et couleurs passées au shader par instance. On obtient des
   centaines de combinaisons avec très peu de matériaux.
 
@@ -356,6 +373,9 @@ devient un vrai choix tactique.**
 - **Sur la carte plein écran** : les donneurs déjà découverts restent toujours affichés.
 - **À moins de 5 m** : un bouton contextuel « Parler », une courte présentation, puis accepter ou refuser.
 - **Disponibilité** selon l'heure (certains donneurs ne sortent que la nuit), la réputation et la progression.
+- **Années 80** : certaines missions arrivent par une **cabine téléphonique qui sonne** quand on
+  passe à proximité (icône sur le radar), ou par le **bipeur** qui affiche un numéro à rappeler
+  depuis n'importe quelle cabine.
 
 **Système de missions piloté par les données** : une mission est une suite d'objectifs
 réutilisables, avec des conditions et des récompenses.
@@ -645,8 +665,9 @@ sauvegarde versionnée) est pensée pour ajouter du contenu par « saisons » sa
 | **Personnalisation du personnage** : tenues, coiffures, tatouages ; les déguisements trompent la police | archétypes, reconnaissance par la police |
 | **Activités** : courses de rue, rallye tout-terrain, sauts uniques, courses de bateaux, parachute, pêche, plongée au trésor, golf | objectifs réutilisables |
 | **Événements aléatoires** : agression d'un PNJ, accident, auto-stoppeur, course sauvage, livraison qui tourne mal | bus d'événements, points de scénario |
-| **Téléphone dans le jeu** : contacts, missions par appel, appareil photo / mode photo, réseau social parodique | UI, missions |
-| **Radios** avec musique libre de droits et animateurs parodiques | audio |
+| **Bipeur et cabines** : contacts, missions par appel, Polaroid / mode photo avec filtre VHS | UI, missions |
+| **Radios** (autoradio à cassette) avec musique libre de droits style années 80 et animateurs parodiques | audio |
+| **Salle d'arcade** : bornes jouables (mini-jeux) | économie, activités |
 | **Météo extrême** : orage tropical, ouragan en événement | météo, adhérence |
 | **Compétences** : conduite, tir, endurance, pilotage, nage, discrétion | statistiques, véhicules |
 | **Discrétion avancée** : caméras piratables, rondes de gardes, système de couverture | perception des PNJ |
@@ -679,15 +700,15 @@ sauvegarde versionnée) est pensée pour ajouter du contenu par « saisons » sa
 | Répartition du travail | Je code ce qui me convient (code, données, monde généré). Les sessions se font en ligne, avec un PC possible plus tard (Godot, Blender MCP, Android Studio). |
 | Style visuel | Low-poly stylisé et coloré, assets gratuits uniquement (budget zéro). |
 | Ton | Parodique, humour noir, avec du sang (désactivable dans les réglages). |
-| Histoire | Vraie histoire principale : ascension dans la mafia de l'île, en 5 actes. Missions annexes pour l'argent et des armes inédites. |
+| Époque | **Années 80** (l'histoire couvre 1980 à 1986). |
+| Île | **Puerto Ghetto**. |
+| Héroïne | Une **jeune femme cubaine** (nom proposé : Marisol « La Chispa » Vega). |
+| Histoire | Vraie histoire principale : ascension dans la mafia de l'île, en 5 actes, jusqu'au rang de Marraine. Missions annexes pour l'argent et des armes inédites. |
 | Multijoueur | Non : jeu **solo**. |
 | Contrôles | Tactile en priorité. |
 | Langue | Français. |
+| Diffusion | **Usage personnel** : APK installé à la main, pas de Play Store. |
 | Temps disponible | ~7-8 h par semaine. |
 
-**Encore ouvert** :
-
-1. **Diffusion** : juste pour toi et tes potes (APK installé à la main), ou un jour sur le
-   Play Store ? Pour l'instant, on part sur l'APK installé à la main, mais le Play Store
-   imposerait une classification (PEGI 18 avec le sang et le ton) et des réglages de signature.
-2. **Noms** : île, héros et personnages de [`HISTOIRE.md`](HISTOIRE.md), à valider ou à changer.
+**Encore ouvert** : les noms des personnages de [`HISTOIRE.md`](HISTOIRE.md), à valider ou
+à changer quand tu veux.

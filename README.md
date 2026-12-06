@@ -1,11 +1,13 @@
 # Ghetto Braqueur
 
-Jeu d'action en monde ouvert (type GTA-like) parodique, sur l'île de Santa Combina, pour Android.
+Jeu d'action en monde ouvert (type GTA-like) parodique, sur l'île caribéenne de
+**Puerto Ghetto**, dans les années 80, pour Android.
 Appareil de référence : **Poco F5**. Jeu solo, en français, conçu pour le tactile.
 
-Rémy « Petit Rémy » Lacombe sort de prison sans un sou. Du ghetto aux villas sur la falaise,
-il gravit les échelons de la mafia de l'île jusqu'à devenir le Parrain, avant que tout ne
-s'effondre. Parodie, humour noir, et fuites par la route, la mer ou les airs.
+1980. Marisol « La Chispa » Vega, jeune mécanicienne cubaine, débarque à Puerto Ghetto avec une
+dette envers des contrebandiers. Du ghetto aux villas sur la falaise, elle gravit les échelons
+de la mafia de l'île jusqu'à devenir la Marraine, avant que tout ne s'effondre. Parodie, humour
+noir, néons, et fuites par la route, la mer ou les airs.
 
 ## Installer la dernière version sur le téléphone
 
