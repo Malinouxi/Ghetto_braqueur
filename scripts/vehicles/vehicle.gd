@@ -1,0 +1,426 @@
+class_name Vehicle
+extends RigidBody3D
+## Véhicule terrestre arcade « à rayons ».
+##
+## Chaque roue est un rayon lancé sous le châssis : il donne la compression de
+## la suspension, la surface touchée et le point de contact. On y applique :
+## 1. la force de suspension (ressort + amortisseur) ;
+## 2. les forces du pneu (traction, freinage, adhérence latérale) bornées par
+##    le cercle de friction : μ = surface × pneu × pluie × grip du véhicule ;
+## 3. des assistances arcade (stabilité, contrôle en l'air, retournement auto).
+##
+## Un conducteur (joueur ou IA) écrit dans `input_*` à chaque image physique.
+
+signal driver_changed(driver: Node)
+
+const GROUP := &"vehicles"
+const LAYER_VEHICLES := 1 << 2
+## Les roues touchent le monde et les autres véhicules.
+const WHEEL_RAY_MASK := 1 | (1 << 2)
+## Le châssis touche le monde, les véhicules et les objets dynamiques.
+const BODY_MASK := 1 | (1 << 2) | (1 << 4)
+## Glisse au-delà de laquelle on laisse des traces et de la fumée.
+const SKID_THRESHOLD := 0.25
+const FLIP_DELAY := 1.5
+
+@export var data: VehicleData
+
+# --- Entrées du conducteur ---------------------------------------------------
+## Accélérateur, 0 à 1.
+var input_throttle := 0.0
+## Frein, 0 à 1 (devient la marche arrière à l'arrêt).
+var input_brake := 0.0
+## Direction, -1 (gauche) à 1 (droite).
+var input_steer := 0.0
+var input_handbrake := false
+
+var driver: Node = null
+## Mouillé : 0 = sec, 1 = trempé (sera piloté par la météo).
+var wetness := 0.0
+
+# --- État lisible (HUD, son, effets, tests) ----------------------------------
+## Vitesse le long de l'axe avant (m/s), négative en marche arrière.
+var speed := 0.0
+var rpm := 0.0
+var gear := 1
+var grounded_wheels := 0
+## Glisse moyenne des roues au sol (0 à 1) : sert au son des pneus.
+var skid_amount := 0.0
+var wheels: Array[Wheel] = []
+
+var _steer_angle := 0.0
+var _flip_timer := 0.0
+var _drag := 0.0
+var _spring := 0.0
+var _damper := 0.0
+var _yaw_inertia := 1.0
+var _pitch_inertia := 1.0
+var _ray_query := PhysicsRayQueryParameters3D.new()
+var _visual: Node3D
+var _skid_marks: SkidMarks
+
+
+## État d'une roue.
+class Wheel:
+	extends RefCounted
+	var mount := Vector3.ZERO
+	var front := false
+	var left := false
+	var driven := false
+	var grounded := false
+	var compression := 0.0
+	var contact := Vector3.ZERO
+	var normal := Vector3.UP
+	var surface: Surfaces.Type = Surfaces.Type.ASPHALT
+	var load := 0.0
+	var slip := 0.0
+	var spin_speed := 0.0
+	var pivot: Node3D
+	var tire_mesh: Node3D
+	var particles: CPUParticles3D
+	var last_mark := Vector3.INF
+
+
+## Crée un véhicule prêt à être ajouté à la scène.
+static func create(vehicle_data: VehicleData) -> Vehicle:
+	var v := Vehicle.new()
+	v.data = vehicle_data
+	v.name = vehicle_data.display_name.validate_node_name()
+	return v
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	if data == null:
+		data = VehicleData.new()
+	mass = data.mass
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0.0, data.center_of_mass_height, 0.0)
+	continuous_cd = true
+	collision_layer = LAYER_VEHICLES
+	collision_mask = BODY_MASK
+	# Pas d'amortissement global du moteur physique : la traînée est calculée ici.
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	angular_damp = 0.3
+	var material := PhysicsMaterial.new()
+	material.friction = 0.35
+	material.bounce = 0.05
+	physics_material_override = material
+
+	var corner_mass := data.mass / 4.0
+	_spring = VehicleMath.spring_rate(corner_mass, data.suspension_frequency)
+	_damper = VehicleMath.damper_rate(_spring, corner_mass, data.suspension_damping)
+	_drag = VehicleMath.drag_coefficient(data.power_kw * 1000.0, data.top_speed_kmh / 3.6)
+	var s := data.body_size
+	_yaw_inertia = data.mass * (s.x * s.x + s.z * s.z) / 12.0
+	_pitch_inertia = data.mass * (s.y * s.y + s.z * s.z) / 12.0
+
+	_ray_query.collision_mask = WHEEL_RAY_MASK
+	_ray_query.exclude = [get_rid()]
+
+	_build_collision()
+	_visual = VehicleModel.build(data)
+	add_child(_visual)
+	_build_wheels()
+	add_child(VehicleAudio.new())
+	set_driver(null)
+
+
+func set_driver(new_driver: Node) -> void:
+	driver = new_driver
+	input_throttle = 0.0
+	input_brake = 0.0
+	input_steer = 0.0
+	# Sans conducteur, le frein à main est serré.
+	input_handbrake = new_driver == null
+	if new_driver:
+		sleeping = false
+	driver_changed.emit(new_driver)
+
+
+func get_speed_kmh() -> float:
+	return absf(speed) * 3.6
+
+
+## Remet le véhicule sur ses roues, au même endroit, orienté dans le même sens.
+func flip_upright() -> void:
+	var forward := -global_basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = Vector3.FORWARD
+	var yaw := atan2(-forward.x, -forward.z)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), global_position + Vector3.UP * 1.2)
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	reset_physics_interpolation()
+	_flip_timer = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	var xform := global_transform
+	var up := xform.basis.y
+	var forward := -xform.basis.z
+	var com := xform * center_of_mass
+	speed = linear_velocity.dot(forward)
+
+	_update_steering(delta)
+	_update_suspension(delta, xform, up)
+	_apply_anti_roll(up, xform)
+	_apply_tire_forces(delta, xform, com)
+	_apply_aero(up)
+	_apply_assists(delta, xform, up)
+	_update_engine()
+	_update_wheel_visuals(delta)
+	_update_effects()
+
+
+func _update_steering(delta: float) -> void:
+	var max_angle := deg_to_rad(data.max_steer_deg) * VehicleMath.steer_factor(speed, data.high_speed_steer)
+	# Angle positif = roues tournées vers la gauche (rotation autour de +Y).
+	var target := -clampf(input_steer, -1.0, 1.0) * max_angle
+	_steer_angle = move_toward(_steer_angle, target, data.steer_rate * delta)
+
+
+func _update_suspension(delta: float, xform: Transform3D, up: Vector3) -> void:
+	var space := get_world_3d().direct_space_state
+	var ray_length := data.suspension_rest + data.wheel_radius
+	var max_force := data.mass * 9.8 * 3.0
+	grounded_wheels = 0
+	for w in wheels:
+		var origin := xform * w.mount
+		_ray_query.from = origin
+		_ray_query.to = origin - up * ray_length
+		var hit := space.intersect_ray(_ray_query)
+		var previous := w.compression
+		if hit.is_empty():
+			w.grounded = false
+			w.compression = 0.0
+			w.load = 0.0
+			continue
+		w.grounded = true
+		grounded_wheels += 1
+		w.contact = hit["position"]
+		w.normal = hit["normal"]
+		w.surface = Surfaces.from_collider(hit["collider"])
+		w.compression = clampf(ray_length - origin.distance_to(w.contact), 0.0, data.suspension_rest)
+		var compression_speed := (w.compression - previous) / delta
+		w.load = VehicleMath.suspension_force(w.compression, compression_speed, _spring, _damper, max_force)
+		apply_force(up * w.load, w.contact - xform.origin)
+
+
+func _apply_anti_roll(up: Vector3, xform: Transform3D) -> void:
+	# Roues 0-1 : avant gauche/droite, 2-3 : arrière gauche/droite.
+	for axle in [[0, 1], [2, 3]]:
+		var l: Wheel = wheels[axle[0]]
+		var r: Wheel = wheels[axle[1]]
+		var force := (l.compression - r.compression) * data.anti_roll
+		if l.grounded:
+			apply_force(up * force, l.contact - xform.origin)
+		if r.grounded:
+			apply_force(-up * force, r.contact - xform.origin)
+
+
+func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
+	# Répartition conducteur → moteur / frein / marche arrière.
+	var drive := 0.0
+	var braking := 0.0
+	if speed > -1.0:
+		drive = input_throttle
+		if input_brake > 0.0:
+			if speed > 1.0:
+				braking = input_brake
+			else:
+				drive = -input_brake
+	else:
+		drive = -input_brake
+		braking = input_throttle
+	if drive < 0.0 and -speed > data.reverse_speed_kmh / 3.6:
+		drive = 0.0
+	var reverse_factor := 0.6 if drive < 0.0 else 1.0
+	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor
+	var driven_count := 4 if data.drivetrain == VehicleData.Drivetrain.AWD else 2
+	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de glissade).
+	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0
+
+	var mass_share := mass / 4.0
+	var slip_total := 0.0
+	var grounded := 0
+	for w in wheels:
+		w.slip = 0.0
+		if not w.grounded:
+			continue
+		grounded += 1
+		var basis := xform.basis
+		if w.front:
+			basis = basis * Basis(Vector3.UP, _steer_angle)
+		var n := w.normal
+		var fwd := -basis.z
+		fwd = (fwd - n * fwd.dot(n)).normalized()
+		var right := n.cross(fwd).normalized() * -1.0
+		var velocity := linear_velocity + angular_velocity.cross(w.contact - com)
+		var v_long := velocity.dot(fwd)
+		var v_lat := velocity.dot(right)
+		# Force qui annule la vitesse longitudinale de cette roue en une image.
+		var stop_force := absf(v_long) * mass_share / delta
+
+		var f_long := 0.0
+		if w.driven:
+			f_long += engine / driven_count
+			if drive == 0.0:
+				f_long -= signf(v_long) * minf(data.engine_brake / driven_count, stop_force)
+		var brake := braking * data.brake_force * (0.3 if w.front else 0.2)
+		if input_handbrake and not w.front:
+			brake += data.handbrake_force * 0.5
+		if hold:
+			brake += data.brake_force * 0.1
+		f_long -= signf(v_long) * minf(brake, stop_force)
+		var rolling: float = Surfaces.ROLLING_RESISTANCE[w.surface] * w.load
+		f_long -= signf(v_long) * minf(rolling, stop_force)
+
+		var lateral := data.lateral_response
+		if input_handbrake and not w.front:
+			lateral *= data.handbrake_grip
+		var f_lat := -v_lat * mass_share / delta * lateral
+
+		var mu := Surfaces.grip(w.surface, data.tire, wetness) * data.grip
+		var max_force := mu * w.load
+		if input_handbrake and not w.front:
+			max_force *= data.handbrake_grip + 0.4
+		var clamped := VehicleMath.friction_circle(f_long, f_lat, max_force)
+		w.slip = clamped.z
+		# Roue qui patine : elle « tourne » plus vite que le sol (fumée, son).
+		if w.driven and absf(engine) / driven_count > max_force * 1.05 and absf(v_long) < 15.0:
+			w.slip = maxf(w.slip, 0.6)
+		w.spin_speed = v_long / data.wheel_radius
+		slip_total += w.slip
+		apply_force(fwd * clamped.x + right * clamped.y, w.contact - xform.origin)
+	skid_amount = slip_total / grounded if grounded > 0 else 0.0
+
+
+func _apply_aero(up: Vector3) -> void:
+	var v := linear_velocity
+	apply_central_force(-v * v.length() * _drag)
+	if grounded_wheels > 0:
+		apply_central_force(-up * data.downforce * speed * speed)
+
+
+func _apply_assists(delta: float, xform: Transform3D, up: Vector3) -> void:
+	if grounded_wheels >= 3 and not input_handbrake and absf(speed) > 2.0:
+		# Stabilité : on ramène la vitesse de lacet vers celle que demande le volant,
+		# sans dépasser ce que l'adhérence permet (a = v·ω ≤ μ·g).
+		var desired := VehicleMath.desired_yaw_rate(speed, _steer_angle, data.wheelbase)
+		var max_yaw := data.grip * 9.8 / maxf(absf(speed), 1.0)
+		desired = clampf(desired, -max_yaw, max_yaw)
+		var yaw_rate := angular_velocity.dot(up)
+		apply_torque(-up * (yaw_rate - desired) * data.stability * _yaw_inertia * 4.0)
+	elif grounded_wheels == 0:
+		# En l'air : accélérer pique du nez, freiner le relève, la direction fait pivoter.
+		var pitch := input_throttle - input_brake
+		var torque := xform.basis.x * (-pitch) * _pitch_inertia + up * (-input_steer) * _yaw_inertia
+		apply_torque(torque * data.air_control * 2.0 - angular_velocity * _yaw_inertia * 0.8)
+
+	# Sur le toit ou sur le côté et presque arrêté : on se remet sur ses roues.
+	if up.dot(Vector3.UP) < 0.3 and linear_velocity.length() < 2.0:
+		_flip_timer += delta
+		if _flip_timer > FLIP_DELAY:
+			flip_upright()
+	else:
+		_flip_timer = 0.0
+
+
+func _update_engine() -> void:
+	var gear_rpm := VehicleMath.gear_and_rpm(speed, data.top_speed_kmh / 3.6, data.gear_count,
+			data.idle_rpm, data.redline_rpm)
+	gear = int(gear_rpm.x)
+	var target := gear_rpm.y
+	# Au point mort ou en patinage, le moteur monte dans les tours.
+	var free_rev := lerpf(data.idle_rpm, data.redline_rpm * 0.7, input_throttle)
+	if absf(speed) < 3.0 or skid_amount > 0.5:
+		target = maxf(target, free_rev)
+	rpm = lerpf(rpm if rpm > 0.0 else data.idle_rpm, target, 0.2)
+
+
+# --- Construction ---------------------------------------------------------------
+
+func _build_collision() -> void:
+	var s := data.body_size
+	var body := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = s
+	body.shape = box
+	body.position = Vector3(0.0, data.ground_clearance + s.y * 0.5, 0.0)
+	add_child(body)
+	var cabin := CollisionShape3D.new()
+	var cabin_box := BoxShape3D.new()
+	cabin_box.size = data.cabin_size
+	cabin.shape = cabin_box
+	cabin.position = Vector3(0.0, data.ground_clearance + s.y + data.cabin_size.y * 0.5, data.cabin_offset_z)
+	add_child(cabin)
+
+
+func _build_wheels() -> void:
+	var half_track := data.track_width * 0.5
+	var half_base := data.wheelbase * 0.5
+	var mount_y := data.wheel_radius + data.suspension_rest
+	# Ordre : avant gauche, avant droite, arrière gauche, arrière droite.
+	for i in 4:
+		var w := Wheel.new()
+		w.front = i < 2
+		w.left = i % 2 == 0
+		w.mount = Vector3(-half_track if w.left else half_track, mount_y, -half_base if w.front else half_base)
+		match data.drivetrain:
+			VehicleData.Drivetrain.FWD:
+				w.driven = w.front
+			VehicleData.Drivetrain.RWD:
+				w.driven = not w.front
+			_:
+				w.driven = true
+		w.pivot = Node3D.new()
+		w.pivot.position = w.mount - Vector3(0.0, data.suspension_rest, 0.0)
+		w.tire_mesh = VehicleModel.build_wheel(data, w.left)
+		w.pivot.add_child(w.tire_mesh)
+		w.particles = VehicleModel.build_wheel_particles()
+		add_child(w.pivot)
+		add_child(w.particles)
+		wheels.append(w)
+
+
+# --- Visuels et effets -----------------------------------------------------------
+
+func _update_wheel_visuals(delta: float) -> void:
+	for w in wheels:
+		var target_y := w.mount.y - (data.suspension_rest - w.compression)
+		w.pivot.position.y = lerpf(w.pivot.position.y, target_y, 0.5)
+		if w.front:
+			w.pivot.rotation.y = _steer_angle
+		var spin := w.spin_speed
+		if w.slip > 0.5 and w.driven and input_throttle > 0.5:
+			spin = 40.0
+		w.tire_mesh.rotate_x(-spin * delta)
+
+
+func _update_effects() -> void:
+	if _skid_marks == null:
+		_skid_marks = SkidMarks.get_or_create(self)
+	var moving := linear_velocity.length() > 2.0
+	for w in wheels:
+		var loose := Surfaces.is_loose(w.surface)
+		var skidding := w.grounded and w.slip > SKID_THRESHOLD and moving
+		var dusty := w.grounded and loose and absf(speed) > 6.0
+		if w.grounded:
+			# Un peu au-dessus du sol : les bouffées ne sont pas coupées par la route.
+			w.particles.global_position = w.contact + w.normal * 0.35
+		w.particles.emitting = skidding or dusty
+		if w.particles.emitting:
+			w.particles.color = VehicleModel.dust_color(w.surface)
+		if skidding and not loose:
+			if w.last_mark != Vector3.INF and w.last_mark.distance_to(w.contact) < 3.0:
+				if w.last_mark.distance_to(w.contact) > 0.4:
+					_skid_marks.add_segment(w.last_mark, w.contact, w.normal, data.wheel_width)
+					w.last_mark = w.contact
+			else:
+				w.last_mark = w.contact
+		else:
+			w.last_mark = Vector3.INF

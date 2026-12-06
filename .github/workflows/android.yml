@@ -80,7 +80,7 @@ jobs:
         run: ~/godot/godot --headless --path . --import
 
       - name: Tests unitaires
-        run: ~/godot/godot --headless --path . --script res://tests/run_tests.gd
+        run: ~/godot/godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd
 
       - name: Exporter l'APK (debug)
         env:

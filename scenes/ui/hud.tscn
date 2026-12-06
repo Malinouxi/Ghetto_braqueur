@@ -31,5 +31,5 @@ offset_top = -40.0
 offset_right = 900.0
 offset_bottom = -12.0
 grow_vertical = 0
-text = "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sprint · F1 : debug · Échap : libérer la souris"
+text = "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sprint · E : voler un véhicule · F1 : debug"
 label_settings = SubResource("Help_settings")

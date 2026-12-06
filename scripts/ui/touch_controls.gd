@@ -2,10 +2,13 @@ class_name TouchControls
 extends Control
 ## Commandes tactiles multi-touch, dessinées en code (aucune texture).
 ##
-## - Moitié gauche : joystick flottant (il apparaît sous le doigt et le suit
-##   si on dépasse le bord).
-## - Moitié droite : glisser pour tourner la caméra.
-## - Boutons d'action en bas à droite (ils déclenchent les actions d'entrée).
+## À pied :
+## - moitié gauche : joystick flottant (il apparaît sous le doigt et le suit
+##   si on dépasse le bord) ;
+## - moitié droite : glisser pour tourner la caméra ;
+## - boutons d'action en bas à droite.
+## En voiture, la disposition dépend du schéma de conduite choisi
+## (joystick, boutons gauche/droite, ou inclinaison du téléphone).
 ##
 ## Les zones des Controls du groupe `touch_blocker` (menu de debug...) sont
 ## ignorées pour ne pas déclencher deux choses avec le même doigt.
@@ -26,14 +29,33 @@ const COLOR_BUTTON_PRESSED := Color(1.0, 0.55, 0.2, 0.55)
 const COLOR_BUTTON_RING := Color(1, 1, 1, 0.45)
 const COLOR_TEXT := Color(1, 1, 1, 0.9)
 
-## Boutons : `offset` est exprimé en rayons de bouton, depuis le coin bas-droit.
-var buttons: Array[Dictionary] = [
+## Boutons à pied. `offset` est en rayons de bouton, depuis le coin choisi
+## (`left` = coin bas-gauche, sinon bas-droit). `icon` remplace le texte.
+const FOOT_BUTTONS: Array[Dictionary] = [
 	{"action": &"jump", "label": "Saut", "offset": Vector2(-1.4, -1.4), "scale": 1.2},
 	{"action": &"sprint", "label": "Sprint", "offset": Vector2(-3.9, -1.1), "scale": 0.95},
 	{"action": &"interact", "label": "Action", "offset": Vector2(-1.2, -4.0), "scale": 0.95},
 	{"action": &"attack", "label": "Frapper", "offset": Vector2(-3.7, -3.5), "scale": 0.95},
 ]
 
+const PEDALS: Array[Dictionary] = [
+	{"action": &"accelerate", "label": "Gaz", "offset": Vector2(-1.5, -1.5), "scale": 1.35},
+	{"action": &"brake", "label": "Frein", "offset": Vector2(-4.4, -1.2), "scale": 1.1},
+	{"action": &"handbrake", "label": "Frein à main", "offset": Vector2(-1.4, -4.4), "scale": 1.0},
+	{"action": &"interact", "label": "Sortir", "offset": Vector2(-1.1, -7.0), "scale": 0.8},
+]
+
+const STEER_BUTTONS: Array[Dictionary] = [
+	{"action": &"steer_left", "icon": &"left", "offset": Vector2(1.6, -1.5), "scale": 1.3, "left": true},
+	{"action": &"steer_right", "icon": &"right", "offset": Vector2(4.6, -1.5), "scale": 1.3, "left": true},
+]
+
+## Vrai en voiture.
+var driving := false
+
+var _buttons: Array[Dictionary] = []
+var _joystick_enabled := true
+var _interact_label := "Action"
 var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
 var _stick_finger := Vector2.ZERO
@@ -56,12 +78,29 @@ static func compute_stick(offset: Vector2, radius: float, deadzone: float) -> Ve
 	return v / length * scaled
 
 
+## Boutons et joystick pour un mode et un schéma de conduite donnés.
+static func layout_for(is_driving: bool, scheme: int) -> Dictionary:
+	if not is_driving:
+		return {"buttons": FOOT_BUTTONS, "joystick": true}
+	var buttons: Array[Dictionary] = []
+	buttons.append_array(PEDALS)
+	match scheme:
+		Settings.DriveScheme.BUTTONS:
+			buttons.append_array(STEER_BUTTONS)
+			return {"buttons": buttons, "joystick": false}
+		Settings.DriveScheme.TILT:
+			return {"buttons": buttons, "joystick": false}
+	return {"buttons": buttons, "joystick": true}
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	EventBus.settings_changed.connect(_update_visibility)
-	_update_visibility()
-	_layout()
+	EventBus.settings_changed.connect(_refresh)
+	EventBus.vehicle_entered.connect(func(_v: Node3D) -> void: _set_driving(true))
+	EventBus.vehicle_exited.connect(func(_v: Node3D) -> void: _set_driving(false))
+	EventBus.interaction_hint_changed.connect(_on_hint)
+	_refresh()
 
 
 func _notification(what: int) -> void:
@@ -72,10 +111,23 @@ func _notification(what: int) -> void:
 			_release_all()
 
 
-func _update_visibility() -> void:
+func _set_driving(value: bool) -> void:
+	driving = value
+	_refresh()
+
+
+func _on_hint(text: String) -> void:
+	_interact_label = "Voler" if text.begins_with("Voler") else "Action"
+	queue_redraw()
+
+
+func _refresh() -> void:
+	_release_all()
 	visible = InputRouter.uses_touch()
-	if not visible:
-		_release_all()
+	var layout := layout_for(driving, Settings.drive_scheme)
+	_buttons.assign(layout["buttons"])
+	_joystick_enabled = layout["joystick"]
+	_layout()
 
 
 func _input(event: InputEvent) -> void:
@@ -96,8 +148,8 @@ func _on_press(index: int, pos: Vector2) -> void:
 	var b := _button_at(pos)
 	if b >= 0:
 		_button_touches[index] = b
-		Input.action_press(buttons[b]["action"])
-	elif pos.x < size.x * JOYSTICK_ZONE and _stick_touch == -1:
+		Input.action_press(_buttons[b]["action"])
+	elif _joystick_enabled and pos.x < size.x * JOYSTICK_ZONE and _stick_touch == -1:
 		_stick_touch = index
 		_stick_origin = pos
 		_stick_finger = pos
@@ -130,14 +182,15 @@ func _on_release(index: int) -> void:
 	elif _button_touches.has(index):
 		var b: int = _button_touches[index]
 		_button_touches.erase(index)
-		if b not in _button_touches.values():
-			Input.action_release(buttons[b]["action"])
+		if b not in _button_touches.values() and b < _buttons.size():
+			Input.action_release(_buttons[b]["action"])
 	queue_redraw()
 
 
 func _release_all() -> void:
 	for b: int in _button_touches.values():
-		Input.action_release(buttons[b]["action"])
+		if b < _buttons.size():
+			Input.action_release(_buttons[b]["action"])
 	_button_touches.clear()
 	_stick_touch = -1
 	_look_touch = -1
@@ -183,11 +236,13 @@ func _layout() -> void:
 	_radii.clear()
 	var safe := _safe_rect()
 	var base := size.y * BUTTON_RADIUS_RATIO
-	var corner := safe.end - Vector2.ONE * size.y * MARGIN_RATIO
-	for b in buttons:
-		var r: float = base * b["scale"]
+	var margin := size.y * MARGIN_RATIO
+	var right_corner := safe.end - Vector2.ONE * margin
+	var left_corner := Vector2(safe.position.x + margin, safe.end.y - margin)
+	for b in _buttons:
+		var corner := left_corner if b.get("left", false) else right_corner
 		_centers.append(corner + b["offset"] * base)
-		_radii.append(r)
+		_radii.append(base * float(b["scale"]))
 	queue_redraw()
 
 
@@ -198,6 +253,29 @@ func _default_stick_center() -> Vector2:
 
 
 func _draw() -> void:
+	if _joystick_enabled:
+		_draw_stick()
+	var pressed: Array = _button_touches.values()
+	var font := get_theme_default_font()
+	for i in _centers.size():
+		var c := _centers[i]
+		var radius := _radii[i]
+		var b: Dictionary = _buttons[i]
+		draw_circle(c, radius, COLOR_BUTTON_PRESSED if i in pressed else COLOR_BUTTON)
+		draw_arc(c, radius, 0.0, TAU, 40, COLOR_BUTTON_RING, 2.5, true)
+		if b.has("icon"):
+			_draw_arrow(c, radius * 0.45, -1.0 if b["icon"] == &"left" else 1.0)
+			continue
+		var label: String = b["label"]
+		if b["action"] == &"interact" and not driving:
+			label = _interact_label
+		var font_size := int(radius * (0.4 if label.length() <= 6 else 0.28))
+		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		draw_string(font, c + Vector2(-text_size.x * 0.5, font_size * 0.35), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOR_TEXT)
+
+
+func _draw_stick() -> void:
 	var r := _stick_radius()
 	if _stick_touch >= 0:
 		draw_circle(_stick_origin, r, COLOR_STICK_BASE)
@@ -209,15 +287,10 @@ func _draw() -> void:
 		draw_arc(hint, r, 0.0, TAU, 48, COLOR_HINT, 2.0, true)
 		draw_circle(hint, r * 0.42, COLOR_HINT)
 
-	var pressed: Array = _button_touches.values()
-	var font := get_theme_default_font()
-	for i in _centers.size():
-		var c := _centers[i]
-		var radius := _radii[i]
-		draw_circle(c, radius, COLOR_BUTTON_PRESSED if i in pressed else COLOR_BUTTON)
-		draw_arc(c, radius, 0.0, TAU, 40, COLOR_BUTTON_RING, 2.5, true)
-		var label: String = buttons[i]["label"]
-		var font_size := int(radius * 0.4)
-		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-		draw_string(font, c + Vector2(-text_size.x * 0.5, font_size * 0.35), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOR_TEXT)
+
+func _draw_arrow(center: Vector2, half: float, direction: float) -> void:
+	var tip := center + Vector2(direction * half, 0.0)
+	var back := center - Vector2(direction * half * 0.7, 0.0)
+	draw_colored_polygon(PackedVector2Array([
+		tip, back + Vector2(0.0, -half), back + Vector2(0.0, half),
+	]), COLOR_TEXT)

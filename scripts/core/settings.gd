@@ -8,6 +8,8 @@ const PATH := "user://settings.cfg"
 const RENDER_SCALES: Array[float] = [0.5, 0.6, 0.75, 0.85, 1.0]
 const FPS_CAPS: Array[int] = [30, 60, 120]
 const MSAA_LABELS: Array[String] = ["Non", "2x", "4x"]
+const DRIVE_SCHEMES: Array[String] = ["Joystick", "Boutons", "Inclinaison"]
+enum DriveScheme { JOYSTICK, BUTTONS, TILT }
 
 ## Échelle de la résolution 3D interne (1.0 = résolution native de l'écran).
 var render_scale: float = 0.75
@@ -22,6 +24,10 @@ var blood: bool = true
 var camera_sensitivity: float = 1.0
 ## Affiche les commandes tactiles même sans écran tactile (tests sur PC).
 var force_touch_controls: bool = false
+## Commandes tactiles de conduite (voir DriveScheme).
+var drive_scheme: int = DriveScheme.JOYSTICK
+## Inverse le sens de l'inclinaison (selon l'orientation du téléphone).
+var tilt_invert: bool = false
 
 
 func _ready() -> void:
@@ -40,6 +46,7 @@ func sanitize() -> void:
 		max_fps = 60
 	msaa = clampi(msaa, 0, MSAA_LABELS.size() - 1)
 	camera_sensitivity = clampf(camera_sensitivity, 0.2, 3.0)
+	drive_scheme = clampi(drive_scheme, 0, DRIVE_SCHEMES.size() - 1)
 
 
 func apply() -> void:
@@ -86,4 +93,5 @@ func _keys() -> PackedStringArray:
 	return PackedStringArray([
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
+		"drive_scheme", "tilt_invert",
 	])

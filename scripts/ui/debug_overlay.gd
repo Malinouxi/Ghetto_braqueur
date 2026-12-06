@@ -12,6 +12,7 @@ var _menu_button: Button
 var _menu: PanelContainer
 var _items: Array[Dictionary] = []
 var _timer := 0.0
+var _spawn_index := 0
 
 
 func _ready() -> void:
@@ -59,13 +60,18 @@ func _ready() -> void:
 	_handle_screenshot_arg()
 
 
-## « -- --screenshot=chemin.png » : capture l'écran après 2 s puis quitte.
+## « -- --screenshot=chemin.png » : capture l'écran puis quitte
+## (après 2 s, ou la durée donnée par « --screenshot-delay=3.5 »).
 ## Sert aux vérifications automatiques du rendu.
 func _handle_screenshot_arg() -> void:
+	var delay := 2.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--screenshot-delay="):
+			delay = arg.trim_prefix("--screenshot-delay=").to_float()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			var path := arg.trim_prefix("--screenshot=")
-			await get_tree().create_timer(2.0).timeout
+			await get_tree().create_timer(delay).timeout
 			await RenderingServer.frame_post_draw
 			var image := get_viewport().get_texture().get_image()
 			image.save_png(path)
@@ -151,6 +157,16 @@ func _build_menu() -> void:
 		func() -> void: Settings.camera_sensitivity = Settings.next_in([0.5, 0.75, 1.0, 1.5, 2.0], Settings.camera_sensitivity))
 	_add_item(grid, func() -> String: return "Tactile forcé : %s" % _on_off(Settings.force_touch_controls),
 		func() -> void: Settings.force_touch_controls = not Settings.force_touch_controls)
+	_add_item(grid, func() -> String: return "Conduite : %s" % Settings.DRIVE_SCHEMES[Settings.drive_scheme],
+		func() -> void:
+			Settings.drive_scheme = (Settings.drive_scheme + 1) % Settings.DRIVE_SCHEMES.size()
+			InputRouter.calibrate_tilt())
+	_add_item(grid, func() -> String: return "Inclinaison inversée : %s" % _on_off(Settings.tilt_invert),
+		func() -> void: Settings.tilt_invert = not Settings.tilt_invert)
+	_add_item(grid, func() -> String: return "Véhicule : %s" % _next_vehicle_name(),
+		func() -> void:
+			EventBus.vehicle_spawn_requested.emit(_spawn_index)
+			_spawn_index = (_spawn_index + 1) % VehicleCatalog.PATHS.size())
 	_add_item(grid, func() -> String: return "Ralenti : %s" % _on_off(Engine.time_scale < 1.0),
 		func() -> void: Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else 0.3)
 	_add_item(grid, func() -> String: return "Réapparaître",
@@ -181,6 +197,11 @@ func _refresh_items() -> void:
 
 func _refresh_stats_visibility() -> void:
 	_stats.visible = Settings.show_stats
+
+
+func _next_vehicle_name() -> String:
+	var data := load(VehicleCatalog.PATHS[_spawn_index]) as VehicleData
+	return data.display_name if data else "?"
 
 
 static func _on_off(value: bool) -> String:

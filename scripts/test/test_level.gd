@@ -24,6 +24,13 @@ func _ready() -> void:
 	_build_obstacles()
 	_build_props()
 	_build_city_blocks()
+	_park_vehicles()
+	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle_near_player)
+	var args := OS.get_cmdline_user_args()
+	if "--demo-drive" in args:
+		_demo_drive.call_deferred(&"sport", false)
+	elif "--demo-sand" in args:
+		_demo_drive.call_deferred(&"offroad", true)
 
 
 # --- Ambiance ---------------------------------------------------------------
@@ -205,6 +212,52 @@ func _barrel(pos: Vector3) -> void:
 	mesh.material_override = _flat_material(Color(0.75, 0.15, 0.12))
 	body.add_child(mesh)
 	add_child(body)
+
+
+# --- Véhicules ----------------------------------------------------------------
+
+func _park_vehicles() -> void:
+	# Une rangée de voitures garées devant le point de départ, nez vers le nord.
+	var catalog := VehicleCatalog.load_all()
+	for i in catalog.size():
+		var v := Vehicle.create(catalog[i])
+		v.position = Vector3(-9.0 + i * 6.0, 0.3, -2.0)
+		add_child(v)
+
+
+## Démonstrations pour les captures d'écran automatiques :
+## « -- --demo-drive » : l'héroïne vole la sportive et fait un dérapage ;
+## « -- --demo-sand » : elle traverse le sable en 4x4.
+func _demo_drive(style: StringName, on_sand: bool) -> void:
+	await get_tree().create_timer(0.3).timeout
+	var player := get_tree().get_first_node_in_group(&"player") as Player
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v.data.body_style == style:
+			if on_sand:
+				v.global_transform = Transform3D(Basis.IDENTITY, Vector3(-75.0, 0.6, 40.0))
+				v.reset_physics_interpolation()
+			player.enter_vehicle(v)
+			break
+	Input.action_press(&"accelerate")
+	if on_sand:
+		return
+	await get_tree().create_timer(2.0).timeout
+	Input.action_press(&"steer_left", 0.8)
+	Input.action_press(&"handbrake")
+
+
+func _spawn_vehicle_near_player(index: int) -> void:
+	var player := get_tree().get_first_node_in_group(&"player") as Node3D
+	var catalog := VehicleCatalog.load_all()
+	if player == null or catalog.is_empty():
+		return
+	var rig := player.get_node_or_null(^"CameraRig") as CameraRig
+	var yaw := rig.yaw if rig else 0.0
+	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var v := Vehicle.create(catalog[index % catalog.size()])
+	v.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), player.global_position + forward * 6.0 + Vector3.UP * 0.8)
+	add_child(v)
 
 
 # --- Décor ------------------------------------------------------------------

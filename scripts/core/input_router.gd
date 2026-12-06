@@ -7,11 +7,14 @@ extends Node
 ## que `get_move_vector()`, `get_look_stick()` et `consume_look_delta()`.
 
 const STICK_DEADZONE := 0.2
+## Inclinaison (en degrés) qui donne le braquage maximal.
+const TILT_FULL_DEG := 28.0
 
 ## Vecteur de déplacement venant du joystick tactile (x : droite, y : arrière).
 var touch_move := Vector2.ZERO
 
 var _look_accum := Vector2.ZERO
+var _tilt_neutral := 0.0
 
 
 func _enter_tree() -> void:
@@ -33,6 +36,12 @@ func _register_actions() -> void:
 	_button_action(&"interact", [KEY_E, KEY_F], [JOY_BUTTON_Y])
 	_button_action(&"attack", [], [JOY_BUTTON_RIGHT_SHOULDER], [MOUSE_BUTTON_LEFT])
 	_button_action(&"aim", [], [JOY_BUTTON_LEFT_SHOULDER], [MOUSE_BUTTON_RIGHT])
+	# Conduite (mêmes touches qu'à pied : les deux modes ne sont jamais actifs ensemble).
+	_trigger_action(&"accelerate", [KEY_W, KEY_UP], JOY_AXIS_TRIGGER_RIGHT)
+	_trigger_action(&"brake", [KEY_S, KEY_DOWN], JOY_AXIS_TRIGGER_LEFT)
+	_axis_action(&"steer_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
+	_axis_action(&"steer_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
+	_button_action(&"handbrake", [KEY_SPACE], [JOY_BUTTON_RIGHT_SHOULDER])
 	_button_action(&"toggle_debug", [KEY_F1], [JOY_BUTTON_BACK])
 	_button_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 
@@ -48,6 +57,20 @@ func _axis_action(action: StringName, keys: Array, axis: JoyAxis, direction: flo
 	var joy := InputEventJoypadMotion.new()
 	joy.axis = axis
 	joy.axis_value = direction
+	InputMap.action_add_event(action, joy)
+
+
+func _trigger_action(action: StringName, keys: Array, axis: JoyAxis) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.1)
+	for key: Key in keys:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = key
+		InputMap.action_add_event(action, ev)
+	var joy := InputEventJoypadMotion.new()
+	joy.axis = axis
+	joy.axis_value = 1.0
 	InputMap.action_add_event(action, joy)
 
 
@@ -75,6 +98,55 @@ func get_move_vector() -> Vector2:
 	if touch_move.length_squared() > v.length_squared():
 		v = touch_move
 	return v.limit_length(1.0)
+
+
+## Accélérateur (0 à 1).
+func get_throttle() -> float:
+	return Input.get_action_strength(&"accelerate")
+
+
+## Frein / marche arrière (0 à 1).
+func get_brake() -> float:
+	return Input.get_action_strength(&"brake")
+
+
+func is_handbrake() -> bool:
+	return Input.is_action_pressed(&"handbrake")
+
+
+## Direction (-1 gauche, 1 droite) : clavier, manette, boutons tactiles,
+## joystick tactile ou inclinaison du téléphone selon le réglage.
+func get_steer() -> float:
+	var steer := Input.get_axis(&"steer_left", &"steer_right")
+	var touch := 0.0
+	match Settings.drive_scheme:
+		Settings.DriveScheme.JOYSTICK:
+			touch = touch_move.x
+		Settings.DriveScheme.TILT:
+			touch = get_tilt_steer()
+	if absf(touch) > absf(steer):
+		steer = touch
+	return clampf(steer, -1.0, 1.0)
+
+
+## Prend la position actuelle du téléphone comme « volant droit ».
+func calibrate_tilt() -> void:
+	_tilt_neutral = _tilt_angle()
+
+
+## Direction donnée par l'inclinaison du téléphone (-1 à 1).
+func get_tilt_steer() -> float:
+	var delta := wrapf(_tilt_angle() - _tilt_neutral, -PI, PI)
+	var value := clampf(delta / deg_to_rad(TILT_FULL_DEG), -1.0, 1.0)
+	return -value if Settings.tilt_invert else value
+
+
+## Rotation du téléphone autour de l'axe perpendiculaire à l'écran (comme un volant).
+func _tilt_angle() -> float:
+	var g := Input.get_gravity()
+	if g.length_squared() < 0.01:
+		return 0.0
+	return atan2(g.x, g.y)
 
 
 ## Stick droit de la manette (rotation continue de la caméra).

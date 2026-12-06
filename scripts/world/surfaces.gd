@@ -37,16 +37,20 @@ const GRIP := {
 }
 
 ## Coefficient de résistance au roulement (le sable freine, la boue enlise).
+## Réglé pour qu'une sportive rame dans la boue sans rester bloquée.
 const ROLLING_RESISTANCE := {
 	Type.ASPHALT: 0.012,
 	Type.CONCRETE: 0.015,
-	Type.DIRT: 0.04,
-	Type.GRAVEL: 0.05,
-	Type.GRASS: 0.06,
-	Type.SAND: 0.14,
-	Type.MUD: 0.18,
+	Type.DIRT: 0.03,
+	Type.GRAVEL: 0.035,
+	Type.GRASS: 0.04,
+	Type.SAND: 0.06,
+	Type.MUD: 0.08,
 	Type.WOOD: 0.02,
 }
+
+## Surfaces meubles : poussière, projections, pas de traces de gomme.
+const LOOSE: Array[Type] = [Type.DIRT, Type.GRAVEL, Type.GRASS, Type.SAND, Type.MUD]
 
 ## Multiplicateur d'adhérence selon le type de pneu.
 const TIRE_AFFINITY := {
@@ -56,7 +60,7 @@ const TIRE_AFFINITY := {
 	},
 	Tire.SPORT: {
 		Type.ASPHALT: 1.15, Type.CONCRETE: 1.1, Type.WOOD: 1.0,
-		Type.DIRT: 0.65, Type.GRAVEL: 0.65, Type.GRASS: 0.6, Type.SAND: 0.5, Type.MUD: 0.4,
+		Type.DIRT: 0.65, Type.GRAVEL: 0.65, Type.GRASS: 0.6, Type.SAND: 0.6, Type.MUD: 0.5,
 	},
 	Tire.OFFROAD: {
 		Type.ASPHALT: 0.9, Type.CONCRETE: 0.9, Type.WOOD: 0.9,
@@ -98,6 +102,10 @@ static func grip(surface: Type, tire: Tire, wetness: float = 0.0, tire_condition
 	var wet_factor := 1.0 - penalty * clampf(wetness, 0.0, 1.0)
 	var condition := lerpf(0.3, 1.0, clampf(tire_condition, 0.0, 1.0))
 	return base * affinity * wet_factor * condition
+
+
+static func is_loose(surface: Type) -> bool:
+	return surface in LOOSE
 
 
 ## Surface d'un objet touché par un rayon (asphalte par défaut).

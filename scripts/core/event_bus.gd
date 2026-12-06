@@ -22,4 +22,14 @@ signal respawn_requested
 ## Les réglages ont changé et ont été appliqués.
 signal settings_changed
 
+## Le joueur monte dans un véhicule / en descend.
+signal vehicle_entered(vehicle: Node3D)
+signal vehicle_exited(vehicle: Node3D)
+
+## Texte de l'action possible à proximité (« Voler : Sedanita GL »), vide s'il n'y en a pas.
+signal interaction_hint_changed(text: String)
+
+## Menu de debug : faire apparaître un véhicule du catalogue devant le joueur.
+signal vehicle_spawn_requested(index: int)
+
 @warning_ignore_restore("unused_signal")

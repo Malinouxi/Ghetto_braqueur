@@ -623,7 +623,7 @@ puis le contenu.
 | # | Jalon | Contenu | Critère de fin |
 |---|---|---|---|
 | **J0** ✅ | Fondations | projet Godot, CI qui produit l'APK, arborescence, autoloads, overlay de perf, menu de debug, contrôles tactiles de base, scène de test | APK installé sur le Poco F5, 60 FPS sur la scène de test |
-| **J1** | « 30 secondes de fun » : la conduite | personnage + caméra, entrer et voler un véhicule, physique à rayons + surfaces, 4 véhicules (épave, berline, sportive, 4x4), circuit d'essai (asphalte, terre, sable, herbe, boue, tremplins), traces, poussière, sons, 3 schémas de contrôle | on s'amuse 10 min dans un terrain vague |
+| **J1** ✅ (à valider sur le téléphone) | « 30 secondes de fun » : la conduite | personnage + caméra, entrer et voler un véhicule, physique à rayons + surfaces, 4 véhicules (épave, berline, sportive, 4x4), circuit d'essai (asphalte, terre, sable, herbe, boue, tremplins), traces, poussière, sons, 3 schémas de contrôle | on s'amuse 10 min dans un terrain vague |
 | **J2** | Blockout de l'île | générateur v1 : relief, routes, zones en blocs gris, eau, cycle jour/nuit, radar, carte, GPS | on traverse l'île et l'échelle est bonne |
 | **J3** | Tranche verticale « Ghetto + Centre-ville » | habillage avec les assets, PNJ v1 (marche + points de scénario), trafic v1, véhicules garés selon la richesse, 2 boutiques (stand, supérette), optimisation sur le téléphone | ça ressemble au jeu final sur 2 quartiers, à 60 FPS |
 | **J4** | Crime et police | armes + visée auto, réactions des PNJ, témoins, chaleur et étoiles 1 à 5, poursuites, barrages, zone de recherche, arrestation et hôpital, **braquage express** | une poursuite de 5 min est fun et lisible |

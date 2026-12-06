@@ -1,6 +1,7 @@
 extends SceneTree
 ## Lance tous les tests unitaires de tests/unit/ et quitte avec le code 1 en cas d'échec.
-## godot --headless --path . --script res://tests/run_tests.gd
+## godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+## (--fixed-fps 60 : la physique avance aussi vite que possible, sans attendre le temps réel)
 ##
 ## Une erreur du moteur ou de script pendant un test (appel invalide, script qui
 ## ne compile pas...) fait échouer ce test : elle est interceptée par un Logger.
@@ -23,6 +24,10 @@ class ErrorCounter:
 
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
 	var total := 0
@@ -47,7 +52,11 @@ func _initialize() -> void:
 			total += 1
 			before = errors.count
 			var suite: TestSuite = script.new()
-			suite.call(name)
+			suite.tree = self
+			var state: Variant = suite.call(name)
+			if state is Object and (state as Object).has_signal(&"completed"):
+				await state.completed
+			suite.cleanup()
 			if errors.count != before:
 				suite.failures.append("%d erreur(s) moteur/script" % (errors.count - before))
 			if suite.failures.is_empty():

@@ -1,0 +1,81 @@
+class_name VehicleData
+extends Resource
+## Caractéristiques d'un modèle de véhicule terrestre.
+##
+## Les valeurs servent le fun avant la simulation : un véhicule se règle ici,
+## sans toucher au code. Voir docs/PLAN.md, § 5.1.
+
+enum Drivetrain { FWD, RWD, AWD }
+
+@export var display_name := "Véhicule"
+## 0 = pauvre, 1 = moyen, 2 = riche, 3 = spécial (tout-terrain, service...).
+@export_range(0, 3) var wealth_tier := 1
+
+@export_group("Carrosserie")
+## Style du modèle provisoire : sedan, wagon, sport, offroad.
+@export var body_style: StringName = &"sedan"
+@export var body_color := Color(0.8, 0.8, 0.8)
+## Largeur, hauteur, longueur de la caisse (m).
+@export var body_size := Vector3(1.75, 0.62, 4.5)
+@export var ground_clearance := 0.3
+@export var cabin_size := Vector3(1.6, 0.52, 2.1)
+## Décalage de l'habitacle vers l'arrière (+) ou l'avant (-).
+@export var cabin_offset_z := 0.2
+
+@export_group("Masse")
+@export var mass := 1200.0
+## Hauteur du centre de gravité au-dessus du sol (bas = plus stable).
+@export var center_of_mass_height := 0.42
+
+@export_group("Moteur")
+@export var power_kw := 110.0
+## Force de traction maximale aux roues (N) : la « patate » au démarrage.
+@export var max_drive_force := 7000.0
+@export var top_speed_kmh := 175.0
+@export var reverse_speed_kmh := 30.0
+@export var drivetrain: Drivetrain = Drivetrain.FWD
+@export var gear_count := 5
+@export var idle_rpm := 850.0
+@export var redline_rpm := 6000.0
+## Sert au son du moteur.
+@export var cylinders := 4
+## Frein moteur quand on lâche l'accélérateur (N).
+@export var engine_brake := 900.0
+
+@export_group("Freins et direction")
+@export var brake_force := 14000.0
+@export var handbrake_force := 6000.0
+@export var max_steer_deg := 34.0
+## Vitesse de braquage des roues (rad/s).
+@export var steer_rate := 3.2
+## Part du braquage gardée à haute vitesse (plus stable).
+@export var high_speed_steer := 0.35
+
+@export_group("Roues et suspension")
+@export var wheel_radius := 0.33
+@export var wheel_width := 0.22
+@export var wheelbase := 2.6
+@export var track_width := 1.5
+## Débattement de la suspension (m).
+@export var suspension_rest := 0.3
+## Fréquence propre (Hz) : plus haut = plus ferme.
+@export var suspension_frequency := 1.8
+## Taux d'amortissement (0 = rebondit, 1 = très amorti).
+@export var suspension_damping := 0.45
+## Barre antiroulis (N par mètre d'écart de compression).
+@export var anti_roll := 14000.0
+
+@export_group("Adhérence et assistances")
+@export var tire: Surfaces.Tire = Surfaces.Tire.ROAD
+## Multiplicateur global d'adhérence (arcade).
+@export var grip := 1.25
+## Réactivité latérale des pneus (0 à 1).
+@export var lateral_response := 0.55
+## Adhérence latérale gardée à l'arrière au frein à main (dérapages).
+@export var handbrake_grip := 0.3
+## Aide à la stabilité en lacet (0 = aucune).
+@export var stability := 0.5
+## Contrôle de l'assiette en l'air (sauts).
+@export var air_control := 1.0
+## Appui aérodynamique (colle à la route à haute vitesse).
+@export var downforce := 0.5
