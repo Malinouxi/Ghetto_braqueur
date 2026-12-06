@@ -37,7 +37,8 @@ la pré-version « dev » (onglet **Releases**).
 - **Adhérence selon la surface** : chaque sol a son grip et sa résistance au roulement ;
   les pneus (route, sport, tout-terrain) réagissent différemment. Dérapages au frein à main.
 - Effets : traces de pneus sur le dur, poussière colorée selon le sol, fumée en dérapage,
-  bruit de moteur et crissements synthétisés (aucun fichier son).
+  bruit de moteur, crissements et grondement sur la terre synthétisés (aucun fichier son).
+  Volume réglable (ou coupé) dans le menu **Debug** → « Son des véhicules ».
 - Caméra de poursuite qui se recale derrière la voiture et élargit le champ avec la vitesse.
 - Une voiture retournée se remet sur ses roues toute seule après un moment.
 

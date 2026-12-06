@@ -163,6 +163,8 @@ func _build_menu() -> void:
 			InputRouter.calibrate_tilt())
 	_add_item(grid, func() -> String: return "Inclinaison inversée : %s" % _on_off(Settings.tilt_invert),
 		func() -> void: Settings.tilt_invert = not Settings.tilt_invert)
+	_add_item(grid, func() -> String: return "Son des véhicules : %s" % Settings.volume_label(Settings.vehicle_volume),
+		func() -> void: Settings.vehicle_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.vehicle_volume))
 	_add_item(grid, func() -> String: return "Véhicule : %s" % _next_vehicle_name(),
 		func() -> void:
 			EventBus.vehicle_spawn_requested.emit(_spawn_index)

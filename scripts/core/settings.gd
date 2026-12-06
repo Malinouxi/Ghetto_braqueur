@@ -10,6 +10,9 @@ const FPS_CAPS: Array[int] = [30, 60, 120]
 const MSAA_LABELS: Array[String] = ["Non", "2x", "4x"]
 const DRIVE_SCHEMES: Array[String] = ["Joystick", "Boutons", "Inclinaison"]
 enum DriveScheme { JOYSTICK, BUTTONS, TILT }
+const VOLUME_STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
+## Bus audio créés au démarrage (le volume de chacun est réglable).
+const VEHICLE_BUS := &"Vehicules"
 
 ## Échelle de la résolution 3D interne (1.0 = résolution native de l'écran).
 var render_scale: float = 0.75
@@ -28,6 +31,8 @@ var force_touch_controls: bool = false
 var drive_scheme: int = DriveScheme.JOYSTICK
 ## Inverse le sens de l'inclinaison (selon l'orientation du téléphone).
 var tilt_invert: bool = false
+## Volume des véhicules (moteur, pneus), de 0 (coupé) à 1.
+var vehicle_volume: float = 0.5
 
 
 func _ready() -> void:
@@ -47,6 +52,7 @@ func sanitize() -> void:
 	msaa = clampi(msaa, 0, MSAA_LABELS.size() - 1)
 	camera_sensitivity = clampf(camera_sensitivity, 0.2, 3.0)
 	drive_scheme = clampi(drive_scheme, 0, DRIVE_SCHEMES.size() - 1)
+	vehicle_volume = clampf(vehicle_volume, 0.0, 1.0)
 
 
 func apply() -> void:
@@ -59,6 +65,7 @@ func apply() -> void:
 	root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][msaa]
 	Engine.max_fps = max_fps
 	get_tree().set_group(&"sun", &"shadow_enabled", shadows)
+	set_bus_volume(VEHICLE_BUS, vehicle_volume)
 	EventBus.settings_changed.emit()
 
 
@@ -83,6 +90,23 @@ func load_settings() -> void:
 	sanitize()
 
 
+## Règle le volume d'un bus audio (créé s'il n'existe pas encore), de 0 à 1.
+static func set_bus_volume(bus_name: StringName, volume: float) -> void:
+	var index := AudioServer.get_bus_index(bus_name)
+	if index < 0:
+		AudioServer.add_bus()
+		index = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, &"Master")
+	AudioServer.set_bus_mute(index, volume <= 0.0)
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(volume, 0.001)))
+
+
+## Texte d'un volume pour le menu.
+static func volume_label(volume: float) -> String:
+	return "coupé" if volume <= 0.0 else "%d %%" % roundi(volume * 100.0)
+
+
 ## Passe à l'option suivante d'une liste (utilisé par le menu).
 static func next_in(options: Array, current: Variant) -> Variant:
 	var i := options.find(current)
@@ -93,5 +117,5 @@ func _keys() -> PackedStringArray:
 	return PackedStringArray([
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
-		"drive_scheme", "tilt_invert",
+		"drive_scheme", "tilt_invert", "vehicle_volume",
 	])
