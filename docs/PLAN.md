@@ -2,7 +2,8 @@
 
 > Jeu d'action en monde ouvert (type GTA-like) sur une petite île, pour Android.
 > Appareil de référence : **Poco F5**.
-> Version du plan : **0.1** (décembre 2026), à ajuster selon les réponses aux [questions ouvertes](#13-questions-ouvertes).
+> Version du plan : **0.2** (décembre 2026) : intègre les [décisions](#13-décisions-et-questions) prises avec toi.
+> L'histoire principale est détaillée dans [`HISTOIRE.md`](HISTOIRE.md).
 
 ## Sommaire
 
@@ -18,15 +19,19 @@
 10. [Feuille de route (jalons)](#10-feuille-de-route-jalons)
 11. [Évolutions à long terme](#11-évolutions-à-long-terme)
 12. [Risques et parades](#12-risques-et-parades)
-13. [Questions ouvertes](#13-questions-ouvertes)
+13. [Décisions et questions](#13-décisions-et-questions)
 
 ---
 
 ## 1. Vision et piliers du fun
 
-**Pitch** : parti de rien dans le ghetto de l'île, tu enchaînes les petits coups (supérette,
-vols de voitures, livraisons louches) jusqu'au casse du siècle dans les quartiers riches,
-puis tu t'échappes par la route, la mer ou les airs.
+**Pitch** : Rémy « Petit Rémy » Lacombe sort de prison sans un sou. Du ghetto aux villas
+de Santa Combina, il gravit un à un les échelons de la mafia de l'île jusqu'à devenir le
+Parrain, avant que tout ne s'effondre. Parodie et humour noir, sang compris.
+Voir [`HISTOIRE.md`](HISTOIRE.md).
+
+À côté de l'histoire, des **missions annexes** rapportent de l'argent ou des **armes
+inédites** (fusil-harpon, club de golf, lance-flammes artisanal…).
 
 | Pilier | Concrètement |
 |---|---|
@@ -257,6 +262,10 @@ devient un vrai choix tactique.**
 - **Visée mobile** : verrouillage automatique de la menace la plus proche, tap pour changer de
   cible, visée libre en option.
 - Santé et gilet pare-balles.
+- **Sang** : impacts, éclaboussures et traces au sol (décalcomanies en pool, peu coûteuses),
+  activé par défaut et désactivable dans les réglages.
+- **Armes inédites** : certaines armes ne s'obtiennent qu'en terminant des chaînes de missions
+  annexes (voir [`HISTOIRE.md`](HISTOIRE.md)).
 - Mort : retour à l'hôpital, avec une partie de l'argent perdue. Arrestation : sortie du
   commissariat, sans les armes et avec une partie de l'argent en moins.
 
@@ -367,7 +376,8 @@ rewards = { cash = 1500, reputation_ghetto = 10 }
 
 - **Objectifs réutilisables** : aller à, voler un véhicule, livrer, éliminer, escorter, photographier,
   course à checkpoints, semer la police, survivre X secondes, rester discret…
-- **Types** : histoire, missions secondaires, braquages, jobs (taxi, livraison, ambulance),
+- **Types** : histoire (5 actes, un rang de la mafia par acte), missions annexes qui
+  rapportent de l'argent ou des armes inédites, braquages, jobs (taxi, livraison, ambulance),
   courses, défis.
 - **Pensé pour le mobile** : checkpoints en cours de mission et relance immédiate en cas d'échec,
   sans long trajet de retour.
@@ -440,14 +450,18 @@ opacité), respect de la zone sûre, retours haptiques (vibrations sur les chocs
 | Voiture | trois schémas au choix : joystick, boutons gauche/droite + pédales, ou gyroscope ; frein à main ; caméra qui se recale derrière le véhicule ; regarder en arrière |
 | Bateau | comme la voiture, en plus simple |
 | Hélicoptère / avion | deux joysticks, avec assistance de stabilité |
-| Partout | **manette Bluetooth gérée dès le premier jour** ; tap sur le radar pour ouvrir la carte et poser un point GPS (itinéraire calculé sur le graphe routier et tracé sur le radar) |
+| Partout | tap sur le radar pour ouvrir la carte et poser un point GPS (itinéraire calculé sur le graphe routier et tracé sur le radar) |
+
+**Le tactile est la cible principale** : tout est conçu et testé pour jouer au doigt. La
+manette fonctionne aussi (c'est presque gratuit avec Godot), mais elle n'est pas prioritaire.
 
 ---
 
 ## 7. Direction artistique et assets
 
-**Recommandation : low-poly stylisé et coloré**, avec du flat shading et une texture palette, et
-un ton satirique (marques parodiques inventées, aucune marque ni nom de GTA). C'est performant,
+**Choix validé : low-poly stylisé et coloré**, avec du flat shading et une texture palette.
+Ton parodique et humour noir, sang compris (marques parodiques inventées, aucune marque ni nom
+de GTA). **Budget : zéro**, donc uniquement des assets gratuits. C'est performant,
 cohérent, rapide à produire, ça vieillit bien, et il existe beaucoup d'assets gratuits de qualité.
 
 **Sources CC0** (libres, même pour un usage commercial) :
@@ -580,14 +594,15 @@ Si un PC est disponible, débogage et profilage directement sur le téléphone e
 
 ## 10. Feuille de route (jalons)
 
-Chaque jalon se termine par **un APK jouable sur le Poco F5**. Le contenu d'un jalon peut être
+Chaque jalon se termine par **un APK jouable sur le Poco F5**, téléchargeable depuis la
+pré-version « dev » du dépôt GitHub. Le contenu d'un jalon peut être
 réduit, mais l'ordre est pensé pour valider le fun le plus tôt possible : d'abord la conduite
 (l'activité la plus fréquente), puis le monde, puis la boucle crime/police (l'identité du jeu),
 puis le contenu.
 
 | # | Jalon | Contenu | Critère de fin |
 |---|---|---|---|
-| **J0** | Fondations | projet Godot, CI qui produit l'APK, arborescence, autoloads, overlay de perf, menu de debug, contrôles tactiles de base, scène de test | APK installé sur le Poco F5, 60 FPS sur la scène de test |
+| **J0** ✅ | Fondations | projet Godot, CI qui produit l'APK, arborescence, autoloads, overlay de perf, menu de debug, contrôles tactiles de base, scène de test | APK installé sur le Poco F5, 60 FPS sur la scène de test |
 | **J1** | « 30 secondes de fun » : la conduite | personnage + caméra, entrer et voler un véhicule, physique à rayons + surfaces, 4 véhicules (épave, berline, sportive, 4x4), circuit d'essai (asphalte, terre, sable, herbe, boue, tremplins), traces, poussière, sons, 3 schémas de contrôle | on s'amuse 10 min dans un terrain vague |
 | **J2** | Blockout de l'île | générateur v1 : relief, routes, zones en blocs gris, eau, cycle jour/nuit, radar, carte, GPS | on traverse l'île et l'échelle est bonne |
 | **J3** | Tranche verticale « Ghetto + Centre-ville » | habillage avec les assets, PNJ v1 (marche + points de scénario), trafic v1, véhicules garés selon la richesse, 2 boutiques (stand, supérette), optimisation sur le téléphone | ça ressemble au jeu final sur 2 quartiers, à 60 FPS |
@@ -596,7 +611,23 @@ puis le contenu.
 | **J6** | Toute l'île | quartiers moyen et riche, port, plage, tout-terrain, aérodrome, marina ; tables de spawn par richesse ; motos, quads, buggies ; pluie | toute l'île est vivante et cohérente |
 | **J7** | Mer et air | eau + flottabilité, jet-ski, hors-bord, bateau de pêche, yacht ; hélicoptère, avion léger ; garde-côtes, hélicoptère de police ; HLOD pour la vue aérienne | fuir en hélico ou en bateau est grisant et tient les 60 FPS |
 | **J8** | Braquages | cadre préparation / exécution / fuite ; bijouterie, fourgon blindé, villa, **banque** (grand final de la v1) | le braquage de la banque est mémorable |
-| **J9** | Finitions → v1.0 | audio complet, effets visuels, dégâts des véhicules, réglages et presets graphiques, tutoriel, équilibrage, test thermique de 30 min, anglais (option) | prêt à être diffusé |
+| **J9** | Finitions → v1.0 | audio complet, effets visuels, dégâts des véhicules, réglages et presets graphiques, tutoriel, équilibrage, test thermique de 30 min | prêt à être diffusé |
+
+Les missions de l'histoire arrivent avec les quartiers : l'acte 1 au J5 (ghetto), l'acte 2
+au J7 (port et mer), l'acte 3 au J8 (banque), les actes 4 et 5 après la v1 si besoin.
+
+**Ordre de grandeur**, avec tes ~7-8 h par semaine (tests sur le téléphone, retours, travail
+sur PC) et des sessions de développement régulières de mon côté :
+
+| Étape | Estimation |
+|---|---|
+| J1 (conduite fun) | 2 à 3 semaines |
+| J3 (tranche verticale Ghetto + Centre-ville) | 2 à 3 mois |
+| J5 (acte 1 jouable) | 4 à 6 mois |
+| v1.0 | 12 à 18 mois |
+
+Ce sont des estimations grossières. Le vrai rythme dépendra surtout de la fréquence des
+sessions et des allers-retours de test.
 
 ---
 
@@ -623,7 +654,6 @@ sauvegarde versionnée) est pensée pour ajouter du contenu par « saisons » sa
 | **Deuxième île / extension** | générateur d'île |
 | **Codes de triche** (fun !) | menu de debug |
 | **Succès Google Play Games, sauvegarde cloud** | sauvegarde versionnée |
-| **Multijoueur** | ⚠️ impose des choix d'architecture dès le départ (voir les questions) |
 
 ---
 
@@ -642,23 +672,22 @@ sauvegarde versionnée) est pensée pour ajouter du contenu par « saisons » sa
 
 ---
 
-## 13. Questions ouvertes
+## 13. Décisions et questions
 
-Les jalons J0 et J1 peuvent démarrer tout de suite. Ces réponses orientent la suite :
+| Sujet | Décision |
+|---|---|
+| Répartition du travail | Je code ce qui me convient (code, données, monde généré). Les sessions se font en ligne, avec un PC possible plus tard (Godot, Blender MCP, Android Studio). |
+| Style visuel | Low-poly stylisé et coloré, assets gratuits uniquement (budget zéro). |
+| Ton | Parodique, humour noir, avec du sang (désactivable dans les réglages). |
+| Histoire | Vraie histoire principale : ascension dans la mafia de l'île, en 5 actes. Missions annexes pour l'argent et des armes inédites. |
+| Multijoueur | Non : jeu **solo**. |
+| Contrôles | Tactile en priorité. |
+| Langue | Français. |
+| Temps disponible | ~7-8 h par semaine. |
 
-1. **Qui fait quoi ?** Est-ce que tu codes (GDScript) ou utilises l'éditeur Godot sur un PC
-   (Windows, Mac ou Linux) ? Ou bien je produis presque tout (code et monde généré) et tu testes
-   les APK sur ton téléphone ?
-2. **Style visuel** : est-ce que le low-poly stylisé et coloré te va ? Tout en gratuit (CC0), ou un
-   petit budget pour des packs d'assets payants ?
-3. **Ton et violence** : parodique et plein d'humour, ou sérieux ? Du sang ou pas ?
-4. **Diffusion** : juste pour toi et tes potes (APK installé à la main), ou publication sur le
-   Play Store (classification PEGI, monétisation : aucune, achat unique, publicités) ? Ça décide s'il
-   faut supporter d'autres téléphones que le Poco F5.
-5. **Histoire** : un vrai scénario avec un héros (nom, passé), ou plutôt un bac à sable avec des
-   missions sans fil rouge fort ?
-6. **Multijoueur** : jamais, peut-être un jour, ou indispensable ? C'est le seul point qui impose
-   des choix d'architecture dès le premier jour.
-7. **Manette** : tu joueras surtout au tactile ou avec une manette Bluetooth ?
-8. **Langue** : français seulement, ou aussi anglais ?
-9. **Rythme** : combien de temps par semaine comptes-tu y consacrer ? Une échéance en tête ?
+**Encore ouvert** :
+
+1. **Diffusion** : juste pour toi et tes potes (APK installé à la main), ou un jour sur le
+   Play Store ? Pour l'instant, on part sur l'APK installé à la main, mais le Play Store
+   imposerait une classification (PEGI 18 avec le sang et le ton) et des réglages de signature.
+2. **Noms** : île, héros et personnages de [`HISTOIRE.md`](HISTOIRE.md), à valider ou à changer.
