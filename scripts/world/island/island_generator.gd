@@ -120,6 +120,8 @@ func generate() -> IslandMap:
 	_lap("cœurs d'îlots")
 	_dress_buildings()
 	_lap("toits")
+	StreetInfra.new().place(self)
+	_lap("équipements")
 	_build_graph()
 	_place_landmarks()
 	_lap("graphe")

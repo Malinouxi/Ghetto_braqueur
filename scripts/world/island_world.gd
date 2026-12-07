@@ -14,8 +14,9 @@ extends Node3D
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
-## ex. --near=banc), --watch-traffic (fige la circulation au bout de 4 s et
-## regarde la voiture la plus proche), --bench=<secondes> (mesure moyenne,
+## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
+## barbele), --watch-traffic (fige la circulation au bout de 4 s et regarde la
+## voiture la plus proche), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
 ## après N images à 60 i/s).
 
@@ -275,12 +276,26 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var from := player.global_position
 	var best_pos := Vector3.INF
 	var best_yaw := 0.0
+	var spots: Array = []
 	if kind == &"vitrine":
 		for sf in map.storefronts:
-			if sf.position.distance_to(from) < best_pos.distance_to(from):
-				best_pos = sf.position
-				best_yaw = sf.yaw
-	else:
+			spots.append([sf.position, sf.yaw])
+	elif kind == &"parking":
+		for lot in map.lots:
+			spots.append([lot.position, lot.yaw])
+	elif kind == &"pub":
+		for bb in map.billboards:
+			spots.append([bb.position, bb.yaw])
+	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
+		for fence in map.fences:
+			if fence.kind == kind:
+				var along := fence.b - fence.a
+				spots.append([(fence.a + fence.b) * 0.5, atan2(-along.z, along.x) + PI * 0.5])
+	for spot: Array in spots:
+		if (spot[0] as Vector3).distance_to(from) < best_pos.distance_to(from):
+			best_pos = spot[0]
+			best_yaw = spot[1]
+	if spots.is_empty():
 		for prop in map.props:
 			if prop.kind == kind and prop.position.distance_to(from) < best_pos.distance_to(from):
 				best_pos = prop.position

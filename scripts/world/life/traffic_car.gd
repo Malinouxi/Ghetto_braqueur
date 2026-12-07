@@ -249,8 +249,15 @@ func step_rail(delta: float) -> void:
 		var to_end := distance_to_end()
 		# Ralentir avant de tourner.
 		limit = minf(limit, sqrt(pow(traffic.turn_speed(self), 2.0) + 2.0 * COMFORT_BRAKE * maxf(to_end - 2.0, 0.0)))
+		# Feu rouge : on s'arrête avant le passage piéton.
+		if to_end < 40.0 and traffic.red_light(self, to_end):
+			wait_time = 0.0
+			var stop := maxf(to_end - half_length() - TrafficSignals.STOP_LINE, 0.0)
+			if stop < gap:
+				gap = stop
+				gap_speed = 0.0
 		# Attendre son tour au carrefour (ligne d'arrêt = obstacle immobile).
-		if to_end < 30.0 and not traffic.may_enter(self, to_end):
+		elif to_end < 30.0 and not traffic.may_enter(self, to_end):
 			wait_time += delta
 			if to_end - 1.0 < gap:
 				gap = to_end - 1.0

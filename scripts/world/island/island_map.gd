@@ -65,6 +65,13 @@ var shops: Array[Shop] = []
 var services: Array[Service] = []
 ## Boutiques de décor au rez-de-chaussée des immeubles (vitrine, auvent, enseigne).
 var storefronts: Array[Storefront] = []
+## Équipements de la rue (voir StreetInfra) : passages piétons, câbles
+## électriques, panneaux publicitaires, parkings, grillages et murets.
+var crossings: Array[Crossing] = []
+var cables: Array[Cable] = []
+var billboards: Array[Billboard] = []
+var lots: Array[ParkingLot] = []
+var fences: Array[Fence] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -98,6 +105,18 @@ class Junction:
 	var node: StringName
 	var position := Vector3.ZERO
 	var radius := 6.0
+	## Feux tricolores (TrafficSignals) : décalage du cycle (< 0 : pas de feux),
+	## axe des voies du groupe 0, et feux en panne (orange clignotant).
+	var signal_offset := -1.0
+	var signal_axis := Vector2.RIGHT
+	var signal_broken := false
+
+	func has_signals() -> bool:
+		return signal_offset >= 0.0
+
+	## Groupe de feux d'une branche (`away` : direction qui s'éloigne du carrefour).
+	func signal_group(away: Vector2) -> int:
+		return 0 if absf(away.dot(signal_axis)) > 0.7 else 1
 
 
 class Building:
@@ -141,6 +160,73 @@ class Prop:
 	## Le « devant » de l'objet est son axe -Z (un banc regarde la rue).
 	var yaw := 0.0
 	var zone_index := 0
+	## Feu tricolore : (décalage du cycle, groupe) ; groupe 2 = en panne.
+	var traffic_signal := Vector2.ZERO
+
+
+## Passage piéton en travers d'une branche de carrefour (bandes blanches) et
+## ligne d'arrêt sur la voie qui arrive. Repère : milieu du passage, au niveau
+## de la chaussée ; `along` = direction de la route (qui s'éloigne du carrefour).
+class Crossing:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var along := Vector2.RIGHT
+	var half_width := 4.0
+	var depth := 3.0
+	## Pente de la chaussée le long de `along` (m par m).
+	var slope := 0.0
+	## Ligne d'arrêt : distance au milieu du passage (côté opposé au carrefour).
+	var stop_line := 2.0
+
+
+## Fil électrique ou téléphonique tendu entre deux points, avec sa flèche (m).
+class Cable:
+	extends RefCounted
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	var sag := 0.6
+	var thick := false
+
+
+## Panneau publicitaire sur deux pieds. Repère : sol entre les pieds, l'affiche
+## regarde -Z (la rue).
+class Billboard:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Hauteur du bas de l'affiche au-dessus du sol (le plus haut des deux pieds).
+	var lift := 3.0
+	## Affiche : index dans StreetInfra.ADS.
+	var ad := 0
+	## Profondeur des pieds sous `position` (terrain en pente).
+	var drop := 0.3
+	var zone_index := 0
+
+
+## Parking à ciel ouvert : asphalte posé sur le terrain, places marquées au
+## fond. Repère : centre, l'entrée (sans clôture) du côté -Z, face à la rue.
+class ParkingLot:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Largeur (le long de la rue) et profondeur.
+	var size := Vector2(24, 15)
+	var name := ""
+	var zone_index := 0
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position)
+
+
+## Clôture ou muret en ligne droite, posé sur le terrain de `a` à `b`.
+class Fence:
+	extends RefCounted
+	## grillage, barbele (grillage surmonté de barbelés), muret.
+	var kind: StringName = &"grillage"
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	var height := 2.2
+	var color := Color(0.85, 0.82, 0.74)
 
 
 ## Place qu'un PNJ peut occuper : il s'y tient (pieds à `position`, regard

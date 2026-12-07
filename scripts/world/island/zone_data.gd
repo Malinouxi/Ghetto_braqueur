@@ -99,6 +99,25 @@ extends Resource
 ## Saleté : tags sur les murs, sacs poubelle, épaves de voitures (0 = propre).
 @export_range(0.0, 1.0) var grime := 0.0
 
+@export_group("Équipements de la rue")
+## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :
+## réseau enterré (beaux quartiers).
+@export_range(0.0, 1.0) var power_lines := 0.0
+## Feux tricolores en panne (orange clignotant) : on passe chacun son tour.
+@export var broken_signals := false
+## Panneaux publicitaires le long des grands axes (0 = aucun).
+@export_range(0.0, 1.0) var billboards := 0.0
+## Parkings à ciel ouvert dans les terrains libres au bord des rues.
+@export_range(0.0, 1.0) var parking_lots := 0.0
+## Terrains vagues clôturés au bord des rues (grillage ; avec barbelés si
+## `barbed_wire`).
+@export_range(0.0, 1.0) var fences := 0.0
+@export var barbed_wire := false
+## Jardins de devant fermés par un muret (avec un portillon).
+@export_range(0.0, 1.0) var garden_walls := 0.0
+@export var wall_height := 1.1
+@export var wall_colors := PackedColorArray([Color(0.9, 0.86, 0.76)])
+
 @export_group("Police")
 ## Délai avant l'arrivée des renforts (s) quand on la recherche : lente au
 ## ghetto, éclair chez les riches. Les patrouilles déjà là réagissent tout de suite.

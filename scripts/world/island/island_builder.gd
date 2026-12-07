@@ -28,7 +28,7 @@ const DETAIL_NEAR_VISIBILITY := 280.0
 const ROOF_VISIBILITY := 700.0
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
-		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0}
+		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0}
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -95,6 +95,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	await tree.process_frame
 	_build_palms()
 	_build_props()
+	StreetInfraBuilder.build(self)
 	_report(progress, 1.0)
 
 
@@ -113,6 +114,15 @@ func _new_body(body_name: String, body: StaticBody3D = null, surface := -1) -> S
 		body.set_meta(Surfaces.META_KEY, surface)
 	root.add_child(body)
 	return body
+
+
+## Corps statique d'un morceau de carte, créé à la demande. Jolt reconstruit la
+## forme composée d'un corps à chaque forme ajoutée : un seul corps pour toute
+## l'île coûterait des secondes au chargement.
+func chunk_body(bodies: Dictionary, prefix: String, chunk: Vector2i, surface: int) -> StaticBody3D:
+	if not bodies.has(chunk):
+		bodies[chunk] = _new_body("%s_%d_%d" % [prefix, chunk.x, chunk.y], null, surface)
+	return bodies[chunk]
 
 
 func _chunk_of(p: Vector3) -> Vector2i:
@@ -755,7 +765,7 @@ func _build_props() -> void:
 	var node := Node3D.new()
 	node.name = "Mobilier"
 	root.add_child(node)
-	var body := _new_body("Mobilier_collisions", null, Surfaces.Type.CONCRETE)
+	var bodies := {}
 	var shapes: Array[Shape3D] = []
 	var shape_of := {}
 	for key: Array in groups:
@@ -764,6 +774,8 @@ func _build_props() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = PropMeshes.mesh(kind, key[1])
+		# Feux tricolores : décalage du cycle et groupe, lus par le shader des lampes.
+		mm.use_custom_data = kind == &"feu"
 		mm.instance_count = list.size()
 		if not shape_of.has(kind):
 			shape_of[kind] = PropMeshes.collision(kind)
@@ -774,7 +786,10 @@ func _build_props() -> void:
 			var prop: IslandMap.Prop = list[i]
 			var xform := Transform3D(Basis(Vector3.UP, prop.yaw), prop.position)
 			mm.set_instance_transform(i, xform)
+			if mm.use_custom_data:
+				mm.set_instance_custom_data(i, Color(prop.traffic_signal.x, prop.traffic_signal.y, 0, 0))
 			if not collision.is_empty():
+				var body := chunk_body(bodies, "Mobilier_collisions", key[2], Surfaces.Type.CONCRETE)
 				PhysicsServer3D.body_add_shape(body.get_rid(), (collision[0] as Shape3D).get_rid(),
 						xform * Transform3D(Basis.IDENTITY, collision[1]))
 		var instance := MultiMeshInstance3D.new()
@@ -786,7 +801,8 @@ func _build_props() -> void:
 		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
 			instance.add_to_group(STREET_LIGHTS)
 		node.add_child(instance)
-	body.set_meta(&"shapes", shapes)
+	for chunk: Vector2i in bodies:
+		(bodies[chunk] as StaticBody3D).set_meta(&"shapes", shapes)
 	_build_light_pools(node)
 
 

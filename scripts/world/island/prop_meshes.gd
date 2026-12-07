@@ -10,6 +10,18 @@ const GLASS := Color(0.42, 0.58, 0.68)
 const LAMP := Color(1.0, 0.86, 0.6)
 const PHONE_BLUE := Color(0.15, 0.3, 0.72)
 const BUS_YELLOW := Color(1.0, 0.8, 0.12)
+const SIGNAL_YELLOW := Color(0.92, 0.72, 0.1)
+const POLE_WOOD := Color(0.33, 0.24, 0.16)
+## Lampes des feux (voir shaders/traffic_light.gdshader : la couleur dit la lampe).
+const LAMP_RED := Color(1.0, 0.1, 0.05)
+const LAMP_AMBER := Color(1.0, 0.6, 0.05)
+const LAMP_GREEN := Color(0.1, 1.0, 0.45)
+## Poteau électrique (repère local) : points d'attache des câbles, le long de
+## la ligne (X local). Trois fils électriques en haut, le téléphone en dessous.
+const POLE_WIRES := [Vector3(0, 8.05, -0.75), Vector3(0, 8.05, 0.75), Vector3(0, 8.62, 0)]
+const POLE_PHONE := Vector3(0, 6.3, -0.16)
+## Feu tricolore : longueur de la potence au-dessus de la chaussée (-Z local).
+const SIGNAL_ARM := 3.6
 ## Non typé exprès : un tableau constant typé de tableaux est mal relu par
 ## Godot 4.7 (valeurs nulles). On convertit à l'usage.
 const TOWELS := [
@@ -32,17 +44,25 @@ static func mesh(kind: StringName, variant := 0) -> ArrayMesh:
 
 ## Combien de coloris pour ce type.
 static func variants(kind: StringName) -> int:
-	return TOWELS.size() if kind == &"serviette" or kind == &"parasol" else 1
+	if kind == &"serviette" or kind == &"parasol":
+		return TOWELS.size()
+	# Un poteau sur trois porte un transformateur.
+	return 3 if kind == &"poteau" else 1
 
 
 ## Forme de collision (ou null : on passe à travers) et son centre local.
 static func collision(kind: StringName) -> Array:
 	match kind:
-		&"lampadaire":
+		&"lampadaire", &"feu":
 			var c := CylinderShape3D.new()
 			c.radius = 0.12
 			c.height = 6.0
 			return [c, Vector3(0, 3.0, 0)]
+		&"poteau":
+			var c := CylinderShape3D.new()
+			c.radius = 0.14
+			c.height = 8.6
+			return [c, Vector3(0, 4.3, 0)]
 		&"cabine":
 			var b := BoxShape3D.new()
 			b.size = Vector3(1.0, 2.4, 1.0)
@@ -65,7 +85,47 @@ static func collision(kind: StringName) -> Array:
 static func _build(kind: StringName, variant: int) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var glow := MeshKit.new()
+	var lamps := MeshKit.new()
 	match kind:
+		&"feu":
+			# Mât au bord du trottoir, potence au-dessus de la voie (-Z), feux
+			# tournés vers les voitures qui arrivent (-X).
+			kit.add_cylinder(0.17, 0.17, 0.3, 8, _at(0, 0.15, 0), DARK)
+			kit.add_cylinder(0.1, 0.08, 5.9, 8, _at(0, 2.95, 0), METAL.darkened(0.2))
+			kit.add_box(Vector3(0.09, 0.09, SIGNAL_ARM), _at(0, 5.7, -SIGNAL_ARM * 0.5), METAL.darkened(0.2))
+			# Hauban entre le mât et la potence.
+			var brace := Vector3(0, 0.9, -1.4)
+			kit.add_box(Vector3(0.04, 0.04, brace.length()), _at(0, 5.25, -0.7, Basis(Vector3.RIGHT, atan2(brace.y, -brace.z))), METAL.darkened(0.2))
+			kit.add_box(Vector3(0.05, 0.3, 0.05), _at(0, 5.55, -SIGNAL_ARM + 0.2), DARK)
+			_signal_head(kit, lamps, Vector3(0, 4.95, -SIGNAL_ARM + 0.2), 1.0)
+			_signal_head(kit, lamps, Vector3(-0.22, 3.1, 0), 0.8)
+			# Petit panneau du nom de rue sur la potence.
+			kit.add_box(Vector3(0.03, 0.26, 1.1), _at(0, 5.95, -1.6), Color(0.1, 0.35, 0.2))
+			kit.add_box(Vector3(0.035, 0.2, 1.04), _at(0, 5.95, -1.6), Color(0.85, 0.9, 0.85))
+		&"poteau":
+			# Poteau en bois goudronné, traverse et isolateurs, fil du téléphone.
+			kit.add_cylinder(0.15, 0.11, 8.7, 7, _at(0, 4.35, 0), POLE_WOOD)
+			kit.add_box(Vector3(0.12, 0.12, 1.9), _at(0, 7.9, 0), POLE_WOOD.darkened(0.15))
+			for k: float in [-0.5, 0.5]:
+				kit.add_box(Vector3(0.05, 0.05, 0.75), _at(0, 7.6, k * 0.62, Basis(Vector3.RIGHT, k * 1.4)), METAL.darkened(0.3))
+			var insulator := Color(0.55, 0.72, 0.62)
+			for wire: Vector3 in POLE_WIRES:
+				kit.add_cylinder(0.05, 0.035, 0.18, 6, _at(wire.x, wire.y - 0.06, wire.z), insulator)
+			kit.add_box(Vector3(0.06, 0.08, 0.3), _at(0, POLE_PHONE.y, -0.1), DARK)
+			# Plaque numérotée et marches de grimpeur.
+			kit.add_box(Vector3(0.16, 0.22, 0.02), _at(0, 2.6, -0.13), Color(0.85, 0.75, 0.2))
+			for k in 6:
+				var y := 3.4 + k * 0.55
+				var side := 1.0 if k % 2 == 0 else -1.0
+				kit.add_box(Vector3(0.36, 0.03, 0.03), _at(0.2 * side, y, 0), METAL.darkened(0.3))
+			if variant == 2:
+				# Transformateur côté terrain (+Z), avec ses deux fils.
+				var grey := Color(0.5, 0.53, 0.52)
+				kit.add_box(Vector3(0.12, 0.6, 0.3), _at(0, 6.9, 0.18), DARK)
+				kit.add_cylinder(0.3, 0.3, 0.95, 10, _at(0, 6.95, 0.5), grey, true, grey.darkened(0.2))
+				kit.add_cylinder(0.32, 0.32, 0.06, 10, _at(0, 7.45, 0.5), grey.darkened(0.2))
+				for x: float in [-0.12, 0.12]:
+					kit.add_cylinder(0.04, 0.03, 0.2, 6, _at(x, 7.58, 0.5), insulator)
 		&"lampadaire":
 			kit.add_cylinder(0.11, 0.08, 6.0, 6, _at(0, 3.0, 0), METAL)
 			kit.add_cylinder(0.16, 0.16, 0.4, 6, _at(0, 0.2, 0), DARK)
@@ -165,7 +225,24 @@ static func _build(kind: StringName, variant: int) -> ArrayMesh:
 	var result := kit.commit(MeshKit.vertex_color_material(0.75))
 	if not glow.is_empty():
 		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)
+	if not lamps.is_empty():
+		result = lamps.commit(TrafficSignals.lamp_material(), result)
 	return result
+
+
+## Tête de feu tricolore jaune, lampes vers -X (rouge en haut), centrée sur `at`.
+static func _signal_head(kit: MeshKit, lamps: MeshKit, at: Vector3, scale: float) -> void:
+	var h := 0.95 * scale
+	var step := 0.3 * scale
+	kit.add_box(Vector3(0.28, h, 0.36) * Vector3(1, 1, scale), _at(at.x, at.y, at.z), SIGNAL_YELLOW)
+	kit.add_box(Vector3(0.03, h + 0.22, 0.6 * scale), _at(at.x + 0.12, at.y, at.z), DARK)
+	var lamp_colors := [LAMP_RED, LAMP_AMBER, LAMP_GREEN]
+	for k in 3:
+		var y := at.y + step * (1 - k)
+		var side := Basis(Vector3.BACK, PI * 0.5)
+		lamps.add_cylinder(0.11 * scale, 0.11 * scale, 0.04, 8, _at(at.x - 0.15, y, at.z, side), lamp_colors[k])
+		# Visière au-dessus de chaque lampe.
+		kit.add_box(Vector3(0.2, 0.025, 0.28 * scale), _at(at.x - 0.24, y + 0.12 * scale, at.z), DARK)
 
 
 static func _at(x: float, y: float, z: float, basis := Basis.IDENTITY) -> Transform3D:

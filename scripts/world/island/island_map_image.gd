@@ -75,6 +75,9 @@ func _paint_ground() -> Image:
 
 
 func _paint_buildings() -> void:
+	# Parkings : de l'asphalte, sous les bâtiments.
+	for lot in map.lots:
+		_paint_rect(Vector2(lot.position.x, lot.position.z), lot.yaw, lot.size, Color(0.42, 0.42, 0.44))
 	for b in map.buildings:
 		var zone := map.zones[b.zone_index - 1]
 		_paint_rect(Vector2(b.position.x, b.position.z), b.yaw, Vector2(b.size.x, b.size.z), zone.map_color.darkened(0.35))

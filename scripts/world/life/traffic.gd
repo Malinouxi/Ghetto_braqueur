@@ -65,6 +65,10 @@ var _sample_grid := {}
 var _timer := 0.0
 var _frame := 0
 var _clock := 0.0
+## Carrefours à feux qui marchent : nœud → Junction ; groupe de feux de chaque
+## bout de tronçon (route * 2 + 1 si c'est son début).
+var _signals := {}
+var _signal_groups := {}
 var _player: Node3D
 var _player_pos := Vector3.ZERO
 
@@ -108,6 +112,7 @@ func _physics_process(delta: float) -> void:
 	_update_player()
 	_frame += 1
 	_clock += delta
+	TrafficSignals.set_time(_clock)
 	_timer -= delta
 	if _timer <= 0.0:
 		_timer = TICK
@@ -380,6 +385,37 @@ func cruise_speed(car: TrafficCar) -> float:
 
 ## Peut-on s'engager dans le carrefour au bout de la voie ? Réserve le
 ## passage quand on approche (assez tôt pour freiner en douceur sinon).
+## Heure des feux tricolores (secondes de circulation).
+func signal_time() -> float:
+	return _clock
+
+
+## Feu rouge devant la voiture (ou orange quand elle peut encore s'arrêter avant
+## la ligne). Pas pour les sirènes, ni pour qui fuit une fusillade, ni pour qui
+## a déjà passé la ligne ou s'est déjà engagé.
+func red_light(car: TrafficCar, to_end: float) -> bool:
+	if _signals.is_empty() or car.panic_time > 0.0 or car.vehicle.siren_on:
+		return false
+	var node := end_node(car.road, car.dir)
+	var j: IslandMap.Junction = _signals.get(node)
+	if j == null or (_locks.get(node, []) as Array).has(car):
+		return false
+	var before_line := to_end - car.half_length() - TrafficSignals.STOP_LINE
+	if before_line < -0.5:
+		return false
+	var at_start := car.dir < 0
+	var key := car.road * 2 + (1 if at_start else 0)
+	if not _signal_groups.has(key):
+		var away: Vector2 = TrafficSignals.arm_point(map.roads[car.road], at_start, TrafficSignals.POLE_AT)[1]
+		_signal_groups[key] = j.signal_group(away)
+	var state := TrafficSignals.state(_clock, j.signal_offset, _signal_groups[key])
+	if state == TrafficSignals.GREEN:
+		return false
+	if state == TrafficSignals.AMBER:
+		return before_line > car.speed * car.speed / (2.0 * TrafficCar.COMFORT_BRAKE)
+	return true
+
+
 func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var node := end_node(car.road, car.dir)
 	if _node_roads.get(node, []).size() < 3:
@@ -660,6 +696,9 @@ func _index_roads() -> void:
 			var list: Array = _node_roads.get(node, [])
 			list.append([i, end == 0])
 			_node_roads[node] = list
+	for j in map.junctions:
+		if j.has_signals() and not j.signal_broken:
+			_signals[j.node] = j
 	# Les nœuds qui ne mènent qu'à des routes interdites (piste d'avion) sont
 	# comme des culs-de-sac : on ne garde que les routes ouvertes.
 	for node: StringName in _node_roads:

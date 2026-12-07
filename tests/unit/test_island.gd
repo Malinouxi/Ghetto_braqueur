@@ -57,6 +57,10 @@ func test_generation_is_deterministic() -> void:
 	assert_eq(b.buildings.size(), a.buildings.size(), "mêmes bâtiments")
 	assert_eq(b.parking.size(), a.parking.size(), "mêmes places")
 	assert_eq(b.roads.size(), a.roads.size(), "mêmes routes")
+	assert_eq(b.props.size(), a.props.size(), "même mobilier")
+	assert_eq(b.cables.size(), a.cables.size(), "mêmes câbles")
+	assert_eq(b.fences.size(), a.fences.size(), "mêmes clôtures")
+	assert_eq(b.lots.size(), a.lots.size(), "mêmes parkings")
 
 
 func test_island_has_a_sensible_size() -> void:

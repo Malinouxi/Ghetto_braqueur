@@ -39,3 +39,7 @@ furniture = 0.0
 police_response_s = 25.0
 police_patrols = 0
 police_foot = 0
+power_lines = 0.3
+billboards = 0.15
+garden_walls = 0.2
+wall_height = 1.0
