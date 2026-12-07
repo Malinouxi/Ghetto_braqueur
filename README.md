@@ -100,8 +100,11 @@ en poche.
 ## Développement
 
 - **Moteur** : Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé.
-- **Documentation** : [`docs/PLAN.md`](docs/PLAN.md) (plan complet et feuille de route) et
-  [`docs/HISTOIRE.md`](docs/HISTOIRE.md) (histoire, personnages, missions annexes).
+- **Documentation** : [`docs/PLAN.md`](docs/PLAN.md) (plan complet et feuille de route),
+  [`docs/HISTOIRE.md`](docs/HISTOIRE.md) (histoire, personnages, missions annexes) et
+  [`docs/SUIVI.md`](docs/SUIVI.md) (où on en est, retours des tests, bugs connus, prochaine étape).
+- Outils en ligne de commande dans `tools/` : `godot.sh` (télécharge Godot 4.7.2 si besoin),
+  `test.sh` (tests), `shot.sh` (captures d'écran sans écran).
 
 ```bash
 # Tests unitaires et simulations de conduite (physique à 60 images/s fixes)
@@ -138,7 +141,8 @@ scripts/   code GDScript (core = services globaux, actors, ui, vehicles, world)
 data/      données (véhicules et quartiers en .tres)
 shaders/   terrain, mer, routes, bâtiments, radar
 tests/     tests unitaires et simulations (tests/unit/test_*.gd)
-docs/      plan et histoire
+docs/      plan, histoire et suivi
+tools/     scripts : Godot, tests, captures d'écran
 ci/        clé de signature de debug Android (mot de passe public « android »)
 ```
 
