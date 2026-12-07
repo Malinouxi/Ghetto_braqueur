@@ -4,7 +4,10 @@ extends RefCounted
 ##
 ## Ils seront remplacés par de vrais modèles 3D ; le reste du code n'en dépend pas.
 
+const GLASS_SHADER := preload("res://shaders/glass.gdshader")
+
 static var _puff: GradientTexture2D
+static var _glass_material: ShaderMaterial
 ## Maillages déjà construits (partagés entre les voitures identiques).
 static var _meshes := {}
 
@@ -19,8 +22,8 @@ const TIRE := Color(0.07, 0.07, 0.08)
 const RIM := Color(0.7, 0.7, 0.72)
 
 
-## Carrosserie complète en un seul maillage (deux surfaces : peinture et
-## feux lumineux), soit deux appels de dessin par voiture.
+## Carrosserie complète en un seul maillage (trois surfaces : peinture, feux
+## lumineux, vitres teintées), soit trois appels de dessin par voiture.
 ## `paint` remplace la couleur des données (voitures garées variées).
 static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	var color := data.body_color if paint.r < 0.0 else paint
@@ -36,6 +39,7 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var lights := MeshKit.new()
+	var glass := MeshKit.new()
 	var s := data.body_size
 	var bottom := data.ground_clearance
 	var body_y := bottom + s.y * 0.5
@@ -43,10 +47,7 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var cabin_y := bottom + s.y + cabin.y * 0.5
 	var cz := data.cabin_offset_z
 	kit.add_box(s, _at(0, body_y, 0), paint)
-	kit.add_box(cabin, _at(0, cabin_y, cz), paint)
-	# Vitres : une bande sombre un peu plus large que l'habitacle.
-	kit.add_box(Vector3(cabin.x * 1.02, cabin.y * 0.62, cabin.z * 0.9), _at(0, cabin_y + cabin.y * 0.05, cz), GLASS)
-	kit.add_box(Vector3(cabin.x * 0.92, cabin.y * 0.62, cabin.z * 1.02), _at(0, cabin_y + cabin.y * 0.05, cz), GLASS)
+	_add_cabin(kit, glass, data, paint)
 	# Pare-chocs.
 	var bumper_y := bottom + 0.12
 	var bumper := CHROME if data.wealth_tier >= 1 else TRIM
@@ -76,7 +77,46 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			var spare := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, body_y + 0.1, s.z * 0.5 + data.wheel_width * 0.5 + 0.02))
 			kit.add_cylinder(data.wheel_radius, data.wheel_radius, data.wheel_width, 12, spare, TIRE)
 	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
-	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	return glass.commit(glass_material(), mesh)
+
+
+## Habitacle creux : bas de caisse, toit, montants, sièges et tableau de bord
+## sombres, vitres teintées transparentes (on voit qui conduit).
+static func _add_cabin(kit: MeshKit, glass: MeshKit, data: VehicleData, paint: Color) -> void:
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var floor_y := data.ground_clearance + data.body_size.y
+	var belt := cabin.y * 0.22
+	var roof := cabin.y * 0.16
+	var pillar := 0.08
+	var window := cabin.y - belt - roof
+	var window_y := floor_y + belt + window * 0.5
+	kit.add_box(Vector3(cabin.x, belt, cabin.z), _at(0, floor_y + belt * 0.5, cz), paint)
+	kit.add_box(Vector3(cabin.x, roof, cabin.z), _at(0, floor_y + cabin.y - roof * 0.5, cz), paint)
+	var stations: Array[float] = [-1.0, 1.0]
+	if cabin.z > 1.9:
+		stations.append(0.0)
+	for sx: float in [-1.0, 1.0]:
+		for sz in stations:
+			var z := cz + sz * (cabin.z * 0.5 - pillar * 0.5)
+			kit.add_box(Vector3(pillar, window, pillar), _at(sx * (cabin.x * 0.5 - pillar * 0.5), window_y, z), paint)
+	# Intérieur : plancher, tableau de bord, dossiers des sièges avant.
+	var inside := Vector3(cabin.x - 0.1, 0.04, cabin.z - 0.1)
+	kit.add_box(inside, _at(0, floor_y + belt + 0.02, cz), DARK)
+	var front := cz - cabin.z * 0.5
+	kit.add_box(Vector3(cabin.x - 0.12, 0.14, 0.32), _at(0, floor_y + belt + 0.07, front + 0.2), DARK)
+	var seat_z := front + 0.75 + 0.32
+	for sx: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(cabin.x * 0.36, window * 0.75, 0.1), _at(sx * data.track_width * 0.22, floor_y + belt + window * 0.37, seat_z), TRIM)
+	glass.add_box(Vector3(cabin.x - 0.02, window, cabin.z - 0.02), _at(0, window_y, cz), GLASS)
+
+
+static func glass_material() -> ShaderMaterial:
+	if _glass_material == null:
+		_glass_material = ShaderMaterial.new()
+		_glass_material.shader = GLASS_SHADER
+	return _glass_material
 
 
 ## Roue (pneu + jante à rayons, pour qu'on la voie tourner), axe le long de X.

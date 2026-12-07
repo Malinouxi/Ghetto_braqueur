@@ -136,6 +136,8 @@ func _stats_text() -> String:
 	var island := _island()
 	if island and island.pedestrians:
 		lines.append("Passants %d · %.2f ms" % [island.pedestrians.active_count(), island.pedestrians.cost_ms])
+	if island and island.traffic:
+		lines.append("Trafic %d · %.2f ms" % [island.traffic.car_count(), island.traffic.cost_ms])
 	return "\n".join(lines)
 
 

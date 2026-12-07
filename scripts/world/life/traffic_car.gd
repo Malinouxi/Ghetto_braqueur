@@ -1,0 +1,400 @@
+class_name TrafficCar
+extends Node
+## Le conducteur d'une voiture de la circulation (c'est lui le `driver` du
+## Vehicle). Le gestionnaire (Traffic) l'appelle à chaque image.
+##
+## Sur rails : il suit sa voie, garde ses distances (modèle IDM), ralentit
+## avant de tourner, attend son tour aux carrefours, s'arrête devant un
+## passant ou l'héroïne... et klaxonne si on le bloque.
+## En physique (après un choc) : il pile, râle, puis conduit pour rejoindre
+## sa voie ; une fois réaligné, il remonte sur ses rails. Si la voiture est
+## trop abîmée ou coincée, il l'abandonne et s'enfuit à pied.
+
+enum Mode { RAIL, PHYSICS, GONE }
+
+## Distances de sécurité et réactions (modèle IDM).
+const MIN_GAP := 2.0
+const TIME_GAP := 1.2
+const ACCEL := 2.2
+const COMFORT_BRAKE := 3.0
+const MAX_BRAKE := 9.0
+## Vitesse en physique pour rejoindre sa voie (m/s).
+const RECOVER_SPEED := 7.0
+
+var traffic: Traffic
+var vehicle: Vehicle
+var look: CharacterLook
+## Le conducteur visible (null une fois sorti).
+var visual: CharacterVisual
+var mode := Mode.RAIL
+
+# --- Où il roule ------------------------------------------------------------------
+## Tronçon (index dans map.roads), sens (+1 : du début vers la fin), voie.
+var road := -1
+var dir := 1
+var lane := 0
+## Abscisse le long du tronçon (coordonnée de la route, pas du trajet).
+var s := 0.0
+## Mouvement prévu au bout du tronçon.
+var next_road := -1
+var next_dir := 1
+var next_lane := 0
+## Dans un carrefour : courbe suivie et distance parcourue dessus.
+var in_junction := false
+var junction_node: StringName
+var curve := PackedVector3Array()
+var curve_dist := PackedFloat32Array()
+var curve_s := 0.0
+
+# --- Conduite ---------------------------------------------------------------------
+var speed := 0.0
+var cruise := 12.0
+## Caractère du conducteur : multiplie sa vitesse de croisière.
+var temper := 1.0
+## Longueur approximative du carrefour à venir (m), pour les distances, et
+## angle du virage (rad).
+var junction_length := 0.0
+var turn_angle := 0.0
+## Écart au véhicule de devant (m) et sa vitesse : calculés par Traffic.
+var leader_gap := INF
+var leader_speed := 0.0
+## Obstacle (héroïne, passant, épave) devant : distance libre, mise à jour
+## de temps en temps par Traffic.
+var obstacle_gap := INF
+var obstacle_is_player := false
+var wait_time := 0.0
+var blocked_time := 0.0
+var honk_cooldown := 0.0
+## Après un retour sur rails : écart à la voie qui se résorbe.
+var offset := Vector3.ZERO
+var yaw_offset := 0.0
+
+var _shock := 0.0
+var _stuck := 0.0
+var _reverse := 0.0
+var _previous_yaw := NAN
+
+
+func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) -> void:
+	traffic = new_traffic
+	vehicle = new_vehicle
+	look = new_look
+	name = "Conducteur"
+	vehicle.add_child(self)
+	visual = CharacterVisual.new()
+	visual.name = "Chauffeur"
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visual.visibility_range_end = 70.0
+	vehicle.add_child(visual)
+	visual.setup(look)
+	visual.set_pose(CharacterVisual.Pose.DRIVE, true)
+	visual.position = seat_position(vehicle.data, look.height)
+	vehicle.set_driver(self)
+	vehicle.set_on_rails(true)
+
+
+## Haut de la tête au-dessus des pieds, assis au volant (pose DRIVE du
+## shader : bassin descendu de 0,5 m), pour une taille de 1.
+const SEATED_HEAD := 1.25
+
+
+## Place du conducteur (à gauche, comme partout) : la tête juste sous le toit,
+## un peu en arrière du pare-brise.
+static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
+	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
+	return Vector3(-data.track_width * 0.22, roof - 0.1 - SEATED_HEAD * height,
+			data.cabin_offset_z - data.cabin_size.z * 0.5 + 0.75)
+
+
+## Peut-on le sortir de sa voiture (assez lent, encore au volant) ?
+func can_be_carjacked() -> bool:
+	return mode != Mode.GONE and visual != null and absf(vehicle.speed) < 2.5
+
+
+## L'héroïne ouvre la portière : le conducteur est jeté dehors et s'enfuit.
+func carjacked(by: Node3D) -> void:
+	if mode == Mode.RAIL:
+		vehicle.set_on_rails(false, Vector3.ZERO)
+	_leave_car(by.global_position, true)
+	EventBus.crime_committed.emit(&"braquage_voiture", vehicle.global_position, 2, by)
+	EventBus.stimulus_emitted.emit(&"agression", vehicle.global_position, 18.0, by)
+
+
+## Passe en physique : un choc arrive.
+func to_physics() -> void:
+	if mode != Mode.RAIL:
+		return
+	mode = Mode.PHYSICS
+	traffic.release_junction(self)
+	in_junction = false
+	vehicle.set_on_rails(false, -vehicle.global_basis.z * speed)
+	_shock = randf_range(1.2, 2.2)
+	_stuck = 0.0
+	_reverse = 0.0
+
+
+# --- Sur rails --------------------------------------------------------------------
+
+func step_rail(delta: float) -> void:
+	honk_cooldown -= delta
+	var limit := cruise
+	var gap := leader_gap
+	var gap_speed := leader_speed
+	if obstacle_gap < gap:
+		gap = obstacle_gap
+		gap_speed = 0.0
+	if not in_junction:
+		var to_end := distance_to_end()
+		# Ralentir avant de tourner.
+		limit = minf(limit, sqrt(pow(traffic.turn_speed(self), 2.0) + 2.0 * COMFORT_BRAKE * maxf(to_end - 2.0, 0.0)))
+		# Attendre son tour au carrefour (ligne d'arrêt = obstacle immobile).
+		if to_end < 30.0 and not traffic.may_enter(self, to_end):
+			wait_time += delta
+			if to_end - 1.0 < gap:
+				gap = to_end - 1.0
+				gap_speed = 0.0
+		else:
+			wait_time = 0.0
+	var accel := _idm(speed, limit, gap, speed - gap_speed)
+	speed = maxf(speed + clampf(accel, -MAX_BRAKE, ACCEL) * delta, 0.0)
+	if gap < 0.3:
+		speed = 0.0
+	# Bloqué : coup de klaxon (vite si c'est l'héroïne qui gêne).
+	if speed < 0.5 and obstacle_gap < 12.0:
+		blocked_time += delta
+		var patience := 1.5 if obstacle_is_player else 5.0
+		if blocked_time > patience and honk_cooldown <= 0.0:
+			honk()
+	else:
+		blocked_time = 0.0
+	_advance(speed * delta)
+	offset = offset.lerp(Vector3.ZERO, 1.0 - exp(-1.5 * delta))
+	yaw_offset = lerpf(yaw_offset, 0.0, 1.0 - exp(-1.5 * delta))
+	_pose_vehicle(delta)
+
+
+## Distance jusqu'à la ligne d'arrêt du bout de la voie.
+func distance_to_end() -> float:
+	var range_s := traffic.drive_range(road)
+	return range_s.y - s if dir > 0 else s - range_s.x
+
+
+func honk() -> void:
+	honk_cooldown = randf_range(3.0, 6.0)
+	Horn.play(vehicle)
+
+
+func _advance(distance: float) -> void:
+	while distance > 0.0:
+		if in_junction:
+			var left := curve_dist[curve_dist.size() - 1] - curve_s
+			if distance < left:
+				curve_s += distance
+				return
+			distance -= left
+			_leave_junction()
+		else:
+			var to_end := distance_to_end()
+			if distance < to_end:
+				s += distance * dir
+				return
+			distance -= maxf(to_end, 0.0)
+			s = traffic.drive_range(road).y if dir > 0 else traffic.drive_range(road).x
+			if not traffic.may_enter(self, 0.0):
+				speed = 0.0
+				return
+			_enter_junction()
+
+
+func _enter_junction() -> void:
+	junction_node = traffic.end_node(road, dir)
+	traffic.occupy_junction(self, junction_node)
+	var a := traffic.lane_pose(road, dir, lane, s)
+	var b_s := traffic.entry_s(next_road, next_dir)
+	var b := traffic.lane_pose(next_road, next_dir, next_lane, b_s)
+	curve = Traffic.junction_curve(a[0], a[1], b[0], b[1])
+	curve_dist = Traffic.cumulative(curve)
+	curve_s = 0.0
+	in_junction = true
+	if curve_dist[curve_dist.size() - 1] < 0.3:
+		_leave_junction()
+
+
+func _leave_junction() -> void:
+	in_junction = false
+	traffic.release_junction(self)
+	road = next_road
+	dir = next_dir
+	lane = next_lane
+	s = traffic.entry_s(road, dir)
+	traffic.choose_next(self)
+	cruise = traffic.cruise_speed(self)
+
+
+## Pose du véhicule sur sa trajectoire (roues avant et arrière sur la voie).
+func _pose_vehicle(delta: float) -> void:
+	var half := vehicle.data.wheelbase * 0.5
+	var front := point_ahead(half)
+	var rear := point_ahead(-half)
+	var forward := front - rear
+	if forward.length_squared() < 0.0001:
+		forward = -vehicle.global_basis.z
+	forward = forward.normalized()
+	var center := (front + rear) * 0.5 + offset
+	center.y -= vehicle.rest_compression()
+	var yaw := atan2(-forward.x, -forward.z) + yaw_offset
+	var pitch := asin(clampf(forward.y, -1.0, 1.0))
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	# Braquage des roues avant d'après la courbure suivie.
+	var steer := 0.0
+	if not is_nan(_previous_yaw) and speed > 0.5:
+		var yaw_rate := wrapf(yaw - _previous_yaw, -PI, PI) / maxf(delta, 0.0001)
+		steer = atan(vehicle.data.wheelbase * yaw_rate / speed)
+	_previous_yaw = yaw
+	vehicle.rail_move(Transform3D(basis, center), speed, clampf(steer, -0.6, 0.6))
+
+
+## Point de la trajectoire à `distance` mètres devant (négatif : derrière).
+func point_ahead(distance: float) -> Vector3:
+	if in_junction:
+		return Traffic.sample(curve, curve_dist, curve_s + distance)
+	var range_s := traffic.drive_range(road)
+	var at := clampf(s + distance * dir, range_s.x - 4.0, range_s.y + 4.0)
+	return traffic.lane_pose(road, dir, lane, at)[0]
+
+
+## Distance parcourue sur la voie actuelle (ou négative dans un carrefour :
+## ce qu'il reste avant d'entrer sur la voie suivante).
+func progress() -> float:
+	if in_junction:
+		return curve_s - curve_dist[curve_dist.size() - 1]
+	var range_s := traffic.drive_range(road)
+	return s - range_s.x if dir > 0 else range_s.y - s
+
+
+## La voie sur laquelle il compte pour les distances : la suivante s'il est
+## dans un carrefour.
+func track() -> Vector3i:
+	return Vector3i(next_road, next_dir, next_lane) if in_junction else Vector3i(road, dir, lane)
+
+
+func half_length() -> float:
+	return vehicle.data.body_size.z * 0.5
+
+
+static func _idm(v: float, v0: float, gap: float, dv: float) -> float:
+	var s_star := MIN_GAP + maxf(0.0, v * TIME_GAP + v * dv / (2.0 * sqrt(ACCEL * COMFORT_BRAKE)))
+	var free := 1.0 - pow(v / maxf(v0, 0.1), 4.0)
+	var interaction := pow(s_star / maxf(gap, 0.1), 2.0) if gap < 200.0 else 0.0
+	return ACCEL * (free - interaction)
+
+
+# --- En physique ------------------------------------------------------------------
+
+func step_physics(delta: float) -> void:
+	honk_cooldown -= delta
+	var xf := vehicle.global_transform
+	var up := xf.basis.y
+	# Sur le toit, ou coincé trop longtemps : on abandonne la voiture.
+	if up.y < 0.4:
+		_stuck += delta * 2.0
+	if _shock > 0.0:
+		_shock -= delta
+		_stop()
+		if _shock <= 0.0 and randf() < 0.7:
+			honk()
+		return
+	vehicle.input_handbrake = false
+	# Où est sa voie ?
+	s = traffic.project(road, xf.origin)
+	var lane_point: Array = traffic.lane_pose(road, dir, lane, s)
+	var lateral: Vector3 = xf.origin - (lane_point[0] as Vector3)
+	lateral.y = 0.0
+	if lateral.length() > 10.0:
+		_stuck += delta
+	var look_ahead := 6.0 + absf(vehicle.speed) * 0.6
+	var range_s := traffic.drive_range(road)
+	var target: Vector3 = traffic.lane_pose(road, dir, lane, clampf(s + look_ahead * dir, range_s.x, range_s.y))[0]
+	var local := xf.affine_inverse() * target
+	var angle := atan2(local.x, -local.z)
+	var max_steer := deg_to_rad(vehicle.data.max_steer_deg)
+	var target_speed := RECOVER_SPEED
+	if distance_to_end() < 4.0 or obstacle_gap < 4.0:
+		target_speed = 0.0
+	if _reverse > 0.0:
+		# Marche arrière pour se dégager, volant inversé.
+		_reverse -= delta
+		vehicle.input_throttle = 0.0
+		vehicle.input_brake = 0.8
+		vehicle.input_steer = clampf(-angle / max_steer, -1.0, 1.0)
+	else:
+		vehicle.input_steer = clampf(angle / max_steer * 1.3, -1.0, 1.0)
+		var error := target_speed - vehicle.speed
+		if target_speed == 0.0:
+			_stop()
+		else:
+			vehicle.input_throttle = clampf(error * 0.4, 0.0, 1.0)
+			vehicle.input_brake = clampf(-error * 0.3, 0.0, 1.0) if vehicle.speed > 0.5 else 0.0
+		# Le but est derrière : on recule un peu.
+		if absf(angle) > 1.8 and absf(vehicle.speed) < 1.0:
+			_reverse = 1.5
+	if target_speed > 0.0 and absf(vehicle.speed) < 0.6 and _reverse <= 0.0:
+		_stuck += delta
+	elif up.y > 0.4:
+		_stuck = maxf(_stuck - delta * 0.5, 0.0)
+	if _stuck > 7.0:
+		_leave_car(xf.origin + xf.basis.z * 3.0, false)
+		return
+	# Réaligné sur sa voie : retour sur rails (l'écart restant se résorbe en
+	# roulant). Arrêté au bout de la voie, on est moins exigeant.
+	var forward := -xf.basis.z
+	forward.y = 0.0
+	var heading_error := absf(forward.normalized().signed_angle_to(lane_point[1], Vector3.UP))
+	var loose := distance_to_end() < 6.0
+	var lat_ok := lateral.length() < (2.0 if loose else 1.0)
+	var heading_ok := heading_error < (0.6 if loose else 0.3)
+	if lat_ok and heading_ok and up.y > 0.9 and traffic.can_rejoin(self):
+		_rejoin(xf, lane_point)
+
+
+## Arrêté (ou freinant) sans repartir en marche arrière : frein à main à l'arrêt.
+func _stop() -> void:
+	vehicle.input_throttle = 0.0
+	vehicle.input_steer = 0.0
+	if absf(vehicle.speed) > 1.0:
+		vehicle.input_brake = 1.0
+		vehicle.input_handbrake = false
+	else:
+		vehicle.input_brake = 0.0
+		vehicle.input_handbrake = true
+
+
+func _rejoin(xf: Transform3D, lane_point: Array) -> void:
+	mode = Mode.RAIL
+	speed = maxf(vehicle.speed, 0.0)
+	var lane_pos: Vector3 = lane_point[0]
+	offset = xf.origin - lane_pos
+	offset.y = 0.0
+	var forward := -xf.basis.z
+	var lane_yaw := atan2(-(lane_point[1] as Vector3).x, -(lane_point[1] as Vector3).z)
+	yaw_offset = wrapf(atan2(-forward.x, -forward.z) - lane_yaw, -PI, PI)
+	_previous_yaw = NAN
+	traffic.choose_next(self)
+	vehicle.input_throttle = 0.0
+	vehicle.input_brake = 0.0
+	vehicle.input_steer = 0.0
+	vehicle.input_handbrake = false
+	vehicle.set_on_rails(true)
+
+
+## Le conducteur sort (braquage ou épave) : il devient un passant qui fuit.
+func _leave_car(danger: Vector3, thrown: bool) -> void:
+	traffic.release_junction(self)
+	mode = Mode.GONE
+	if visual:
+		var door := vehicle.global_transform * Vector3(-vehicle.data.body_size.x * 0.5 - 0.6, 0.0, 0.0)
+		traffic.driver_left(look, door, vehicle.global_rotation.y + PI * 0.5, danger, thrown)
+		visual.queue_free()
+		visual = null
+	if vehicle.driver == self:
+		vehicle.set_driver(null)

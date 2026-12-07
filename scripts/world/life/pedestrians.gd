@@ -141,7 +141,7 @@ func _tick(budget: int, hide_from_camera: bool) -> void:
 	for idx: int in _point_rolled.keys():
 		if map.scenario_points[idx].position.distance_to(_player_pos) > DESPAWN:
 			_point_rolled.erase(idx)
-	var counts := {&"trottoir": 0, &"plage": 0, &"nage": 0, &"point": 0}
+	var counts := {&"trottoir": 0, &"plage": 0, &"nage": 0, &"point": 0, &"fuite": 0}
 	for ped in _active:
 		counts[_kind[ped]] += 1
 	var camera := get_viewport().get_camera_3d() if hide_from_camera else null
@@ -268,6 +268,24 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		ped.start_using(idx, use_duration(idx) * _rng.randf_range(0.3, 1.0))
 		budget -= 1
 	return budget
+
+
+## Quelqu'un qui sort d'une voiture (braqué, accidenté) : il s'enfuit.
+## `thrown` : jeté dehors par l'héroïne (il tombe d'abord).
+func spawn_fleeing(look: CharacterLook, at: Vector3, heading: float, danger: Vector3, thrown: bool) -> Pedestrian:
+	var zone := _zone_of(at)
+	if zone == null:
+		zone = map.zones[0]
+	var ped := _take(zone, &"fuite")
+	ped.reset(look, at, heading)
+	ped.road = -1
+	if thrown:
+		var away := at - danger
+		away.y = 0.0
+		ped.hit(away.normalized() * 3.0 + Vector3.UP, danger)
+	else:
+		ped.alarm(danger)
+	return ped
 
 
 func _look_for(zone: ZoneData) -> CharacterLook:

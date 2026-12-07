@@ -111,9 +111,18 @@ func respawn() -> void:
 # --- Véhicules -----------------------------------------------------------------
 
 func enter_vehicle(target: Vehicle) -> void:
+	# Quelqu'un au volant : on le sort (sans ménagement).
+	var npc := target.driver as TrafficCar
+	if npc:
+		npc.carjacked(self)
 	vehicle = target
 	target.set_driver(self)
 	model.visible = false
+	# Marisol au volant, visible à travers les vitres.
+	visual.reparent(target, false)
+	visual.position = TrafficCar.seat_position(target.data, visual.look.height)
+	visual.rotation = Vector3.ZERO
+	visual.set_pose(CharacterVisual.Pose.DRIVE, true)
 	_collision.set_deferred(&"disabled", true)
 	velocity = Vector3.ZERO
 	camera_rig.set_target(target, true)
@@ -126,6 +135,10 @@ func exit_vehicle() -> void:
 	var target := vehicle
 	vehicle = null
 	target.set_driver(null)
+	visual.reparent(model, false)
+	visual.position = Vector3.ZERO
+	visual.rotation = Vector3.ZERO
+	visual.set_pose(CharacterVisual.Pose.NONE, true)
 	global_position = _find_exit_position(target)
 	reset_physics_interpolation()
 	model.visible = true
@@ -177,7 +190,7 @@ func _update_nearby_vehicle() -> void:
 	var best_distance := ENTER_DISTANCE
 	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := node as Vehicle
-		if v == null or v.driver != null:
+		if v == null or not _can_take(v):
 			continue
 		# Distance à la boîte de la carrosserie, dans le repère du véhicule.
 		var local := v.global_transform.affine_inverse() * global_position
@@ -188,7 +201,20 @@ func _update_nearby_vehicle() -> void:
 			best_distance = distance
 			best = v
 	_nearby_vehicle = best
-	_set_hint("Voler : %s" % best.data.display_name if best else "")
+	if best == null:
+		_set_hint("")
+	elif best.driver is TrafficCar:
+		_set_hint("Braquer : %s" % best.data.display_name)
+	else:
+		_set_hint("Voler : %s" % best.data.display_name)
+
+
+## Libre, ou avec un conducteur qu'on peut sortir (voiture presque arrêtée).
+func _can_take(v: Vehicle) -> bool:
+	if v.driver == null:
+		return true
+	var npc := v.driver as TrafficCar
+	return npc != null and npc.can_be_carjacked()
 
 
 func _set_hint(text: String) -> void:

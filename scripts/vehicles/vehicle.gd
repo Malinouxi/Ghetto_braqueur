@@ -15,6 +15,9 @@ signal driver_changed(driver: Node)
 
 const GROUP := &"vehicles"
 const LAYER_VEHICLES := 1 << 2
+## Voitures de la circulation « sur rails » : seuls l'héroïne, sa voiture et
+## les véhicules conduits les touchent (pas les voitures garées).
+const LAYER_TRAFFIC := 1 << 5
 ## Les roues touchent le monde et les autres véhicules.
 const WHEEL_RAY_MASK := 1 | (1 << 2)
 ## Le châssis touche le monde, les véhicules et les objets dynamiques.
@@ -44,6 +47,9 @@ var input_handbrake := false
 var driver: Node = null
 ## Mouillé : 0 = sec, 1 = trempé (sera piloté par la météo).
 var wetness := 0.0
+## Sur des rails : la circulation le place elle-même à chaque image, sans
+## physique (voir Traffic). Il repasse en physique juste avant un choc.
+var on_rails := false
 
 # --- État lisible (HUD, son, effets, tests) ----------------------------------
 ## Vitesse le long de l'axe avant (m/s), négative en marche arrière.
@@ -147,7 +153,53 @@ func set_driver(new_driver: Node) -> void:
 	input_handbrake = new_driver == null
 	if new_driver:
 		sleeping = false
+	# Conduit, il heurte aussi la circulation sur rails.
+	if not on_rails:
+		collision_mask = BODY_MASK | LAYER_TRAFFIC if new_driver else BODY_MASK
 	driver_changed.emit(new_driver)
+
+
+## Conduit par l'héroïne ?
+func is_player_driven() -> bool:
+	return driver != null and driver.is_in_group(&"player")
+
+
+## Passe sur rails (sans physique) ou en revient avec cette vitesse.
+func set_on_rails(on: bool, velocity := Vector3.ZERO) -> void:
+	on_rails = on
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	freeze = on
+	if on:
+		collision_layer = LAYER_TRAFFIC
+		collision_mask = 0
+		grounded_wheels = wheels.size()
+		skid_amount = 0.0
+		for w in wheels:
+			w.grounded = false
+			w.slip = 0.0
+			w.compression = rest_compression()
+			w.particles.emitting = false
+	else:
+		collision_layer = LAYER_VEHICLES
+		collision_mask = BODY_MASK | LAYER_TRAFFIC if driver else BODY_MASK
+		sleeping = false
+		linear_velocity = velocity
+		angular_velocity = Vector3.ZERO
+
+
+## Enfoncement des suspensions à l'arrêt (m) : l'origine du véhicule est
+## d'autant sous le sol.
+func rest_compression() -> float:
+	return minf(9.8 / pow(TAU * data.suspension_frequency, 2.0), data.suspension_rest)
+
+
+## Sur rails : pose imposée, vitesse et braquage pour l'animation des roues.
+func rail_move(xform: Transform3D, rail_speed: float, steer_angle: float) -> void:
+	global_transform = xform
+	speed = rail_speed
+	_steer_angle = steer_angle
+	for w in wheels:
+		w.spin_speed = rail_speed / data.wheel_radius
 
 
 func get_speed_kmh() -> float:
@@ -173,6 +225,11 @@ func _physics_process(delta: float) -> void:
 	# si on la percute).
 	if sleeping and driver == null:
 		return
+	if on_rails:
+		_update_engine()
+		_update_wheel_visuals(delta)
+		_update_headlights()
+		return
 	var xform := global_transform
 	var up := xform.basis.y
 	var forward := -xform.basis.z
@@ -192,11 +249,11 @@ func _physics_process(delta: float) -> void:
 	_update_rest(delta)
 
 
-## Phares la nuit, seulement pour la voiture conduite (une vraie lumière par
-## voiture garée coûterait trop cher sur téléphone).
+## Phares allumés la nuit dès qu'il y a un conducteur. Une vraie lumière
+## seulement pour l'héroïne (une par voiture coûterait trop cher sur téléphone).
 func _update_headlights() -> void:
 	var on := driver != null and DayNight.night > HEADLIGHTS_NIGHT
-	if on and _headlights == null:
+	if on and _headlights == null and is_player_driven():
 		_headlights = SpotLight3D.new()
 		_headlights.name = "Phares"
 		_headlights.light_color = Color(1.0, 0.92, 0.75)
@@ -209,7 +266,7 @@ func _update_headlights() -> void:
 		_headlights.rotation.x = deg_to_rad(-7.0)
 		add_child(_headlights)
 	if _headlights:
-		_headlights.visible = on
+		_headlights.visible = on and is_player_driven()
 	if on != _lights_on:
 		_lights_on = on
 		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)

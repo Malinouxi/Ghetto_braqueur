@@ -1,6 +1,6 @@
 class_name VehicleAudio
 extends AudioStreamPlayer3D
-## Son du véhicule conduit : moteur, crissements, grondement sur sol meuble.
+## Son du véhicule conduit par l'héroïne : moteur, crissements, grondement sur sol meuble.
 ##
 ## La synthèse elle-même est dans EngineSynth ; ce nœud lit l'état du
 ## véhicule, règle la synthèse et pousse les échantillons vers le moteur
@@ -32,8 +32,10 @@ func _ready() -> void:
 		_vehicle.driver_changed.connect(_on_driver_changed)
 
 
+## Seule la voiture de l'héroïne a un moteur synthétisé (la synthèse coûte
+## cher : pas pour toute la circulation).
 func _on_driver_changed(new_driver: Node) -> void:
-	if new_driver and is_inside_tree():
+	if new_driver and new_driver.is_in_group(&"player") and is_inside_tree():
 		_synth.rpm = _vehicle.rpm
 		play()
 		_playback = get_stream_playback() as AudioStreamGeneratorPlayback

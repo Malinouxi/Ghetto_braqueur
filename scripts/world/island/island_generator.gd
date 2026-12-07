@@ -749,7 +749,8 @@ func _place_parking() -> void:
 				if _rng.randf() >= zone.parking_chance:
 					continue
 				var spot := IslandMap.ParkingSpot.new()
-				var at := p + right * side * (road.half_width - 1.4)
+				# Au ras du trottoir : la circulation passe à côté.
+				var at := p + right * side * (road.half_width - 1.15)
 				spot.position = Vector3(at.x, road.points[idx].y, at.y)
 				# On se gare dans le sens de la circulation (à droite).
 				var facing := t * side

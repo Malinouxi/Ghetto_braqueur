@@ -1,0 +1,599 @@
+class_name Traffic
+extends Node3D
+## La circulation autour de l'héroïne.
+##
+## Les voitures roulent « sur rails » : leur position est calculée le long de
+## leur voie (à droite), sans physique, ce qui ne coûte presque rien. Elles ne
+## touchent ni les voitures garées ni entre elles ; seuls l'héroïne et les
+## véhicules conduits les heurtent. Juste avant un choc, une voiture repasse
+## en vraie physique (TrafficCar.to_physics) : la collision est réelle.
+##
+## Aux carrefours (3 routes ou plus), on réserve le passage : une seule
+## direction d'arrivée à la fois, le plus ancien en attente d'abord.
+##
+## Le nombre de voitures dépend du quartier (ZoneData.traffic_density) et
+## de l'heure ; les modèles, de la richesse (comme les voitures garées).
+
+const MAX_CARS := 14
+const SPAWN_NEAR := 70.0
+const SPAWN_FAR := 165.0
+const DESPAWN := 200.0
+## En dessous de cette distance, on n'apparaît pas dans le champ de la caméra.
+const HIDDEN_SPAWN := 130.0
+const TICK := 0.5
+const SAMPLE_STEP := 20.0
+const GRID := 64.0
+## Vitesse de croisière (m/s) par type de route.
+const SPEEDS := {&"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
+## Décalage de chaque voie depuis l'axe de la route (m), à droite du sens de
+## marche. Assez près du milieu pour passer à côté des voitures garées.
+const LANES := {&"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
+const TURN_SPEED := 6.0
+const U_TURN_SPEED := 3.5
+## Une voiture qui attend depuis si longtemps passe quand même (sur rails, elle
+## traverse les autres : c'est la soupape contre les blocages).
+const MAX_WAIT := 9.0
+## Distance de prévention d'un choc (repasse en physique en dessous).
+const CONTACT_MARGIN := 0.35
+## Rayon dans lequel on cherche les obstacles devant une voiture (m).
+const OBSTACLE_RANGE := 30.0
+
+var map: IslandMap
+var pedestrians: Pedestrians
+## Temps de calcul moyen par image (ms), pour le menu de debug.
+var cost_ms := 0.0
+
+var _rng := RandomNumberGenerator.new()
+var _catalog := {}
+var _cars: Array[TrafficCar] = []
+var _road_ok := PackedByteArray()
+var _road_lanes: Array = []
+## Nœud → [[route, commence_ici]].
+var _node_roads := {}
+## Carrefours réservés : nœud → voitures autorisées ; origine et date.
+var _locks := {}
+var _lock_origin := {}
+var _lock_time := {}
+var _waiting := {}
+var _waiting_next := {}
+var _by_track := {}
+var _sample_road := PackedInt32Array()
+var _sample_s := PackedFloat32Array()
+var _sample_pos := PackedVector3Array()
+var _sample_weight := PackedFloat32Array()
+var _sample_grid := {}
+var _timer := 0.0
+var _frame := 0
+var _clock := 0.0
+var _player: Node3D
+var _player_pos := Vector3.ZERO
+
+
+func _ready() -> void:
+	_rng.randomize()
+	for path in VehicleCatalog.PATHS:
+		_catalog[path.get_file().get_basename()] = load(path)
+	_index_roads()
+
+
+func car_count() -> int:
+	var n := 0
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.GONE:
+			n += 1
+	return n
+
+
+func cars() -> Array[TrafficCar]:
+	return _cars
+
+
+## Après une téléportation : on retire tout et on remplit tout de suite.
+func refresh_now() -> void:
+	_update_player()
+	for car in _cars.duplicate():
+		if not car.vehicle.is_player_driven():
+			_remove(car)
+	var wanted := mini(_wanted_cars(), MAX_CARS)
+	for i in MAX_CARS * 3:
+		if car_count() >= wanted:
+			break
+		_spawn(null, 35.0)
+
+
+func _physics_process(delta: float) -> void:
+	var started := Time.get_ticks_usec()
+	_update_player()
+	_frame += 1
+	_clock += delta
+	_timer -= delta
+	if _timer <= 0.0:
+		_timer = TICK
+		_tick()
+	_prevent_collisions(delta)
+	_find_leaders()
+	var obstacles := _gather_obstacles()
+	_waiting_next = {}
+	for i in _cars.size():
+		var car := _cars[i]
+		if car.mode == TrafficCar.Mode.GONE:
+			continue
+		# Les obstacles ne sont regardés qu'une image sur trois (en décalé).
+		if (_frame + i) % 3 == 0:
+			_check_obstacles(car, obstacles)
+		else:
+			car.obstacle_gap -= car.speed * delta
+		if car.mode == TrafficCar.Mode.RAIL:
+			car.step_rail(delta)
+		else:
+			car.step_physics(delta)
+	_waiting = _waiting_next
+	cost_ms = lerpf(cost_ms, (Time.get_ticks_usec() - started) / 1000.0, 0.05)
+
+
+func _update_player() -> void:
+	if not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group(&"player") as Node3D
+	if _player:
+		_player_pos = _player.global_position
+
+
+# --- Apparition et disparition ---------------------------------------------------
+
+func _tick() -> void:
+	for car in _cars.duplicate():
+		if not is_instance_valid(car.vehicle):
+			_cars.erase(car)
+			continue
+		if car.vehicle.is_player_driven():
+			continue
+		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
+			_remove(car)
+	var wanted := mini(_wanted_cars(), MAX_CARS)
+	if car_count() < wanted:
+		_spawn(get_viewport().get_camera_3d(), SPAWN_NEAR)
+
+
+func _wanted_cars() -> int:
+	var total := 0.0
+	for idx in _grid_near(_player_pos, SPAWN_FAR):
+		if _sample_pos[idx].distance_to(_player_pos) <= SPAWN_FAR:
+			total += _sample_weight[idx]
+	# La nuit, moins de monde sur les routes.
+	return roundi(total * lerpf(1.0, 0.45, DayNight.night))
+
+
+func _spawn(camera: Camera3D, near: float) -> bool:
+	var candidates := _grid_near(_player_pos, SPAWN_FAR)
+	if candidates.is_empty():
+		return false
+	for attempt in 8:
+		var idx := candidates[_rng.randi() % candidates.size()]
+		var p := _sample_pos[idx]
+		var d := p.distance_to(_player_pos)
+		if d < near or d > SPAWN_FAR:
+			continue
+		if camera and d < HIDDEN_SPAWN and camera.is_position_in_frustum(p + Vector3.UP):
+			continue
+		var road := _sample_road[idx]
+		if not _track_free(road, _sample_s[idx], 18.0):
+			continue
+		var zone := map.zone_at(p.x, p.z)
+		if zone == null or zone.vehicle_weights.is_empty():
+			continue
+		var model := zone.pick_vehicle(_rng)
+		if not _catalog.has(model):
+			continue
+		var v := Vehicle.create(_catalog[model])
+		v.paint = zone.pick_vehicle_color(_rng)
+		add_child(v)
+		var car := TrafficCar.new()
+		var styles := zone.pedestrian_styles
+		var style := StringName(styles[_rng.randi() % styles.size()]) if not styles.is_empty() else &"moyen"
+		car.setup(self, v, CharacterLook.random(style, _rng))
+		car.road = road
+		car.dir = 1 if _rng.randf() < 0.5 else -1
+		car.lane = 0 if _lanes(road).size() == 1 or _rng.randf() < 0.65 else 1
+		car.s = _sample_s[idx]
+		car.temper = _rng.randf_range(0.85, 1.15)
+		choose_next(car)
+		car.cruise = cruise_speed(car)
+		car.speed = car.cruise * 0.8
+		car.step_rail(0.0)
+		v.reset_physics_interpolation()
+		_cars.append(car)
+		return true
+	return false
+
+
+func _remove(car: TrafficCar) -> void:
+	release_junction(car)
+	_cars.erase(car)
+	if is_instance_valid(car.vehicle):
+		car.vehicle.queue_free()
+
+
+## Personne sur ce tronçon à moins de `clearance` mètres de `s` ?
+func _track_free(road: int, at_s: float, clearance: float) -> bool:
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.GONE and car.road == road and absf(car.s - at_s) < clearance:
+			return false
+	return true
+
+
+# --- Voies et carrefours (utilisé par TrafficCar) -----------------------------------
+
+## Portion du tronçon où l'on roule (hors carrefours).
+func drive_range(road: int) -> Vector2:
+	var r := map.roads[road]
+	return Vector2(r.trim_start, r.length() - r.trim_end)
+
+
+func entry_s(road: int, dir: int) -> float:
+	var range_s := drive_range(road)
+	return range_s.x if dir > 0 else range_s.y
+
+
+func end_node(road: int, dir: int) -> StringName:
+	var r := map.roads[road]
+	return r.to_node if dir > 0 else r.from_node
+
+
+func _lanes(road: int) -> Array:
+	return _road_lanes[road]
+
+
+## Point de la voie et direction de marche : [position, direction].
+func lane_pose(road: int, dir: int, lane: int, at_s: float) -> Array:
+	var r := map.roads[road]
+	var at: Array = IslandBuilder.road_point(r, at_s)
+	var p: Vector3 = at[0]
+	var d: Vector3 = (at[1] as Vector3) * dir
+	var lanes := _lanes(road)
+	var offset: float = lanes[clampi(lane, 0, lanes.size() - 1)]
+	return [p + Vector3(-d.z, 0.0, d.x) * offset + Vector3.UP * IslandMap.ROAD_LIFT, d]
+
+
+## Choisit le tronçon suivant au bout de la voie (tout droit plus souvent).
+func choose_next(car: TrafficCar) -> void:
+	var node := end_node(car.road, car.dir)
+	var end_pose := lane_pose(car.road, car.dir, car.lane, entry_s(car.road, -car.dir))
+	var heading: Vector3 = end_pose[1]
+	var options: Array = []
+	var weights: Array[float] = []
+	for entry: Array in _node_roads.get(node, []):
+		var other: int = entry[0]
+		if other == car.road or _road_ok[other] == 0:
+			continue
+		var next_dir := 1 if entry[1] else -1
+		var pose := lane_pose(other, next_dir, 0, entry_s(other, next_dir))
+		var angle := heading.angle_to(pose[1])
+		options.append([other, next_dir])
+		weights.append(3.0 if angle < 0.5 else (1.5 if angle < 2.3 else 0.3))
+	if options.is_empty():
+		# Cul-de-sac : demi-tour.
+		car.next_road = car.road
+		car.next_dir = -car.dir
+	else:
+		var pick: Array = options[_rng.rand_weighted(PackedFloat32Array(weights))]
+		car.next_road = pick[0]
+		car.next_dir = pick[1]
+	var lanes := _lanes(car.next_road).size()
+	car.next_lane = mini(car.lane, lanes - 1) if _rng.randf() < 0.8 else _rng.randi() % lanes
+	var entry := lane_pose(car.next_road, car.next_dir, car.next_lane, entry_s(car.next_road, car.next_dir))
+	car.junction_length = (end_pose[0] as Vector3).distance_to(entry[0])
+	car.turn_angle = heading.angle_to(entry[1])
+
+
+## Vitesse de passage du prochain carrefour.
+func turn_speed(car: TrafficCar) -> float:
+	if car.next_road == car.road:
+		return U_TURN_SPEED
+	var angle := car.turn_angle
+	return car.cruise if angle < 0.35 else lerpf(TURN_SPEED * 1.4, TURN_SPEED, clampf(angle / 1.6, 0.0, 1.0))
+
+
+func cruise_speed(car: TrafficCar) -> float:
+	return float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper
+
+
+## Peut-on s'engager dans le carrefour au bout de la voie ? Réserve le
+## passage quand on approche (assez tôt pour freiner en douceur sinon).
+func may_enter(car: TrafficCar, to_end: float) -> bool:
+	var node := end_node(car.road, car.dir)
+	if _node_roads.get(node, []).size() < 3:
+		return true
+	var holders: Array = _locks.get(node, [])
+	if holders.has(car):
+		return true
+	var reserve_at := car.speed * car.speed / (2.0 * TrafficCar.COMFORT_BRAKE) + 8.0
+	if to_end > reserve_at:
+		return true
+	var granted := false
+	if car.wait_time > MAX_WAIT:
+		granted = true
+	elif holders.is_empty():
+		# Le plus ancien en attente passe d'abord.
+		var oldest: Array = _waiting.get(node, [])
+		granted = oldest.is_empty() or oldest[0] == car or float(oldest[1]) <= car.wait_time + 0.3
+	elif _lock_origin.get(node) == car.track() and _clock - float(_lock_time.get(node, 0.0)) < 3.0 and holders.size() < 4:
+		# On suit la voiture de devant dans la foulée.
+		granted = true
+	if granted:
+		release_junction(car)
+		if holders.is_empty():
+			_lock_origin[node] = car.track()
+			_lock_time[node] = _clock
+		holders.append(car)
+		_locks[node] = holders
+		car.junction_node = node
+		return true
+	var best: Array = _waiting_next.get(node, [])
+	if best.is_empty() or float(best[1]) < car.wait_time:
+		_waiting_next[node] = [car, car.wait_time]
+	return false
+
+
+func occupy_junction(car: TrafficCar, node: StringName) -> void:
+	car.junction_node = node
+
+
+func release_junction(car: TrafficCar) -> void:
+	if car.junction_node == &"":
+		return
+	var holders: Array = _locks.get(car.junction_node, [])
+	holders.erase(car)
+	if holders.is_empty():
+		_locks.erase(car.junction_node)
+	car.junction_node = &""
+
+
+## Courbe de Bézier d'une voie à l'autre à travers un carrefour.
+static func junction_curve(p0: Vector3, t0: Vector3, p3: Vector3, t3: Vector3) -> PackedVector3Array:
+	var handle := maxf(p0.distance_to(p3) * 0.45, 1.5)
+	if t0.dot(t3) < -0.5:
+		handle = maxf(handle, 4.0)
+	var p1 := p0 + t0 * handle
+	var p2 := p3 - t3 * handle
+	var points := PackedVector3Array()
+	for i in 11:
+		var t := i / 10.0
+		var u := 1.0 - t
+		points.append(p0 * u * u * u + p1 * 3.0 * u * u * t + p2 * 3.0 * u * t * t + p3 * t * t * t)
+	return points
+
+
+static func cumulative(points: PackedVector3Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	for i in range(1, points.size()):
+		out.append(out[i - 1] + points[i - 1].distance_to(points[i]))
+	return out
+
+
+static func sample(points: PackedVector3Array, dist: PackedFloat32Array, d: float) -> Vector3:
+	var n := dist.size()
+	if d <= 0.0:
+		var dir0 := (points[1] - points[0]).normalized() if n > 1 else Vector3.ZERO
+		return points[0] + dir0 * d
+	if d >= dist[n - 1]:
+		var dir1 := (points[n - 1] - points[n - 2]).normalized() if n > 1 else Vector3.ZERO
+		return points[n - 1] + dir1 * (d - dist[n - 1])
+	var i := clampi(dist.bsearch(d), 1, n - 1)
+	var t := (d - dist[i - 1]) / maxf(dist[i] - dist[i - 1], 0.0001)
+	return points[i - 1].lerp(points[i], t)
+
+
+## Abscisse du point du tronçon le plus proche de `p`.
+func project(road: int, p: Vector3) -> float:
+	var r := map.roads[road]
+	var q := Vector2(p.x, p.z)
+	var best := 0.0
+	var best_d := INF
+	for i in range(1, r.points.size()):
+		var a := Vector2(r.points[i - 1].x, r.points[i - 1].z)
+		var b := Vector2(r.points[i].x, r.points[i].z)
+		var ab := b - a
+		var t := clampf((q - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var d := q.distance_squared_to(a + ab * t)
+		if d < best_d:
+			best_d = d
+			best = lerpf(r.distances[i - 1], r.distances[i], t)
+	var range_s := drive_range(road)
+	return clampf(best, range_s.x, range_s.y)
+
+
+## Une voiture en physique peut-elle remonter sur ses rails ici ?
+func can_rejoin(car: TrafficCar) -> bool:
+	var p := car.vehicle.global_position
+	if p.distance_to(_player_pos) < 8.0:
+		return false
+	for other in _cars:
+		if other != car and other.mode == TrafficCar.Mode.RAIL and other.road == car.road and absf(other.s - car.s) < 9.0:
+			return false
+	return true
+
+
+## Un conducteur sort de sa voiture : il devient un passant (qui fuit).
+func driver_left(look: CharacterLook, at: Vector3, heading: float, danger: Vector3, thrown: bool) -> void:
+	if pedestrians:
+		pedestrians.spawn_fleeing(look, at, heading, danger, thrown)
+
+
+# --- Distances, obstacles, chocs ------------------------------------------------------
+
+## Pour chaque voiture sur rails : la voiture de devant sur sa voie (ou sur
+## la voie qu'elle va prendre).
+func _find_leaders() -> void:
+	_by_track.clear()
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.RAIL:
+			continue
+		var key := car.track()
+		if not _by_track.has(key):
+			_by_track[key] = []
+		_by_track[key].append(car)
+	for key: Vector3i in _by_track:
+		(_by_track[key] as Array).sort_custom(func(a: TrafficCar, b: TrafficCar) -> bool: return a.progress() < b.progress())
+	for key: Vector3i in _by_track:
+		var list: Array = _by_track[key]
+		for i in list.size():
+			var car: TrafficCar = list[i]
+			car.leader_gap = INF
+			car.leader_speed = 0.0
+			if i + 1 < list.size():
+				var leader: TrafficCar = list[i + 1]
+				car.leader_gap = leader.progress() - car.progress() - leader.half_length() - car.half_length()
+				car.leader_speed = leader.speed
+			elif not car.in_junction:
+				var next: Array = _by_track.get(Vector3i(car.next_road, car.next_dir, car.next_lane), [])
+				if not next.is_empty():
+					var leader: TrafficCar = next[0]
+					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.half_length() - car.half_length()
+					car.leader_speed = leader.speed
+
+
+## Ce qui peut bloquer une voiture : [position, rayon, est_l_heroine].
+func _gather_obstacles() -> Array:
+	var out: Array = []
+	if _player:
+		var player := _player as Player
+		if player and player.vehicle:
+			if not player.vehicle.on_rails:
+				out.append([player.vehicle.global_position, player.vehicle.data.body_size.x * 0.5, true])
+		else:
+			out.append([_player_pos, 0.4, true])
+	if pedestrians:
+		for ped in pedestrians.active():
+			if ped.state != Pedestrian.State.SWIM and ped.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+				out.append([ped.global_position, 0.35, false])
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v and not v.on_rails and not v.is_player_driven() and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+			out.append([v.global_position, v.data.body_size.x * 0.4, false])
+	return out
+
+
+func _check_obstacles(car: TrafficCar, obstacles: Array) -> void:
+	var xf := car.vehicle.global_transform
+	var forward := -xf.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	var half_w := car.vehicle.data.body_size.x * 0.5 + 0.1
+	var half_l := car.half_length()
+	car.obstacle_gap = INF
+	car.obstacle_is_player = false
+	for o: Array in obstacles:
+		var rel: Vector3 = (o[0] as Vector3) - xf.origin
+		var d2 := rel.length_squared()
+		# (d2 minuscule : c'est elle-même, en physique.)
+		if d2 > OBSTACLE_RANGE * OBSTACLE_RANGE or d2 < 0.01:
+			continue
+		var ahead := rel.dot(forward)
+		if ahead < 0.0:
+			continue
+		var radius: float = o[1]
+		if absf(rel.dot(right)) > half_w + radius:
+			continue
+		var gap := ahead - half_l - radius - 1.0
+		if gap < car.obstacle_gap:
+			car.obstacle_gap = gap
+			car.obstacle_is_player = o[2]
+
+
+## Une voiture sur rails qu'un véhicule en mouvement va toucher repasse en
+## physique juste avant le choc.
+func _prevent_collisions(delta: float) -> void:
+	var movers: Array[Vehicle] = []
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v and not v.on_rails and not v.sleeping and v.linear_velocity.length_squared() > 0.5:
+			movers.append(v)
+	if movers.is_empty():
+		return
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.RAIL:
+			continue
+		var a := car.vehicle
+		for b in movers:
+			if a.global_position.distance_squared_to(b.global_position) > 15.0 * 15.0:
+				continue
+			var rail_velocity := -a.global_basis.z * car.speed
+			var closing := (b.linear_velocity - rail_velocity).length()
+			if _boxes_touch(a, b, CONTACT_MARGIN + closing * delta * 2.0):
+				car.to_physics()
+				break
+
+
+## Les deux carrosseries (vues de dessus) sont-elles à moins de `margin` ?
+static func _boxes_touch(a: Vehicle, b: Vehicle, margin: float) -> bool:
+	var ca := Vector2(a.global_position.x, a.global_position.z)
+	var cb := Vector2(b.global_position.x, b.global_position.z)
+	var axes: Array[Vector2] = []
+	var halves: Array[Vector2] = []
+	for v: Vehicle in [a, b]:
+		var x := Vector2(v.global_basis.x.x, v.global_basis.x.z).normalized()
+		var z := Vector2(v.global_basis.z.x, v.global_basis.z.z).normalized()
+		axes.append(x)
+		axes.append(z)
+		halves.append(Vector2(v.data.body_size.x, v.data.body_size.z) * 0.5)
+	var d := cb - ca
+	for axis in axes:
+		var ra := halves[0].x * absf(axes[0].dot(axis)) + halves[0].y * absf(axes[1].dot(axis))
+		var rb := halves[1].x * absf(axes[2].dot(axis)) + halves[1].y * absf(axes[3].dot(axis))
+		if absf(d.dot(axis)) > ra + rb + margin:
+			return false
+	return true
+
+
+# --- Index ------------------------------------------------------------------------
+
+func _index_roads() -> void:
+	_road_ok.resize(map.roads.size())
+	_road_lanes.resize(map.roads.size())
+	for i in map.roads.size():
+		var r := map.roads[i]
+		var ok := LANES.has(r.type) and r.length() - r.trim_start - r.trim_end > 4.0
+		_road_ok[i] = 1 if ok else 0
+		_road_lanes[i] = LANES.get(r.type, [1.5])
+		for end in 2:
+			var node := r.from_node if end == 0 else r.to_node
+			var list: Array = _node_roads.get(node, [])
+			list.append([i, end == 0])
+			_node_roads[node] = list
+	# Les nœuds qui ne mènent qu'à des routes interdites (piste d'avion) sont
+	# comme des culs-de-sac : on ne garde que les routes ouvertes.
+	for node: StringName in _node_roads:
+		var open: Array = []
+		for entry: Array in _node_roads[node]:
+			if _road_ok[entry[0]] == 1:
+				open.append(entry)
+		_node_roads[node] = open
+	for i in map.roads.size():
+		if _road_ok[i] == 0:
+			continue
+		var range_s := drive_range(i)
+		var s := range_s.x + SAMPLE_STEP * 0.5
+		while s < range_s.y:
+			var p: Vector3 = IslandBuilder.road_point(map.roads[i], s)[0]
+			var zone := map.zone_at(p.x, p.z)
+			if zone and zone.traffic_density > 0.0:
+				var cell := Vector2i(floori(p.x / GRID), floori(p.z / GRID))
+				var list: PackedInt32Array = _sample_grid.get(cell, PackedInt32Array())
+				list.append(_sample_pos.size())
+				_sample_grid[cell] = list
+				_sample_road.append(i)
+				_sample_s.append(s)
+				_sample_pos.append(p)
+				_sample_weight.append(zone.traffic_density * SAMPLE_STEP / 150.0)
+			s += SAMPLE_STEP
+
+
+func _grid_near(p: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var r := ceili(radius / GRID)
+	var c := Vector2i(floori(p.x / GRID), floori(p.z / GRID))
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			out.append_array(_sample_grid.get(c + Vector2i(dx, dz), PackedInt32Array()))
+	return out

@@ -14,7 +14,9 @@ extends Node3D
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
-## ex. --near=banc), --quit-after-ready=<images> (quitte après N images à 60 i/s).
+## ex. --near=banc), --watch-traffic (fige la circulation au bout de 4 s et
+## regarde la voiture la plus proche), --quit-after-ready=<images> (quitte
+## après N images à 60 i/s).
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
@@ -28,6 +30,7 @@ var map: IslandMap
 var day_night: DayNight
 var parked_cars: ParkedCars
 var pedestrians: Pedestrians
+var traffic: Traffic
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -78,6 +81,11 @@ func _ready() -> void:
 	pedestrians.name = "Passants"
 	pedestrians.map = map
 	add_child(pedestrians)
+	traffic = Traffic.new()
+	traffic.name = "Circulation"
+	traffic.map = map
+	traffic.pedestrians = pedestrians
+	add_child(traffic)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -131,6 +139,8 @@ func _apply_command_line() -> void:
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
+		elif arg == "--watch-traffic":
+			get_tree().create_timer(4.0).timeout.connect(_watch_traffic)
 		elif arg.begins_with("--near="):
 			near = arg.trim_prefix("--near=").split(",")
 		elif arg.begins_with("--quit-after-ready="):
@@ -158,7 +168,7 @@ func teleport(landmark_name: String) -> void:
 	_place(xform)
 
 
-func _place(xform: Transform3D) -> void:
+func _place(xform: Transform3D, refresh := true) -> void:
 	if player.vehicle:
 		var v := player.vehicle
 		v.global_transform = xform.translated(Vector3.UP * 0.4)
@@ -173,10 +183,14 @@ func _place(xform: Transform3D) -> void:
 	player.camera_rig.snap()
 	_safe_transform = xform
 	_drown_timer = 0.0
+	if not refresh:
+		return
 	if parked_cars:
 		parked_cars.refresh_now()
 	if pedestrians:
 		pedestrians.refresh_now()
+	if traffic:
+		traffic.refresh_now()
 
 
 ## Captures : se poste devant l'objet de ce type le plus proche, en le regardant
@@ -195,6 +209,23 @@ func _go_near(kind: StringName, distance: float) -> void:
 	at.y = map.height_at(at.x, at.z)
 	var look := best.position - at
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
+
+
+## Captures : fige la circulation et se poste près de la voiture la plus proche.
+func _watch_traffic() -> void:
+	traffic.process_mode = Node.PROCESS_MODE_DISABLED
+	var best: TrafficCar = null
+	for car in traffic.cars():
+		if car.mode == TrafficCar.Mode.RAIL and (best == null or car.vehicle.global_position.distance_to(player.global_position)
+				< best.vehicle.global_position.distance_to(player.global_position)):
+			best = car
+	if best == null:
+		return
+	var xf := best.vehicle.global_transform
+	var at := xf * Vector3(-3.2, 0.0, -2.2)
+	at.y = map.ground_at(at.x, at.z) + 0.1
+	var look := xf.origin - at
+	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at), false)
 
 
 ## Menu de debug : pose un véhicule du catalogue devant la caméra.
