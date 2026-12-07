@@ -33,4 +33,5 @@ sign_color = Color(1, 0.25, 0.2, 1)
 color = Color(0.35, 0.32, 0.3, 1)
 hours = Vector2(0, 24)
 greeting = "« Tournevis, clous, perceuses... et pour les clients sérieux, sous le comptoir. »"
+refuse_line = "« Braquer Paco ? Range ça, chica, avant que je te vende une balle. »"
 items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

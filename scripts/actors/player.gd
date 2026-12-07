@@ -13,6 +13,8 @@ extends CharacterBody3D
 
 ## Distance maximale à la carrosserie pour monter dans un véhicule.
 const ENTER_DISTANCE := 2.0
+## Invite pendant un braquage (le bouton Action devient « Crier »).
+const SHOUT_HINT := "Crier : « Le fric, vite ! »"
 
 @export var run_speed := 5.5
 @export var sprint_speed := 8.5
@@ -266,8 +268,17 @@ func _find_exit_position(target: Vehicle) -> Vector3:
 	return target.global_position + Vector3.UP * (data.ground_clearance + data.body_size.y + data.cabin_size.y + 0.5)
 
 
-## Comptoir de boutique d'abord (on y est venue exprès), sinon un véhicule.
+## Un braquage en cours d'abord (on crie), puis le comptoir de boutique (on y
+## est venue exprès), sinon un véhicule.
 func _update_interaction() -> void:
+	var robbed := ShopSite.robbing
+	if robbed and robbed.counter.global_position.distance_to(global_position) < Holdup.LEAVE_RANGE:
+		_nearby_shop = null
+		_nearby_vehicle = null
+		_set_hint(SHOUT_HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			robbed.shout()
+		return
 	_nearby_shop = Shops.counter_near(get_tree(), global_position)
 	if _nearby_shop:
 		_nearby_vehicle = null

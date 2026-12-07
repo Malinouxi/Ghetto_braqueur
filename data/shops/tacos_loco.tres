@@ -36,4 +36,5 @@ sign_color = Color(1, 0.85, 0.2, 1)
 color = Color(0.85, 0.2, 0.2, 1)
 hours = Vector2(8, 21)
 greeting = "« Piquant ou très piquant ? »"
+robbery_cash = Vector2i(35, 70)
 items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

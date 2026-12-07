@@ -52,4 +52,5 @@ sign_color = Color(0.25, 1, 0.75, 1)
 color = Color(0.62, 0.86, 0.8, 1)
 hours = Vector2(0, 24)
 greeting = "« Ouvert 24 h sur 24. Le sourire, c'est en option. »"
+robbery_cash = Vector2i(150, 250)
 items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4")])

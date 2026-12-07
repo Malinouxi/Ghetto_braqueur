@@ -16,6 +16,7 @@ var _items: Array[Dictionary] = []
 var _timer := 0.0
 var _spawn_index := 0
 var _teleport_index := 0
+var _shop_index := 0
 
 
 func _ready() -> void:
@@ -222,8 +223,28 @@ func _build_menu() -> void:
 		func() -> void: GameState.wanted.clear(&"debug"))
 	_add_item(grid, func() -> String: return "Police : une patrouille",
 		_spawn_patrol)
+	_add_item(grid, func() -> String: return "Boutique : %s" % _next_shop_name(),
+		_go_to_next_shop)
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
+
+
+func _next_shop_name() -> String:
+	var world := _island()
+	if world == null or world.map.shops.is_empty():
+		return "(sur l'île)"
+	var shop := world.map.shops[_shop_index % world.map.shops.size()]
+	return "%s · %s" % [ShopData.find(shop.id).display_name, shop.landmark]
+
+
+## Au comptoir de la boutique suivante (pour tester un achat, un braquage).
+func _go_to_next_shop() -> void:
+	var world := _island()
+	if world == null or world.map.shops.is_empty():
+		return
+	world.go_to_shop(_shop_index % world.map.shops.size())
+	_shop_index = (_shop_index + 1) % world.map.shops.size()
+	_menu.visible = false
 
 
 ## Une voiture de police en patrouille, sur une route proche (hors de vue).

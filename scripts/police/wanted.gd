@@ -27,6 +27,7 @@ const CRIMES := {
 	&"pieton_renverse": [1, 1.5],
 	&"coups_de_feu": [2, 2.0],
 	&"meurtre": [2, 3.0],
+	&"braquage_express": [1, 2.0],
 	&"braquage": [2, 3.0],
 	&"policier_agresse": [1, 2.0],
 	&"policier_tue": [-1, 5.0],

@@ -3,6 +3,12 @@ extends Node3D
 ## Une boutique dans le monde : modèle, collisions, enseigne lumineuse,
 ## vendeur, et le comptoir où l'héroïne achète (un repère du groupe
 ## COUNTER_GROUP qu'elle cherche autour d'elle).
+##
+## Braquage express (Holdup) : on braque le vendeur (ShopClerk) avec une arme
+## à feu. Sac plein : tout le butin, et il appelle la police une fois qu'on
+## le laisse tranquille (une étoile). Alarme : on garde ce qu'il y a dans le
+## sac, deux étoiles tout de suite. Ensuite, la caisse reste vide un moment.
+## Un vendeur tué lâche sa caisse ; un autre le remplace plus tard.
 
 const COUNTER_GROUP := &"shop_counter"
 ## Distance (m) en dessous de laquelle le vendeur est animé.
@@ -11,26 +17,71 @@ const ACTIVE_RANGE := 70.0
 const LIGHT_RANGE := 45.0
 ## Rayon autour du repère du comptoir dans lequel on peut acheter.
 const BUY_RADIUS := 1.4
+## Après un braquage (réussi ou non), la caisse reste vide ce temps-là (s).
+const ROB_COOLDOWN := 300.0
+## Sac plein : il appelle la police ce temps-là après (s), si on le laisse faire.
+const CALL_DELAY := 6.0
+## L'alarme sonne ce temps-là (s).
+const ALARM_TIME := 25.0
+## Un vendeur tué est remplacé après ce temps (s), quand elle est assez loin (m).
+const CLERK_RESPAWN := 150.0
+const RESPAWN_AWAY := 60.0
+## Un coup de feu de l'héroïne à moins de ça du comptoir l'impressionne (m).
+const SHOT_RANGE := 12.0
+## Entre deux répliques du vendeur (s).
+const LINE_EVERY := 5.0
+
+const START_LINES := [
+	"« ¡No dispares! La caisse est à vous ! »",
+	"« Doucement, chica, je remplis le sac ! »",
+	"« Prenez tout ! J'ai des enfants ! Enfin, un poisson rouge. »",
+]
+const SHOUT_LINES := [
+	"« ¡Rápido! Le fric dans le sac ! »",
+	"« Plus vite que ça, abuelo ! »",
+	"« Les billets, pas les pièces ! »",
+	"« Tu veux finir en tacos ? Remplis ! »",
+]
+const EMPTY_LINE := "« La caisse est vide, on m'a déjà braqué tout à l'heure ! »"
+
+## Le braquage en cours (pour l'écran), ou null.
+static var robbing: ShopSite
 
 var shop: IslandMap.Shop
 var index := -1
 var data: ShopData
+## Le vendeur (son personnage) et la cible qui le porte.
 var vendor: CharacterVisual
+var clerk: ShopClerk
 var counter: Marker3D
+var holdup := Holdup.new()
+## Richesse du quartier (0 à 1) : la caisse est plus pleine chez les riches.
+var wealth := 0.5
 
 var _mesh: MeshInstance3D
 var _sign: Label3D
 var _light: OmniLight3D
+var _alarm: AudioStreamPlayer3D
 var _open := true
 var _talking := false
+var _empty := 0.0
+var _call_time := 0.0
+var _alarm_time := 0.0
+var _dead_time := 0.0
+## Le vendeur garde sa pose (mains en l'air, téléphone, recroquevillé) ce temps-là.
+var _pose_time := 0.0
+var _line_cd := 0.0
+var _rng := RandomNumberGenerator.new()
 
 
-func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook) -> void:
+func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook, zone_wealth := 0.5) -> void:
 	shop = new_shop
 	index = shop_index
+	wealth = zone_wealth
 	data = ShopData.find(shop.id)
 	name = "%s_%d" % [shop.id, index]
 	transform = shop.transform()
+	_rng.seed = index * 7919 + 101
 	var kind := shop.kind
 	var built := ShopModel.build(data, shop.foundation, shop.step, index * 7919 + 13)
 
@@ -66,12 +117,13 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 	_sign.rotation.y = PI
 	add_child(_sign)
 
-	vendor = CharacterVisual.new()
-	vendor.name = "Vendeur"
-	add_child(vendor)
+	clerk = ShopClerk.new()
+	clerk.site = self
+	clerk.position = ShopModel.vendor_spot(kind)
+	clerk.rotation.y = ShopModel.vendor_yaw(kind)
+	add_child(clerk)
+	vendor = clerk.visual
 	vendor.setup(vendor_look)
-	vendor.position = ShopModel.vendor_spot(kind)
-	vendor.rotation.y = ShopModel.vendor_yaw(kind)
 
 	counter = Marker3D.new()
 	counter.name = "Comptoir"
@@ -89,32 +141,50 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 		_light.shadow_enabled = false
 		_light.visible = false
 		add_child(_light)
-	_open = not data.is_open(DayNight.clock)
+	_open = not _hours_open()
 	_apply_open(not _open)
+	EventBus.stimulus_emitted.connect(_on_stimulus)
 
 
+func _exit_tree() -> void:
+	if robbing == self:
+		robbing = null
+
+
+## Ouvert : à l'heure, et le vendeur est là (vivant).
 func is_open() -> bool:
+	return _hours_open() and clerk.alive and not is_alarm_ringing()
+
+
+func _hours_open() -> bool:
 	return data.is_open(DayNight.clock)
 
 
 ## Texte de l'invite quand l'héroïne est au comptoir.
 func hint_text() -> String:
+	if _hours_open() and not clerk.alive:
+		return "%s : fermé (le vendeur ne répond plus)" % data.display_name
+	if _hours_open() and is_alarm_ringing():
+		return "%s : fermé (l'alarme sonne)" % data.display_name
 	return "Acheter : %s" % data.display_name if is_open() else data.closed_text()
 
 
-func update(delta: float, distance: float) -> void:
-	var open := is_open()
+## `heroine` : sa position (INF : pas d'héroïne).
+func update(delta: float, distance: float, heroine := Vector3.INF) -> void:
+	var open := _hours_open()
 	if open != _open:
 		_apply_open(open)
 	if _light:
 		_light.visible = distance < LIGHT_RANGE
-	vendor.visible = open and distance < ACTIVE_RANGE
-	if vendor.visible:
-		# Il fait la causette quand l'héroïne est au comptoir.
-		var talking := distance < 6.0
-		if talking != _talking:
-			_talking = talking
-			vendor.set_pose(CharacterVisual.Pose.TALK if talking else CharacterVisual.Pose.NONE)
+	_step_robbery(delta, heroine)
+	clerk.visible = open and distance < ACTIVE_RANGE
+	if clerk.visible:
+		if clerk.alive and _pose_time <= 0.0 and not holdup.is_active():
+			# Il fait la causette quand l'héroïne est au comptoir.
+			var talking := distance < 6.0
+			if talking != _talking:
+				_talking = talking
+				vendor.set_pose(CharacterVisual.Pose.TALK if talking else CharacterVisual.Pose.NONE)
 		vendor.animate(delta, 0.0)
 
 
@@ -124,4 +194,173 @@ func _apply_open(open: bool) -> void:
 	_sign.outline_modulate = data.sign_color.darkened(0.55) if open else Color(0, 0, 0, 0.6)
 	# Néons, frigos, ampoules et braises : allumés seulement quand c'est ouvert.
 	_mesh.set_instance_shader_parameter(&"lights_on", 1.0 if open else 0.0)
-	vendor.visible = open
+	clerk.visible = open
+
+
+# --- Braquage express ---------------------------------------------------------------
+
+## Ce qu'il y a dans la caisse ($), selon l'enseigne et le quartier.
+func robbery_cash() -> int:
+	var base := _rng.randi_range(data.robbery_cash.x, data.robbery_cash.y)
+	return roundi(base * (0.7 + 0.6 * wealth))
+
+
+## La caisse est vide (braquée il y a peu) ?
+func is_empty() -> bool:
+	return _empty > 0.0
+
+
+## Le vendeur est braqué (Combat l'appelle à chaque image de visée).
+func on_clerk_aimed(_from: Vector3, _by: Node3D) -> void:
+	if not _hours_open():
+		return
+	if holdup.is_active():
+		holdup.aimed()
+		return
+	if not data.can_be_robbed():
+		_say(data.refuse_line)
+		return
+	_hands_up(1.5)
+	if _call_time > 0.0:
+		# Il n'ose pas décrocher tant qu'on le braque.
+		_call_time = CALL_DELAY
+	if is_empty() or robbing != null:
+		_say(EMPTY_LINE)
+		return
+	holdup.start(robbery_cash())
+	robbing = self
+	_pose_time = 0.0
+	_say(START_LINES[_rng.randi() % START_LINES.size()], true)
+
+
+## Elle crie (bouton Action pendant le braquage).
+func shout() -> void:
+	if holdup.shout():
+		_say(SHOUT_LINES[_rng.randi() % SHOUT_LINES.size()], true)
+
+
+func on_clerk_hurt(_from: Vector3) -> void:
+	_pose_time = 4.0
+
+
+func on_clerk_killed() -> void:
+	if holdup.is_active():
+		holdup.reset()
+	if robbing == self:
+		robbing = null
+	# Plus personne pour appeler la police.
+	_call_time = 0.0
+	_dead_time = CLERK_RESPAWN
+	_empty = ROB_COOLDOWN
+	_pose_time = 0.0
+	# Sa caisse tombe devant le comptoir.
+	if data.can_be_robbed():
+		var world := IslandWorld.current
+		if world and world.pickups:
+			world.pickups.drop_cash(counter.global_position, robbery_cash() / 2)
+	EventBus.stimulus_emitted.emit(&"mort", clerk.global_position, 25.0, clerk)
+
+
+func _step_robbery(delta: float, heroine: Vector3) -> void:
+	_empty = maxf(_empty - delta, 0.0)
+	_line_cd = maxf(_line_cd - delta, 0.0)
+	if _alarm_time > 0.0:
+		_alarm_time -= delta
+		if _alarm_time <= 0.0 and _alarm:
+			_alarm.stop()
+	if not clerk.alive:
+		_dead_time -= delta
+		if _dead_time <= 0.0 and (heroine == Vector3.INF or heroine.distance_to(global_position) > RESPAWN_AWAY):
+			clerk.revive()
+			_talking = false
+		return
+	if _pose_time > 0.0:
+		_pose_time -= delta
+		if _pose_time <= 0.0:
+			_talking = false
+			vendor.set_pose(CharacterVisual.Pose.NONE)
+	if _call_time > 0.0:
+		_call_time -= delta
+		if _call_time <= 0.0:
+			GameState.wanted.report(&"braquage_express", global_position)
+			EventBus.toast_requested.emit("Le caissier a appelé la police.")
+	if holdup.is_active():
+		var d := counter.global_position.distance_to(heroine) if heroine != Vector3.INF else INF
+		match holdup.step(delta, d):
+			Holdup.State.DONE:
+				_robbed()
+			Holdup.State.ALARM:
+				_ring_alarm()
+
+
+## Sac plein : tout est à elle ; il appellera la police.
+func _robbed() -> void:
+	var gain := holdup.cash
+	GameState.add_money(gain)
+	holdup.reset()
+	_finish()
+	_call_time = CALL_DELAY
+	vendor.set_pose(CharacterVisual.Pose.PHONE)
+	_pose_time = CALL_DELAY + 1.0
+	_say("Le sac est plein : %d $ ! Il va appeler la police : file !" % gain, true)
+
+
+## Il a appuyé sur le bouton : deux étoiles, elle garde ce qu'il y a dans le sac.
+func _ring_alarm() -> void:
+	var gain := holdup.loot()
+	if gain > 0:
+		GameState.add_money(gain)
+	holdup.reset()
+	_finish()
+	GameState.wanted.report(&"braquage", global_position)
+	_alarm_time = ALARM_TIME
+	if _alarm == null:
+		_alarm = AudioStreamPlayer3D.new()
+		_alarm.name = "Alarme"
+		_alarm.stream = PoliceSounds.get_sound(&"alarme")
+		_alarm.unit_size = 14.0
+		_alarm.max_distance = 140.0
+		_alarm.volume_db = -4.0
+		_alarm.position = Vector3(0.0, 3.0, 0.0)
+		add_child(_alarm)
+	if _alarm.is_inside_tree():
+		_alarm.play()
+	vendor.set_pose(CharacterVisual.Pose.COWER)
+	_pose_time = 6.0
+	EventBus.stimulus_emitted.emit(&"agression", counter.global_position, 25.0, self)
+	if gain > 0:
+		_say("L'alarme ! Tu files avec %d $." % gain, true)
+	else:
+		_say("L'alarme ! Il a appuyé sur le bouton.", true)
+
+
+func _finish() -> void:
+	_empty = ROB_COOLDOWN
+	if robbing == self:
+		robbing = null
+
+
+func is_alarm_ringing() -> bool:
+	return _alarm_time > 0.0
+
+
+func _hands_up(hold: float) -> void:
+	vendor.set_pose(CharacterVisual.Pose.HANDS_UP)
+	vendor.blend_speed = 6.0
+	_pose_time = maxf(_pose_time, hold)
+
+
+## Un coup de feu de l'héroïne près du comptoir pendant le braquage : il en
+## tremble (le sac se remplit plus vite).
+func _on_stimulus(kind: StringName, at: Vector3, _radius: float, source: Node) -> void:
+	if kind == &"coup_de_feu" and holdup.is_active() and source is Player \
+			and at.distance_to(counter.global_position) < SHOT_RANGE:
+		holdup.warning_shot()
+
+
+## Une réplique du vendeur (pas plus d'une toutes les LINE_EVERY s, sauf `force`).
+func _say(text: String, force := false) -> void:
+	if text.is_empty() or (_line_cd > 0.0 and not force):
+		return
+	_line_cd = LINE_EVERY
+	EventBus.toast_requested.emit(text)

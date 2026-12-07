@@ -469,6 +469,9 @@ func _chase_on_foot(lateral: float, stars: int, jam := false, ahead := 40.0) -> 
 	units.tracked = func() -> Vector3: return player.global_position
 	for i in stars:
 		GameState.wanted.add_star(player.global_position)
+	if jam:
+		# Dans un bouchon, la voiture est déjà à l'arrêt.
+		car.speed = 0.0
 	car.start_pursuit()
 	var dismounted := false
 	var closest := INF

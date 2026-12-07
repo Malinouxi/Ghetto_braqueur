@@ -3,7 +3,8 @@ extends RefCounted
 ## Signaux sonores de la police, synthétisés (pas de fichier) :
 ## « etoile » (une étoile de plus : coup de sirène qui monte), « semee » (la
 ## police a perdu sa trace : deux notes qui descendent), « sirene » (la sirène
-## des voitures en poursuite, en boucle), « menottes » (arrestation).
+## des voitures en poursuite, en boucle), « menottes » (arrestation),
+## « alarme » (la sonnerie d'un magasin braqué, en boucle).
 
 const RATE := 22050
 
@@ -26,6 +27,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _wail()
 		&"menottes":
 			return _notes([392.0, 330.0, 262.0], 0.22)
+		&"alarme":
+			return _bell()
 	return _notes([440.0], 0.1)
 
 
@@ -59,6 +62,27 @@ static func _wail() -> AudioStreamWAV:
 		var f := 900.0 - 330.0 * cos(TAU * t / cycle)
 		phase = fmod(phase + TAU * f / RATE, TAU)
 		samples[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.2 + sin(phase * 3.0) * 0.08) * 0.45
+	var wav := _wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
+
+
+## Sonnerie d'alarme en boucle : une cloche frappée vite (18 coups par seconde),
+## avec ses partiels un peu faux.
+static func _bell() -> AudioStreamWAV:
+	var length := 1.0
+	var n := int(RATE * length)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var strike := 1.0 / 18.0
+	for i in n:
+		var t := float(i) / RATE
+		var since := fmod(t, strike)
+		var env := exp(-since * 22.0) * 0.7 + 0.3
+		var tone := sin(TAU * 1180.0 * t) * 0.6 + sin(TAU * 2950.0 * t) * 0.25 + sin(TAU * 4410.0 * t) * 0.1
+		samples[i] = tone * env * 0.4
 	var wav := _wav(samples)
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0

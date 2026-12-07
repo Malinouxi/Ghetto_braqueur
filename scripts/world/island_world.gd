@@ -189,7 +189,7 @@ func _apply_command_line() -> void:
 	if not near.is_empty():
 		_go_near(StringName(near[0]), near[1].to_float() if near.size() > 1 else 5.0)
 	if not shop_view.is_empty():
-		_go_to_shop(shop_view[0].to_int(), shop_view[1].to_float() if shop_view.size() > 1 else 0.0)
+		go_to_shop(shop_view[0].to_int(), shop_view[1].to_float() if shop_view.size() > 1 else 0.0)
 		if shop_view.size() > 2 and shop_view[2] == "menu":
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				var site := Shops.counter_near(get_tree(), player.global_position)
@@ -293,7 +293,9 @@ func _go_near(kind: StringName, distance: float) -> void:
 
 ## Captures : devant la boutique n° `index`, face au comptoir ; `back` : on
 ## recule d'autant (m) pour voir la façade.
-func _go_to_shop(index: int, back: float) -> void:
+## Devant le comptoir de la boutique `index` (ou `back` m devant la porte),
+## face au vendeur (captures, menu de debug).
+func go_to_shop(index: int, back := 0.0) -> void:
 	if index < 0 or index >= map.shops.size():
 		push_warning("Boutique inconnue : %d" % index)
 		return

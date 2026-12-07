@@ -17,6 +17,15 @@ extends Resource
 ## Ce que dit le vendeur quand on arrive.
 @export var greeting := ""
 @export var items: Array[ShopItem] = []
+## Braquage express : ce qu'il y a dans la caisse ($, avant le bonus du
+## quartier). (0, 0) : on ne braque pas cette boutique.
+@export var robbery_cash := Vector2i(0, 0)
+## Ce que dit le vendeur qu'on ne braque pas, quand on le vise.
+@export var refuse_line := ""
+
+
+func can_be_robbed() -> bool:
+	return robbery_cash.y > 0
 
 
 func is_open(hour: float) -> bool:
