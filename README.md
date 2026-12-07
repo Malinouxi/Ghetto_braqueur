@@ -34,8 +34,14 @@ Déjà dans l'APK « dev » :
 - **Les passants réagissent** : blessés puis tués, sang (réglable), chute à coups de batte.
   Braqués, ils lèvent les mains et finissent par lâcher leurs billets (racket), ou s'enfuient.
   Un conducteur braqué lève les mains ; les voitures paniquent aux coups de feu.
-- Menu **Debug** : « Armes : tout donner ».
-- Pas encore de police : les délits sont notés mais personne ne vient (prochaines étapes).
+- **Témoins et étoiles** : un passant qui voit un délit (ou entend des coups de feu) peut
+  courir à la cabine téléphonique la plus proche pour appeler la police (pastille jaune
+  au-dessus de lui, point jaune sur le radar). Rattrapé à temps (frappé, braqué, abattu), il
+  n'appelle pas. S'il y arrive, des **étoiles** s'allument en haut de l'écran (une à cinq) et
+  une **zone de recherche** rouge et bleue apparaît sur le radar et la carte : il faut en
+  sortir et s'y faire oublier quelques secondes pour semer la police.
+- Menu **Debug** : « Armes : tout donner », « Étoiles +1 », « Étoiles : effacer ».
+- Pas encore de policiers dans les rues : ils arrivent à l'étape suivante.
 
 ## Ce qu'il y a dans la version actuelle (jalon J3 : le ghetto et le centre-ville prennent vie)
 

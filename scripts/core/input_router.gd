@@ -7,11 +7,20 @@ extends Node
 ## que `get_move_vector()`, `get_look_stick()` et `consume_look_delta()`.
 ## Un toucher bref de l'écran (sans glisser) est signalé par `tapped` (choix
 ## de la cible).
+## Les boutons de la souris (PC) ne sont pas dans la table des actions : un
+## clic n'agit que si l'interface ne l'a pas pris (voir `mouse_button()`).
 
 ## Toucher bref de l'écran, en coordonnées de la vue.
 signal tapped(position: Vector2)
 
 const STICK_DEADZONE := 0.2
+## Boutons de la souris → actions. Molette et bouton du milieu : un coup.
+const MOUSE_ACTIONS := {
+	MOUSE_BUTTON_LEFT: &"attack",
+	MOUSE_BUTTON_RIGHT: &"aim",
+	MOUSE_BUTTON_WHEEL_DOWN: &"next_weapon",
+	MOUSE_BUTTON_MIDDLE: &"next_target",
+}
 ## Inclinaison (en degrés) qui donne le braquage maximal.
 const TILT_FULL_DEG := 28.0
 
@@ -39,10 +48,11 @@ func _register_actions() -> void:
 	_button_action(&"jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_button_action(&"sprint", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_B])
 	_button_action(&"interact", [KEY_E, KEY_F], [JOY_BUTTON_Y])
-	_button_action(&"attack", [], [JOY_BUTTON_RIGHT_SHOULDER], [MOUSE_BUTTON_LEFT])
-	_button_action(&"aim", [], [JOY_BUTTON_LEFT_SHOULDER], [MOUSE_BUTTON_RIGHT])
-	_button_action(&"next_weapon", [KEY_R], [JOY_BUTTON_DPAD_RIGHT], [MOUSE_BUTTON_WHEEL_DOWN])
-	_button_action(&"next_target", [KEY_TAB], [JOY_BUTTON_DPAD_UP], [MOUSE_BUTTON_MIDDLE])
+	# Souris : voir MOUSE_ACTIONS.
+	_button_action(&"attack", [], [JOY_BUTTON_RIGHT_SHOULDER])
+	_button_action(&"aim", [], [JOY_BUTTON_LEFT_SHOULDER])
+	_button_action(&"next_weapon", [KEY_R], [JOY_BUTTON_DPAD_RIGHT])
+	_button_action(&"next_target", [KEY_TAB], [JOY_BUTTON_DPAD_UP])
 	# Conduite (mêmes touches qu'à pied : les deux modes ne sont jamais actifs ensemble).
 	_trigger_action(&"accelerate", [KEY_W, KEY_UP], JOY_AXIS_TRIGGER_RIGHT)
 	_trigger_action(&"brake", [KEY_S, KEY_DOWN], JOY_AXIS_TRIGGER_LEFT)
@@ -82,7 +92,7 @@ func _trigger_action(action: StringName, keys: Array, axis: JoyAxis) -> void:
 	InputMap.action_add_event(action, joy)
 
 
-func _button_action(action: StringName, keys: Array, joy_buttons: Array, mouse_buttons: Array = []) -> void:
+func _button_action(action: StringName, keys: Array, joy_buttons: Array) -> void:
 	if InputMap.has_action(action):
 		return
 	InputMap.add_action(action)
@@ -94,10 +104,6 @@ func _button_action(action: StringName, keys: Array, joy_buttons: Array, mouse_b
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = button
 		InputMap.action_add_event(action, jb)
-	for button: MouseButton in mouse_buttons:
-		var mb := InputEventMouseButton.new()
-		mb.button_index = button
-		InputMap.action_add_event(action, mb)
 
 
 ## Déplacement demandé, longueur ≤ 1 (x : droite, y : arrière).
@@ -185,15 +191,37 @@ func uses_touch() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Souris sur PC : on capture le curseur au clic pour piloter la caméra.
+	# Souris sur PC : le premier clic capture le curseur (caméra), les suivants
+	# frappent ou tirent. Jamais un clic simulé par un toucher.
 	if uses_touch():
 		return
-	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var mb := event as InputEventMouseButton
+	if mb and mb.device != InputEvent.DEVICE_ID_EMULATION:
+		if mb.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			mouse_button(mb)
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		add_look_delta(event.relative)
 	elif event.is_action_pressed(&"pause"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Un bouton de la souris que le jeu reçoit (pas pris par l'interface).
+func mouse_button(mb: InputEventMouseButton) -> void:
+	var action: StringName = MOUSE_ACTIONS.get(mb.button_index, &"")
+	if action == &"":
+		return
+	if action == &"next_weapon" or action == &"next_target":
+		if mb.pressed:
+			var tap := InputEventAction.new()
+			tap.action = action
+			tap.pressed = true
+			Input.parse_input_event(tap)
+	elif mb.pressed:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
 
 
 func _notification(what: int) -> void:

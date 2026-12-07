@@ -12,6 +12,10 @@ extends Node3D
 ## C'est aussi ici qu'on regarde les voitures qui roulent : un passant sur la
 ## trajectoire saute de côté (s'il la voit à temps), sinon il est renversé.
 
+## Un témoin qui allait appeler la police disparaît (trop loin de l'héroïne) :
+## son appel aboutira quand même, dans `eta` secondes (voir Police).
+signal caller_despawned(call_id: int, eta: float)
+
 const MAX_ACTIVE := 44
 const MAX_WALKERS := 26
 const MAX_BEACH := 10
@@ -322,6 +326,8 @@ func _take(zone: ZoneData, kind: StringName) -> Pedestrian:
 
 
 func _despawn(ped: Pedestrian) -> void:
+	if ped.is_calling():
+		caller_despawned.emit(ped.call_id, ped.call_eta())
 	if ped.point >= 0:
 		release_point(ped.point)
 		ped.point = -1
@@ -443,6 +449,16 @@ func use_duration(idx: int) -> float:
 
 func release_point(idx: int) -> void:
 	_point_user.erase(idx)
+
+
+## `ped` prend la place (cabine) : celui qui l'occupait s'en va.
+func claim_point(idx: int, ped: Pedestrian) -> void:
+	var other := _point_user.get(idx) as Pedestrian
+	if other and other != ped:
+		other.alarm(ped.global_position)
+		if other.point == idx:
+			other.point = -1
+	_point_user[idx] = ped
 
 
 func ground_height(p: Vector3) -> float:

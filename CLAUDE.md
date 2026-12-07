@@ -51,18 +51,24 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 
 ## Architecture
 
-- Autoloads : `EventBus` (signaux globaux), `GameState` (argent, vie, énergie), `InputRouter`,
-  `Settings`, `DebugOverlay` (menu Debug, F1).
+- Autoloads : `EventBus` (signaux globaux), `GameState` (argent, vie, énergie, `arsenal`,
+  `wanted`), `InputRouter`, `Settings`, `DebugOverlay` (menu Debug, F1).
 - Scène principale `scenes/world/island.tscn` → `scripts/world/island_world.gd` : génère l'île
   (`island/island_generator.gd` → `IslandMap`, plan fixe dans `island_layout.gd`), la construit
   (`island/island_builder.gd`), puis crée la vie : `life/pedestrians.gd`, `life/traffic.gd`,
-  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`.
+  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`, puis la police (`scripts/police/police.gd`).
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les
-  passants (`accident`, `mort`, `agression`) ; `EventBus.crime_committed(kind, position,
-  severity, offender)` est déjà émis (`braquage_voiture`, `pieton_renverse`) mais **personne ne
-  l'écoute encore** : c'est l'entrée de la future police (J4).
+  passants (`accident`, `mort`, `agression`, `coup_de_feu`, `racket`) ;
+  `EventBus.crime_committed(kind, position, severity, offender)` est écouté par `Police` : les
+  passants qui voient (ou entendent) un délit de l'héroïne courent à une cabine ; un appel
+  abouti appelle `GameState.wanted.report()` (`police/wanted.gd` : chaleur, étoiles, zone de
+  recherche). Barème des délits : `Wanted.CRIMES`.
+- Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
+  cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
+- Souris (PC) : pas dans la table des actions ; `InputRouter.mouse_button()` ne reçoit que les
+  clics que l'interface n'a pas pris.
 - Personnages : un seul maillage low-poly animé **par shader** (pas de squelette),
   `CharacterVisual` + poses (`CharacterVisual.Pose`), look par quartier (`character_look.gd`).
 - Véhicules : physique à rayons maison (`vehicles/vehicle.gd`), surfaces dans `surfaces.gd`.

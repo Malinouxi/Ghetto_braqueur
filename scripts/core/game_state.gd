@@ -1,6 +1,6 @@
 extends Node
 ## État de la partie en cours : argent, vie de l'héroïne, effets en cours,
-## armes et munitions.
+## armes et munitions, avis de recherche.
 ##
 ## Pour l'instant minimal ; la sauvegarde versionnée viendra au jalon J5.
 
@@ -26,6 +26,8 @@ var health := MAX_HEALTH
 var energy := 0.0
 ## Armes et munitions de l'héroïne.
 var arsenal := Arsenal.new()
+## Étoiles et zone de recherche de la police.
+var wanted := Wanted.new()
 
 
 ## Repart de zéro (début de partie, tests).
@@ -34,6 +36,7 @@ func new_game() -> void:
 	health = MAX_HEALTH
 	energy = 0.0
 	arsenal.reset()
+	wanted.clear(&"debug")
 	health_changed.emit(health, 0.0)
 	energy_changed.emit(0.0)
 

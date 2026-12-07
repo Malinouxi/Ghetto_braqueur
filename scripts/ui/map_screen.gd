@@ -277,6 +277,7 @@ func _draw_map() -> void:
 	var painter := world.map_painter
 	var rect := Rect2(to_screen(painter.origin), painter.size_m * _zoom)
 	_canvas.draw_texture_rect(world.map_texture, rect, false)
+	_draw_search_zone()
 	var font := ThemeDB.fallback_font
 	var gps := world.gps
 	if gps.route.size() >= 2:
@@ -303,6 +304,21 @@ func _draw_map() -> void:
 		_canvas.draw_colored_polygon(diamond, OUTLINE)
 		_canvas.draw_colored_polygon(PackedVector2Array([t + Vector2(0, -10), t + Vector2(7, 0), t + Vector2(0, 10), t + Vector2(-7, 0)]), ROUTE_COLOR)
 	_draw_player()
+
+
+## Zone de recherche de la police (rouge et bleu) et témoins qui appellent.
+func _draw_search_zone() -> void:
+	var wanted := GameState.wanted
+	if wanted.is_wanted():
+		var zc := to_screen(Vector2(wanted.zone_center.x, wanted.zone_center.z))
+		var color := Color(1.0, 0.12, 0.18)
+		var radius := wanted.zone_radius * _zoom
+		_canvas.draw_circle(zc, radius, Color(color, 0.25))
+		_canvas.draw_arc(zc, radius, 0.0, TAU, 64, color, 3.0, true)
+	if world.police:
+		for caller: Array in world.police.callers():
+			var at: Vector3 = caller[0]
+			Radar.draw_caller(_canvas, to_screen(Vector2(at.x, at.z)), 1.3)
 
 
 func _draw_player() -> void:

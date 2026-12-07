@@ -14,6 +14,11 @@ uniform float radius_m = 120.0;
 uniform float inner = 0.9;
 uniform vec4 sea_color : source_color = vec4(0.1, 0.22, 0.42, 1.0);
 uniform vec4 ring_color : source_color = vec4(0.07, 0.04, 0.1, 0.9);
+// Zone de recherche de la police (x, z, rayon en m ; 0 = aucune) et
+// clignotement rouge / bleu (0 à 1).
+uniform vec2 zone_center;
+uniform float zone_radius = 0.0;
+uniform float zone_blink = 0.0;
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -29,6 +34,15 @@ void fragment() {
 		col = sea_color;
 	}
 	col.a = 1.0;
+	if (zone_radius > 0.0) {
+		float dz = length(world - zone_center);
+		float edge = fwidth(dz) * 1.5;
+		vec3 zone_col = mix(vec3(1.0, 0.12, 0.18), vec3(0.2, 0.4, 1.0), zone_blink);
+		float inside = 1.0 - smoothstep(zone_radius - edge, zone_radius, dz);
+		col.rgb = mix(col.rgb, zone_col, inside * 0.3);
+		float border = 1.0 - smoothstep(edge, edge * 2.5, abs(dz - zone_radius));
+		col.rgb = mix(col.rgb, zone_col, border * 0.9);
+	}
 	col = mix(col, ring_color, smoothstep(inner - aa, inner, r));
 	col.a *= 1.0 - smoothstep(1.0 - aa, 1.0, r);
 	COLOR = col;

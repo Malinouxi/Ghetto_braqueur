@@ -11,7 +11,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J1 Conduite | ✅ validé |
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
-| **J4 Crime et police** | **en cours** : étape 1/4 (armes et combat) poussée |
+| **J4 Crime et police** | **en cours** : étapes 1 et 2 sur 4 poussées |
 
 Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc. 92 tests, 0 échec.
 
@@ -50,7 +50,20 @@ chacune.
      `meurtre` (3), `menace` (1), `racket` (1). Stimuli : `coup_de_feu`, `racket`.
    - Le menu Debug fait 698 px de haut sur 720 : passer à 3 colonnes avant d'y ajouter
      des entrées (étoiles).
-2. ⏳ Témoins, chaleur et étoiles.
+2. ✅ **Témoins, chaleur et étoiles** (`scripts/police/`, 126 tests)
+   - `Wanted` (dans `GameState`) : chaleur, étoiles, zone de recherche ; barème `Wanted.CRIMES`
+     (coups de feu et meurtre : deux étoiles d'un coup, la chaleur fait monter ensuite).
+   - `Police` (nœud de l'île) : témoins dans un rayon de 30 m avec ligne de vue (45 m sans vue
+     pour les coups de feu), chance d'appeler selon la richesse du quartier, au plus 3 appels ;
+     ils courent à la cabine la plus proche (160 m, en ligne droite sans immeuble), appellent
+     5 à 8 s. Pastille jaune au-dessus d'eux (`shaders/phone_marker.gdshader`), point jaune sur
+     le radar. Un délit n'est compté qu'une fois. Témoin hors de la zone simulée : l'appel
+     aboutit quand même.
+   - Semer : sortir de la zone (70 à 190 m selon les étoiles) et y rester 10 à 30 s.
+     `Wanted.seen` (la zone suit l'héroïne) est prévu pour les policiers de l'étape 3.
+   - Morte : plus d'étoiles. Menu Debug en 3 colonnes : « Étoiles +1 », « Étoiles : effacer ».
+   - Corrigé en passant : sur PC, un clic dans un menu tirait (souris retirée de la table des
+     actions). Sur le téléphone, un toucher ne tirait pas (test ajouté).
 3. ⏳ Police.
 4. ⏳ Braquage express.
 

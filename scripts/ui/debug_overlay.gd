@@ -152,7 +152,7 @@ func _build_menu() -> void:
 	box.add_child(title)
 
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
@@ -212,6 +212,12 @@ func _build_menu() -> void:
 		func() -> void: GameState.heal(GameState.MAX_HEALTH))
 	_add_item(grid, func() -> String: return "Armes : tout donner",
 		_give_all_weapons)
+	_add_item(grid, func() -> String: return "Étoiles : %d (+1)" % GameState.wanted.stars,
+		func() -> void:
+			var world := _island()
+			GameState.wanted.add_star(world.actor_position() if world else Vector3.ZERO))
+	_add_item(grid, func() -> String: return "Étoiles : effacer",
+		func() -> void: GameState.wanted.clear(&"debug"))
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
 

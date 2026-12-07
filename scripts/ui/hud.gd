@@ -91,8 +91,9 @@ func _ready() -> void:
 	_zone_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_zone_label.offset_left = -400
 	_zone_label.offset_right = 400
-	_zone_label.offset_top = 70
-	_zone_label.offset_bottom = 130
+	# Sous les étoiles de recherche.
+	_zone_label.offset_top = 96
+	_zone_label.offset_bottom = 156
 	_zone_label.modulate.a = 0.0
 	add_child(_zone_label)
 
@@ -108,6 +109,7 @@ func _ready() -> void:
 
 	_build_status()
 	_build_weapon()
+	add_child(WantedHud.new())
 
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)

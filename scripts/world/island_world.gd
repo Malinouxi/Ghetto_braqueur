@@ -33,6 +33,7 @@ var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
 var pickups: Pickups
+var police: Police
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -98,6 +99,12 @@ func _ready() -> void:
 	pickups.map = map
 	add_child(pickups)
 	pickups.place_weapon(&"batte", bat_spot())
+	police = Police.new()
+	police.name = "Police"
+	police.map = map
+	police.pedestrians = pedestrians
+	police.tracked = actor_position
+	add_child(police)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map

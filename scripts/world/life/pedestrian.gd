@@ -5,6 +5,8 @@ extends Node3D
 ## C'est aussi une cible (groupe Combat.TARGET_GROUP) : il encaisse des coups
 ## et des balles, lève les mains quand on le braque et finit par lâcher son
 ## portefeuille (racket).
+## Témoin d'un délit, il peut courir jusqu'à une cabine pour appeler la police
+## (voir Police) : on l'en empêche en le rattrapant.
 ##
 ## Aucune physique pour lui : sa position est calculée (le long du trottoir, en
 ## ligne droite vers un but, ou en vol plané quand une voiture l'a percuté).
@@ -12,7 +14,7 @@ extends Node3D
 ## travers. C'est le gestionnaire (Pedestrians) qui appelle `step()` : pas de
 ## traitement par passant dans l'arbre de scène.
 
-enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT, SURRENDER }
+enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT, SURRENDER, CALL_RUN, CALL }
 
 const GRAVITY := 9.8
 const RUN_SPEED := 4.6
@@ -65,6 +67,13 @@ var _hit_speed := 0.0
 var _threat_time := 0.0
 var _racketed := false
 var _aggressor_id := 0
+## Appel à la police en cours (numéro donné par Police), 0 sinon.
+var call_id := 0
+## L'appel est passé : Police le lit puis remet tout à zéro.
+var call_made := false
+## Cabine visée (index dans map.scenario_points) et durée de l'appel (s).
+var _booth := -1
+var _call_time := 6.0
 
 
 func _init() -> void:
@@ -104,6 +113,9 @@ func reset(look: CharacterLook, at: Vector3, heading: float) -> void:
 	_threat_time = 0.0
 	_racketed = false
 	_aggressor_id = 0
+	call_id = 0
+	call_made = false
+	_booth = -1
 	_set_body_enabled(true)
 	_place(at)
 
@@ -201,6 +213,63 @@ func was_racketed() -> bool:
 	return _racketed
 
 
+## Peut voir un délit (et aller le dénoncer) : vivant, debout, pas braqué.
+func can_witness() -> bool:
+	return alive and visible and state not in [State.FLYING, State.DOWN, State.DEAD, State.SWIM, State.SURRENDER]
+
+
+# --- Témoin qui appelle la police -------------------------------------------------
+
+## Court jusqu'à la cabine `booth` (index dans map.scenario_points) pour
+## appeler la police pendant `duration` secondes. `id` : numéro de l'appel.
+func go_call(booth: int, duration: float, id: int) -> void:
+	_leave_point()
+	call_id = id
+	call_made = false
+	_booth = booth
+	_call_time = duration
+	# Il reviendra sur le trottoir le plus proche après l'appel.
+	road = -1
+	_run_to_booth()
+
+
+func _run_to_booth() -> void:
+	state = State.CALL_RUN
+	# On vise l'entrée de la cabine (côté rue), puis on se met au fond.
+	target = Police.booth_front(manager.map.scenario_points[_booth])
+	visual.set_pose(CharacterVisual.Pose.NONE)
+	visual.blend_speed = 6.0
+
+
+## En route pour appeler, ou au téléphone (une esquive en chemin compte).
+func is_calling() -> bool:
+	return call_id != 0 and not call_made and state in [State.CALL_RUN, State.CALL, State.DODGE]
+
+
+## 0 en route, puis de 0 à 1 pendant l'appel.
+func call_progress() -> float:
+	if state != State.CALL:
+		return 0.0
+	return clampf(1.0 - timer / maxf(_call_time, 0.01), 0.0, 1.0)
+
+
+## Secondes avant que l'appel soit passé (s'il n'est pas dérangé).
+func call_eta() -> float:
+	if state == State.CALL:
+		return maxf(timer, 0.0)
+	if _booth < 0:
+		return _call_time
+	return global_position.distance_to(manager.map.scenario_points[_booth].position) / RUN_SPEED + _call_time
+
+
+func _step_call(delta: float) -> void:
+	timer -= delta
+	if timer <= 0.0:
+		call_made = true
+		_booth = -1
+		_stand_up()
+
+
 func is_busy_with_point() -> bool:
 	return point >= 0
 
@@ -246,8 +315,8 @@ func start_swimming(at: Vector3) -> void:
 func alarm(origin: Vector3) -> void:
 	if not alive or state == State.FLYING or state == State.DOWN or state == State.SWIM:
 		return
-	# Braqué : il n'ose pas bouger.
-	if state == State.SURRENDER:
+	# Braqué : il n'ose pas bouger. En route pour appeler : il ne s'arrête pas.
+	if state == State.SURRENDER or state == State.CALL_RUN or state == State.CALL:
 		return
 	danger = origin
 	_leave_point()
@@ -361,7 +430,10 @@ func step(delta: float) -> void:
 				_place(global_position + _velocity * delta)
 			if timer <= 0.0:
 				visual.set_pose(CharacterVisual.Pose.NONE)
-				if randf() < 0.5:
+				if call_id != 0 and _booth >= 0:
+					# Il a sauté de côté : il repart vers la cabine.
+					_run_to_booth()
+				elif randf() < 0.5:
 					_flee()
 				else:
 					_resume_walk()
@@ -378,10 +450,22 @@ func step(delta: float) -> void:
 			pass
 		State.SURRENDER:
 			_step_surrender(delta)
+		State.CALL_RUN:
+			if _move_toward(target, RUN_SPEED, delta):
+				var booth := manager.map.scenario_points[_booth]
+				manager.claim_point(_booth, self)
+				point = _booth
+				_heading = booth.yaw
+				_place(booth.position)
+				visual.set_pose(CharacterVisual.Pose.PHONE)
+				timer = _call_time
+				state = State.CALL
+		State.CALL:
+			_step_call(delta)
 	var moved := global_position - before
 	moved.y = 0.0
 	_speed = lerpf(_speed, moved.length() / maxf(delta, 0.0001), 1.0 - exp(-10.0 * delta))
-	if state == State.FLYING or state == State.DOWN or state == State.DEAD or state == State.USE or state == State.SURRENDER:
+	if state in [State.FLYING, State.DOWN, State.DEAD, State.USE, State.SURRENDER, State.CALL]:
 		_speed = 0.0
 	visual.animate(delta, _speed)
 

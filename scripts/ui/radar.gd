@@ -4,6 +4,8 @@ extends Control
 ## au centre (flèche), l'itinéraire GPS est en rose, la planque et la
 ## destination restent accrochées au bord quand elles sont loin.
 ## Le zoom s'élargit avec la vitesse. Toucher le radar ouvre la carte.
+## Recherchée par la police : zone de recherche en rouge et bleu, témoins qui
+## courent appeler en points jaunes.
 
 const SIZE := 220.0
 const MARGIN := 14.0
@@ -15,6 +17,7 @@ const ARROW_COLOR := Color(1, 1, 1)
 const OUTLINE := Color(0.05, 0.03, 0.08)
 const HOME_COLOR := Color(0.3, 0.95, 0.5)
 const NORTH_COLOR := Color(1.0, 0.85, 0.3)
+const CALLER_COLOR := Color(1.0, 0.84, 0.15)
 
 signal opened
 
@@ -72,6 +75,11 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"center", _center)
 	_material.set_shader_parameter(&"angle", angle)
 	_material.set_shader_parameter(&"radius_m", radius_m)
+	var wanted := GameState.wanted
+	_material.set_shader_parameter(&"zone_radius", wanted.zone_radius if wanted.is_wanted() else 0.0)
+	_material.set_shader_parameter(&"zone_center", Vector2(wanted.zone_center.x, wanted.zone_center.z))
+	# Gyrophare : rouge, puis bleu.
+	_material.set_shader_parameter(&"zone_blink", float(int(Time.get_ticks_msec() / 400) % 2))
 	_overlay.queue_redraw()
 
 
@@ -112,6 +120,13 @@ func _draw_overlay() -> void:
 		var sp := to_radar(Vector2(shop.position.x, shop.position.z))
 		if sp.length() < r - 8.0:
 			draw_shop(_overlay, c + sp, shop, 0.85)
+	# Témoins qui courent appeler la police (clignotent).
+	if world.police and int(Time.get_ticks_msec() / 250) % 2 == 0:
+		for caller: Array in world.police.callers():
+			var at: Vector3 = caller[0]
+			var cp := to_radar(Vector2(at.x, at.z))
+			if cp.length() < r - 6.0:
+				draw_caller(_overlay, c + cp, 1.0)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -181,6 +196,12 @@ static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale :
 		draw_gun_icon(ci, at, scale)
 	else:
 		draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
+
+
+## Témoin qui appelle la police : point jaune cerclé de noir.
+static func draw_caller(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	ci.draw_circle(at, 6.5 * scale, OUTLINE)
+	ci.draw_circle(at, 4.5 * scale, CALLER_COLOR)
 
 
 ## Icône du marchand d'armes : un pistolet sur fond rouge.
