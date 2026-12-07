@@ -104,6 +104,7 @@ func generate() -> IslandMap:
 	_lap("sols")
 	_init_occupancy()
 	_place_shops()
+	_place_services()
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -674,31 +675,36 @@ func _place_shops() -> void:
 		if near == Vector2.INF:
 			push_warning("Boutique %s : lieu inconnu « %s »" % [spec["id"], spec["near"]])
 			continue
-		var wanted: float = spec["distance"]
-		var candidates: Array = []
-		for ri in map.roads.size():
-			var road := map.roads[ri]
-			if not L.ROAD_TYPES[road.type]["buildings"]:
-				continue
-			var s_min := road.trim_start + 8.0
-			var s_max := road.length() - road.trim_end - 8.0
-			for idx in range(1, road.points.size() - 1):
-				var s := road.distances[idx]
-				if s < s_min or s > s_max:
-					continue
-				var d := Vector2(road.points[idx].x, road.points[idx].z).distance_to(near)
-				if d < 12.0 or d > wanted + 150.0:
-					continue
-				for side: float in [1.0, -1.0]:
-					candidates.append([absf(d - wanted) + rng.randf() * 6.0, ri, idx, side])
-		candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var placed := false
-		for c: Array in candidates:
+		for c: Array in _spots_near(near, spec["distance"], rng):
 			if _try_shop(spec, c[1], c[2], c[3]):
 				placed = true
 				break
 		if not placed:
 			push_warning("Boutique %s : pas de place près de « %s »" % [spec["id"], spec["near"]])
+
+
+## Bords de rue (avec immeubles) autour de `near`, les plus proches de la
+## distance voulue d'abord : [écart, tronçon, point, côté].
+func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator) -> Array:
+	var candidates: Array = []
+	for ri in map.roads.size():
+		var road := map.roads[ri]
+		if not L.ROAD_TYPES[road.type]["buildings"]:
+			continue
+		var s_min := road.trim_start + 8.0
+		var s_max := road.length() - road.trim_end - 8.0
+		for idx in range(1, road.points.size() - 1):
+			var s := road.distances[idx]
+			if s < s_min or s > s_max:
+				continue
+			var d := Vector2(road.points[idx].x, road.points[idx].z).distance_to(near)
+			if d < 12.0 or d > wanted + 150.0:
+				continue
+			for side: float in [1.0, -1.0]:
+				candidates.append([absf(d - wanted) + rng.randf() * 6.0, ri, idx, side])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return candidates
 
 
 func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
@@ -776,6 +782,80 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 		point.shop = shop_index
 		point.indoor = c["indoor"]
 		point.exit = exit
+	return true
+
+
+## Commissariat et hôpital (J4), après les boutiques et avant les immeubles.
+## Tirage à part, comme les boutiques.
+func _place_services() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 61
+	for spec: Dictionary in L.SERVICES:
+		var near := Vector2.INF
+		for l: Dictionary in L.LANDMARKS:
+			if l["name"] == spec["near"]:
+				near = l["at"]
+		if near == Vector2.INF:
+			push_warning("Service %s : lieu inconnu « %s »" % [spec["kind"], spec["near"]])
+			continue
+		var placed := false
+		for c: Array in _spots_near(near, spec["distance"], rng):
+			if _try_service(spec, c[1], c[2], c[3]):
+				placed = true
+				break
+		if not placed:
+			push_warning("Service %s : pas de place près de « %s »" % [spec["kind"], spec["near"]])
+
+
+func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
+	var road := map.roads[road_index]
+	var kind: StringName = spec["kind"]
+	var p := Vector2(road.points[idx].x, road.points[idx].z)
+	var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+			- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+	var out := Vector2(-t.y, t.x) * side
+	var size := ServiceModel.size_of(kind)
+	var front := road.half_width + SIDEWALK + 0.4
+	var origin := p + out * (front + size.z * 0.5)
+	if _near_junction(p, size.x * 0.5 + 4.0):
+		return false
+	var zid := map.zone_index_at(origin.x, origin.y)
+	if zid == IslandMap.SEA:
+		return false
+	var yaw := atan2(out.x, out.y)
+	var basis := Basis(Vector3.UP, yaw)
+	var u := Vector2(basis.x.x, basis.x.z)
+	var v := Vector2(basis.z.x, basis.z.z)
+	var half := Vector2(size.x, size.z) * 0.5
+	var lowest := INF
+	var highest := -INF
+	for q in _rect_points(origin, u, half, 1.0):
+		var k := _occ_index(q)
+		if k < 0 or _occ[k] >= OCC_SOLID or map.coast_distance_at(q.x, q.y) < 6.0:
+			return false
+		if map.road_clearance_at(q.x, q.y).x < SIDEWALK + 0.2:
+			return false
+		var gh := map.height_at(q.x, q.y)
+		lowest = minf(lowest, gh)
+		highest = maxf(highest, gh)
+	if highest - lowest > 0.9:
+		return false
+	# Le bâtiment (au fond) sur son soubassement ; la cour reste sur le terrain.
+	var svc := IslandMap.Service.new()
+	svc.kind = kind
+	svc.name = spec["name"]
+	svc.yaw = yaw
+	svc.zone_index = zid
+	svc.position = Vector3(origin.x, highest + 0.08, origin.y)
+	svc.foundation = svc.position.y - lowest + 0.3
+	var exit_local := ServiceModel.exit_local(kind)
+	var exit := origin + u * exit_local.x + v * exit_local.z
+	svc.exit = Vector3(exit.x, map.height_at(exit.x, exit.y), exit.y)
+	for q in _rect_points(origin, u, half + Vector2(1.5, 1.5), 1.0):
+		var k := _occ_index(q)
+		if k >= 0:
+			_occ[k] = OCC_SOLID
+	map.services.append(svc)
 	return true
 
 
@@ -1236,4 +1316,11 @@ func _place_landmarks() -> void:
 			"name": l["name"],
 			"position": Vector3(at.x, map.height_at(at.x, at.y) + ROAD_SINK + 0.3, at.y),
 			"yaw": atan2(-heading.x, -heading.y),
+		})
+	# Les services publics : on y réapparaît (et on s'y téléporte).
+	for svc in map.services:
+		map.landmarks.append({
+			"name": svc.name,
+			"position": Vector3(svc.exit.x, map.height_at(svc.exit.x, svc.exit.z) + ROAD_SINK + 0.3, svc.exit.z),
+			"yaw": svc.yaw,
 		})

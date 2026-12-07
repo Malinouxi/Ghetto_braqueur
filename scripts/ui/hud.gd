@@ -21,6 +21,9 @@ const ENERGY_COLOR := Color(1.0, 0.85, 0.2)
 const BAR_WIDTH := 220.0
 const BAR_TOP := 244.0
 const DEATH_TITLES: Array[String] = ["¡ AY, CARAMBA !", "¡ MADRE MÍA !", "C'EST LA FIN... OU PAS"]
+const ARREST_TITLES: Array[String] = ["COFFRÉE !", "¡ ESPOSADA !", "AU VIOLON !"]
+const DEATH_COLOR := Color(1.0, 0.15, 0.2)
+const ARREST_COLOR := Color(0.35, 0.6, 1.0)
 const WEAPON_COLOR := Color(1.0, 0.95, 0.85)
 const AMMO_LOW := Color(1.0, 0.45, 0.35)
 const TARGET_COLOR := Color(1.0, 0.2, 0.25)
@@ -121,6 +124,7 @@ func _ready() -> void:
 	EventBus.shop_opened.connect(func(site: Node3D) -> void: shop_menu.open(site as ShopSite))
 	EventBus.player_hurt.connect(_on_player_hurt)
 	EventBus.player_died.connect(_on_player_died)
+	EventBus.player_arrested.connect(_on_player_arrested)
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.health_changed.connect(func(_v: float, _d: float) -> void: _update_health())
 	GameState.energy_changed.connect(func(_e: float) -> void: _update_health())
@@ -181,7 +185,7 @@ func _build_status() -> void:
 	_flash.modulate.a = 0.0
 	add_child(_flash)
 
-	_death = _make_label(72, Color(1.0, 0.15, 0.2))
+	_death = _make_label(72, DEATH_COLOR)
 	_death.label_settings.outline_color = Color(0.1, 0.0, 0.02)
 	_death.label_settings.outline_size = 16
 	_death.label_settings.shadow_color = Color(1.0, 0.8, 0.2)
@@ -344,8 +348,18 @@ func _on_player_hurt(amount: float, _cause: String) -> void:
 
 
 func _on_player_died(cause: String) -> void:
-	_death.text = DEATH_TITLES[randi() % DEATH_TITLES.size()]
-	_death_cause.text = cause
+	_banner(DEATH_TITLES[randi() % DEATH_TITLES.size()], cause, DEATH_COLOR)
+
+
+func _on_player_arrested() -> void:
+	_banner(ARREST_TITLES[randi() % ARREST_TITLES.size()], "Les menottes, la banquette arrière, le commissariat.", ARREST_COLOR)
+
+
+## Gros titre au milieu de l'écran (mort, arrestation) et une ligne dessous.
+func _banner(title: String, line: String, color: Color) -> void:
+	_death.text = title
+	_death.label_settings.font_color = color
+	_death_cause.text = line
 	_death_tween = _fade(_death, _death_tween, 2.6)
 	_fade(_death_cause, null, 2.6)
 

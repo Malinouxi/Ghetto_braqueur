@@ -12,6 +12,9 @@ extends Node3D
 ## finit son appel quand même.
 ##
 ## Un délit n'est signalé qu'une fois, même si plusieurs témoins l'appellent.
+##
+## Les policiers eux-mêmes (voitures de patrouille, policiers à pied : voir
+## PoliceUnits) signalent tout de suite ce qu'ils voient.
 
 const SEE_RANGE := 30.0
 const HEAR_RANGE := 45.0
@@ -51,6 +54,9 @@ class Call:
 
 var map: IslandMap
 var pedestrians: Pedestrians
+var traffic: Traffic
+## Les policiers dans les rues.
+var units: PoliceUnits
 ## Position de l'héroïne (à pied ou en voiture).
 var tracked: Callable
 ## Chance d'appeler forcée (tests) ; négative : selon le quartier.
@@ -87,8 +93,16 @@ func _ready() -> void:
 	_audio = AudioStreamPlayer.new()
 	_audio.volume_db = -6.0
 	add_child(_audio)
+	units = PoliceUnits.new()
+	units.name = "Unites"
+	units.map = map
+	units.traffic = traffic
+	units.pedestrians = pedestrians
+	units.tracked = tracked
+	add_child(units)
 	EventBus.crime_committed.connect(_on_crime)
 	EventBus.player_died.connect(_on_player_died)
+	EventBus.player_arrested.connect(_forget_calls)
 	if pedestrians:
 		pedestrians.caller_despawned.connect(_on_caller_despawned)
 	GameState.wanted.stars_changed.connect(_on_stars_changed)
@@ -106,11 +120,20 @@ func _process(delta: float) -> void:
 # --- Témoins ------------------------------------------------------------------
 
 func _on_crime(kind: StringName, at: Vector3, severity: int, offender: Node) -> void:
-	if offender == null or not offender.is_in_group(&"player") or pedestrians == null:
+	if offender == null or not offender.is_in_group(&"player"):
 		return
 	_next_crime += 1
 	var crime := [_next_crime, kind, severity]
 	var seen_at: Vector3 = tracked.call() if tracked.is_valid() else at
+	# Sous les yeux de la police : signalé tout de suite.
+	if units and units.witnessed(at):
+		var before := GameState.wanted.stars
+		GameState.wanted.report(kind, seen_at, severity)
+		if before == 0:
+			_toast("Un flic t'a vue ! Police !", true)
+		return
+	if pedestrians == null:
+		return
 	var heard := kind == &"coups_de_feu"
 	var reach := HEAR_RANGE if heard else SEE_RANGE
 	var candidates: Array[Pedestrian] = []
@@ -304,12 +327,17 @@ func _remove(call: Call) -> void:
 
 
 func _on_player_died(_cause: String) -> void:
+	_forget_calls()
+	GameState.wanted.clear(&"morte")
+
+
+## Morte ou arrêtée : les appels en cours ne comptent plus.
+func _forget_calls() -> void:
 	for call in _calls.duplicate():
 		var ped := instance_from_id(call.ped_id) as Pedestrian
 		if ped and ped.call_id == call.id:
 			ped.call_id = 0
 		_remove(call)
-	GameState.wanted.clear(&"morte")
 
 
 # --- Retours au joueur ---------------------------------------------------------------

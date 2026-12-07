@@ -7,6 +7,8 @@ const PATHS: Array[String] = [
 	"res://data/vehicles/sedanita.tres",
 	"res://data/vehicles/vendetta_turbo.tres",
 	"res://data/vehicles/mulo_4x4.tres",
+	# Voiture de police (J4) : jamais tirée au hasard dans les quartiers.
+	"res://data/vehicles/patrulla.tres",
 ]
 
 

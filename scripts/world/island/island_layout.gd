@@ -202,6 +202,14 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"paco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 90.0},
 ]
 
+## Services publics (J4), placés comme les boutiques près d'un lieu nommé :
+## on ressort du commissariat après une arrestation et de l'hôpital après
+## être morte. `name` : nom du lieu (carte, téléportation).
+const SERVICES: Array[Dictionary] = [
+	{"kind": &"commissariat", "name": "Commissariat", "near": "Centre-ville", "distance": 95.0},
+	{"kind": &"hopital", "name": "Hôpital", "near": "Centre-ville", "distance": 170.0},
+]
+
 ## Polygones de la côte, convertis.
 static func coast_polygons() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []

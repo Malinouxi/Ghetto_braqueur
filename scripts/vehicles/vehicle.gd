@@ -73,6 +73,9 @@ var _yaw_inertia := 1.0
 var _pitch_inertia := 1.0
 var _ray_query := PhysicsRayQueryParameters3D.new()
 var _visual: Node3D
+## Sirène et gyrophares (voitures de police).
+var siren_on := false
+var _siren: AudioStreamPlayer3D
 var _skid_marks: SkidMarks
 ## Centre de roue le plus haut affiché (la roue ne traverse pas l'aile).
 var _max_wheel_y := INF
@@ -159,6 +162,31 @@ func set_driver(new_driver: Node) -> void:
 	if not on_rails:
 		collision_mask = BODY_MASK | LAYER_TRAFFIC if new_driver else BODY_MASK
 	driver_changed.emit(new_driver)
+
+
+## Gyrophares et sirène (seulement les voitures qui en ont : la police).
+func set_siren(on: bool) -> void:
+	siren_on = on
+	var bar := _visual.get_node_or_null(^"Gyrophare") as GeometryInstance3D if _visual else null
+	if bar == null:
+		return
+	bar.set_instance_shader_parameter(&"active", 1.0 if on else 0.0)
+	bar.set_instance_shader_parameter(&"phase", float(get_instance_id() % 97) / 97.0)
+	if on and _siren == null:
+		_siren = AudioStreamPlayer3D.new()
+		_siren.name = "Sirene"
+		_siren.stream = PoliceSounds.get_sound(&"sirene")
+		_siren.unit_size = 16.0
+		_siren.max_distance = 260.0
+		_siren.volume_db = -4.0
+		_siren.attenuation_filter_cutoff_hz = 7000.0
+		add_child(_siren)
+	if _siren:
+		if on and not _siren.playing:
+			_siren.pitch_scale = randf_range(0.96, 1.04)
+			_siren.play(randf() * 2.5)
+		elif not on:
+			_siren.stop()
 
 
 ## Conduit par l'héroïne ?

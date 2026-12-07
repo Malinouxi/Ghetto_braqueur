@@ -3,7 +3,7 @@ extends RefCounted
 ## Avis de recherche : chaleur, étoiles (0 à 5) et zone de recherche.
 ##
 ## Un délit ne compte que s'il est signalé : un témoin a fini son appel depuis
-## une cabine, ou (plus tard) un policier l'a vu. C'est `report()`. Les étoiles
+## une cabine, ou un policier l'a vu. C'est `report()`. Les étoiles
 ## montent d'un coup avec la gravité du délit (coups de feu : deux étoiles), et
 ## peu à peu avec la chaleur accumulée (une série de délits).
 ##
@@ -18,6 +18,7 @@ signal cleared(reason: StringName)
 
 const MAX_STARS := 5
 ## Délits : [étoiles d'un coup, chaleur ajoutée]. Inconnu : sa gravité.
+## Étoiles à -1 : une étoile de plus que maintenant (tuer un policier).
 const CRIMES := {
 	&"menace": [1, 0.5],
 	&"agression": [1, 1.0],
@@ -27,6 +28,8 @@ const CRIMES := {
 	&"coups_de_feu": [2, 2.0],
 	&"meurtre": [2, 3.0],
 	&"braquage": [2, 3.0],
+	&"policier_agresse": [1, 2.0],
+	&"policier_tue": [-1, 5.0],
 }
 ## Chaleur à partir de laquelle on a 1, 2, 3, 4, 5 étoiles.
 const HEAT_FOR_STARS := [0.1, 4.0, 10.0, 20.0, 35.0]
@@ -56,7 +59,8 @@ func report(kind: StringName, at: Vector3, severity := 1) -> int:
 	heat += float(rule[1])
 	last_crime = kind
 	var before := stars
-	_set_stars(mini(maxi(maxi(stars, int(rule[0])), stars_for_heat(heat)), MAX_STARS))
+	var at_least := int(rule[0]) if int(rule[0]) >= 0 else maxi(stars + 1, 2)
+	_set_stars(mini(maxi(maxi(stars, at_least), stars_for_heat(heat)), MAX_STARS))
 	_spotted(at)
 	return stars - before
 

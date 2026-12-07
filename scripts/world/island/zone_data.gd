@@ -78,8 +78,13 @@ extends Resource
 @export_range(0.0, 1.0) var grime := 0.0
 
 @export_group("Police")
-## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.
-@export var police_response_s := 60.0
+## Délai avant l'arrivée des renforts (s) quand on la recherche : lente au
+## ghetto, éclair chez les riches. Les patrouilles déjà là réagissent tout de suite.
+@export var police_response_s := 12.0
+## Voitures de patrouille qui circulent dans le quartier (autour de l'héroïne).
+@export var police_patrols := 0
+## Policiers qui patrouillent à pied sur les trottoirs.
+@export var police_foot := 0
 
 
 ## Tire un modèle de voiture selon les poids du quartier (nom de fichier ou "").

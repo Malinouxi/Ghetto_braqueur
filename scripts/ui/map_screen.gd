@@ -290,10 +290,14 @@ func _draw_map() -> void:
 		var lp: Vector3 = l["position"]
 		var at := to_screen(Vector2(lp.x, lp.z))
 		var home: bool = l["name"] == IslandWorld.SPAWN
-		_canvas.draw_circle(at, 7.0, OUTLINE)
-		_canvas.draw_circle(at, 5.0, HOME_COLOR if home else Color(1.0, 0.85, 0.3))
+		var svc := _service_named(l["name"])
+		if svc:
+			Radar.draw_service(_canvas, at, svc.kind, 1.1)
+		else:
+			_canvas.draw_circle(at, 7.0, OUTLINE)
+			_canvas.draw_circle(at, 5.0, HOME_COLOR if home else Color(1.0, 0.85, 0.3))
 		var text: String = l["name"]
-		var pos := at + Vector2(10, 6)
+		var pos := at + Vector2(15.0 if svc else 10.0, 6.0)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
@@ -304,6 +308,13 @@ func _draw_map() -> void:
 		_canvas.draw_colored_polygon(diamond, OUTLINE)
 		_canvas.draw_colored_polygon(PackedVector2Array([t + Vector2(0, -10), t + Vector2(7, 0), t + Vector2(0, 10), t + Vector2(-7, 0)]), ROUTE_COLOR)
 	_draw_player()
+
+
+func _service_named(landmark_name: String) -> IslandMap.Service:
+	for svc in world.map.services:
+		if svc.name == landmark_name:
+			return svc
+	return null
 
 
 ## Zone de recherche de la police (rouge et bleu) et témoins qui appellent.

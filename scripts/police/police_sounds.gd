@@ -2,7 +2,8 @@ class_name PoliceSounds
 extends RefCounted
 ## Signaux sonores de la police, synthétisés (pas de fichier) :
 ## « etoile » (une étoile de plus : coup de sirène qui monte), « semee » (la
-## police a perdu sa trace : deux notes qui descendent).
+## police a perdu sa trace : deux notes qui descendent), « sirene » (la sirène
+## des voitures en poursuite, en boucle), « menottes » (arrestation).
 
 const RATE := 22050
 
@@ -21,6 +22,10 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _whoop()
 		&"semee":
 			return _notes([784.0, 523.0], 0.16)
+		&"sirene":
+			return _wail()
+		&"menottes":
+			return _notes([392.0, 330.0, 262.0], 0.22)
 	return _notes([440.0], 0.1)
 
 
@@ -39,6 +44,26 @@ static func _whoop() -> AudioStreamWAV:
 		var env := smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(length * 0.7, length, t))
 		samples[i] = tone * env * 0.5
 	return _wav(samples)
+
+
+## Sirène « wail » en boucle : la fréquence monte et descend (deux cycles,
+## la boucle retombe juste).
+static func _wail() -> AudioStreamWAV:
+	var cycle := 1.4
+	var n := int(RATE * cycle * 2.0)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var f := 900.0 - 330.0 * cos(TAU * t / cycle)
+		phase = fmod(phase + TAU * f / RATE, TAU)
+		samples[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.2 + sin(phase * 3.0) * 0.08) * 0.45
+	var wav := _wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
 
 
 static func _notes(freqs: Array, note: float) -> AudioStreamWAV:

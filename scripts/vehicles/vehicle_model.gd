@@ -5,6 +5,7 @@ extends RefCounted
 ## Ils seront remplacés par de vrais modèles 3D ; le reste du code n'en dépend pas.
 
 const GLASS_SHADER := preload("res://shaders/glass.gdshader")
+const SIREN_SHADER := preload("res://shaders/siren.gdshader")
 
 static var _puff: GradientTexture2D
 static var _glass_material: ShaderMaterial
@@ -33,7 +34,29 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	var instance := MeshInstance3D.new()
 	instance.name = "Modele"
 	instance.mesh = _meshes[key]
+	if data.body_style == &"police":
+		instance.add_child(_light_bar(data))
 	return instance
+
+
+## Rampe de gyrophares sur le toit (voir Vehicle.set_siren).
+static func _light_bar(data: VehicleData) -> MeshInstance3D:
+	var key := "gyrophare/%.2f" % data.cabin_size.x
+	if not _meshes.has(key):
+		var kit := MeshKit.new()
+		var w := data.cabin_size.x * 0.78
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(w * 0.5 - 0.02, 0.13, 0.26), _at(side * w * 0.25, 0.0, 0.0), Color(1, 1, 1))
+		var material := ShaderMaterial.new()
+		material.shader = SIREN_SHADER
+		_meshes[key] = kit.commit(material)
+	var bar := MeshInstance3D.new()
+	bar.name = "Gyrophare"
+	bar.mesh = _meshes[key]
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
+	bar.position = Vector3(0.0, roof + 0.11, data.cabin_offset_z - 0.1)
+	return bar
 
 
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
@@ -77,6 +100,20 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			for side: float in [-1.0, 1.0]:
 				kit.add_box(Vector3(0.06, 0.2, 0.06), _at(side * s.x * 0.35, bottom + s.y + 0.1, s.z * 0.5 - 0.2), DARK)
 				kit.add_box(Vector3(0.4, 0.05, 0.3), _at(side * (s.x * 0.5 - 0.3), bottom + s.y + 0.02, -s.z * 0.5 + 0.35), DARK)
+		&"police":
+			# Noir et blanc : capot, coffre et bas de caisse noirs, bande bleue
+			# sur les portières, pare-buffle et socle de la rampe de gyrophares.
+			var hood_end := cz - cabin.z * 0.5
+			var trunk_start := cz + cabin.z * 0.5
+			var top := bottom + s.y
+			kit.add_box(Vector3(s.x + 0.01, 0.03, hood_end + s.z * 0.5), _at(0, top + 0.005, (hood_end - s.z * 0.5) * 0.5), DARK)
+			kit.add_box(Vector3(s.x + 0.01, 0.03, s.z * 0.5 - trunk_start), _at(0, top + 0.005, (trunk_start + s.z * 0.5) * 0.5), DARK)
+			var doors := data.wheelbase - 2.0 * arch_half_length(data) - 0.1
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(0.03, s.y * 0.3, doors), _at(side * (s.x * 0.5 + 0.01), bottom + s.y * 0.15, 0.0), DARK)
+				kit.add_box(Vector3(0.03, 0.12, doors), _at(side * (s.x * 0.5 + 0.012), body_y + 0.08, 0.0), Color(0.15, 0.3, 0.75))
+			kit.add_box(Vector3(s.x * 0.7, 0.3, 0.12), _at(0, bottom + 0.2, -s.z * 0.5 - 0.16), DARK)
+			kit.add_box(Vector3(cabin.x * 0.8, 0.05, 0.3), _at(0, bottom + s.y + cabin.y + 0.025, cz - 0.1), DARK)
 		&"offroad":
 			# Arceau et roue de secours.
 			kit.add_box(Vector3(cabin.x * 0.95, 0.06, cabin.z * 0.9), _at(0, bottom + s.y + cabin.y + 0.08, cz), DARK)

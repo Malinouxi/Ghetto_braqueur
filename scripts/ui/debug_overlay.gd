@@ -218,8 +218,19 @@ func _build_menu() -> void:
 			GameState.wanted.add_star(world.actor_position() if world else Vector3.ZERO))
 	_add_item(grid, func() -> String: return "Étoiles : effacer",
 		func() -> void: GameState.wanted.clear(&"debug"))
+	_add_item(grid, func() -> String: return "Police : une patrouille",
+		_spawn_patrol)
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
+
+
+## Une voiture de police en patrouille, sur une route proche (hors de vue).
+func _spawn_patrol() -> void:
+	var world := _island()
+	if world == null or world.police == null or world.police.units == null:
+		return
+	if world.police.units.spawn_car(false, 30.0, 90.0):
+		EventBus.toast_requested.emit("Une patrouille dans le coin. Souris, tu es filmée... ah non, pas encore.")
 
 
 ## Toutes les armes, avec de quoi tirer (pour tester).

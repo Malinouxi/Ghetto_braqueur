@@ -17,6 +17,9 @@ const LANDMARK_ZONES := {
 	"Marina": &"marina",
 	"Sommet du volcan": &"volcan",
 	"Aérodrome": &"aerodrome",
+	# Services publics (J4), placés près du centre-ville.
+	"Commissariat": &"centre",
+	"Hôpital": &"centre",
 }
 ## Pente maximale tolérée par type de route.
 const MAX_GRADE := {

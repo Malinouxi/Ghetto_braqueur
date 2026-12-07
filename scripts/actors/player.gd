@@ -3,8 +3,9 @@ extends CharacterBody3D
 ## Personnage joueur à la troisième personne : course, sprint, saut, et
 ## conduite des véhicules (on monte dans n'importe lequel : c'est du vol).
 ## Elle achète au comptoir des boutiques, se fait renverser (elle vole, tombe,
-## se relève), se blesse en tombant de haut, et se réveille à la planque
-## quand sa vie tombe à zéro (en laissant 10 % de son argent).
+## se relève), se blesse en tombant de haut, et se réveille à l'hôpital
+## quand sa vie tombe à zéro (en laissant 10 % de son argent). Arrêtée par la
+## police, elle lève les mains puis ressort du commissariat, sans ses armes.
 ## Elle se bat à pied (poings, batte, armes à feu) : voir Combat.
 ##
 ## Le saut pardonne : on peut sauter un court instant après avoir quitté le sol
@@ -33,15 +34,26 @@ const ENTER_DISTANCE := 2.0
 const HIT_SPEED := 3.0
 ## Vitesse de chute (m/s) supportée sans se faire mal (environ 7 m de haut).
 const SAFE_FALL_SPEED := 12.0
-## Temps passé au sol, morte, avant de se réveiller à la planque.
+## Temps passé au sol, morte, avant de se réveiller à l'hôpital.
 const DEATH_TIME := 3.5
+## Les mains en l'air, menottée, avant la sortie du commissariat.
+const ARREST_TIME := 2.8
 const REVIVE_MESSAGES: Array[String] = [
-	"Un voisin t'a ramenée à la planque. Il a gardé %d $ pour l'essence.",
-	"Réveil à la planque. Le toubib du quartier a pris %d $ et ta montre.",
-	"Ressuscitée ! La santería, ça marche. Tarif : %d $.",
+	"Réveil à l'hôpital. Facture : %d $. Le chirurgien a gardé un rein en souvenir.",
+	"Ressuscitée aux urgences ! Les soins : %d $, et on t'a volé tes chaussettes.",
+	"Hôpital Santa Clara : recousue en vitesse pour %d $. Ne rigole pas trop fort.",
+]
+const ARREST_MESSAGES: Array[String] = [
+	"Une nuit au poste. Amende : %d $, et tes armes ont « disparu » de la fourrière.",
+	"Relâchée ! L'inspecteur a gardé tes armes et %d $ pour « les frais de dossier ».",
+	"Dehors ! Caution : %d $. Tes armes ? Quelles armes ?",
 ]
 
 var spawn_transform: Transform3D
+## Où l'on se réveille après être morte (l'hôpital) et où l'on ressort après
+## une arrestation (le commissariat). Sans île : la planque.
+var hospital_transform := Transform3D(Basis(), Vector3.INF)
+var station_transform := Transform3D(Basis(), Vector3.INF)
 ## Véhicule conduit, ou null à pied.
 var vehicle: Vehicle = null
 
@@ -56,6 +68,8 @@ var _fall_speed := 0.0
 ## Temps restant au sol (renversée) ; morte : avant le réveil.
 var _down_time := 0.0
 var _dead := false
+## Menottée : secondes avant la sortie du commissariat.
+var _arrest_time := 0.0
 var _hit_cooldown := 0.0
 ## On ne se fait pas renverser par la voiture qu'on vient de quitter.
 var _left_vehicle: Vehicle = null
@@ -96,6 +110,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
 	_left_time = maxf(_left_time - delta, 0.0)
+	if _arrest_time > 0.0:
+		combat.idle()
+		_step_arrested(delta)
+		return
 	if _down_time > 0.0 or _dead:
 		combat.idle()
 		_step_down(delta)
@@ -148,15 +166,21 @@ func _physics_process(delta: float) -> void:
 
 
 func respawn() -> void:
+	respawn_at(spawn_transform)
+
+
+## Réapparaît là, debout, sans élan.
+func respawn_at(xform: Transform3D) -> void:
 	if vehicle:
 		exit_vehicle()
 	_dead = false
+	_arrest_time = 0.0
 	_down_time = 0.0
 	_fall_speed = 0.0
 	_eat_time = 0.0
 	visual.set_pose(CharacterVisual.Pose.NONE, true)
 	visual.blend_speed = 7.0
-	global_transform = spawn_transform
+	global_transform = xform
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 	camera_rig.snap()
@@ -332,9 +356,9 @@ func _animate(delta: float, on_floor: bool) -> void:
 
 # --- Blessures -------------------------------------------------------------------
 
-## Blesse l'héroïne ; à zéro, elle meurt (et se réveille à la planque).
+## Blesse l'héroïne ; à zéro, elle meurt (et se réveille à l'hôpital).
 func hurt(amount: float, cause: String) -> void:
-	if _dead or amount <= 0.0:
+	if _dead or _arrest_time > 0.0 or amount <= 0.0:
 		return
 	var killed := GameState.damage(amount)
 	EventBus.player_hurt.emit(amount, cause)
@@ -355,8 +379,55 @@ func knock_down(push: Vector3, seconds: float) -> void:
 	_set_hint("")
 
 
+## À terre, morte ou menottée : elle ne fait plus rien.
 func is_down() -> bool:
-	return _down_time > 0.0 or _dead
+	return _down_time > 0.0 or _dead or _arrest_time > 0.0
+
+
+func is_arrested() -> bool:
+	return _arrest_time > 0.0
+
+
+## La police lui passe les menottes : mains en l'air quelques secondes, puis
+## sortie du commissariat (amende, armes confisquées).
+func arrest() -> void:
+	if _dead or _arrest_time > 0.0:
+		return
+	if vehicle:
+		exit_vehicle()
+	_arrest_time = ARREST_TIME
+	_down_time = 0.0
+	_eat_time = 0.0
+	velocity.x = 0.0
+	velocity.z = 0.0
+	visual.set_pose(CharacterVisual.Pose.HANDS_UP)
+	visual.blend_speed = 8.0
+	_nearby_vehicle = null
+	_nearby_shop = null
+	_set_hint("")
+	EventBus.player_arrested.emit()
+
+
+func _step_arrested(delta: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	move_and_slide()
+	visual.set_pose(CharacterVisual.Pose.HANDS_UP)
+	visual.animate(delta, 0.0)
+	_arrest_time -= delta
+	if _arrest_time > 0.0:
+		return
+	_arrest_time = 0.0
+	var fine := GameState.arrest()
+	respawn_at(_or_home(station_transform))
+	EventBus.toast_requested.emit(ARREST_MESSAGES[_rng.randi() % ARREST_MESSAGES.size()] % fine)
+
+
+## Un lieu de réapparition, ou la planque s'il n'y en a pas.
+func _or_home(xform: Transform3D) -> Transform3D:
+	return spawn_transform if xform.origin == Vector3.INF else xform
 
 
 func is_dead() -> bool:
@@ -373,7 +444,7 @@ func _die(cause: String) -> void:
 
 
 ## Au sol : elle glisse, s'arrête, reste allongée, puis se relève (ou se réveille
-## à la planque si elle est morte).
+## à l'hôpital si elle est morte).
 func _step_down(delta: float) -> void:
 	var on_floor := is_on_floor()
 	if on_floor:
@@ -401,11 +472,11 @@ func _step_down(delta: float) -> void:
 
 func _revive() -> void:
 	var lost := GameState.revive()
-	respawn()
+	respawn_at(_or_home(hospital_transform))
 	if lost > 0:
 		EventBus.toast_requested.emit(REVIVE_MESSAGES[_rng.randi() % REVIVE_MESSAGES.size()] % lost)
 	else:
-		EventBus.toast_requested.emit("Réveil à la planque. Heureusement, tu n'avais rien sur toi.")
+		EventBus.toast_requested.emit("Réveil à l'hôpital. Pas un sou sur toi : on t'a soignée à l'aspirine.")
 
 
 func _land(speed: float) -> void:

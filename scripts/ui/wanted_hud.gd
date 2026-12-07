@@ -3,7 +3,8 @@ extends Control
 ## Étoiles de recherche, en haut au centre de l'écran, et ce qu'il faut faire
 ## pour semer la police : sortir de la zone de recherche, puis rester cachée
 ## quelques secondes. Les étoiles clignotent quand la police ne la voit pas, et
-## la dernière gagnée grossit un instant.
+## la dernière gagnée grossit un instant. Un policier la tient : jauge des
+## menottes (il faut s'arracher avant qu'elle soit pleine).
 
 const STAR_RADIUS := 21.0
 const GAP := 50.0
@@ -12,6 +13,8 @@ const OFF := Color(0.0, 0.0, 0.0, 0.18)
 const OUTLINE := Color(0.08, 0.03, 0.06, 0.95)
 const OFF_OUTLINE := Color(1.0, 1.0, 1.0, 0.35)
 const TEXT := Color(1.0, 0.95, 0.85)
+const CUFFS := Color(0.35, 0.6, 1.0)
+const BAR_SIZE := Vector2(240.0, 12.0)
 
 var _label: Label
 var _pop := 0.0
@@ -25,7 +28,7 @@ func _ready() -> void:
 	offset_left = -170.0
 	offset_right = 170.0
 	offset_top = 6.0
-	offset_bottom = 90.0
+	offset_bottom = 110.0
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -57,14 +60,24 @@ func _refresh() -> void:
 	var wanted := GameState.wanted
 	visible = wanted.stars > 0
 	if visible:
-		_label.text = status_text(wanted)
+		_label.text = status_text(wanted, _arrest_progress())
 		queue_redraw()
 
 
+## Progression des menottes (0 à 1).
+func _arrest_progress() -> float:
+	var world := IslandWorld.current
+	if world == null or world.police == null or world.police.units == null:
+		return 0.0
+	return world.police.units.arrest_progress()
+
+
 ## Ce qu'il faut faire, en une ligne.
-static func status_text(wanted: Wanted) -> String:
+static func status_text(wanted: Wanted, arrest := 0.0) -> String:
 	if wanted.stars <= 0:
 		return ""
+	if arrest > 0.0:
+		return "Menottes ! Dégage-toi !"
 	if wanted.seen:
 		return "Repérée !"
 	if wanted.outside:
@@ -89,6 +102,11 @@ func _draw() -> void:
 		var alpha := 0.35 if dim else 1.0
 		draw_colored_polygon(star_points(c, r + 3.5), Color(OUTLINE, OUTLINE.a * alpha))
 		draw_colored_polygon(star_points(c, r), Color(ON, alpha))
+	var arrest := _arrest_progress()
+	if arrest > 0.0:
+		var bar := Rect2(Vector2((size.x - BAR_SIZE.x) * 0.5, 88.0), BAR_SIZE)
+		draw_rect(bar.grow(3.0), OUTLINE)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * arrest, bar.size.y)), CUFFS)
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:

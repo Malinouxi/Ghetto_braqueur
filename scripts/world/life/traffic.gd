@@ -77,10 +77,11 @@ func _ready() -> void:
 	EventBus.stimulus_emitted.connect(_on_stimulus)
 
 
+## Voitures de la circulation ordinaire (sans la police).
 func car_count() -> int:
 	var n := 0
 	for car in _cars:
-		if car.mode != TrafficCar.Mode.GONE:
+		if car.mode != TrafficCar.Mode.GONE and not (car is PoliceCar):
 			n += 1
 	return n
 
@@ -149,7 +150,8 @@ func _tick() -> void:
 		if not is_instance_valid(car.vehicle):
 			_cars.erase(car)
 			continue
-		if car.vehicle.is_player_driven():
+		# La police gère ses voitures (PoliceUnits).
+		if car.vehicle.is_player_driven() or car is PoliceCar:
 			continue
 		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
 			_remove(car)
@@ -208,6 +210,81 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		_cars.append(car)
 		return true
 	return false
+
+
+## Un point de route pour faire apparaître une voiture : entre `near` et `far`
+## mètres de l'héroïne, hors de la vue de `camera` (si donnée), voie libre.
+## `toward` (facultatif) : on préfère les points dans cette direction.
+## Renvoie [tronçon, abscisse, position] ou [].
+func find_spawn(near: float, far: float, camera: Camera3D, toward := Vector3.ZERO) -> Array:
+	var candidates := _grid_near(_player_pos, far)
+	if candidates.is_empty():
+		return []
+	var best: Array = []
+	var best_score := -INF
+	for attempt in 14:
+		var idx := candidates[_rng.randi() % candidates.size()]
+		var p := _sample_pos[idx]
+		var d := p.distance_to(_player_pos)
+		if d < near or d > far:
+			continue
+		if camera and camera.is_position_in_frustum(p + Vector3.UP):
+			continue
+		if not _track_free(_sample_road[idx], _sample_s[idx], 14.0):
+			continue
+		var score := _rng.randf()
+		if toward != Vector3.ZERO:
+			var to := p - _player_pos
+			to.y = 0.0
+			score += to.normalized().dot(toward.normalized()) * 2.0
+		if score > best_score:
+			best_score = score
+			best = [_sample_road[idx], _sample_s[idx], p]
+	return best
+
+
+## Ajoute une voiture créée ailleurs (police) sur le tronçon `road`, en `at_s`,
+## dans le sens `direction`. Le conducteur `car` est prêt (setup fait ici).
+func add_car(car: TrafficCar, data: VehicleData, look: CharacterLook, road: int, at_s: float, direction: int) -> Vehicle:
+	var v := Vehicle.create(data)
+	add_child(v)
+	car.setup(self, v, look)
+	car.road = road
+	car.dir = direction
+	car.lane = 0
+	car.s = at_s
+	car.temper = 1.05
+	choose_next(car)
+	car.cruise = cruise_speed(car)
+	car.speed = car.cruise * 0.8
+	car.step_rail(0.0)
+	v.reset_physics_interpolation()
+	_cars.append(car)
+	return v
+
+
+## Retire une voiture (et son véhicule).
+func remove_car(car: TrafficCar) -> void:
+	_remove(car)
+
+
+## La voie la plus proche de `p` dans le sens de `heading` :
+## Vector3i(tronçon, sens, voie), ou x = -1.
+func nearest_track(p: Vector3, heading: Vector3) -> Vector3i:
+	var best := -1
+	var best_d := INF
+	for idx in _grid_near(p, GRID):
+		var d := _sample_pos[idx].distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = idx
+	if best < 0:
+		return Vector3i(-1, 1, 0)
+	var road := _sample_road[best]
+	var at := project(road, p)
+	var forward: Vector3 = lane_pose(road, 1, 0, at)[1]
+	var direction := 1 if forward.dot(heading) >= 0.0 else -1
+	return Vector3i(road, direction, 0)
 
 
 func _remove(car: TrafficCar) -> void:

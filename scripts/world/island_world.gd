@@ -32,6 +32,7 @@ var parked_cars: ParkedCars
 var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
+var services: Services
 var pickups: Pickups
 var police: Police
 var gps: Gps
@@ -94,6 +95,10 @@ func _ready() -> void:
 	shops.map = map
 	add_child(shops)
 	pedestrians.shops = shops
+	services = Services.new()
+	services.name = "Services"
+	services.map = map
+	add_child(services)
 	pickups = Pickups.new()
 	pickups.name = "Ramassage"
 	pickups.map = map
@@ -103,6 +108,7 @@ func _ready() -> void:
 	police.name = "Police"
 	police.map = map
 	police.pedestrians = pedestrians
+	police.traffic = traffic
 	police.tracked = actor_position
 	add_child(police)
 	gps = Gps.new()
@@ -112,6 +118,7 @@ func _ready() -> void:
 	add_child(gps)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
+	EventBus.player_spawned.connect(_on_player_spawned)
 	_apply_command_line()
 	_loading.queue_free()
 	player.process_mode = Node.PROCESS_MODE_INHERIT
@@ -171,6 +178,13 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
+	for svc in map.services:
+		var l := map.landmark(svc.name)
+		var xf := Transform3D(Basis(Vector3.UP, l["yaw"]), l["position"])
+		if svc.kind == ServiceModel.HOPITAL:
+			player.hospital_transform = xf
+		elif svc.kind == ServiceModel.COMMISSARIAT:
+			player.station_transform = xf
 	teleport(at)
 	if not near.is_empty():
 		_go_near(StringName(near[0]), near[1].to_float() if near.size() > 1 else 5.0)
@@ -228,8 +242,20 @@ func _place(xform: Transform3D, refresh := true) -> void:
 	player.camera_rig.snap()
 	_safe_transform = xform
 	_drown_timer = 0.0
-	if not refresh:
+	if refresh:
+		_refresh_life()
+
+
+## Réveil à l'hôpital, sortie du commissariat : la vie se recrée autour d'elle.
+func _on_player_spawned(who: Node3D) -> void:
+	if not is_ready:
 		return
+	_safe_transform = who.global_transform
+	_drown_timer = 0.0
+	_refresh_life()
+
+
+func _refresh_life() -> void:
 	if parked_cars:
 		parked_cars.refresh_now()
 	if pedestrians:

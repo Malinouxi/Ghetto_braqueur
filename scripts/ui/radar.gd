@@ -5,7 +5,8 @@ extends Control
 ## destination restent accrochées au bord quand elles sont loin.
 ## Le zoom s'élargit avec la vitesse. Toucher le radar ouvre la carte.
 ## Recherchée par la police : zone de recherche en rouge et bleu, témoins qui
-## courent appeler en points jaunes.
+## courent appeler en points jaunes. Voitures de police (carrés) et policiers
+## à pied (points) en bleu, qui clignotent en rouge pendant une poursuite.
 
 const SIZE := 220.0
 const MARGIN := 14.0
@@ -18,6 +19,8 @@ const OUTLINE := Color(0.05, 0.03, 0.08)
 const HOME_COLOR := Color(0.3, 0.95, 0.5)
 const NORTH_COLOR := Color(1.0, 0.85, 0.3)
 const CALLER_COLOR := Color(1.0, 0.84, 0.15)
+const POLICE_BLUE := Color(0.3, 0.55, 1.0)
+const POLICE_RED := Color(1.0, 0.2, 0.2)
 
 signal opened
 
@@ -120,6 +123,11 @@ func _draw_overlay() -> void:
 		var sp := to_radar(Vector2(shop.position.x, shop.position.z))
 		if sp.length() < r - 8.0:
 			draw_shop(_overlay, c + sp, shop, 0.85)
+	for svc in world.map.services:
+		var vp := to_radar(Vector2(svc.position.x, svc.position.z))
+		if vp.length() < r - 8.0:
+			draw_service(_overlay, c + vp, svc.kind, 0.85)
+	_draw_police(c, r)
 	# Témoins qui courent appeler la police (clignotent).
 	if world.police and int(Time.get_ticks_msec() / 250) % 2 == 0:
 		for caller: Array in world.police.callers():
@@ -199,6 +207,39 @@ static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale :
 
 
 ## Témoin qui appelle la police : point jaune cerclé de noir.
+## Policiers proches : voitures en carrés, agents à pied en points.
+func _draw_police(c: Vector2, r: float) -> void:
+	if world.police == null or world.police.units == null:
+		return
+	var chase := GameState.wanted.is_wanted()
+	var flash := int(Time.get_ticks_msec() / 300) % 2 == 0
+	var color := POLICE_RED if chase and flash else POLICE_BLUE
+	for blip: Array in world.police.units.blips():
+		var at: Vector3 = blip[0]
+		var p := to_radar(Vector2(at.x, at.z))
+		if p.length() > r - 5.0:
+			continue
+		if blip[1]:
+			_overlay.draw_rect(Rect2(c + p - Vector2(5.5, 5.5), Vector2(11, 11)), OUTLINE)
+			_overlay.draw_rect(Rect2(c + p - Vector2(4, 4), Vector2(8, 8)), color)
+		else:
+			_overlay.draw_circle(c + p, 4.5, OUTLINE)
+			_overlay.draw_circle(c + p, 3.0, color)
+
+
+## Commissariat (insigne bleu) ou hôpital (croix rouge).
+static func draw_service(ci: CanvasItem, at: Vector2, kind: StringName, scale := 1.0) -> void:
+	var r := 9.5 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	if kind == ServiceModel.HOPITAL:
+		ci.draw_circle(at, r, Color(0.97, 0.97, 0.97))
+		ci.draw_rect(Rect2(at - Vector2(5.5, 1.8) * scale, Vector2(11.0, 3.6) * scale), Color(0.9, 0.1, 0.1))
+		ci.draw_rect(Rect2(at - Vector2(1.8, 5.5) * scale, Vector2(3.6, 11.0) * scale), Color(0.9, 0.1, 0.1))
+	else:
+		ci.draw_circle(at, r, Color(0.15, 0.3, 0.75))
+		ci.draw_colored_polygon(WantedHud.star_points(at, 6.5 * scale), Color(1.0, 0.85, 0.3))
+
+
 static func draw_caller(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
 	ci.draw_circle(at, 6.5 * scale, OUTLINE)
 	ci.draw_circle(at, 4.5 * scale, CALLER_COLOR)

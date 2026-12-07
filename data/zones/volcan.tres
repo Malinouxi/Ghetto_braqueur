@@ -32,4 +32,6 @@ pedestrian_styles = PackedStringArray("moyen")
 night_life = 0.0
 traffic_density = 0.15
 furniture = 0.0
-police_response_s = 150.0
+police_response_s = 25.0
+police_patrols = 0
+police_foot = 0

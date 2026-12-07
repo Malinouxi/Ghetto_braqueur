@@ -16,6 +16,10 @@ const START_MONEY := 60
 const ENERGY_SPRINT := 1.2
 ## Part de l'argent laissée à l'hôpital (ou au voisin) quand on meurt.
 const DEATH_COST := 0.1
+## Arrêtée : amende (part de l'argent, au moins ARREST_MIN_FINE s'il y a de
+## quoi payer) et armes confisquées.
+const ARREST_COST := 0.15
+const ARREST_MIN_FINE := 25
 
 var money: int = START_MONEY:
 	set(value):
@@ -110,6 +114,16 @@ func revive() -> int:
 	health_changed.emit(health, 0.0)
 	energy_changed.emit(0.0)
 	return lost
+
+
+## Sortie du commissariat : amende, armes confisquées (il reste les poings),
+## plus d'avis de recherche. Renvoie l'amende payée.
+func arrest() -> int:
+	var fine := mini(maxi(ceili(money * ARREST_COST), ARREST_MIN_FINE), money)
+	money -= fine
+	arsenal.reset()
+	wanted.clear(&"arretee")
+	return fine
 
 
 ## Prix d'un article. Une arme : son prix (WeaponData.price), ou celui des

@@ -44,6 +44,8 @@ var scenario_points: Array[ScenarioPoint] = []
 var landmarks: Array[Dictionary] = []
 ## Supérettes et stands de nourriture.
 var shops: Array[Shop] = []
+## Commissariat, hôpital.
+var services: Array[Service] = []
 ## Boutiques de décor au rez-de-chaussée des immeubles (vitrine, auvent, enseigne).
 var storefronts: Array[Storefront] = []
 var graph := RoadGraph.new()
@@ -157,6 +159,29 @@ class Shop:
 		var local := transform().affine_inverse() * Vector3(x, position.y, z)
 		var half := ShopModel.SUPERETTE_SIZE * 0.5
 		return absf(local.x) <= half.x and absf(local.z) <= half.z
+
+
+## Service public (commissariat, hôpital) : un bâtiment au fond, une cour
+## devant (sur le terrain) qui donne sur la rue. Repère : centre de l'emprise,
+## plancher du bâtiment en y = 0, la rue vers -Z.
+class Service:
+	extends RefCounted
+	var kind: StringName
+	var name := ""
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Profondeur du soubassement sous le plancher (terrain en pente).
+	var foundation := 0.3
+	var zone_index := 0
+	## Dans la cour, devant la porte : c'est là qu'on ressort (on regarde la rue).
+	var exit := Vector3.ZERO
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position)
+
+	## Où l'on réapparaît : devant la porte, face à la rue.
+	func exit_transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), exit)
 
 
 ## Vitrine de décor au pied d'un immeuble. Repère : sol au milieu de la vitrine,
@@ -383,6 +408,14 @@ func coast_distance_at(x: float, z: float) -> float:
 
 func is_land(x: float, z: float) -> bool:
 	return coast_distance_at(x, z) > 0.0
+
+
+## Le service de ce genre (&"commissariat", &"hopital"), ou null.
+func service(kind: StringName) -> Service:
+	for svc in services:
+		if svc.kind == kind:
+			return svc
+	return null
 
 
 func landmark(name: String) -> Dictionary:
