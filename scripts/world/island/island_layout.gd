@@ -198,6 +198,8 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 25.0},
 	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 150.0},
 	{"id": &"paradiso", "kind": &"stand", "near": "Marina", "distance": 30.0},
+	# Marchand d'armes (J4), à la fin : les boutiques d'avant ne bougent pas.
+	{"id": &"paco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 90.0},
 ]
 
 ## Polygones de la côte, convertis.

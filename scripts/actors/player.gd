@@ -5,6 +5,7 @@ extends CharacterBody3D
 ## Elle achète au comptoir des boutiques, se fait renverser (elle vole, tombe,
 ## se relève), se blesse en tombant de haut, et se réveille à la planque
 ## quand sa vie tombe à zéro (en laissant 10 % de son argent).
+## Elle se bat à pied (poings, batte, armes à feu) : voir Combat.
 ##
 ## Le saut pardonne : on peut sauter un court instant après avoir quitté le sol
 ## (« coyote time ») et un appui juste avant l'atterrissage est mémorisé.
@@ -65,6 +66,8 @@ var _rng := RandomNumberGenerator.new()
 @onready var model: Node3D = $Model
 ## Marisol, animée par le shader des personnages.
 var visual: CharacterVisual
+## Ses armes et ses coups.
+var combat: Combat
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var _collision: CollisionShape3D = $Collision
 
@@ -75,6 +78,10 @@ func _ready() -> void:
 	visual.name = "Marisol"
 	model.add_child(visual)
 	visual.setup(CharacterLook.marisol(), CharacterModel.PLAYER_ROW)
+	combat = Combat.new()
+	combat.name = "Combat"
+	add_child(combat)
+	combat.setup(self)
 	spawn_transform = global_transform
 	_rng.randomize()
 	EventBus.respawn_requested.connect(respawn)
@@ -84,11 +91,13 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if vehicle:
+		combat.idle()
 		_drive()
 		return
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
 	_left_time = maxf(_left_time - delta, 0.0)
 	if _down_time > 0.0 or _dead:
+		combat.idle()
 		_step_down(delta)
 		return
 
@@ -126,6 +135,7 @@ func _physics_process(delta: float) -> void:
 		_land(_fall_speed)
 		_fall_speed = 0.0
 	_push_bodies()
+	combat.step(delta)
 	_turn_model(delta)
 	_animate(delta, on_floor)
 
@@ -302,13 +312,21 @@ func _animate(delta: float, on_floor: bool) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
 	# Elle mange ce qu'elle vient d'acheter (on arrête si elle repart).
 	_eat_time = 0.0 if speed > 0.8 or airborne else maxf(_eat_time - delta, 0.0)
+	var upper := combat.upper_pose() as CharacterVisual.Pose
+	if upper != CharacterVisual.Pose.NONE:
+		_eat_time = 0.0
 	var pose := CharacterVisual.Pose.NONE
+	var blend := 7.0
 	if airborne:
 		pose = CharacterVisual.Pose.JUMP
+	elif upper != CharacterVisual.Pose.NONE:
+		# Viser, frapper : vite, et directement (sans repasser par la marche).
+		pose = upper
+		blend = 14.0
 	elif _eat_time > 0.0:
 		pose = CharacterVisual.Pose.EAT
-	visual.set_pose(pose, false, airborne)
-	visual.blend_speed = 7.0
+	visual.set_pose(pose, false, airborne or upper != CharacterVisual.Pose.NONE)
+	visual.blend_speed = blend
 	visual.animate(delta, speed)
 
 
@@ -442,6 +460,11 @@ static func vehicle_velocity(v: Vehicle) -> Vector3:
 
 
 func _turn_model(delta: float) -> void:
+	# En visant ou en frappant : face à la cible.
+	var aim := combat.facing_yaw()
+	if not is_nan(aim):
+		model.rotation.y = lerp_angle(model.rotation.y, aim, 1.0 - exp(-22.0 * delta))
+		return
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	if flat.length_squared() < 0.05:
 		return

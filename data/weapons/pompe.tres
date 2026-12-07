@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"pompe"
+display_name = "Fusil à pompe « Bonne Nuit »"
+short_name = "POMPE"
+damage = 15.0
+reach = 20.0
+interval = 0.85
+clip_size = 6
+reload_time = 2.2
+pellets = 8
+spread_deg = 6.0
+pose = 16
+noise_radius = 70.0
+knockback = 5.0
+sound = &"pompe"
+price = 350
+ammo_pack = 24
+ammo_price = 20

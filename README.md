@@ -20,6 +20,23 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## En cours : jalon J4 (crime et police)
+
+Déjà dans l'APK « dev » :
+
+- **Armes** : une batte de baseball attend Marisol sur le trottoir devant la planque. Les armes
+  à feu se vendent à la **Ferretería Paco**, à deux rues de là (icône de pistolet sur le radar) :
+  pistolet, pistolet-mitrailleur « Tchac-Tchac » et fusil à pompe « Bonne Nuit ». Les munitions
+  s'y rachètent.
+- **Combat** : bouton **Frapper / Tirer**, bouton **Viser**, bouton **Arme** en haut à droite
+  (munitions affichées). La visée est automatique sur la cible la plus proche devant Marisol ;
+  toucher quelqu'un à l'écran verrouille la cible (crochets jaunes).
+- **Les passants réagissent** : blessés puis tués, sang (réglable), chute à coups de batte.
+  Braqués, ils lèvent les mains et finissent par lâcher leurs billets (racket), ou s'enfuient.
+  Un conducteur braqué lève les mains ; les voitures paniquent aux coups de feu.
+- Menu **Debug** : « Armes : tout donner ».
+- Pas encore de police : les délits sont notés mais personne ne vient (prochaines étapes).
+
 ## Ce qu'il y a dans la version actuelle (jalon J3 : le ghetto et le centre-ville prennent vie)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $

@@ -97,6 +97,7 @@ func _ready() -> void:
 	pickups.name = "Ramassage"
 	pickups.map = map
 	add_child(pickups)
+	pickups.place_weapon(&"batte", bat_spot())
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -177,6 +178,22 @@ func _apply_command_line() -> void:
 		player.camera_rig.yaw = yaw_override
 	if gps_target != Vector2.INF:
 		gps.set_target(gps_target)
+
+
+## La batte offerte : sur le trottoir, quelques mètres devant la planque.
+func bat_spot() -> Vector3:
+	var spawn := map.landmark(SPAWN)
+	var at: Vector3 = spawn["position"]
+	var basis := Basis(Vector3.UP, spawn["yaw"])
+	var forward := basis * Vector3.FORWARD
+	var right := basis * Vector3.RIGHT
+	for side: float in [1.0, -1.0]:
+		for i in 24:
+			var p := at + forward * 5.0 + right * side * (2.0 + i * 0.5)
+			var clearance := map.road_clearance_at(p.x, p.z).x
+			if clearance > 0.6 and clearance < 1.6:
+				return Vector3(p.x, map.ground_at(p.x, p.z), p.z)
+	return at + forward * 4.0
 
 
 ## Place l'héroïne (et sa voiture si elle conduit) sur un lieu nommé.

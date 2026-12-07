@@ -5,8 +5,9 @@ extends Control
 ## À pied :
 ## - moitié gauche : joystick flottant (il apparaît sous le doigt et le suit
 ##   si on dépasse le bord) ;
-## - moitié droite : glisser pour tourner la caméra ;
-## - boutons d'action en bas à droite.
+## - moitié droite : glisser pour tourner la caméra, toucher brièvement
+##   quelqu'un pour le prendre pour cible ;
+## - boutons d'action en bas à droite (« Viser » en plus avec une arme à feu).
 ## En voiture, la disposition dépend du schéma de conduite choisi
 ## (joystick, boutons gauche/droite, ou inclinaison du téléphone).
 ##
@@ -17,6 +18,9 @@ const BLOCKER_GROUP := &"touch_blocker"
 const JOYSTICK_ZONE := 0.45
 const STICK_RADIUS_RATIO := 0.11
 const STICK_DEADZONE := 0.12
+## Un toucher plus court que ça (ms), qui a moins glissé que ça (px), est un « tap ».
+const TAP_TIME_MS := 300
+const TAP_SLOP := 24.0
 const BUTTON_RADIUS_RATIO := 0.075
 const MARGIN_RATIO := 0.05
 
@@ -38,6 +42,9 @@ const FOOT_BUTTONS: Array[Dictionary] = [
 	{"action": &"attack", "label": "Frapper", "offset": Vector2(-3.7, -3.5), "scale": 0.95},
 ]
 
+## Avec une arme à feu en main.
+const AIM_BUTTON: Dictionary = {"action": &"aim", "label": "Viser", "offset": Vector2(-6.1, -2.4), "scale": 0.95}
+
 const PEDALS: Array[Dictionary] = [
 	{"action": &"accelerate", "label": "Gaz", "offset": Vector2(-1.5, -1.5), "scale": 1.35},
 	{"action": &"brake", "label": "Frein", "offset": Vector2(-4.4, -1.2), "scale": 1.1},
@@ -52,6 +59,8 @@ const STEER_BUTTONS: Array[Dictionary] = [
 
 ## Vrai en voiture.
 var driving := false
+## Vrai avec une arme à feu en main (bouton « Viser », « Tirer » au lieu de « Frapper »).
+var armed := false
 
 var _buttons: Array[Dictionary] = []
 var _joystick_enabled := true
@@ -60,6 +69,8 @@ var _stick_touch := -1
 var _stick_origin := Vector2.ZERO
 var _stick_finger := Vector2.ZERO
 var _look_touch := -1
+var _look_start_ms := 0
+var _look_moved := 0.0
 var _button_touches := {}
 var _centers: Array[Vector2] = []
 var _radii: Array[float] = []
@@ -79,9 +90,13 @@ static func compute_stick(offset: Vector2, radius: float, deadzone: float) -> Ve
 
 
 ## Boutons et joystick pour un mode et un schéma de conduite donnés.
-static func layout_for(is_driving: bool, scheme: int) -> Dictionary:
+static func layout_for(is_driving: bool, scheme: int, is_armed := false) -> Dictionary:
 	if not is_driving:
-		return {"buttons": FOOT_BUTTONS, "joystick": true}
+		var foot: Array[Dictionary] = []
+		foot.append_array(FOOT_BUTTONS)
+		if is_armed:
+			foot.append(AIM_BUTTON)
+		return {"buttons": foot, "joystick": true}
 	var buttons: Array[Dictionary] = []
 	buttons.append_array(PEDALS)
 	match scheme:
@@ -100,6 +115,8 @@ func _ready() -> void:
 	EventBus.vehicle_entered.connect(func(_v: Node3D) -> void: _set_driving(true))
 	EventBus.vehicle_exited.connect(func(_v: Node3D) -> void: _set_driving(false))
 	EventBus.interaction_hint_changed.connect(_on_hint)
+	GameState.arsenal.changed.connect(_on_arsenal_changed)
+	armed = GameState.arsenal.weapon().is_gun()
 	_refresh()
 
 
@@ -124,10 +141,26 @@ func _on_hint(text: String) -> void:
 	queue_redraw()
 
 
+## L'arme change : boutons refaits sans lâcher le joystick (on change d'arme
+## en courant).
+func _on_arsenal_changed() -> void:
+	var now := GameState.arsenal.weapon().is_gun()
+	if now == armed:
+		queue_redraw()
+		return
+	armed = now
+	_release_buttons()
+	_apply_layout()
+
+
 func _refresh() -> void:
 	_release_all()
 	visible = InputRouter.uses_touch()
-	var layout := layout_for(driving, Settings.drive_scheme)
+	_apply_layout()
+
+
+func _apply_layout() -> void:
+	var layout := layout_for(driving, Settings.drive_scheme, armed)
 	_buttons.assign(layout["buttons"])
 	_joystick_enabled = layout["joystick"]
 	_layout()
@@ -140,7 +173,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_on_press(event.index, event.position)
 		else:
-			_on_release(event.index)
+			_on_release(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		_on_drag(event.index, event.position, event.relative)
 
@@ -159,6 +192,8 @@ func _on_press(index: int, pos: Vector2) -> void:
 		InputRouter.touch_move = Vector2.ZERO
 	elif _look_touch == -1:
 		_look_touch = index
+		_look_start_ms = Time.get_ticks_msec()
+		_look_moved = 0.0
 	queue_redraw()
 
 
@@ -173,15 +208,18 @@ func _on_drag(index: int, pos: Vector2, relative: Vector2) -> void:
 		InputRouter.touch_move = compute_stick(pos - _stick_origin, r, STICK_DEADZONE)
 		queue_redraw()
 	elif index == _look_touch:
+		_look_moved += relative.length()
 		InputRouter.add_look_delta(relative)
 
 
-func _on_release(index: int) -> void:
+func _on_release(index: int, pos: Vector2) -> void:
 	if index == _stick_touch:
 		_stick_touch = -1
 		InputRouter.touch_move = Vector2.ZERO
 	elif index == _look_touch:
 		_look_touch = -1
+		if _look_moved < TAP_SLOP and Time.get_ticks_msec() - _look_start_ms < TAP_TIME_MS:
+			InputRouter.tap(pos)
 	elif _button_touches.has(index):
 		var b: int = _button_touches[index]
 		_button_touches.erase(index)
@@ -191,13 +229,18 @@ func _on_release(index: int) -> void:
 
 
 func _release_all() -> void:
+	_release_buttons()
+	_stick_touch = -1
+	_look_touch = -1
+	InputRouter.touch_move = Vector2.ZERO
+	queue_redraw()
+
+
+func _release_buttons() -> void:
 	for b: int in _button_touches.values():
 		if b < _buttons.size():
 			Input.action_release(_buttons[b]["action"])
 	_button_touches.clear()
-	_stick_touch = -1
-	_look_touch = -1
-	InputRouter.touch_move = Vector2.ZERO
 	queue_redraw()
 
 
@@ -272,6 +315,8 @@ func _draw() -> void:
 		var label: String = b["label"]
 		if b["action"] == &"interact" and not driving:
 			label = _interact_label
+		elif b["action"] == &"attack" and armed:
+			label = "Tirer"
 		var font_size := int(radius * (0.4 if label.length() <= 6 else 0.28))
 		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, c + Vector2(-text_size.x * 0.5, font_size * 0.35), label,

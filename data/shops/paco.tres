@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Pistolet « El Chulo »"
+price = 80
+quip = "« Chromé, comme ma voiture. Et pas plus de questions. »"
+weapon = &"pistolet"
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Tchac-Tchac (pistolet-mitrailleur)"
+price = 250
+quip = "« Il crache plus vite que mon beau-frère. »"
+weapon = &"pm"
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Fusil à pompe « Bonne Nuit »"
+price = 350
+quip = "« Pour la chasse au canard. Gros canard. »"
+weapon = &"pompe"
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Ferretería Paco"
+sign_text = "FERRETERÍA PACO"
+sign_color = Color(1, 0.25, 0.2, 1)
+color = Color(0.35, 0.32, 0.3, 1)
+hours = Vector2(0, 24)
+greeting = "« Tournevis, clous, perceuses... et pour les clients sérieux, sous le comptoir. »"
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

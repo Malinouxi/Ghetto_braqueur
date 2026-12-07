@@ -111,7 +111,7 @@ func _draw_overlay() -> void:
 	for shop in world.map.shops:
 		var sp := to_radar(Vector2(shop.position.x, shop.position.z))
 		if sp.length() < r - 8.0:
-			draw_shop_icon(_overlay, c + sp, shop.kind == ShopModel.SUPERETTE, 0.85)
+			draw_shop(_overlay, c + sp, shop, 0.85)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -172,6 +172,27 @@ static func _circle_hits(a: Vector2, b: Vector2, r: float) -> PackedVector2Array
 		if t >= 0.0 and t <= 1.0:
 			hits.append(a + d * t)
 	return hits
+
+
+## Icône d'une boutique de l'île : pistolet pour le marchand d'armes, sinon
+## sac de courses ou hamburger.
+static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale := 1.0) -> void:
+	if ShopData.find(shop.id).items.any(func(item: ShopItem) -> bool: return item.weapon != &""):
+		draw_gun_icon(ci, at, scale)
+	else:
+		draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
+
+
+## Icône du marchand d'armes : un pistolet sur fond rouge.
+static func draw_gun_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Color(1.0, 0.25, 0.2))
+	ci.draw_rect(Rect2(at + Vector2(-5.5, -3.5) * scale, Vector2(11.0, 3.5) * scale), OUTLINE)
+	ci.draw_colored_polygon(PackedVector2Array([
+		at + Vector2(-5.5, -0.5) * scale, at + Vector2(-1.5, -0.5) * scale,
+		at + Vector2(-2.5, 5.0) * scale, at + Vector2(-6.0, 5.0) * scale,
+	]), OUTLINE)
 
 
 ## Icône de boutique : sac de courses (supérette) ou hamburger (stand).

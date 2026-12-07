@@ -1,5 +1,6 @@
 extends Node
-## État de la partie en cours : argent, vie de l'héroïne, effets en cours.
+## État de la partie en cours : argent, vie de l'héroïne, effets en cours,
+## armes et munitions.
 ##
 ## Pour l'instant minimal ; la sauvegarde versionnée viendra au jalon J5.
 
@@ -23,6 +24,8 @@ var money: int = START_MONEY:
 
 var health := MAX_HEALTH
 var energy := 0.0
+## Armes et munitions de l'héroïne.
+var arsenal := Arsenal.new()
 
 
 ## Repart de zéro (début de partie, tests).
@@ -30,6 +33,7 @@ func new_game() -> void:
 	money = START_MONEY
 	health = MAX_HEALTH
 	energy = 0.0
+	arsenal.reset()
 	health_changed.emit(health, 0.0)
 	energy_changed.emit(0.0)
 
@@ -105,10 +109,24 @@ func revive() -> int:
 	return lost
 
 
-## Achat d'un article : paye et applique ses effets. Faux si pas assez d'argent.
+## Prix d'un article. Une arme : son prix (WeaponData.price), ou celui des
+## munitions quand on l'a déjà.
+func item_price(item: ShopItem) -> int:
+	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+	if weapon:
+		return weapon.ammo_price if arsenal.has(item.weapon) else weapon.price
+	return item.price
+
+
+## Achat d'un article : paye et applique ses effets (vie, énergie, arme et
+## munitions). Faux si pas assez d'argent.
 func buy(item: ShopItem) -> bool:
-	if not spend(item.price):
+	if not spend(item_price(item)):
 		return false
 	heal(item.heal)
 	add_energy(item.energy_s)
+	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+	if weapon:
+		# Une arme neuve passe en main ; des munitions, non.
+		arsenal.give(item.weapon, weapon.ammo_pack, not arsenal.has(item.weapon))
 	return true

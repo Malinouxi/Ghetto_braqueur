@@ -74,6 +74,7 @@ func _ready() -> void:
 	for path in VehicleCatalog.PATHS:
 		_catalog[path.get_file().get_basename()] = load(path)
 	_index_roads()
+	EventBus.stimulus_emitted.connect(_on_stimulus)
 
 
 func car_count() -> int:
@@ -414,6 +415,16 @@ func can_rejoin(car: TrafficCar) -> bool:
 		if other != car and other.mode == TrafficCar.Mode.RAIL and other.road == car.road and absf(other.s - car.s) < 9.0:
 			return false
 	return true
+
+
+## Coups de feu : les conducteurs tout près paniquent.
+func _on_stimulus(kind: StringName, origin: Vector3, radius: float, _source: Node) -> void:
+	if kind != &"coup_de_feu":
+		return
+	var near := minf(radius * 0.5, 30.0)
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.GONE and car.vehicle.global_position.distance_to(origin) < near:
+			car.panic(origin)
 
 
 ## Un conducteur sort de sa voiture : il devient un passant (qui fuit).

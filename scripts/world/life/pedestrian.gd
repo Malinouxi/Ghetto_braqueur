@@ -2,6 +2,9 @@ class_name Pedestrian
 extends Node3D
 ## Un passant : il marche sur les trottoirs, traverse aux carrefours, s'assoit
 ## sur un banc, bronze, fuit, esquive les voitures... ou se fait renverser.
+## C'est aussi une cible (groupe Combat.TARGET_GROUP) : il encaisse des coups
+## et des balles, lève les mains quand on le braque et finit par lâcher son
+## portefeuille (racket).
 ##
 ## Aucune physique pour lui : sa position est calculée (le long du trottoir, en
 ## ligne droite vers un but, ou en vol plané quand une voiture l'a percuté).
@@ -9,7 +12,7 @@ extends Node3D
 ## travers. C'est le gestionnaire (Pedestrians) qui appelle `step()` : pas de
 ## traitement par passant dans l'arbre de scène.
 
-enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT }
+enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT, SURRENDER }
 
 const GRAVITY := 9.8
 const RUN_SPEED := 4.6
@@ -17,6 +20,12 @@ const DODGE_SPEED := 4.2
 const LAYER := 1 << 3
 ## Le décalage hors trottoir (esquive, bousculade) revient à zéro à ce rythme.
 const OFFSET_RETURN := 0.8
+## Braqué ce temps-là (s), il tend son portefeuille.
+const RACKET_TIME := 1.5
+## Il garde les mains en l'air ce temps-là (s) après qu'on a baissé l'arme.
+const SURRENDER_HOLD := 0.8
+## Chance de s'enfuir au lieu de lever les mains quand on le braque.
+const BRAVE_CHANCE := 0.2
 
 var manager: Pedestrians
 var visual: CharacterVisual
@@ -40,6 +49,8 @@ var point := -1
 var target := Vector3.ZERO
 var timer := 0.0
 var danger := Vector3.ZERO
+## Points de vie (35 à 60 : deux balles de pistolet suffisent souvent).
+var health := 50.0
 
 var _next := {}
 var _offset := Vector3.ZERO
@@ -50,6 +61,10 @@ var _speed := 0.0
 var _think := 0.0
 var _bounces := 0
 var _hit_speed := 0.0
+## Braqué depuis (s), portefeuille déjà donné, et par qui.
+var _threat_time := 0.0
+var _racketed := false
+var _aggressor_id := 0
 
 
 func _init() -> void:
@@ -85,12 +100,105 @@ func reset(look: CharacterLook, at: Vector3, heading: float) -> void:
 	_heading = heading
 	walk_speed = randf_range(1.1, 1.55)
 	lane = randf_range(-0.3, 0.3)
+	health = randf_range(35.0, 60.0)
+	_threat_time = 0.0
+	_racketed = false
+	_aggressor_id = 0
 	_set_body_enabled(true)
 	_place(at)
 
 
 func is_hittable() -> bool:
 	return state != State.FLYING and state != State.DEAD
+
+
+# --- Cible (voir Combat) ----------------------------------------------------------
+
+## On peut le viser : vivant, debout, hors de l'eau.
+func is_target_valid() -> bool:
+	return alive and visible and state != State.FLYING and state != State.DOWN \
+			and state != State.DEAD and state != State.SWIM
+
+
+## Une balle ou un coup peut le toucher (même à terre).
+func can_take_hit() -> bool:
+	return alive and visible and state != State.FLYING and state != State.DEAD and state != State.SWIM
+
+
+## Point visé : la poitrine (plus bas s'il est assis ou accroupi).
+func aim_point() -> Vector3:
+	return global_position + Vector3.UP * (_body_height() * 0.75)
+
+
+## Capsule touchée par les balles : [bas, haut, rayon].
+func hit_capsule() -> Array:
+	return [global_position + Vector3.UP * 0.25, global_position + Vector3.UP * (_body_height() - 0.1), 0.3]
+
+
+func is_threat() -> bool:
+	return false
+
+
+func _body_height() -> float:
+	var low := visual.pose == CharacterVisual.Pose.SIT or visual.pose == CharacterVisual.Pose.COWER
+	return (1.05 if low and visual.pose_weight() > 0.5 else 1.65) * visual.scale.y
+
+
+## Touché par une balle ou un coup : `amount` points de vie en moins, venant
+## de `from`, dans la direction `direction`. Renvoie vrai si ça le tue.
+func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponData) -> bool:
+	if not can_take_hit() or amount <= 0.0:
+		return false
+	_leave_point()
+	health -= amount
+	danger = from
+	var push := direction
+	push.y = 0.0
+	push = push.normalized() * (weapon.knockback if weapon else 2.0)
+	if health <= 0.0:
+		alive = false
+		_fall(push * randf_range(0.8, 1.2) + Vector3.UP * 1.6, 3.0)
+		return true
+	if state == State.DOWN:
+		# Déjà à terre : il y reste un peu plus.
+		timer = maxf(timer, 2.0)
+	elif weapon and weapon.melee and randf() < weapon.knockdown:
+		_fall(push + Vector3.UP * 2.0, 4.0)
+	else:
+		_flee()
+	return false
+
+
+## Une arme est braquée sur lui (Combat l'appelle tant qu'on le vise) : il lève
+## les mains (ou s'enfuit, s'il est courageux... ou idiot).
+func aimed_at(from: Vector3, by: Node3D) -> void:
+	if not alive or state in [State.FLYING, State.DOWN, State.DEAD, State.SWIM, State.FLEE, State.DODGE]:
+		return
+	if state != State.SURRENDER:
+		_leave_point()
+		danger = from
+		if randf() < BRAVE_CHANCE:
+			_flee()
+			return
+		state = State.SURRENDER
+		_threat_time = 0.0
+		visual.set_pose(CharacterVisual.Pose.HANDS_UP)
+		visual.blend_speed = 6.0
+	timer = SURRENDER_HOLD
+	danger = from
+	_aggressor_id = by.get_instance_id() if by else 0
+	var to := from - global_position
+	if to.length_squared() > 0.01:
+		_heading = atan2(-to.x, -to.z)
+		rotation.y = _heading
+
+
+func is_surrendering() -> bool:
+	return state == State.SURRENDER
+
+
+func was_racketed() -> bool:
+	return _racketed
 
 
 func is_busy_with_point() -> bool:
@@ -138,6 +246,9 @@ func start_swimming(at: Vector3) -> void:
 func alarm(origin: Vector3) -> void:
 	if not alive or state == State.FLYING or state == State.DOWN or state == State.SWIM:
 		return
+	# Braqué : il n'ose pas bouger.
+	if state == State.SURRENDER:
+		return
 	danger = origin
 	_leave_point()
 	if randf() < 0.25:
@@ -173,15 +284,20 @@ func hit(vehicle_velocity: Vector3, from: Vector3) -> void:
 	lateral.y = 0.0
 	push += lateral.normalized() * speed * 0.15
 	push.y = 1.8 + speed * 0.18
+	_fall(push, randf_range(5.0, 11.0))
+	if speed > 9.0:
+		alive = false
+
+
+## Part en vol plané (renversé, abattu), puis retombe : à terre ou mort.
+func _fall(push: Vector3, spin: float) -> void:
 	_velocity = push
-	_spin = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)).normalized() * randf_range(5.0, 11.0)
+	_spin = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)).normalized() * spin
 	_bounces = 0
 	state = State.FLYING
 	visual.set_pose(CharacterVisual.Pose.FLAIL, false, true)
 	visual.blend_speed = 12.0
 	_set_body_enabled(false)
-	if speed > 9.0:
-		alive = false
 
 
 ## Bousculé doucement (voiture au pas, héroïne qui passe).
@@ -260,10 +376,12 @@ func step(delta: float) -> void:
 				_flee()
 		State.DEAD:
 			pass
+		State.SURRENDER:
+			_step_surrender(delta)
 	var moved := global_position - before
 	moved.y = 0.0
 	_speed = lerpf(_speed, moved.length() / maxf(delta, 0.0001), 1.0 - exp(-10.0 * delta))
-	if state == State.FLYING or state == State.DOWN or state == State.DEAD or state == State.USE:
+	if state == State.FLYING or state == State.DOWN or state == State.DEAD or state == State.USE or state == State.SURRENDER:
 		_speed = 0.0
 	visual.animate(delta, _speed)
 
@@ -323,6 +441,19 @@ func _step_flee(delta: float) -> void:
 		_move_toward(global_position + away.normalized() * 5.0, RUN_SPEED, delta)
 	if timer <= 0.0:
 		_resume_walk()
+
+
+## Les mains en l'air : au bout d'un moment, il tend son portefeuille ; quand
+## on ne le vise plus, il s'enfuit.
+func _step_surrender(delta: float) -> void:
+	_threat_time += delta
+	timer -= delta
+	if _threat_time >= RACKET_TIME and not _racketed:
+		_racketed = true
+		manager.on_racket(self, instance_from_id(_aggressor_id) as Node)
+	if timer <= 0.0:
+		visual.set_pose(CharacterVisual.Pose.NONE)
+		_flee()
 
 
 func _step_flying(delta: float) -> void:

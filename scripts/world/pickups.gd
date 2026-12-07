@@ -1,9 +1,12 @@
 class_name Pickups
 extends Node3D
-## Billets à ramasser. Un passant renversé (mort) laisse tomber ce qu'il avait
+## Billets à ramasser. Un passant tué (ou racketté) laisse tomber ce qu'il avait
 ## en poche (ZoneData.pocket_money : peu au ghetto, beaucoup chez les riches).
 ## On ramasse en passant dessus, à pied ou en voiture. Ça tourne et ça brille
 ## un peu pour qu'on le voie de loin ; ça disparaît au bout d'un moment.
+##
+## Aussi des armes posées par terre (la batte près de la planque) : elles
+## restent là tant que l'héroïne ne les a pas (et reviennent si elle les perd).
 
 const MAX_PICKUPS := 12
 const LIFETIME := 90.0
@@ -14,6 +17,7 @@ const MONEY_GREEN := Color(0.32, 0.66, 0.3)
 var map: IslandMap
 
 var _items: Array[Dictionary] = []
+var _weapons: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _sound: AudioStreamPlayer
 
@@ -60,8 +64,30 @@ func drop_cash(at: Vector3, amount: int) -> void:
 	_items.append({"node": node, "amount": amount, "time": 0.0, "base": ground, "phase": _rng.randf() * TAU})
 
 
+## Pose une arme à ramasser (à pied seulement) en `at`.
+func place_weapon(id: StringName, at: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	node.name = "Arme_%s" % id
+	node.mesh = WeaponModel.mesh(id)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 80.0
+	# Plus grosse que nature : on la voit de loin.
+	node.scale = Vector3.ONE * 1.4
+	add_child(node)
+	var ground := at
+	if map:
+		ground.y = map.ground_at(at.x, at.z)
+	node.global_position = ground + Vector3.UP * 0.6
+	_weapons.append({"node": node, "id": id, "base": ground})
+
+
+## Armes posées (tests) : [{"node", "id", "base"}].
+func weapons() -> Array[Dictionary]:
+	return _weapons
+
+
 func _physics_process(delta: float) -> void:
-	if _items.is_empty():
+	if _items.is_empty() and _weapons.is_empty():
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Player
 	var collector := Vector3.INF
@@ -69,6 +95,7 @@ func _physics_process(delta: float) -> void:
 	if player:
 		collector = player.vehicle.global_position if player.vehicle else player.global_position
 		radius = CAR_RADIUS if player.vehicle else FOOT_RADIUS
+	_update_weapons(delta, player)
 	var i := _items.size() - 1
 	while i >= 0:
 		var item := _items[i]
@@ -89,13 +116,33 @@ func _physics_process(delta: float) -> void:
 		i -= 1
 
 
+func _update_weapons(delta: float, player: Player) -> void:
+	for w in _weapons:
+		var node: MeshInstance3D = w["node"]
+		var id: StringName = w["id"]
+		node.visible = not GameState.arsenal.has(id)
+		if not node.visible:
+			continue
+		var base: Vector3 = w["base"]
+		node.rotation.y += delta * 1.8
+		if player == null or player.vehicle or player.is_down():
+			continue
+		var to := player.global_position - base
+		if Vector2(to.x, to.z).length() < FOOT_RADIUS and absf(to.y) < 2.0:
+			var data := WeaponCatalog.find(id)
+			GameState.arsenal.give(id, data.ammo_pack if data else 0)
+			_sound.pitch_scale = 0.8
+			_sound.play()
+			EventBus.toast_requested.emit("Tu prends : %s." % (data.display_name if data else String(id)))
+
+
 func _remove(i: int) -> void:
 	(_items[i]["node"] as Node).queue_free()
 	_items.remove_at(i)
 
 
 func _on_stimulus(kind: StringName, origin: Vector3, _radius: float, source: Node) -> void:
-	if kind != &"mort":
+	if kind != &"mort" and kind != &"racket":
 		return
 	var range_money := Vector2i(2, 12)
 	var ped := source as Pedestrian

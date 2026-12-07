@@ -33,6 +33,13 @@ const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette"
 const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240),
 		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25)}
 const BLOOD_SHADER := preload("res://shaders/blood.gdshader")
+## Ce que dit un passant racketté (affiché à l'écran).
+const RACKET_LINES: Array[String] = [
+	"« Prends tout, mais laisse-moi la photo de ma mère ! »",
+	"« C'est tout ce que j'ai, je le jure sur Julio Iglesias ! »",
+	"« Tiens, tiens ! De toute façon c'était l'argent du loyer... »",
+	"« Pas le visage ! Prends le portefeuille, pas le visage ! »",
+]
 
 var map: IslandMap
 ## Pour savoir si une boutique est ouverte (facultatif : tout est ouvert sans).
@@ -308,6 +315,7 @@ func _take(zone: ZoneData, kind: StringName) -> Pedestrian:
 		ped = _pool.pop_back()
 		ped.visible = true
 	ped.zone_index = map.zones.find(zone) + 1
+	ped.add_to_group(Combat.TARGET_GROUP)
 	_active.append(ped)
 	_kind[ped] = kind
 	return ped
@@ -318,6 +326,7 @@ func _despawn(ped: Pedestrian) -> void:
 		release_point(ped.point)
 		ped.point = -1
 	ped.visual.release()
+	ped.remove_from_group(Combat.TARGET_GROUP)
 	ped.visible = false
 	ped.body.collision_layer = 0
 	ped.state = Pedestrian.State.DEAD
@@ -481,6 +490,14 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 
 func on_death(ped: Pedestrian) -> void:
 	EventBus.stimulus_emitted.emit(&"mort", ped.global_position, 25.0, ped)
+
+
+## Braqué assez longtemps, il lâche son portefeuille (les billets tombent par
+## terre, voir Pickups) ; les gens autour, eux, prennent peur.
+func on_racket(ped: Pedestrian, by: Node) -> void:
+	EventBus.stimulus_emitted.emit(&"racket", ped.global_position, 10.0, ped)
+	EventBus.crime_committed.emit(&"racket", ped.global_position, 1, by)
+	EventBus.toast_requested.emit(RACKET_LINES[_rng.randi() % RACKET_LINES.size()])
 
 
 ## Flaque de sang qui s'étale au sol.

@@ -4,7 +4,8 @@ extends CanvasLayer
 ## nom du quartier quand on y entre, messages brefs (« Plouf ! »),
 ## argent en haut à droite, vie (et énergie) sous le radar, écran rouge quand
 ## on est blessée, bandeau quand on meurt, menu d'achat des boutiques,
-## et sur l'île : radar en haut à gauche et carte plein écran (touche M).
+## arme en main sous l'argent (la toucher : arme suivante), cible marquée à
+## l'écran, et sur l'île : radar en haut à gauche et carte plein écran (touche M).
 
 const SPEEDO_COLOR := Color(1.0, 0.45, 0.15)
 const PROMPT_COLOR := Color(1, 1, 1)
@@ -20,6 +21,11 @@ const ENERGY_COLOR := Color(1.0, 0.85, 0.2)
 const BAR_WIDTH := 220.0
 const BAR_TOP := 244.0
 const DEATH_TITLES: Array[String] = ["¡ AY, CARAMBA !", "¡ MADRE MÍA !", "C'EST LA FIN... OU PAS"]
+const WEAPON_COLOR := Color(1.0, 0.95, 0.85)
+const AMMO_LOW := Color(1.0, 0.45, 0.35)
+const TARGET_COLOR := Color(1.0, 0.2, 0.25)
+const TARGET_LOCKED := Color(1.0, 0.85, 0.2)
+const HELP_FOOT := "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sprint · E : action · Clic gauche : frapper/tirer · Clic droit : viser · R : arme · Tab : cible · F1 : debug"
 
 var _vehicle: Vehicle
 var _speedo: Label
@@ -43,6 +49,13 @@ var _flash_tween: Tween
 var _death: Label
 var _death_cause: Label
 var _death_tween: Tween
+var _weapon: Button
+var _weapon_text := ""
+var _marker: Control
+var _marker_at := Vector2.ZERO
+var _marker_size := 0.0
+var _marker_locked := false
+var _player_id := 0
 var shop_menu: ShopMenu
 
 @onready var _help: Label = $Help
@@ -94,6 +107,7 @@ func _ready() -> void:
 	add_child(_toast)
 
 	_build_status()
+	_build_weapon()
 
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)
@@ -193,6 +207,111 @@ func _build_status() -> void:
 	add_child(shop_menu)
 
 
+## Arme en main (bouton : on passe à la suivante) et marqueur de cible.
+func _build_weapon() -> void:
+	_weapon = Button.new()
+	_weapon.name = "Arme"
+	_weapon.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_weapon.offset_left = -330
+	_weapon.offset_right = -16
+	_weapon.offset_top = 146
+	_weapon.offset_bottom = 202
+	_weapon.focus_mode = Control.FOCUS_NONE
+	_weapon.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_weapon.add_theme_font_size_override("font_size", 26)
+	_weapon.add_theme_color_override("font_color", WEAPON_COLOR)
+	_weapon.add_theme_color_override("font_hover_color", WEAPON_COLOR)
+	_weapon.add_theme_color_override("font_pressed_color", Color(1.0, 0.6, 0.25))
+	_weapon.add_theme_constant_override("outline_size", 6)
+	_weapon.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.03, 0.08, 0.5 if state != "pressed" else 0.75)
+		sb.border_color = Color(1.0, 0.35, 0.75, 0.6)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(8)
+		_weapon.add_theme_stylebox_override(state, sb)
+	_weapon.pressed.connect(_on_weapon_pressed)
+	# Le doigt qui touche ce bouton ne tourne pas la caméra.
+	_weapon.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_weapon)
+	_marker = Control.new()
+	_marker.name = "Cible"
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_marker.draw.connect(_draw_marker)
+	add_child(_marker)
+
+
+func _player() -> Player:
+	var p := instance_from_id(_player_id) as Player if _player_id != 0 else null
+	if p == null:
+		p = get_tree().get_first_node_in_group(&"player") as Player
+		_player_id = p.get_instance_id() if p else 0
+	return p
+
+
+func _on_weapon_pressed() -> void:
+	var p := _player()
+	if p and p.combat and p.vehicle == null and not p.is_down():
+		p.combat.cycle_weapon()
+
+
+## Texte du panneau d'arme : nom court, puis chargeur | réserve (ou RECHARGE).
+static func weapon_text(arsenal: Arsenal, reloading: bool) -> String:
+	var w := arsenal.weapon()
+	if w.melee:
+		return w.short_name
+	if reloading:
+		return "%s  RECHARGE" % w.short_name
+	return "%s  %d | %d" % [w.short_name, arsenal.clip_ammo(), arsenal.reserve_ammo()]
+
+
+func _update_combat() -> void:
+	var p := _player()
+	var combat := p.combat if p else null
+	_weapon.visible = combat != null and p.vehicle == null
+	if combat:
+		var text := weapon_text(GameState.arsenal, combat.reloading > 0.0)
+		if text != _weapon_text:
+			_weapon_text = text
+			_weapon.text = text
+			var w := GameState.arsenal.weapon()
+			var low := w.is_gun() and GameState.arsenal.clip_ammo() <= maxi(w.clip_size / 5, 1)
+			_weapon.add_theme_color_override("font_color", AMMO_LOW if low else WEAPON_COLOR)
+	var t := combat.shown_target() if combat else null
+	var camera := get_viewport().get_camera_3d()
+	var shown := false
+	if t and camera:
+		var point: Vector3 = t.call(&"aim_point")
+		if not camera.is_position_behind(point):
+			shown = true
+			_marker_at = camera.unproject_position(point)
+			var distance := camera.global_position.distance_to(point)
+			_marker_size = clampf(900.0 / maxf(distance, 1.0), 18.0, 70.0)
+			_marker_locked = combat.is_locked()
+	if shown or _marker_size > 0.0:
+		if not shown:
+			_marker_size = 0.0
+		_marker.queue_redraw()
+
+
+## Crochets aux quatre coins de la cible (jaunes si on l'a choisie à la main).
+func _draw_marker() -> void:
+	if _marker_size <= 0.0:
+		return
+	var color := TARGET_LOCKED if _marker_locked else TARGET_COLOR
+	var h := _marker_size
+	var arm := h * 0.45
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var c := _marker_at + corner * h
+		_marker.draw_line(c, c - Vector2(corner.x * arm, 0.0), Color(0, 0, 0, 0.7), 6.0)
+		_marker.draw_line(c, c - Vector2(0.0, corner.y * arm), Color(0, 0, 0, 0.7), 6.0)
+		_marker.draw_line(c, c - Vector2(corner.x * arm, 0.0), color, 3.0)
+		_marker.draw_line(c, c - Vector2(0.0, corner.y * arm), color, 3.0)
+
+
 func _on_money_changed(amount: int) -> void:
 	if _shown_money >= 0 and amount != _shown_money:
 		var delta := amount - _shown_money
@@ -230,6 +349,7 @@ func _on_player_died(cause: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_combat()
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
 		_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
@@ -263,6 +383,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	_help.visible = not InputRouter.uses_touch()
+	if _vehicle == null:
+		_help.text = HELP_FOOT
 
 
 func _on_hint(text: String) -> void:
@@ -285,7 +407,7 @@ func _on_vehicle_entered(vehicle: Node3D) -> void:
 func _on_vehicle_exited(_vehicle_node: Node3D) -> void:
 	_vehicle = null
 	_speedo.visible = false
-	_help.text = "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sprint · E : voler un véhicule · F1 : debug"
+	_help.text = HELP_FOOT
 
 
 func _on_zone_changed(zone: Resource) -> void:

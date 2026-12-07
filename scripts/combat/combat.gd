@@ -1,0 +1,585 @@
+class_name Combat
+extends Node
+## Le combat de l'héroïne à pied (enfant du Player).
+##
+## - Visée automatique : la cible est choisie dans le regard de la caméra
+##   (proche, bien en face, visible ; elle reste accrochée tant qu'elle est
+##   valable). On peut en choisir une autre en touchant l'écran dessus
+##   (« Tab » sur PC) : elle reste verrouillée quelques secondes.
+## - « Tirer » / « Frapper » (garder appuyé : on continue) ; rechargement
+##   automatique ; cliquetis quand c'est vide.
+## - « Viser » (arme à feu) : on braque sans tirer. Un passant lève les mains
+##   (et finit par lâcher son portefeuille), un conducteur pile et lève les
+##   mains (on peut alors le sortir de sa voiture sans violence).
+## - Chaque coup prévient le monde : stimulus pour les passants
+##   (EventBus.stimulus_emitted) et crime pour la police (EventBus.crime_committed).
+##
+## Les cibles sont les nœuds du groupe TARGET_GROUP. Elles fournissent :
+## is_target_valid(), can_take_hit(), aim_point(), hit_capsule() -> [a, b, rayon],
+## take_hit(dégâts, d'où, direction, arme) -> tué ?, is_threat(),
+## et facultativement aimed_at(d'où, par qui).
+
+const TARGET_GROUP := &"cible"
+## Corps à corps : elle se tourne vers une victime à moins de ça (m).
+const MELEE_TURN_RANGE := 3.5
+## Cône de la visée automatique autour du regard (cosinus du demi-angle, 63°).
+const AUTO_CONE := 0.45
+## Tout près, on vise aussi sur le côté (pas derrière).
+const CLOSE_RANGE := 5.0
+const RETARGET := 0.15
+## Cible choisie à la main : verrouillée ce temps-là (s).
+const LOCK_TIME := 4.0
+## Après un tir, on garde la pose de visée un instant (s).
+const AIM_HOLD := 0.9
+## Hauteur d'où partent les balles (la poitrine), au-dessus des pieds (m).
+const CHEST := 1.35
+## Ce qui arrête une balle : décor, véhicules (les personnes sont testées à part).
+const SHOT_MASK := 1 | Vehicle.LAYER_VEHICLES | Vehicle.LAYER_TRAFFIC
+const SWING_TIME := 0.32
+## Le coup porte à ce moment du geste (s après le début).
+const SWING_HIT := 0.12
+## Une arme braquée fait lever les mains aux conducteurs jusque-là (m).
+const THREAT_RANGE := 14.0
+## Intervalle minimal entre deux bruits signalés aux passants (s).
+const NOISE_EVERY := 0.4
+## Intervalle minimal entre deux crimes du même genre (s).
+const CRIME_EVERY := 3.0
+const MENACE_EVERY := 6.0
+
+var player: Player
+var arsenal: Arsenal
+## Temps restant avant la fin du rechargement (0 : pas en train de recharger).
+var reloading := 0.0
+
+var _target_id := 0
+var _locked := 0.0
+var _retarget := 0.0
+var _cooldown := 0.0
+var _aim_hold := 0.0
+var _swing := 0.0
+var _swing_pending := false
+var _empty_click := 0.0
+var _noise_cd := 0.0
+var _crime_cd := {}
+var _threat_scan := 0.0
+var _gun: MeshInstance3D
+var _fx: CombatFx
+var _ray := PhysicsRayQueryParameters3D.new()
+var _rng := RandomNumberGenerator.new()
+
+static var _aim_offsets := {}
+
+
+func setup(owner_player: Player) -> void:
+	player = owner_player
+	arsenal = GameState.arsenal
+	_rng.randomize()
+	_ray.collision_mask = SHOT_MASK
+	_ray.exclude = [player.get_rid()]
+	_fx = CombatFx.new()
+	_fx.name = "Effets"
+	add_child(_fx)
+	_gun = MeshInstance3D.new()
+	_gun.name = "Arme"
+	_gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gun.visible = false
+	player.visual.add_child(_gun)
+	arsenal.changed.connect(_on_arsenal_changed)
+	InputRouter.tapped.connect(_on_tap)
+	_on_arsenal_changed()
+
+
+func weapon() -> WeaponData:
+	return arsenal.weapon()
+
+
+## La cible actuelle, ou null.
+func target() -> Node3D:
+	if _target_id == 0:
+		return null
+	var t := instance_from_id(_target_id) as Node3D
+	if t == null or not t.is_inside_tree():
+		_target_id = 0
+		return null
+	return t
+
+
+## Cible à montrer à l'écran (seulement avec une arme à feu en main).
+func shown_target() -> Node3D:
+	if player.vehicle or player.is_down() or not weapon().is_gun():
+		return null
+	return target()
+
+
+func is_locked() -> bool:
+	return _locked > 0.0 and target() != null
+
+
+## Pose du haut du corps (CharacterVisual.Pose) : viser, frapper, ou rien.
+func upper_pose() -> int:
+	var w := weapon()
+	if w.melee:
+		return w.pose if _swing > 0.0 else CharacterVisual.Pose.NONE
+	if reloading > 0.0 or _aim_hold <= 0.0:
+		return CharacterVisual.Pose.NONE
+	return w.pose
+
+
+## Orientation imposée au personnage (vers la cible), ou NAN : libre.
+func facing_yaw() -> float:
+	var t := target()
+	var dir := Vector3.ZERO
+	if _swing > 0.0:
+		if t == null:
+			return NAN
+		dir = t.global_position - player.global_position
+	elif _aim_hold > 0.0 and reloading <= 0.0:
+		dir = t.global_position - player.global_position if t else _view_forward()
+	else:
+		return NAN
+	dir.y = 0.0
+	if dir.length_squared() < 0.0001:
+		return NAN
+	var pose := upper_pose()
+	var offset := aim_offset(pose) if pose != CharacterVisual.Pose.SWING else 0.0
+	return atan2(-dir.x, -dir.z) - offset
+
+
+## Appelé à chaque image de physique quand l'héroïne est à pied et debout.
+func step(delta: float) -> void:
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	_aim_hold = maxf(_aim_hold - delta, 0.0)
+	_empty_click = maxf(_empty_click - delta, 0.0)
+	_noise_cd = maxf(_noise_cd - delta, 0.0)
+	_locked = maxf(_locked - delta, 0.0)
+	for kind: StringName in _crime_cd.keys():
+		_crime_cd[kind] = maxf(float(_crime_cd[kind]) - delta, 0.0)
+	var w := weapon()
+	if reloading > 0.0:
+		reloading -= delta
+		if reloading <= 0.0:
+			reloading = 0.0
+			arsenal.reload()
+	_update_target(delta, w)
+	if _swing > 0.0:
+		_swing -= delta
+		if _swing_pending and _swing <= SWING_TIME - SWING_HIT:
+			_swing_pending = false
+			_melee_hit(w)
+	var attack := Input.is_action_pressed(&"attack")
+	if w.melee:
+		if attack and _cooldown <= 0.0:
+			_start_swing(w)
+		return
+	if attack and _cooldown <= 0.0 and reloading <= 0.0:
+		_fire(w, Input.is_action_just_pressed(&"attack"))
+	if Input.is_action_pressed(&"aim"):
+		_aim_hold = maxf(_aim_hold, 0.25)
+		if reloading <= 0.0:
+			_threaten(delta)
+
+
+## En voiture, à terre : rien en cours.
+func idle() -> void:
+	_aim_hold = 0.0
+	_swing = 0.0
+	_swing_pending = false
+	reloading = 0.0
+	_target_id = 0
+	_locked = 0.0
+
+
+## Arme suivante (on saute les armes à feu vides).
+func cycle_weapon() -> void:
+	reloading = 0.0
+	_swing = 0.0
+	_swing_pending = false
+	_aim_hold = 0.0
+	arsenal.next()
+
+
+## Cible suivante (de gauche à droite dans le regard), verrouillée un moment.
+func next_target() -> void:
+	var w := weapon()
+	var eye := _chest()
+	var forward := _view_forward()
+	var right := forward.cross(Vector3.UP)
+	var options: Array = []
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var t := node as Node3D
+		if t == null or not _can_aim_at(t):
+			continue
+		var p: Vector3 = t.call(&"aim_point")
+		var to := p - eye
+		to.y = 0.0
+		if to.length() > _range(w) or to.normalized().dot(forward) < 0.0 or not _line_of_sight(p):
+			continue
+		options.append([atan2(to.dot(right), to.dot(forward)), t])
+	if options.is_empty():
+		return
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var current := target()
+	var pick: Node3D = options[0][1]
+	for i in options.size():
+		if options[i][1] == current:
+			pick = options[(i + 1) % options.size()][1]
+			break
+	_set_target(pick)
+	_locked = LOCK_TIME
+
+
+## Toucher l'écran sur quelqu'un : il devient la cible.
+func _on_tap(pos: Vector2) -> void:
+	if player == null or player.vehicle or player.is_down() or not weapon().is_gun():
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var radius := get_viewport().get_visible_rect().size.y * 0.1
+	var best: Node3D = null
+	var best_d := radius
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var t := node as Node3D
+		if t == null or not _can_aim_at(t):
+			continue
+		var p: Vector3 = t.call(&"aim_point")
+		if camera.is_position_behind(p) or p.distance_to(_chest()) > _range(weapon()) * 1.2:
+			continue
+		var d := camera.unproject_position(p).distance_to(pos)
+		if d < best_d and _line_of_sight(p):
+			best_d = d
+			best = t
+	if best:
+		_set_target(best)
+		_locked = LOCK_TIME
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if player == null or player.vehicle or player.is_down():
+		return
+	if event.is_action_pressed(&"next_weapon"):
+		cycle_weapon()
+	elif event.is_action_pressed(&"next_target"):
+		next_target()
+
+
+func _process(_delta: float) -> void:
+	if player == null:
+		return
+	var v := player.visual
+	var shown := _gun.mesh != null and player.vehicle == null and v.get_parent() == player.model \
+			and CharacterPoses.supports(v.pose)
+	_gun.visible = shown
+	if shown:
+		_gun.transform = CharacterPoses.right_hand(v.pose, v.pose_weight(), v.phase, v.gait)
+
+
+func _on_arsenal_changed() -> void:
+	_gun.mesh = WeaponModel.mesh(arsenal.current)
+
+
+# --- Cible -------------------------------------------------------------------------
+
+func _update_target(delta: float, w: WeaponData) -> void:
+	var t := target()
+	if t and not _can_aim_at(t):
+		_set_target(null)
+		_locked = 0.0
+	_retarget -= delta
+	if _retarget > 0.0:
+		return
+	_retarget = RETARGET
+	t = target()
+	if t and _locked > 0.0:
+		var p: Vector3 = t.call(&"aim_point")
+		if p.distance_to(_chest()) > _range(w) * 1.2 or not _line_of_sight(p):
+			_set_target(null)
+			_locked = 0.0
+		return
+	_set_target(_best_target(w, t))
+
+
+## La meilleure cible pour cette arme (null : personne).
+func _best_target(w: WeaponData, current: Node3D) -> Node3D:
+	var eye := _chest()
+	var forward := _model_forward() if w.melee else _view_forward()
+	var range_m := _range(w)
+	var options: Array = []
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var t := node as Node3D
+		if t == null or not _can_aim_at(t):
+			continue
+		var p: Vector3 = t.call(&"aim_point")
+		var score := target_score(eye, forward, p, range_m)
+		if is_inf(score):
+			continue
+		if t == current:
+			score -= 0.3
+		if t.call(&"is_threat"):
+			score -= 0.5
+		options.append([score, t, p])
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# Les murs : on ne teste que les meilleures.
+	for i in mini(options.size(), 4):
+		if _line_of_sight(options[i][2]):
+			return options[i][1]
+	return null
+
+
+## Note d'une cible possible (plus petit = mieux, INF = hors de question) :
+## proche et bien en face du regard `forward` (horizontal, normé).
+static func target_score(eye: Vector3, forward: Vector3, point: Vector3, range_m: float) -> float:
+	var to := point - eye
+	var d := to.length()
+	if d > range_m or d < 0.05:
+		return INF
+	var flat := Vector3(to.x, 0.0, to.z)
+	var dot := forward.dot(flat.normalized()) if flat.length_squared() > 0.0001 else 1.0
+	if dot < AUTO_CONE and not (d < CLOSE_RANGE and dot > -0.3):
+		return INF
+	if absf(to.y) > maxf(4.0, flat.length() * 0.8):
+		return INF
+	return d / range_m + (1.0 - dot) * 1.2
+
+
+## Rien (décor, véhicule) entre la poitrine de l'héroïne et `point`.
+func _line_of_sight(point: Vector3) -> bool:
+	_ray.from = _chest()
+	_ray.to = point
+	return player.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+
+
+func _can_aim_at(t: Node3D) -> bool:
+	return t.is_visible_in_tree() and bool(t.call(&"is_target_valid"))
+
+
+func _set_target(t: Node3D) -> void:
+	_target_id = t.get_instance_id() if t else 0
+
+
+func _range(w: WeaponData) -> float:
+	return MELEE_TURN_RANGE if w.melee else w.reach
+
+
+# --- Armes à feu --------------------------------------------------------------------
+
+## `pressed` : la gâchette vient d'être pressée (pas maintenue).
+func _fire(w: WeaponData, pressed: bool) -> void:
+	if arsenal.clip_ammo() <= 0:
+		if arsenal.reserve_ammo() > 0:
+			_start_reload(w)
+		elif _empty_click <= 0.0:
+			_empty_click = 0.5
+			_fx.play(&"vide", _muzzle_world())
+			if pressed:
+				EventBus.toast_requested.emit("Clic. Plus de munitions : Paco en vend, à la Ferretería.")
+		return
+	arsenal.consume()
+	_cooldown = w.interval
+	_aim_hold = AIM_HOLD
+	var eye := _chest()
+	var t := target()
+	var aim: Vector3 = t.call(&"aim_point") if t else eye + _view_forward() * w.reach
+	var dir := (aim - eye).normalized()
+	var muzzle := _muzzle_world()
+	for i in w.pellets:
+		_shoot(eye, spread(dir, w.spread_deg, _rng), w, muzzle)
+	_fx.muzzle_flash(muzzle, dir, 1.4 if w.pellets > 1 else 1.0)
+	_fx.play(w.sound, muzzle)
+	_report(&"coup_de_feu", w.noise_radius)
+	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
+	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
+		_start_reload(w)
+
+
+func _start_reload(w: WeaponData) -> void:
+	if reloading > 0.0 or not arsenal.can_reload():
+		return
+	reloading = w.reload_time
+	_fx.play(&"recharge", player.global_position + Vector3.UP, -6.0)
+
+
+## Une balle (ou un plomb) : décor d'abord, puis la personne la plus proche
+## sur la ligne avant le mur.
+func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
+	var end := eye + dir * w.reach
+	_ray.from = eye
+	_ray.to = end
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(_ray)
+	var stop: Vector3 = hit["position"] if not hit.is_empty() else end
+	var victim: Node3D = null
+	var best := INF
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var t := node as Node3D
+		if t == null or not t.is_visible_in_tree() or not bool(t.call(&"can_take_hit")):
+			continue
+		# Tri grossier avant le calcul exact.
+		var c := Geometry3D.get_closest_point_to_segment(t.global_position + Vector3.UP, eye, stop)
+		if c.distance_squared_to(t.global_position + Vector3.UP) > 4.0:
+			continue
+		var capsule: Array = t.call(&"hit_capsule")
+		var along := ray_hits_capsule(eye, stop, capsule[0], capsule[1], capsule[2])
+		if along >= 0.0 and along < best:
+			best = along
+			victim = t
+	if victim:
+		var at := eye.lerp(stop, best)
+		var killed: bool = victim.call(&"take_hit", w.damage_at(eye.distance_to(at)), player.global_position, dir, w)
+		_fx.impact(at, -dir, true)
+		_on_hit(victim, killed, w)
+		stop = at
+	elif not hit.is_empty():
+		_fx.impact(stop, hit["normal"], false)
+		var v := hit["collider"] as Vehicle
+		if v and v.driver is TrafficCar:
+			(v.driver as TrafficCar).panic(player.global_position)
+	_fx.tracer(muzzle, stop)
+
+
+## Position (0 à 1) le long du segment `from`-`to` où il touche la capsule
+## `a`-`b` de rayon `radius`, ou -1.
+static func ray_hits_capsule(from: Vector3, to: Vector3, a: Vector3, b: Vector3, radius: float) -> float:
+	var points := Geometry3D.get_closest_points_between_segments(from, to, a, b)
+	var p: Vector3 = points[0]
+	var q: Vector3 = points[1]
+	if p.distance_to(q) > radius:
+		return -1.0
+	var length := from.distance_to(to)
+	return from.distance_to(p) / length if length > 0.0001 else 0.0
+
+
+## Direction `dir` déviée au hasard dans un cône de `degrees` (demi-angle).
+static func spread(dir: Vector3, degrees: float, rng: RandomNumberGenerator) -> Vector3:
+	if degrees <= 0.0:
+		return dir
+	var side := dir.cross(Vector3.UP)
+	if side.length_squared() < 0.0001:
+		side = Vector3.RIGHT
+	side = side.normalized()
+	var up := side.cross(dir).normalized()
+	var r := tan(deg_to_rad(degrees)) * sqrt(rng.randf())
+	var a := rng.randf() * TAU
+	return (dir + side * cos(a) * r + up * sin(a) * r).normalized()
+
+
+func _muzzle_world() -> Vector3:
+	if _gun.visible:
+		return _gun.global_transform * WeaponModel.muzzle(arsenal.current)
+	return _chest() + _model_forward() * 0.5
+
+
+# --- Corps à corps ----------------------------------------------------------------
+
+func _start_swing(w: WeaponData) -> void:
+	_cooldown = w.interval
+	_swing = SWING_TIME
+	_swing_pending = true
+
+
+func _melee_hit(w: WeaponData) -> void:
+	var origin := player.global_position
+	var forward := _model_forward()
+	var best: Node3D = null
+	var best_d := w.reach + 0.35
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var t := node as Node3D
+		if t == null or not t.is_visible_in_tree() or not bool(t.call(&"can_take_hit")):
+			continue
+		var to := t.global_position - origin
+		if absf(to.y) > 1.5:
+			continue
+		to.y = 0.0
+		var d := to.length()
+		if d < best_d and (d < 0.6 or forward.dot(to / d) > 0.35):
+			best_d = d
+			best = t
+	var hand := origin + Vector3.UP * 1.3 + forward * 0.6
+	if best == null:
+		_fx.play(&"coup_dans_le_vide", hand, -4.0)
+		return
+	var at: Vector3 = best.call(&"aim_point")
+	var killed: bool = best.call(&"take_hit", w.damage, origin, forward, w)
+	if killed or w.id != Arsenal.FISTS:
+		_fx.impact(at, -forward, true)
+	_fx.play(w.sound, at)
+	_report(&"agression", w.noise_radius)
+	_on_hit(best, killed, w)
+
+
+func _on_hit(victim: Node3D, killed: bool, w: WeaponData) -> void:
+	if killed:
+		_crime(&"meurtre", victim.global_position, 3, 0.0)
+	elif w.melee:
+		_crime(&"agression", victim.global_position, 1, CRIME_EVERY)
+
+
+# --- Menaces ------------------------------------------------------------------------
+
+## Arme braquée : la cible lève les mains, les conducteurs en face aussi.
+func _threaten(delta: float) -> void:
+	var t := target()
+	if t and t.has_method(&"aimed_at"):
+		t.call(&"aimed_at", player.global_position, player)
+		_crime(&"menace", t.global_position, 1, MENACE_EVERY)
+	_threat_scan -= delta
+	if _threat_scan > 0.0:
+		return
+	_threat_scan = 0.2
+	var forward := _view_forward() if t == null else _flat(t.global_position - player.global_position)
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v == null or not (v.driver is TrafficCar):
+			continue
+		var to := v.global_position - player.global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > THREAT_RANGE or (d > 2.5 and forward.dot(to / d) < 0.85):
+			continue
+		(v.driver as TrafficCar).threaten()
+		_crime(&"menace", v.global_position, 1, MENACE_EVERY)
+
+
+# --- Outils ---------------------------------------------------------------------------
+
+func _chest() -> Vector3:
+	return player.global_position + Vector3.UP * CHEST
+
+
+## Regard de la caméra, à l'horizontale.
+func _view_forward() -> Vector3:
+	return player.camera_rig.get_yaw_basis() * Vector3.FORWARD
+
+
+func _model_forward() -> Vector3:
+	return _flat(player.model.global_basis * Vector3.FORWARD)
+
+
+static func _flat(v: Vector3) -> Vector3:
+	v.y = 0.0
+	return v.normalized() if v.length_squared() > 0.0001 else Vector3.FORWARD
+
+
+func _report(kind: StringName, radius: float) -> void:
+	if _noise_cd > 0.0:
+		return
+	_noise_cd = NOISE_EVERY
+	EventBus.stimulus_emitted.emit(kind, player.global_position, radius, player)
+
+
+func _crime(kind: StringName, at: Vector3, severity: int, every: float) -> void:
+	if float(_crime_cd.get(kind, 0.0)) > 0.0:
+		return
+	_crime_cd[kind] = every
+	EventBus.crime_committed.emit(kind, at, severity, player)
+
+
+## Décalage de visée d'une pose : le torse tourne, le canon ne part pas tout
+## droit devant le personnage. On tourne le personnage d'autant.
+static func aim_offset(pose: int) -> float:
+	if pose == CharacterVisual.Pose.NONE:
+		return 0.0
+	if not _aim_offsets.has(pose):
+		var hand := CharacterPoses.right_hand(pose, 1.0, 0.0, 0.0)
+		var barrel := hand.basis * Vector3.FORWARD
+		_aim_offsets[pose] = atan2(-barrel.x, -barrel.z)
+	return _aim_offsets[pose]

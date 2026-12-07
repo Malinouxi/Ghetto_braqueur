@@ -11,7 +11,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J1 Conduite | ✅ validé |
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
-| **J4 Crime et police** | **prochaine étape** |
+| **J4 Crime et police** | **en cours** : étape 1/4 (armes et combat) poussée |
 
 Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc. 92 tests, 0 échec.
 
@@ -24,37 +24,37 @@ Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc.
   seront retravaillés à la fin, une fois le gameplay bon. Ne pas passer de temps sur le visuel
   pendant le J4, sauf pour la lisibilité (étoiles, cibles, sang).
 
-## Bugs connus (à traiter au début de la prochaine session)
+## Bugs connus
 
-1. **Braquer une voiture de la circulation ne marche pas sur le téléphone.** Diagnostic
-   probable, pas encore vérifié en jeu :
-   - `TrafficCar.can_be_carjacked()` (`scripts/world/life/traffic_car.gd`) exige une vitesse
-     < 2,5 m/s ;
-   - `Player._update_nearby_vehicle()` (`scripts/actors/player.gd`) exige d'être à moins de
-     `ENTER_DISTANCE` (1,6 m) de la carrosserie.
+Aucun. Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues
+cachées par la carrosserie) sont corrigés et validés par le joueur.
 
-   Une voiture ne s'arrête qu'aux carrefours, et brièvement, ou quand l'héroïne lui barre la
-   route. Dès qu'elle s'écarte vers la portière, elle n'est plus un obstacle et la voiture
-   repart. En pratique le bouton « Braquer » n'apparaît presque jamais.
+## J4 : avancement
 
-   Piste de correction :
-   - le conducteur pile quand l'héroïne s'approche à moins de 4 m environ, ou se plante
-     devant lui ;
-   - il reste arrêté tant qu'elle est près de la portière ;
-   - tolérer une vitesse un peu plus haute ;
-   - avec une arme braquée sur lui (J4), il lève les mains.
+Choix du joueur : une **batte gratuite** posée devant la planque, les armes à feu chez un
+vendeur du ghetto (**Ferretería Paco**, à 90 m de la planque, ouvert jour et nuit), toutes
+les armes dans le menu Debug. Assets procéduraux pour le J4 (les bibliothèques du MCP Blender
+servent pour la passe visuelle finale). Les étapes s'enchaînent, avec un push et un APK à
+chacune.
 
-   Faire un test qui reproduit le cas réel : la voiture roule et l'héroïne vient du trottoir.
-2. **« Problème sur les roues de certains véhicules »**, sans plus de détails. Demander au
-   joueur :
-   - quels véhicules : garés, de la circulation, conduits par Marisol ? Quels modèles ?
-   - quel symptôme : roues qui flottent, qui s'enfoncent dans le sol, qui ne tournent pas, mal
-     placées, qui clignotent ?
-   
-   Pistes : le placement des voitures garées sur un sol en pente (`scripts/world/parked_cars.gd`)
-   et l'animation des roues sur rails (`Vehicle.set_on_rails`, `scripts/vehicles/vehicle.gd`).
+1. ✅ **Armes et combat** (`scripts/combat/`, 115 tests)
+   - `Arsenal` (dans `GameState`), `WeaponData` en `.tres` (`data/weapons/`), `Combat` (enfant
+     du joueur) : cible auto (cône + ligne de vue), verrouillage au toucher ou Tab, tir par
+     rayon + capsules analytiques des cibles, mêlée, munitions et rechargement.
+   - Interface commune des cibles (groupe `Combat.TARGET_GROUP`) : `is_target_valid()`,
+     `can_take_hit()`, `aim_point()`, `hit_capsule()`, `take_hit()`, `is_threat()`,
+     `aimed_at()` facultatif. Les policiers du J4 (3/4) devront la suivre (`is_threat()` vrai).
+   - Arme en main : `CharacterPoses` recopie les calculs du shader pour placer la main droite
+     (un test compare les constantes au texte du shader).
+   - Délits émis (personne ne les écoute encore) : `coups_de_feu` (2), `agression` (1),
+     `meurtre` (3), `menace` (1), `racket` (1). Stimuli : `coup_de_feu`, `racket`.
+   - Le menu Debug fait 698 px de haut sur 720 : passer à 3 colonnes avant d'y ajouter
+     des entrées (étoiles).
+2. ⏳ Témoins, chaleur et étoiles.
+3. ⏳ Police.
+4. ⏳ Braquage express.
 
-## J4 : crime et police (à faire)
+## J4 : crime et police (plan de départ)
 
 Extrait du plan (section 10) : armes et visée automatique, réactions des PNJ, témoins,
 chaleur et étoiles de 1 à 5, poursuites, barrages, zone de recherche, arrestation et hôpital,

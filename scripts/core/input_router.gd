@@ -5,6 +5,11 @@ extends Node
 ## pour rester lisibles et faciles à modifier. Les commandes tactiles écrivent
 ## dans `touch_move` et appellent `add_look_delta()` ; le reste du jeu ne lit
 ## que `get_move_vector()`, `get_look_stick()` et `consume_look_delta()`.
+## Un toucher bref de l'écran (sans glisser) est signalé par `tapped` (choix
+## de la cible).
+
+## Toucher bref de l'écran, en coordonnées de la vue.
+signal tapped(position: Vector2)
 
 const STICK_DEADZONE := 0.2
 ## Inclinaison (en degrés) qui donne le braquage maximal.
@@ -36,6 +41,8 @@ func _register_actions() -> void:
 	_button_action(&"interact", [KEY_E, KEY_F], [JOY_BUTTON_Y])
 	_button_action(&"attack", [], [JOY_BUTTON_RIGHT_SHOULDER], [MOUSE_BUTTON_LEFT])
 	_button_action(&"aim", [], [JOY_BUTTON_LEFT_SHOULDER], [MOUSE_BUTTON_RIGHT])
+	_button_action(&"next_weapon", [KEY_R], [JOY_BUTTON_DPAD_RIGHT], [MOUSE_BUTTON_WHEEL_DOWN])
+	_button_action(&"next_target", [KEY_TAB], [JOY_BUTTON_DPAD_UP], [MOUSE_BUTTON_MIDDLE])
 	# Conduite (mêmes touches qu'à pied : les deux modes ne sont jamais actifs ensemble).
 	_trigger_action(&"accelerate", [KEY_W, KEY_UP], JOY_AXIS_TRIGGER_RIGHT)
 	_trigger_action(&"brake", [KEY_S, KEY_DOWN], JOY_AXIS_TRIGGER_LEFT)
@@ -165,6 +172,11 @@ func consume_look_delta() -> Vector2:
 	var d := _look_accum
 	_look_accum = Vector2.ZERO
 	return d
+
+
+## Signale un toucher bref (les commandes tactiles l'appellent).
+func tap(position: Vector2) -> void:
+	tapped.emit(position)
 
 
 ## Vrai si on doit afficher les commandes tactiles.

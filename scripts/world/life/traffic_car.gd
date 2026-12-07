@@ -88,6 +88,8 @@ var held_total := 0.0
 var ignore_time := 0.0
 ## Une arme braquée sur lui (secondes restantes) : il lève les mains.
 var threat_time := 0.0
+## Des coups de feu tout près (secondes restantes) : il fonce sans s'arrêter.
+var panic_time := 0.0
 
 var _shock := 0.0
 var _stuck := 0.0
@@ -161,7 +163,7 @@ func watch_heroine(pos: Vector3, vel: Vector3, delta: float) -> void:
 	if gap > LINGER_DISTANCE:
 		held_total = 0.0
 		return
-	if ignore_time > 0.0 and threat_time <= 0.0:
+	if (ignore_time > 0.0 or panic_time > 0.0) and threat_time <= 0.0:
 		return
 	var to_car := vehicle.global_position - pos
 	to_car.y = 0.0
@@ -188,6 +190,25 @@ func threaten(seconds := 2.5) -> void:
 	threat_time = maxf(threat_time, seconds)
 	held = maxf(held, HOLD_TIME)
 	ignore_time = 0.0
+
+
+## Des coups de feu tout près (ou sur sa voiture). Presque arrêté, il a une
+## chance sur deux d'abandonner la voiture et de s'enfuir à pied ; sinon il
+## fonce. Braqué, il n'ose pas bouger.
+func panic(from: Vector3) -> void:
+	if mode == Mode.GONE or visual == null or threat_time > 0.0:
+		return
+	if absf(vehicle.speed) < CARJACK_SPEED and randf() < 0.5:
+		if mode == Mode.RAIL:
+			vehicle.set_on_rails(false, Vector3.ZERO)
+		_leave_car(from, false)
+		return
+	if panic_time <= 0.0 and honk_cooldown <= 0.0:
+		honk()
+	panic_time = 8.0
+	held = 0.0
+	held_total = 0.0
+	ignore_time = IGNORE_TIME
 
 
 func _update_threat(delta: float) -> void:
@@ -217,7 +238,8 @@ func to_physics() -> void:
 func step_rail(delta: float) -> void:
 	honk_cooldown -= delta
 	_update_threat(delta)
-	var limit := cruise
+	panic_time = maxf(panic_time - delta, 0.0)
+	var limit := cruise * (1.5 if panic_time > 0.0 else 1.0)
 	var gap := leader_gap
 	var gap_speed := leader_speed
 	if obstacle_gap < gap:

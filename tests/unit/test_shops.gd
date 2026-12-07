@@ -23,7 +23,10 @@ func test_every_shop_file_is_valid() -> void:
 		assert_true(data.items.size() >= 3, "%s : au moins 3 articles" % spec["id"])
 		for item in data.items:
 			assert_true(item.price >= 1, "%s : prix" % item.display_name)
-			assert_true(item.heal > 0.0 or item.energy_s > 0.0, "%s : ça sert à quelque chose" % item.display_name)
+			var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+			assert_true(item.heal > 0.0 or item.energy_s > 0.0 or weapon != null, "%s : ça sert à quelque chose" % item.display_name)
+			if weapon:
+				assert_eq(item.price, weapon.price, "%s : même prix que l'arme" % item.display_name)
 			assert_false(item.quip.is_empty(), "%s : une petite phrase" % item.display_name)
 	assert_true(ShopData.find(&"super24").is_open(3.0), "la supérette ne ferme jamais")
 	var stand := ShopData.find(&"tacos_loco")

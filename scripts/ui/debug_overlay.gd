@@ -210,8 +210,17 @@ func _build_menu() -> void:
 		func() -> void: GameState.add_money(100))
 	_add_item(grid, func() -> String: return "Vie : %d (soigner)" % roundi(GameState.health),
 		func() -> void: GameState.heal(GameState.MAX_HEALTH))
+	_add_item(grid, func() -> String: return "Armes : tout donner",
+		_give_all_weapons)
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
+
+
+## Toutes les armes, avec de quoi tirer (pour tester).
+func _give_all_weapons() -> void:
+	for data in WeaponCatalog.load_all():
+		GameState.arsenal.give(data.id, data.ammo_pack * 3, false)
+	EventBus.toast_requested.emit("Arsenal complet. « Pour l'autodéfense, bien sûr. »")
 
 
 func _add_item(parent: Control, label_fn: Callable, action: Callable) -> void:

@@ -1,0 +1,51 @@
+class_name WeaponData
+extends Resource
+## Une arme : poings, batte, pistolet... Les fichiers sont dans data/weapons/
+## (un par arme, voir WeaponCatalog).
+
+@export var id: StringName = &""
+@export var display_name := ""
+## Nom court, en capitales (HUD).
+@export var short_name := ""
+## Corps à corps (poings, batte) : pas de munitions, portée de bras.
+@export var melee := false
+## Dégâts par coup (ou par plomb pour le fusil à pompe). Un passant a 35 à 60 points de vie.
+@export var damage := 10.0
+## Portée (m) : allonge pour le corps à corps, portée utile pour une arme à feu.
+@export var reach := 1.5
+## Temps minimal entre deux coups ou deux tirs (s).
+@export var interval := 0.5
+## Balles par chargeur (0 : arme de corps à corps).
+@export var clip_size := 0
+@export var reload_time := 1.2
+## Projectiles par tir (fusil à pompe : une gerbe de plombs).
+@export var pellets := 1
+## Dispersion du tir (degrés, demi-angle du cône).
+@export var spread_deg := 1.0
+## Pose de l'héroïne quand elle s'en sert (CharacterVisual.Pose).
+@export var pose := 15
+## Rayon (m) dans lequel les passants entendent le coup.
+@export var noise_radius := 50.0
+## Corps à corps : chance de mettre la victime à terre.
+@export var knockdown := 0.0
+## Vitesse donnée au corps quand il tombe (m/s).
+@export var knockback := 2.0
+## Son synthétisé (CombatSounds).
+@export var sound: StringName = &"pistolet"
+## Prix chez le vendeur, munitions données avec l'arme, prix d'un paquet de munitions.
+@export var price := 0
+@export var ammo_pack := 0
+@export var ammo_price := 0
+
+
+func is_gun() -> bool:
+	return not melee
+
+
+## Dégâts à `distance` (m) : pleins jusqu'à la moitié de la portée, puis la
+## moitié seulement au bout.
+func damage_at(distance: float) -> float:
+	if melee:
+		return damage
+	var t := clampf((distance / maxf(reach, 0.1) - 0.5) * 2.0, 0.0, 1.0)
+	return damage * lerpf(1.0, 0.5, t)
