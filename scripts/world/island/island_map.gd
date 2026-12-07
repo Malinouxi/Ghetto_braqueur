@@ -12,6 +12,11 @@ extends RefCounted
 
 ## Index de quartier réservé à la mer.
 const SEA := 0
+## Cases de l'index des chaussées (m) et marge autour de chaque segment.
+const ROAD_CELL := 16.0
+const ROAD_MARGIN := 3.0
+## La chaussée affichée est un peu au-dessus de son tracé (voir IslandBuilder).
+const ROAD_LIFT := 0.02
 
 var origin := Vector2.ZERO
 var cell := 8.0
@@ -31,9 +36,16 @@ var junctions: Array[Junction] = []
 var buildings: Array[Building] = []
 var parking: Array[ParkingSpot] = []
 var palms: Array[Transform3D] = []
+## Mobilier urbain et décor (bancs, cabines, lampadaires, serviettes...).
+var props: Array[Prop] = []
+## Endroits où les PNJ s'arrêtent faire quelque chose (s'asseoir, bronzer...).
+var scenario_points: Array[ScenarioPoint] = []
 ## Lieux nommés : {"name", "position" (Vector3), "yaw"}.
 var landmarks: Array[Dictionary] = []
 var graph := RoadGraph.new()
+
+## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
+var _road_index := {}
 
 
 ## Un tronçon de route entre deux carrefours, échantillonné tous les ~4 m.
@@ -80,6 +92,29 @@ class Building:
 		var r := Basis(Vector3.UP, yaw)
 		var b := Basis(r.x * size.x, r.y * size.y, r.z * size.z)
 		return Transform3D(b, position + Vector3(0, size.y * 0.5, 0))
+
+
+## Objet de décor posé au sol.
+class Prop:
+	extends RefCounted
+	## lampadaire, banc, cabine, arret_bus, poubelle, bouche_incendie, serviette, parasol.
+	var kind: StringName
+	var position := Vector3.ZERO
+	## Le « devant » de l'objet est son axe -Z (un banc regarde la rue).
+	var yaw := 0.0
+	var zone_index := 0
+
+
+## Place qu'un PNJ peut occuper : il s'y tient (pieds à `position`, regard
+## vers -Z tourné de `yaw`) dans la pose `pose` (CharacterVisual.Pose).
+class ScenarioPoint:
+	extends RefCounted
+	## banc, arret_bus, cabine, serviette...
+	var kind: StringName
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	var pose := 0
+	var zone_index := 0
 
 
 class ParkingSpot:
@@ -298,3 +333,55 @@ func landmark(name: String) -> Dictionary:
 		if l["name"] == name:
 			return l
 	return {}
+
+
+## Distance au bord de la chaussée la plus proche (négative : sur l'asphalte)
+## et altitude de la chaussée à cet endroit. Exact jusqu'à ROAD_MARGIN mètres
+## du bord ; au-delà, renvoie (INF, NAN).
+func road_clearance_at(x: float, z: float) -> Vector2:
+	if _road_index.is_empty():
+		index_roads()
+	var p := Vector2(x, z)
+	var best := Vector2(INF, NAN)
+	for seg: Array in _road_index.get(Vector2i(floori(x / ROAD_CELL), floori(z / ROAD_CELL)), []):
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var a2 := Vector2(a.x, a.z)
+		var ab := Vector2(b.x, b.z) - a2
+		var t := clampf((p - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var d := p.distance_to(a2 + ab * t) - float(seg[2])
+		if d < best.x:
+			best = Vector2(d, lerpf(a.y, b.y, t) + ROAD_LIFT)
+	return best
+
+
+## Altitude du sol en tenant compte des chaussées (le terrain est un peu
+## enfoncé dessous) : pour poser quelqu'un sur la route.
+func ground_at(x: float, z: float) -> float:
+	var h := height_at(x, z)
+	var road := road_clearance_at(x, z)
+	return maxf(h, road.y) if road.x <= 0.0 else h
+
+
+## (Re)construit l'index des chaussées (une fois les routes posées).
+func index_roads() -> void:
+	_road_index.clear()
+	for road in roads:
+		for i in range(1, road.points.size()):
+			_index_segment(road.points[i - 1], road.points[i], road.half_width)
+	for j in junctions:
+		_index_segment(j.position, j.position, j.radius)
+	# Jamais vide après coup, même sans route : pas de reconstruction à chaque appel.
+	_road_index[Vector2i(1 << 30, 1 << 30)] = []
+
+
+func _index_segment(a: Vector3, b: Vector3, half_width: float) -> void:
+	var reach := half_width + ROAD_MARGIN
+	var lo := Vector2i(floori((minf(a.x, b.x) - reach) / ROAD_CELL), floori((minf(a.z, b.z) - reach) / ROAD_CELL))
+	var hi := Vector2i(floori((maxf(a.x, b.x) + reach) / ROAD_CELL), floori((maxf(a.z, b.z) + reach) / ROAD_CELL))
+	for cz in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var cell := Vector2i(cx, cz)
+			if not _road_index.has(cell):
+				_road_index[cell] = []
+			_road_index[cell].append([a, b, half_width])

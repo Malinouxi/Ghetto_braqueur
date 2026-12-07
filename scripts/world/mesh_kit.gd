@@ -7,6 +7,9 @@ extends RefCounted
 ## objet au lieu d'un par morceau. C'est ce qui permet d'avoir des dizaines de
 ## voitures garées et des centaines de palmiers sur le téléphone.
 
+const VERTEX_COLOR_SHADER := preload("res://shaders/vertex_color.gdshader")
+const VERTEX_COLOR_DOUBLE_SHADER := preload("res://shaders/vertex_color_double.gdshader")
+
 var vertices := PackedVector3Array()
 var normals := PackedVector3Array()
 var colors := PackedColorArray()
@@ -51,6 +54,27 @@ func add_box(size: Vector3, xform: Transform3D, color: Color) -> void:
 				h.y if i & 2 else -h.y,
 				h.z if i & 4 else -h.z)
 		p.append(xform * corner)
+	add_hexahedron(p, color)
+
+
+## Tronc de pyramide vertical : section `bottom` (x, z) en `y0`, `top` en `y1`,
+## centré sur (`x`, `z`). Pratique pour les membres et les torses.
+func add_frustum(bottom: Vector2, top: Vector2, y0: float, y1: float, color: Color,
+		x := 0.0, z := 0.0, xform := Transform3D.IDENTITY) -> void:
+	var p: Array[Vector3] = []
+	for i in 8:
+		var s := top if i & 2 else bottom
+		var corner := Vector3(
+				x + (s.x if i & 1 else -s.x) * 0.5,
+				y1 if i & 2 else y0,
+				z + (s.y if i & 4 else -s.y) * 0.5)
+		p.append(xform * corner)
+	add_hexahedron(p, color)
+
+
+## Six faces à partir de 8 coins rangés comme ceux d'une boîte (bit 0 : +x,
+## bit 1 : +y, bit 2 : +z).
+func add_hexahedron(p: Array[Vector3], color: Color) -> void:
 	# Faces vues de l'extérieur, sommets dans le sens horaire.
 	add_quad(p[0], p[1], p[3], p[2], color)  # -Z
 	add_quad(p[5], p[4], p[6], p[7], color)  # +Z
@@ -118,21 +142,19 @@ func commit(material: Material = null, mesh: ArrayMesh = null) -> ArrayMesh:
 	return mesh
 
 
-## Matériau standard qui prend la couleur des sommets (partagé, mis en cache).
-static func vertex_color_material(roughness := 0.8, emissive := false, double_sided := false) -> StandardMaterial3D:
+## Matériau qui prend la couleur des sommets (partagé, mis en cache).
+## Shader maison (voir shaders/include/lighting.gdshaderinc) : l'éclairage
+## standard de Godot fait des points noirs face au soleil sur téléphone.
+## `emissive` : les zones claires brillent quand l'instance a `lights_on` à 1.
+static func vertex_color_material(roughness := 0.8, emissive := false, double_sided := false) -> ShaderMaterial:
 	var key := "%.2f/%s/%s" % [roughness, emissive, double_sided]
 	if _vc_materials.has(key):
 		return _vc_materials[key]
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = roughness
+	var m := ShaderMaterial.new()
+	m.shader = VERTEX_COLOR_DOUBLE_SHADER if double_sided else VERTEX_COLOR_SHADER
+	m.set_shader_parameter(&"roughness", roughness)
 	if emissive:
-		m.emission_enabled = true
-		m.emission_energy_multiplier = 1.6
-		m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		m.emission = Color.WHITE
-	if double_sided:
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.set_shader_parameter(&"emission_energy", 2.5)
 	_vc_materials[key] = m
 	return m
 

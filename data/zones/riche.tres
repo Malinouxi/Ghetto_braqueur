@@ -29,4 +29,9 @@ vehicle_weights = {
 }
 vehicle_colors = PackedColorArray(0.85, 0.05, 0.05, 1, 1, 1, 1, 1, 0.05, 0.05, 0.05, 1, 1, 0.85, 0.1, 1, 0.95, 0.5, 0.7, 1, 0.1, 0.3, 0.7, 1)
 palm_chance = 0.7
+pedestrian_density = 0.8
+pedestrian_styles = PackedStringArray("riche")
+night_life = 0.15
+traffic_density = 0.5
+furniture = 0.4
 police_response_s = 15.0

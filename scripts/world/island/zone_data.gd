@@ -54,6 +54,19 @@ extends Resource
 ## Palmiers le long des routes, tous les ~15 m.
 @export_range(0.0, 1.0) var palm_chance := 0.0
 
+@export_group("Vie des rues")
+## Piétons pour 100 m de trottoir, en journée.
+@export var pedestrian_density := 0.0
+## Styles des passants (voir CharacterLook.random) : ghetto, moyen, riche,
+## plage, affaires. Tiré au hasard pour chaque passant.
+@export var pedestrian_styles := PackedStringArray(["moyen"])
+## Part des passants encore dehors la nuit (0 à 1).
+@export_range(0.0, 1.0) var night_life := 0.3
+## Voitures en circulation pour 100 m de route, en journée.
+@export var traffic_density := 0.0
+## Mobilier urbain (bancs, cabines, lampadaires, arrêts de bus) : 0 = aucun.
+@export_range(0.0, 1.0) var furniture := 0.0
+
 @export_group("Police")
 ## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.
 @export var police_response_s := 60.0

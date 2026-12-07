@@ -36,12 +36,18 @@ var _nearby_vehicle: Vehicle = null
 var _hint := ""
 
 @onready var model: Node3D = $Model
+## Marisol, animée par le shader des personnages.
+var visual: CharacterVisual
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var _collision: CollisionShape3D = $Collision
 
 
 func _ready() -> void:
 	add_to_group(&"player")
+	visual = CharacterVisual.new()
+	visual.name = "Marisol"
+	model.add_child(visual)
+	visual.setup(CharacterLook.marisol(), CharacterModel.PLAYER_ROW)
 	spawn_transform = global_transform
 	EventBus.respawn_requested.connect(respawn)
 	EventBus.player_spawned.emit(self)
@@ -82,6 +88,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_push_bodies()
 	_turn_model(delta)
+	_animate(delta, on_floor)
 
 	if global_position.y < fall_limit:
 		respawn()
@@ -188,6 +195,13 @@ func _set_hint(text: String) -> void:
 	if text != _hint:
 		_hint = text
 		EventBus.interaction_hint_changed.emit(text)
+
+
+func _animate(delta: float, on_floor: bool) -> void:
+	var airborne := not on_floor and absf(velocity.y) > 1.5
+	visual.set_pose(CharacterVisual.Pose.JUMP if airborne else CharacterVisual.Pose.NONE, false, airborne)
+	visual.blend_speed = 7.0
+	visual.animate(delta, Vector2(velocity.x, velocity.z).length())
 
 
 func _turn_model(delta: float) -> void:

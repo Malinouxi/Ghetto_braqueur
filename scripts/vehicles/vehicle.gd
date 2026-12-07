@@ -59,6 +59,7 @@ var _steer_angle := 0.0
 var _flip_timer := 0.0
 var _rest_time := 0.0
 var _headlights: SpotLight3D
+var _lights_on := false
 var _drag := 0.0
 var _spring := 0.0
 var _damper := 0.0
@@ -209,6 +210,9 @@ func _update_headlights() -> void:
 		add_child(_headlights)
 	if _headlights:
 		_headlights.visible = on
+	if on != _lights_on:
+		_lights_on = on
+		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
 
 
 func _update_rest(delta: float) -> void:

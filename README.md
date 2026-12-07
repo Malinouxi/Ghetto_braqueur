@@ -89,7 +89,7 @@ Le jeu démarre maintenant sur **Puerto Ghetto**, devant la planque de Marisol, 
 
 ```bash
 # Tests unitaires et simulations de conduite (physique à 60 images/s fixes)
-godot --headless --path . --fixed-fps 60 --script res://tests/run_tests.gd
+godot --headless --path . --fixed-fps 60 res://tests/run_tests.tscn
 
 # Lancer le jeu sur PC avec les commandes tactiles (simulées à la souris)
 godot --path . -- --touch

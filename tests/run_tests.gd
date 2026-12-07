@@ -1,7 +1,11 @@
-extends SceneTree
+extends Node
 ## Lance tous les tests unitaires de tests/unit/ et quitte avec le code 1 en cas d'échec.
-## godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+## godot --headless --fixed-fps 60 --path . res://tests/run_tests.tscn
 ## (--fixed-fps 60 : la physique avance aussi vite que possible, sans attendre le temps réel)
+##
+## On passe par une scène (et pas par --script) pour que les autoloads
+## (EventBus, GameState...) existent : les systèmes de jeu s'en servent.
+## Un seul fichier : ... res://tests/run_tests.tscn -- --only=test_life
 ##
 ## Une erreur du moteur ou de script pendant un test (appel invalide, script qui
 ## ne compile pas...) fait échouer ce test : elle est interceptée par un Logger.
@@ -23,7 +27,7 @@ class ErrorCounter:
 		pass
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_run.call_deferred()
 
 
@@ -34,8 +38,14 @@ func _run() -> void:
 	var failed := 0
 	var files := Array(DirAccess.get_files_at(TEST_DIR))
 	files.sort()
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.trim_prefix("--only=")
 	for file: String in files:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
+			continue
+		if not only.is_empty() and not file.begins_with(only):
 			continue
 		print("• ", file)
 		var before := errors.count
@@ -52,7 +62,7 @@ func _run() -> void:
 			total += 1
 			before = errors.count
 			var suite: TestSuite = script.new()
-			suite.tree = self
+			suite.tree = get_tree()
 			var state: Variant = suite.call(name)
 			if state is Object and (state as Object).has_signal(&"completed"):
 				await state.completed
@@ -66,4 +76,4 @@ func _run() -> void:
 				printerr("    ✗ %s : %s" % [name, "; ".join(suite.failures)])
 	print("\n%d test(s), %d échec(s)" % [total, failed])
 	OS.remove_logger(errors)
-	quit(1 if failed > 0 or total == 0 else 0)
+	get_tree().quit(1 if failed > 0 or total == 0 else 0)

@@ -2,7 +2,9 @@
 // UV.x : -1 à 1 sur la largeur de la chaussée, au-delà c'est le bas-côté.
 // UV.y : mètres le long de la route (négatif = carrefour, sans marquage).
 shader_type spatial;
-render_mode cull_back, specular_disabled;
+render_mode cull_back;
+
+#define LIGHT_NO_SPECULAR
 
 uniform vec3 surface_color : source_color = vec3(0.2, 0.2, 0.22);
 uniform vec3 shoulder_color : source_color = vec3(0.45, 0.43, 0.4);
@@ -68,3 +70,5 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = 0.9;
 }
+
+#include "res://shaders/include/lighting.gdshaderinc"

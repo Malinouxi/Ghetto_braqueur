@@ -319,6 +319,7 @@ func _material_for(surface: Surfaces.Type) -> StandardMaterial3D:
 		material.uv1_scale = Vector3.ONE / (CHECKER_METERS * 2.0)
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		material.roughness = 0.9
+		_no_sun_glint(material)
 		_materials[surface] = material
 	return _materials[surface]
 
@@ -327,7 +328,15 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.8
+	_no_sun_glint(material)
 	return material
+
+
+## Lambert sans reflet : l'éclairage par défaut (Burley + GGX) fait des points
+## noirs face au soleil sur téléphone (voir shaders/include/lighting.gdshaderinc).
+static func _no_sun_glint(material: StandardMaterial3D) -> void:
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 
 
 func _make_checker_texture() -> Texture2D:

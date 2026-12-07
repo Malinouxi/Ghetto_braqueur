@@ -14,6 +14,8 @@ varying vec3 world_normal;
 // d'un chouïa d'un pixel à l'autre, et le hachage transforme ce chouïa en
 // fenêtres rayées.
 varying flat vec4 custom;
+// Réflectance (vitres plus brillantes que les murs), passée à light().
+varying float reflectance;
 
 // Hachage sans sinus (stable sur tous les GPU, y compris mobiles).
 float hash(vec2 p) {
@@ -62,4 +64,8 @@ void fragment() {
 	EMISSION = col * lit * 1.4;
 	ROUGHNESS = mix(0.85, 0.45, glass);
 	SPECULAR = mix(0.12, 0.5, glass);
+	reflectance = 0.08 * SPECULAR;
 }
+
+#define LIGHT_F0 vec3(reflectance)
+#include "res://shaders/include/lighting.gdshaderinc"

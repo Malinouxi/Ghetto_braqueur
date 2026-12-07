@@ -35,6 +35,7 @@ var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
 var _sky: ProceduralSkyMaterial
 var _env: Environment
+var _street_lights := false
 
 
 func _ready() -> void:
@@ -119,6 +120,10 @@ func _apply() -> void:
 		_moon.basis = Basis.looking_at(Vector3(-0.3, -0.8, 0.5).normalized(), Vector3.UP)
 	_sky.sun_curve = 0.1
 	RenderingServer.global_shader_parameter_set(&"night", night)
+	var lights := night > 0.3
+	if lights != _street_lights and is_inside_tree():
+		_street_lights = lights
+		get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 if lights else 0.0)
 
 
 static func _keyframe(at_hour: float) -> Array:

@@ -2,7 +2,9 @@
 // « low poly » : la normale de chaque facette est recalculée à partir des
 // dérivées de la position, sans dupliquer les sommets.
 shader_type spatial;
-render_mode cull_back, specular_disabled;
+render_mode cull_back;
+
+#define LIGHT_NO_SPECULAR
 
 void fragment() {
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
@@ -14,3 +16,5 @@ void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 0.95;
 }
+
+#include "res://shaders/include/lighting.gdshaderinc"

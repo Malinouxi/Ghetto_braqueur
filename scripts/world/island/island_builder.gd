@@ -21,10 +21,16 @@ const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
 const BUILDING_VISIBILITY := 1200.0
 const PALM_VISIBILITY := 420.0
+const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0}
+## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
+const STREET_LIGHTS := &"street_lights"
+const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
+## Rayon de la flaque de lumière sous un lampadaire (m).
+const LIGHT_POOL_RADIUS := 5.0
 ## Bas-côté de part et d'autre de la chaussée (m).
 const SHOULDER := 1.6
 ## La chaussée est posée un peu au-dessus de son profil.
-const ROAD_LIFT := 0.02
+const ROAD_LIFT := IslandMap.ROAD_LIFT
 
 const SAND_COLOR := Color(0.93, 0.84, 0.62)
 const DIRT_COLOR := Color(0.55, 0.42, 0.28)
@@ -79,6 +85,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	_report(progress, 0.9)
 	await tree.process_frame
 	_build_palms()
+	_build_props()
 	_report(progress, 1.0)
 
 
@@ -486,6 +493,97 @@ func _build_palms() -> void:
 		instance.multimesh = mm
 		instance.visibility_range_end = PALM_VISIBILITY
 		node.add_child(instance)
+
+
+## Mobilier urbain et plage : un MultiMesh par type (et coloris) et par
+## morceau d'île, et les collisions des objets solides dans un seul corps.
+func _build_props() -> void:
+	var groups := {}
+	for i in map.props.size():
+		var prop := map.props[i]
+		var variant := (i * 7919) % PropMeshes.variants(prop.kind)
+		var key := [prop.kind, variant, _chunk_of(prop.position)]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(prop)
+	var node := Node3D.new()
+	node.name = "Mobilier"
+	root.add_child(node)
+	var body := _new_body("Mobilier_collisions", null, Surfaces.Type.CONCRETE)
+	var shapes: Array[Shape3D] = []
+	var shape_of := {}
+	for key: Array in groups:
+		var kind: StringName = key[0]
+		var list: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = PropMeshes.mesh(kind, key[1])
+		mm.instance_count = list.size()
+		if not shape_of.has(kind):
+			shape_of[kind] = PropMeshes.collision(kind)
+			if not (shape_of[kind] as Array).is_empty():
+				shapes.append(shape_of[kind][0])
+		var collision: Array = shape_of[kind]
+		for i in list.size():
+			var prop: IslandMap.Prop = list[i]
+			var xform := Transform3D(Basis(Vector3.UP, prop.yaw), prop.position)
+			mm.set_instance_transform(i, xform)
+			if not collision.is_empty():
+				PhysicsServer3D.body_add_shape(body.get_rid(), (collision[0] as Shape3D).get_rid(),
+						xform * Transform3D(Basis.IDENTITY, collision[1]))
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
+		instance.multimesh = mm
+		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
+		if kind == &"serviette" or kind == &"bouche_incendie":
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
+			instance.add_to_group(STREET_LIGHTS)
+		node.add_child(instance)
+	body.set_meta(&"shapes", shapes)
+	_build_light_pools(node)
+
+
+## Une flaque de lumière au sol sous chaque lampadaire (visible la nuit).
+func _build_light_pools(parent: Node3D) -> void:
+	var by_chunk := {}
+	for prop in map.props:
+		if prop.kind != &"lampadaire":
+			continue
+		var chunk := _chunk_of(prop.position)
+		if not by_chunk.has(chunk):
+			by_chunk[chunk] = []
+		by_chunk[chunk].append(prop)
+	var quad := PlaneMesh.new()
+	quad.size = Vector2.ONE * LIGHT_POOL_RADIUS * 2.0
+	var material := ShaderMaterial.new()
+	material.shader = LIGHT_POOL_SHADER
+	quad.material = material
+	for chunk: Vector2i in by_chunk:
+		var list: Array = by_chunk[chunk]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = quad
+		mm.instance_count = list.size()
+		for i in list.size():
+			var prop: IslandMap.Prop = list[i]
+			# Sous la tête de la lampe, au bout de la potence (1,75 m côté rue).
+			var c := prop.position + Basis(Vector3.UP, prop.yaw) * Vector3(0, 0, -1.75)
+			# Incliné comme le sol, posé juste au-dessus.
+			var dx := map.height_at(c.x + 2.0, c.z) - map.height_at(c.x - 2.0, c.z)
+			var dz := map.height_at(c.x, c.z + 2.0) - map.height_at(c.x, c.z - 2.0)
+			var up := Vector3(-dx / 4.0, 1.0, -dz / 4.0).normalized()
+			var right := up.cross(Vector3.FORWARD).normalized()
+			var basis := Basis(right, up, right.cross(up)).orthonormalized()
+			# Sur la chaussée (un peu plus haute que le terrain dessous).
+			mm.set_instance_transform(i, Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z)))
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "Halo_%d_%d" % [chunk.x, chunk.y]
+		instance.multimesh = mm
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instance.visibility_range_end = 180.0
+		instance.add_to_group(STREET_LIGHTS)
+		parent.add_child(instance)
 
 
 ## Palmier low-poly (tronc courbé + 7 palmes), environ 7 m de haut.

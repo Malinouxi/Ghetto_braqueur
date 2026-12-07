@@ -29,4 +29,9 @@ vehicle_weights = {
 "sedanita": 20
 }
 vehicle_colors = PackedColorArray(0.92, 0.92, 0.9, 1, 0.85, 0.65, 0.12, 1, 0.3, 0.35, 0.4, 1)
+pedestrian_density = 1.2
+pedestrian_styles = PackedStringArray("ghetto", "moyen")
+night_life = 0.3
+traffic_density = 0.7
+furniture = 0.4
 police_response_s = 70.0

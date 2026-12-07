@@ -13,7 +13,8 @@ extends Node3D
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
-## --quit-after-ready=<images> (quitte après N images à 60 i/s, pour les tests).
+## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
+## ex. --near=banc), --quit-after-ready=<images> (quitte après N images à 60 i/s).
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
@@ -26,6 +27,7 @@ static var current: IslandWorld
 var map: IslandMap
 var day_night: DayNight
 var parked_cars: ParkedCars
+var pedestrians: Pedestrians
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -72,6 +74,10 @@ func _ready() -> void:
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map
 	add_child(parked_cars)
+	pedestrians = Pedestrians.new()
+	pedestrians.name = "Passants"
+	pedestrians.map = map
+	add_child(pedestrians)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -111,6 +117,7 @@ func _apply_command_line() -> void:
 	var at := SPAWN
 	var yaw_override := NAN
 	var gps_target := Vector2.INF
+	var near := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--at="):
 			at = arg.trim_prefix("--at=")
@@ -124,6 +131,8 @@ func _apply_command_line() -> void:
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
+		elif arg.begins_with("--near="):
+			near = arg.trim_prefix("--near=").split(",")
 		elif arg.begins_with("--quit-after-ready="):
 			# Minuteur qui tourne aussi pendant la pause (carte ouverte).
 			var frames := arg.trim_prefix("--quit-after-ready=").to_int()
@@ -131,6 +140,8 @@ func _apply_command_line() -> void:
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
 	teleport(at)
+	if not near.is_empty():
+		_go_near(StringName(near[0]), near[1].to_float() if near.size() > 1 else 5.0)
 	if not is_nan(yaw_override):
 		player.camera_rig.yaw = yaw_override
 	if gps_target != Vector2.INF:
@@ -164,6 +175,26 @@ func _place(xform: Transform3D) -> void:
 	_drown_timer = 0.0
 	if parked_cars:
 		parked_cars.refresh_now()
+	if pedestrians:
+		pedestrians.refresh_now()
+
+
+## Captures : se poste devant l'objet de ce type le plus proche, en le regardant
+## un peu de biais.
+func _go_near(kind: StringName, distance: float) -> void:
+	var from := player.global_position
+	var best: IslandMap.Prop = null
+	for prop in map.props:
+		if prop.kind == kind and (best == null or prop.position.distance_to(from) < best.position.distance_to(from)):
+			best = prop
+	if best == null:
+		push_warning("Aucun objet : %s" % kind)
+		return
+	var front := Basis(Vector3.UP, best.yaw + 0.5) * Vector3.FORWARD
+	var at := best.position + front * distance
+	at.y = map.height_at(at.x, at.z)
+	var look := best.position - at
+	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
 
 
 ## Menu de debug : pose un véhicule du catalogue devant la caméra.

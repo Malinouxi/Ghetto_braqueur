@@ -2,7 +2,7 @@ class_name TestSuite
 extends RefCounted
 ## Classe de base des tests unitaires. Chaque méthode `test_*` est un test ;
 ## elle peut être une coroutine (`await`) pour les tests de simulation.
-## Lancer : godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
+## Lancer : godot --headless --fixed-fps 60 --path . res://tests/run_tests.tscn
 
 var failures: PackedStringArray = []
 ## Arbre de scène, pour les tests qui simulent la physique.

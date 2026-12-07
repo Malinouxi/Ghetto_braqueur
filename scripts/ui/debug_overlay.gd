@@ -133,6 +133,9 @@ func _stats_text() -> String:
 		"RAM %.0f Mo · VRAM %.0f Mo" % [ram, vram],
 		"%s · %dx%d · 3D %d %%" % [RenderingServer.get_current_rendering_method(), win.x, win.y, roundi(Settings.render_scale * 100.0)],
 	])
+	var island := _island()
+	if island and island.pedestrians:
+		lines.append("Passants %d · %.2f ms" % [island.pedestrians.active_count(), island.pedestrians.cost_ms])
 	return "\n".join(lines)
 
 

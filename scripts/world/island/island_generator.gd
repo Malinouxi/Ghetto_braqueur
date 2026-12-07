@@ -36,6 +36,15 @@ const EXACT_COAST_CELLS := 6.0
 const COAST_GRID := 64.0
 ## Altitude minimale d'une route (au-dessus de la mer).
 const ROAD_MIN_HEIGHT := 1.2
+## Grille d'occupation : 1 = route et trottoir, 2 = bâtiment ou palmier,
+## 3 = mobilier urbain (le mobilier se pose sur le trottoir, pas dans le reste).
+const OCC_ROAD := 1
+const OCC_SOLID := 2
+const OCC_FURNITURE := 3
+## Distances au bord de la chaussée (m) : passants, lampadaires, bancs...
+const WALK_OFFSET := 1.1
+const CURB_OFFSET := 0.25
+const BENCH_OFFSET := 2.75
 const ZONE_BLUR_RADIUS := 6
 const ZONE_BLUR_PASSES := 3
 
@@ -62,6 +71,8 @@ var _node_height := {}
 var _key_nodes := {}
 var _chains: Array[Dictionary] = []
 var _clock := 0
+var _junction_points := PackedVector2Array()
+
 
 
 func generate() -> IslandMap:
@@ -96,6 +107,9 @@ func generate() -> IslandMap:
 	_place_parking()
 	_place_palms()
 	_lap("bâtiments")
+	_place_furniture()
+	_place_beach_spots()
+	_lap("mobilier")
 	_build_graph()
 	_place_landmarks()
 	_lap("graphe")
@@ -607,6 +621,9 @@ func _init_occupancy() -> void:
 			_mark_disc(Vector2(pts[i].x, pts[i].z), reach)
 	for j in map.junctions:
 		_mark_disc(Vector2(j.position.x, j.position.z), j.radius + SIDEWALK)
+	_junction_points = PackedVector2Array()
+	for j in map.junctions:
+		_junction_points.append(Vector2(j.position.x, j.position.z))
 
 
 func _occ_index(p: Vector2) -> int:
@@ -697,7 +714,7 @@ func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zo
 	for q in _rect_points(center, t, Vector2(w + 3.0, d + 3.0) * 0.5, 2.0):
 		var k := _occ_index(q)
 		if k >= 0:
-			_occ[k] = 1
+			_occ[k] = OCC_SOLID
 	var b := IslandMap.Building.new()
 	b.position = Vector3(center.x, lowest - 0.5, center.y)
 	b.size = Vector3(w, h + (highest - lowest) + 0.5, d)
@@ -785,10 +802,177 @@ func _try_palm(at: Vector2) -> void:
 	var k := _occ_index(at)
 	if k < 0 or _occ[k] != 0 or map.coast_distance_at(at.x, at.y) < 3.0:
 		return
-	_occ[k] = 1
+	_occ[k] = OCC_SOLID
 	var tilt := Basis(Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized(), _rng.randf_range(0.0, 0.18))
 	var basis := tilt * Basis(Vector3.UP, _rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * _rng.randf_range(0.8, 1.3))
 	map.palms.append(Transform3D(basis, Vector3(at.x, map.height_at(at.x, at.y) - 0.2, at.y)))
+
+
+# --- 6 bis. Mobilier urbain et plages ------------------------------------------
+
+func _place_furniture() -> void:
+	map.index_roads()
+	var pose_sit := CharacterVisual.Pose.SIT
+	for road in map.roads:
+		if not L.ROAD_TYPES[road.type]["buildings"]:
+			continue
+		var hw := road.half_width
+		var big_road := road.type == &"avenue" or road.type == &"route"
+		var s0 := road.trim_start + 5.0
+		var end := road.length() - road.trim_end - 5.0
+		# Prochaine abscisse de chaque objet, par côté (décalées pour alterner).
+		var next := {
+			&"lampadaire": [s0 + 4.0, s0 + 18.0], &"banc": [s0 + 8.0, s0 + 14.0],
+			&"cabine": [s0 + 30.0, s0 + 90.0], &"arret_bus": [s0 + 60.0, s0 + 160.0],
+			&"poubelle": [s0 + 10.0, s0 + 22.0], &"bouche_incendie": [s0 + 20.0, s0 + 50.0],
+		}
+		for idx in range(1, road.points.size() - 1):
+			var s := road.distances[idx]
+			if s < s0:
+				continue
+			if s > end:
+				break
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+					- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+			var right := Vector2(-t.y, t.x)
+			if _near_junction(p, 4.0):
+				continue
+			for side_i in 2:
+				var side := 1.0 if side_i == 0 else -1.0
+				var out := right * side
+				var probe := p + out * (hw + 6.0)
+				var zid := map.zone_index_at(probe.x, probe.y)
+				if zid == IslandMap.SEA:
+					continue
+				var zone := map.zones[zid - 1]
+				var f := zone.furniture
+				if f <= 0.0:
+					continue
+				# Le devant des objets regarde la rue.
+				var facing_road := atan2(out.x, out.y)
+				if s >= next[&"lampadaire"][side_i]:
+					if _put_prop(&"lampadaire", p + out * (hw + CURB_OFFSET), facing_road, zid, 0.3):
+						next[&"lampadaire"][side_i] = s + lerpf(44.0, 26.0, f)
+				if s >= next[&"bouche_incendie"][side_i] and _rng.randf() < 0.5 * f:
+					if _put_prop(&"bouche_incendie", p + out * (hw + CURB_OFFSET), facing_road, zid, 0.3):
+						next[&"bouche_incendie"][side_i] = s + _rng.randf_range(70.0, 120.0)
+				if s >= next[&"arret_bus"][side_i] and big_road and f >= 0.4:
+					var at := p + out * (hw + BENCH_OFFSET + 0.2)
+					if _put_prop(&"arret_bus", at, facing_road, zid, 1.8):
+						next[&"arret_bus"][side_i] = s + _rng.randf_range(220.0, 320.0)
+						for k in 3:
+							_add_point(&"arret_bus", at + t * (k - 1) * 0.75 + out * 0.32, facing_road, pose_sit, zid)
+						for k in 2:
+							_add_point(&"arret_bus", p + out * (hw + 1.6) + t * (k * 1.6 - 2.2), facing_road + PI * 0.5 * side, CharacterVisual.Pose.NONE, zid)
+						continue
+				if s >= next[&"cabine"][side_i] and f >= 0.3 and _rng.randf() < 0.6:
+					var at := p + out * (hw + BENCH_OFFSET)
+					# On téléphone face à l'appareil, au fond de la cabine.
+					if _put_prop(&"cabine", at, facing_road, zid, 0.8):
+						next[&"cabine"][side_i] = s + _rng.randf_range(120.0, 200.0)
+						_add_point(&"cabine", at + out * 0.05, facing_road + PI, CharacterVisual.Pose.PHONE, zid)
+						continue
+				if s >= next[&"banc"][side_i]:
+					next[&"banc"][side_i] = s + 6.0
+					if _rng.randf() < 0.3 * f:
+						var at := p + out * (hw + BENCH_OFFSET)
+						if _put_prop(&"banc", at, facing_road, zid, 1.2):
+							next[&"banc"][side_i] = s + _rng.randf_range(18.0, 40.0)
+							for k: float in [-0.45, 0.45]:
+								_add_point(&"banc", at + t * k, facing_road, pose_sit, zid)
+							continue
+				if s >= next[&"poubelle"][side_i]:
+					next[&"poubelle"][side_i] = s + 8.0
+					if _rng.randf() < 0.25 * f:
+						if _put_prop(&"poubelle", p + out * (hw + BENCH_OFFSET - 0.3) + t * 1.5, facing_road, zid, 0.4):
+							next[&"poubelle"][side_i] = s + _rng.randf_range(25.0, 60.0)
+
+
+## Serviettes (et parasols) sur le sable des plages : on y bronze.
+func _place_beach_spots() -> void:
+	for j in range(1, map.depth - 1):
+		for i in range(1, map.width - 1):
+			var k := j * map.width + i
+			var zid := map.zone_ids[k]
+			if zid == IslandMap.SEA or map.surfaces[k] != Surfaces.Type.SAND:
+				continue
+			var zone := map.zones[zid - 1]
+			if not zone.pedestrian_styles.has("plage") or zone.pedestrian_density <= 0.0:
+				continue
+			var c := map.coast[k]
+			if c < 7.0 or c > 45.0 or _rng.randf() > 0.3:
+				continue
+			var at := map.vertex_position(i, j) + Vector2(_rng.randf_range(-3, 3), _rng.randf_range(-3, 3))
+			if map.coast_distance_at(at.x, at.y) < 6.0:
+				continue
+			# Face à la mer : là où la distance au rivage diminue.
+			var gx := map.coast_distance_at(at.x + 4.0, at.y) - map.coast_distance_at(at.x - 4.0, at.y)
+			var gz := map.coast_distance_at(at.x, at.y + 4.0) - map.coast_distance_at(at.x, at.y - 4.0)
+			var to_sea := -Vector2(gx, gz).normalized() if Vector2(gx, gz).length_squared() > 0.01 else Vector2(0, 1)
+			var yaw := atan2(-to_sea.x, -to_sea.y) + _rng.randf_range(-0.4, 0.4)
+			if not _put_prop(&"serviette", at, yaw, zid, 1.4, false):
+				continue
+			# Allongé sur le dos, pieds vers la mer (le corps couché est centré
+			# sur l'origine du personnage, la tête en +Z).
+			_add_point(&"serviette", at, yaw, CharacterVisual.Pose.SUNBATHE, zid)
+			if _rng.randf() < 0.5:
+				var side := Basis(Vector3.UP, yaw) * Vector3(1.1, 0, 0.3)
+				_put_prop(&"parasol", at + Vector2(side.x, side.z), yaw, zid, 0.3, false)
+
+
+func _near_junction(p: Vector2, margin: float) -> bool:
+	for idx in _junction_points.size():
+		if p.distance_to(_junction_points[idx]) < map.junctions[idx].radius + SIDEWALK + margin:
+			return true
+	return false
+
+
+## Pose un objet si la place est libre (pas de bâtiment, de palmier ni d'autre
+## objet à moins de `radius`). `on_sidewalk` : on accepte les cases de trottoir.
+func _put_prop(kind: StringName, at: Vector2, yaw: float, zid: int, radius: float, on_sidewalk := true) -> bool:
+	var r := ceili(radius / OCC_CELL)
+	for dj in range(-r, r + 1):
+		for di in range(-r, r + 1):
+			var q := at + Vector2(di, dj) * OCC_CELL * 0.5
+			if q.distance_to(at) > radius:
+				continue
+			var k := _occ_index(q)
+			if k < 0:
+				return false
+			var occ := _occ[k]
+			if occ >= OCC_SOLID or (occ == OCC_ROAD and not on_sidewalk):
+				return false
+	if map.coast_distance_at(at.x, at.y) < 2.0:
+		return false
+	# La grille est grossière : on vérifie aussi la distance exacte aux chaussées
+	# (près d'un carrefour, celle d'une autre route peut être toute proche).
+	if on_sidewalk and map.road_clearance_at(at.x, at.y).x < CURB_OFFSET - 0.05:
+		return false
+	var k := _occ_index(at)
+	_occ[k] = OCC_FURNITURE
+	var prop := IslandMap.Prop.new()
+	prop.kind = kind
+	prop.position = Vector3(at.x, map.height_at(at.x, at.y), at.y)
+	prop.yaw = yaw
+	prop.zone_index = zid
+	map.props.append(prop)
+	return true
+
+
+func _add_point(kind: StringName, at, yaw: float, pose: int, zid: int) -> void:
+	var point := IslandMap.ScenarioPoint.new()
+	point.kind = kind
+	var pos: Vector3
+	if at is Vector2:
+		pos = Vector3(at.x, map.height_at(at.x, at.y), at.y)
+	else:
+		pos = at
+	point.position = pos
+	point.yaw = yaw
+	point.pose = pose
+	point.zone_index = zid
+	map.scenario_points.append(point)
 
 
 # --- 7. Graphe routier et lieux -------------------------------------------------

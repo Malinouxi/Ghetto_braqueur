@@ -43,3 +43,5 @@ void fragment() {
 	SPECULAR = 0.6;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 }
+
+#include "res://shaders/include/lighting.gdshaderinc"
