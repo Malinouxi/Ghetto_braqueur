@@ -11,14 +11,13 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J1 Conduite | ✅ validé |
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
-| **J4 Crime et police** | ✅ les 4 étapes sont poussées, **à valider sur le téléphone** |
+| J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
 | J5 Missions et économie | à venir, après les retours sur le J4 |
 
 Dernier commit du J4 : « J4 (4/4) : braquage express », puis la doc. 151 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur la liste de tests du J4 (section
-« À tester sur le téléphone » plus bas). Critère du jalon : *une poursuite de 5 min est fun et
-lisible*. Corriger ce qui gêne, puis démarrer le J5 (section 10 du [`PLAN.md`](PLAN.md)).
+**Par quoi reprendre** : le J5 (missions et économie, section 10 du [`PLAN.md`](PLAN.md)),
+une fois son découpage validé par le joueur.
 
 ## Retours du joueur sur le J3 (Poco F5)
 
@@ -106,7 +105,7 @@ chacune.
 
 ## À tester sur le téléphone (J4)
 
-Liste envoyée au joueur à la fin du J4 ; reporter ici ses réponses.
+Liste envoyée au joueur à la fin du J4. Réponse : « nickel sur portable », rien à corriger.
 
 1. La batte devant la planque, puis la Ferretería Paco : acheter le pistolet et des munitions.
 2. Visée auto et changement de cible au toucher ; changer d'arme en touchant le panneau.
