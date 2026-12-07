@@ -6,7 +6,10 @@ extends MeshInstance3D
 ##
 ## Le « devant » est l'axe -Z, les pieds à l'origine.
 
-enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, SWIM, DANCE, JUMP, FLAIL }
+enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, SWIM, DANCE, JUMP, FLAIL,
+		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING }
+## À partir de cette pose, seul le haut du corps bouge : on peut marcher en visant.
+const FIRST_UPPER_POSE := Pose.AIM_ONE
 
 ## Longueur d'un cycle de pas (deux pas) en marchant et en courant (m).
 const WALK_STRIDE := 1.35
@@ -70,6 +73,11 @@ func set_pose(new_pose: Pose, instant := false, direct := false) -> void:
 		_push()
 	elif direct and new_pose != Pose.NONE:
 		pose = new_pose
+
+
+## Poids de la pose affichée (0 : marche normale, 1 : pose complète).
+func pose_weight() -> float:
+	return _weight
 
 
 func get_target_pose() -> Pose:

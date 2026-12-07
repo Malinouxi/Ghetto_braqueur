@@ -10,7 +10,7 @@ extends CharacterBody3D
 ## (« coyote time ») et un appui juste avant l'atterrissage est mémorisé.
 
 ## Distance maximale à la carrosserie pour monter dans un véhicule.
-const ENTER_DISTANCE := 1.6
+const ENTER_DISTANCE := 2.0
 
 @export var run_speed := 5.5
 @export var sprint_speed := 8.5

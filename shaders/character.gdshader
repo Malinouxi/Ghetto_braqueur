@@ -90,6 +90,19 @@ Pose rest() {
 	return p;
 }
 
+// Poses du haut du corps (viser, frapper) : les jambes gardent la marche.
+const int FIRST_UPPER_POSE = 15;
+
+Pose mix_upper(Pose a, Pose b, float t) {
+	Pose p = a;
+	p.torso = mix(a.torso, b.torso, t);
+	p.head = mix(a.head, b.head, t);
+	p.arm_l = mix(a.arm_l, b.arm_l, t);
+	p.arm_r = mix(a.arm_r, b.arm_r, t);
+	p.bends.xy = mix(a.bends.xy, b.bends.xy, t);
+	return p;
+}
+
 Pose mix_pose(Pose a, Pose b, float t) {
 	Pose p;
 	p.lift = mix(a.lift, b.lift, t);
@@ -254,6 +267,48 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.arm_l = vec2(-0.4, 0.6);
 		p.arm_r = vec2(0.6, 0.6);
 		p.torso.x = -0.1;
+	} else if (id == 14) {
+		// Au volant, les mains en l'air (braqué).
+		p.lift = vec3(0.0, -0.5, 0.1);
+		p.hip_l = vec2(1.35, 0.15);
+		p.hip_r = vec2(1.35, 0.15);
+		p.arm_l = vec2(2.3, 0.35);
+		p.arm_r = vec2(2.3, 0.35);
+		p.bends = vec4(1.0, 1.0, -1.15, -1.15);
+		p.torso.x = 0.12;
+		p.head.x = 0.1 * sin(t * 9.0);
+	} else if (id == 15) {
+		// Vise à une main (pistolet). Mêmes valeurs dans CharacterPoses (GDScript).
+		p.arm_r = vec2(1.55, 0.0);
+		p.bends.y = 0.05;
+		p.arm_l = vec2(0.15, 0.12);
+		p.bends.x = 0.35;
+		p.torso.y = 0.15;
+		p.head.y = -0.15;
+	} else if (id == 16) {
+		// Vise à deux mains (pistolet-mitrailleur, fusil à pompe).
+		p.arm_r = vec2(1.4, 0.05);
+		p.bends.y = 0.3;
+		p.arm_l = vec2(1.45, -0.3);
+		p.bends.x = 0.8;
+		p.torso.y = 0.4;
+		p.head.y = -0.4;
+	} else if (id == 17) {
+		// Coup de poing : bras droit tendu, garde à gauche.
+		p.arm_r = vec2(1.5, 0.0);
+		p.bends.y = 0.05;
+		p.arm_l = vec2(0.9, 0.25);
+		p.bends.x = 2.0;
+		p.torso = vec2(-0.12, 0.35);
+		p.head.y = -0.35;
+	} else if (id == 18) {
+		// Coup de batte : fin du mouvement, élan vers la gauche.
+		p.arm_r = vec2(1.3, -0.1);
+		p.bends.y = 0.15;
+		p.arm_l = vec2(1.2, 0.3);
+		p.bends.x = 0.5;
+		p.torso = vec2(-0.15, 0.85);
+		p.head.y = -0.7;
 	} else if (id == 13) {
 		// Projeté en l'air : tout s'agite.
 		float f = t * 13.0 + seed * 9.0;
@@ -280,7 +335,9 @@ void vertex() {
 
 	Pose p = locomotion(anim.x, anim.y, TIME, seed);
 	if (anim.w > 0.001) {
-		p = mix_pose(p, special_pose(int(anim.z + 0.5), anim.x, TIME, seed), anim.w);
+		int id = int(anim.z + 0.5);
+		Pose s = special_pose(id, anim.x, TIME, seed);
+		p = id >= FIRST_UPPER_POSE ? mix_upper(p, s, anim.w) : mix_pose(p, s, anim.w);
 	}
 
 	vec3 v = VERTEX;

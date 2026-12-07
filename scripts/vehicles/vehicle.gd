@@ -74,6 +74,8 @@ var _pitch_inertia := 1.0
 var _ray_query := PhysicsRayQueryParameters3D.new()
 var _visual: Node3D
 var _skid_marks: SkidMarks
+## Centre de roue le plus haut affiché (la roue ne traverse pas l'aile).
+var _max_wheel_y := INF
 
 
 ## État d'une roue.
@@ -473,6 +475,7 @@ func _build_wheels() -> void:
 	var half_track := data.track_width * 0.5
 	var half_base := data.wheelbase * 0.5
 	var mount_y := data.wheel_radius + data.suspension_rest
+	_max_wheel_y = VehicleModel.max_wheel_center(data)
 	# Ordre : avant gauche, avant droite, arrière gauche, arrière droite.
 	for i in 4:
 		var w := Wheel.new()
@@ -500,7 +503,7 @@ func _build_wheels() -> void:
 
 func _update_wheel_visuals(delta: float) -> void:
 	for w in wheels:
-		var target_y := w.mount.y - (data.suspension_rest - w.compression)
+		var target_y := minf(w.mount.y - (data.suspension_rest - w.compression), _max_wheel_y)
 		w.pivot.position.y = lerpf(w.pivot.position.y, target_y, 0.5)
 		if w.front:
 			w.pivot.rotation.y = _steer_angle

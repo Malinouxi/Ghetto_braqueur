@@ -113,11 +113,14 @@ func _physics_process(delta: float) -> void:
 	_prevent_collisions(delta)
 	_find_leaders()
 	var obstacles := _gather_obstacles()
+	var heroine := _heroine_on_foot()
 	_waiting_next = {}
 	for i in _cars.size():
 		var car := _cars[i]
 		if car.mode == TrafficCar.Mode.GONE:
 			continue
+		if heroine and car.mode == TrafficCar.Mode.RAIL:
+			car.watch_heroine(_player_pos, heroine.velocity, delta)
 		# Les obstacles ne sont regardés qu'une image sur trois (en décalé).
 		if (_frame + i) % 3 == 0:
 			_check_obstacles(car, obstacles)
@@ -450,6 +453,14 @@ func _find_leaders() -> void:
 					var leader: TrafficCar = next[0]
 					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.half_length() - car.half_length()
 					car.leader_speed = leader.speed
+
+
+## L'héroïne si elle est à pied et debout (sinon null).
+func _heroine_on_foot() -> Player:
+	var player := _player as Player
+	if player == null or player.vehicle != null or player.is_down():
+		return null
+	return player
 
 
 ## Ce qui peut bloquer une voiture : [position, rayon, est_l_heroine].

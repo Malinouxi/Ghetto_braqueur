@@ -31,6 +31,8 @@ func _ready() -> void:
 		_demo_drive.call_deferred(&"sport", false)
 	elif "--demo-sand" in args:
 		_demo_drive.call_deferred(&"offroad", true)
+	elif "--demo-profiles" in args:
+		_demo_profiles.call_deferred()
 
 
 # --- Ambiance ---------------------------------------------------------------
@@ -228,6 +230,7 @@ func _park_vehicles() -> void:
 ## Démonstrations pour les captures d'écran automatiques :
 ## « -- --demo-drive » : l'héroïne vole la sportive et fait un dérapage ;
 ## « -- --demo-sand » : elle traverse le sable en 4x4.
+## (Et « -- --demo-profiles », plus bas.)
 func _demo_drive(style: StringName, on_sand: bool) -> void:
 	await get_tree().create_timer(0.3).timeout
 	var player := get_tree().get_first_node_in_group(&"player") as Player
@@ -245,6 +248,23 @@ func _demo_drive(style: StringName, on_sand: bool) -> void:
 	await get_tree().create_timer(2.0).timeout
 	Input.action_press(&"steer_left", 0.8)
 	Input.action_press(&"handbrake")
+
+
+## « -- --demo-profiles » : les véhicules garés de profil, côte à côte, vus
+## d'une caméra fixe (vérifier roues et carrosseries).
+func _demo_profiles() -> void:
+	var i := 0
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		v.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-9.0 + i * 6.0, 0.4, -10.0))
+		v.reset_physics_interpolation()
+		i += 1
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	add_child(cam)
+	cam.global_position = Vector3(0.0, 2.2, 6.0)
+	cam.look_at(Vector3(0.0, 0.5, -10.0))
+	cam.make_current()
 
 
 func _spawn_vehicle_near_player(index: int) -> void:

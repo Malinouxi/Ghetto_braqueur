@@ -159,7 +159,93 @@ func test_carjacking_ejects_the_driver() -> void:
 	player.exit_vehicle()
 
 
+func test_driver_stops_when_heroine_runs_from_the_sidewalk() -> void:
+	# Le cas réel du téléphone : la voiture roule, l'héroïne arrive du trottoir
+	# et court vers la portière. Le conducteur doit piler et l'attendre.
+	var traffic := _traffic()
+	var car := _one_car(traffic)
+	var v := car.vehicle
+	car.speed = car.cruise
+	var player := _heroine_near(car, 14.0, 3.6)
+	var reached := false
+	var min_speed := INF
+	for i in 60 * 6:
+		var door := v.global_transform * Vector3(v.data.body_size.x * 0.5 + 0.6, 0.0, 0.0)
+		_walk_toward(player, door)
+		await physics_frames(1)
+		min_speed = minf(min_speed, car.speed)
+		if player._nearby_vehicle == v:
+			reached = true
+			break
+	InputRouter.touch_move = Vector2.ZERO
+	print("      voiture lancée à %.0f km/h, arrêtée : %s, vitesse mini %.1f m/s" % [car.cruise * 3.6, reached, min_speed])
+	assert_true(reached, "l'héroïne atteint la portière d'une voiture arrêtée (bouton « Braquer »)")
+	assert_true(car.can_be_carjacked(), "la voiture attend")
+	player.enter_vehicle(v)
+	assert_eq(v.driver, player, "elle est au volant")
+	player.exit_vehicle()
+
+
+func test_heroine_on_the_curb_does_not_stop_traffic() -> void:
+	# Debout au bord du trottoir, sans aller vers la rue : on la laisse tranquille.
+	var traffic := _traffic()
+	var car := _one_car(traffic)
+	car.speed = car.cruise
+	var start := car.vehicle.global_position
+	var player := _heroine_near(car, 12.0, car.vehicle.data.body_size.x * 0.5 + 2.0)
+	await physics_frames(60 * 3)
+	assert_eq(car.held, 0.0, "le conducteur ne s'arrête pas pour elle")
+	assert_true(car.vehicle.global_position.distance_to(start) > 15.0, "la voiture a continué sa route")
+	assert_false(player.is_down(), "et ne l'a pas renversée")
+
+
+func test_held_driver_gives_up_after_a_while() -> void:
+	# Elle traîne à côté de la portière sans rien faire : il finit par repartir.
+	var traffic := _traffic()
+	var car := _one_car(traffic)
+	car.speed = 0.0
+	var v := car.vehicle
+	var player := _heroine_near(car, 0.0, v.data.body_size.x * 0.5 + 1.0)
+	await physics_frames(60)
+	assert_true(car.held > 0.0, "il attend")
+	await physics_frames(int(60 * (TrafficCar.PATIENCE + 1.0)))
+	assert_true(car.ignore_time > 0.0, "il a perdu patience")
+	assert_true(car.speed > 0.5, "il repart")
+	player.queue_free()
+
+
 # --- Outils -----------------------------------------------------------------------
+
+## L'héroïne (vraie scène) à `ahead` m devant la voiture et `side` m sur sa
+## droite, sur un grand sol plat à la hauteur de la voie.
+func _heroine_near(car: TrafficCar, ahead: float, side: float) -> Player:
+	var v := car.vehicle
+	var lane_y: float = car.traffic.lane_pose(car.road, car.dir, car.lane, car.s)[0].y
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(600.0, 1.0, 600.0)
+	shape.shape = box
+	ground.add_child(shape)
+	add_node(ground)
+	ground.global_position = Vector3(v.global_position.x, lane_y - 0.5, v.global_position.z)
+	var player := (load("res://scenes/actors/player.tscn") as PackedScene).instantiate() as Player
+	add_node(player)
+	var at := v.global_transform * Vector3(side, 0.0, -ahead)
+	player.global_position = Vector3(at.x, lane_y + 0.05, at.z)
+	return player
+
+
+## Fait courir l'héroïne vers `target` (comme avec le joystick).
+static func _walk_toward(player: Player, target: Vector3) -> void:
+	var d := target - player.global_position
+	d.y = 0.0
+	if d.length() < 0.3:
+		InputRouter.touch_move = Vector2.ZERO
+		return
+	player.camera_rig.yaw = atan2(-d.x, -d.z)
+	InputRouter.touch_move = Vector2(0.0, -1.0)
+
 
 func _traffic() -> Traffic:
 	var traffic := Traffic.new()

@@ -44,9 +44,14 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var bottom := data.ground_clearance
 	var body_y := bottom + s.y * 0.5
 	var cabin := data.cabin_size
-	var cabin_y := bottom + s.y + cabin.y * 0.5
 	var cz := data.cabin_offset_z
-	kit.add_box(s, _at(0, body_y, 0), paint)
+	# Caisse découpée autour des roues (passages de roue) : on voit les roues.
+	for part: Array in body_parts(data):
+		var box: AABB = part[0]
+		if part[1] == &"bossage":
+			_add_bulge(kit, box, paint)
+		else:
+			kit.add_box(box.size, _at(box.get_center().x, box.get_center().y, box.get_center().z), DARK if part[1] == &"sombre" else paint)
 	_add_cabin(kit, glass, data, paint)
 	# Pare-chocs.
 	var bumper_y := bottom + 0.12
@@ -61,9 +66,10 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 
 	match data.body_style:
 		&"wagon":
-			# Panneaux en faux bois sur les flancs, comme il se doit.
+			# Panneaux en faux bois sur les flancs (entre les roues), comme il se doit.
+			var wood := data.wheelbase - 2.0 * arch_half_length(data) - 0.1
 			for side: float in [-1.0, 1.0]:
-				kit.add_box(Vector3(0.03, s.y * 0.45, s.z * 0.8), _at(side * (s.x * 0.5 + 0.01), body_y, 0.1), WOOD)
+				kit.add_box(Vector3(0.03, s.y * 0.45, wood), _at(side * (s.x * 0.5 + 0.01), body_y, 0.0), WOOD)
 			kit.add_box(Vector3(cabin.x * 0.9, 0.05, cabin.z * 0.8), _at(0, bottom + s.y + cabin.y + 0.05, cz), CHROME)
 		&"sport":
 			# Aileron arrière et phares escamotables.
@@ -79,6 +85,105 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
 	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
+
+
+## Épaisseur minimale de l'aile au-dessus du passage de roue (m).
+const FENDER := 0.06
+## Jeu entre le haut du pneu (au repos) et le haut du passage de roue (m).
+const ARCH_GAP := 0.05
+
+
+## Hauteur du sol sous le véhicule au repos, dans son repère (suspensions
+## enfoncées : l'origine est sous le sol, voir Vehicle.rest_compression).
+static func rest_ground(data: VehicleData) -> float:
+	return minf(9.8 / pow(TAU * data.suspension_frequency, 2.0), data.suspension_rest)
+
+
+## Demi-longueur d'un passage de roue (place pour braquer).
+static func arch_half_length(data: VehicleData) -> float:
+	return data.wheel_radius + 0.07
+
+
+## Haut du pneu au repos (m, repère du véhicule).
+static func wheel_top(data: VehicleData) -> float:
+	return rest_ground(data) + data.wheel_radius * 2.0
+
+
+## Haut de l'ouverture du passage de roue. D'habitude au-dessus du pneu ; sur
+## une caisse trop basse (sportive), au ras du capot : le haut du pneu est
+## alors caché sous un bossage d'aile.
+static func arch_top(data: VehicleData) -> float:
+	var top := data.ground_clearance + data.body_size.y
+	var opening := minf(wheel_top(data) + ARCH_GAP, top - FENDER)
+	if opening < wheel_top(data) + 0.01:
+		return minf(top, wheel_top(data) + ARCH_GAP)
+	return opening
+
+
+## Haut de l'aile : le capot, ou un bossage s'il faut couvrir le pneu.
+static func fender_top(data: VehicleData) -> float:
+	return maxf(data.ground_clearance + data.body_size.y, wheel_top(data) + 0.04)
+
+
+## Centre d'une roue qui remonte (suspension écrasée) : jamais à travers l'aile.
+static func max_wheel_center(data: VehicleData) -> float:
+	return fender_top(data) - 0.03 - data.wheel_radius
+
+
+## La caisse en boîtes [AABB, genre] : pleine entre les roues et aux deux
+## bouts ; autour de chaque essieu, un bloc central étroit (entre les roues,
+## habillé de noir sur ses flancs : &"sombre") et une aile au-dessus de la
+## roue (&"aile" ; &"bossage" pour la partie qui dépasse du capot). Le reste
+## est &"peinture". Les roues restent visibles de profil.
+static func body_parts(data: VehicleData) -> Array:
+	var s := data.body_size
+	var bottom := data.ground_clearance
+	var top := bottom + s.y
+	var arch := arch_half_length(data)
+	var a_top := arch_top(data)
+	var f_top := fender_top(data)
+	var half_x := s.x * 0.5
+	var parts: Array = []
+	var axles: Array[float] = [-data.wheelbase * 0.5, data.wheelbase * 0.5]
+	# Morceaux pleins le long de la caisse, entre les passages de roue.
+	var cuts: Array[float] = [-s.z * 0.5]
+	for z in axles:
+		cuts.append(clampf(z - arch, -s.z * 0.5, s.z * 0.5))
+		cuts.append(clampf(z + arch, -s.z * 0.5, s.z * 0.5))
+	cuts.append(s.z * 0.5)
+	for i in range(0, cuts.size(), 2):
+		if cuts[i + 1] - cuts[i] > 0.01:
+			parts.append([AABB(Vector3(-half_x, bottom, cuts[i]), Vector3(s.x, s.y, cuts[i + 1] - cuts[i])), &"peinture"])
+	for j in axles.size():
+		var z0 := cuts[1 + j * 2]
+		var z1 := cuts[2 + j * 2]
+		# Les roues avant braquent : passage plus profond vers l'intérieur.
+		var inner := data.track_width * 0.5 - data.wheel_width * 0.5 - (0.12 if j == 0 else 0.05)
+		parts.append([AABB(Vector3(-inner, bottom, z0), Vector3(inner * 2.0, s.y, z1 - z0)), &"peinture"])
+		for side: float in [-1.0, 1.0]:
+			var liner_x := inner + 0.005 if side > 0.0 else -inner - 0.015
+			parts.append([AABB(Vector3(liner_x, bottom, z0), Vector3(0.01, a_top - bottom, z1 - z0)), &"sombre"])
+			var fender_x := inner if side > 0.0 else -half_x
+			if top - a_top > 0.001:
+				parts.append([AABB(Vector3(fender_x, a_top, z0), Vector3(half_x - inner, top - a_top, z1 - z0)), &"aile"])
+			if f_top - top > 0.001:
+				parts.append([AABB(Vector3(fender_x, top, z0), Vector3(half_x - inner, f_top - top, z1 - z0)), &"bossage"])
+	return parts
+
+
+## Bossage d'aile : une boîte aux extrémités en pente (plus longue en bas).
+static func _add_bulge(kit: MeshKit, box: AABB, color: Color) -> void:
+	var slope := minf(box.size.y * 1.2, box.size.z * 0.25)
+	var p: Array[Vector3] = []
+	for i in 8:
+		var x := box.end.x if i & 1 else box.position.x
+		var up := (i & 2) != 0
+		var y := box.end.y if up else box.position.y
+		var z := box.end.z if i & 4 else box.position.z
+		if up:
+			z += -slope if i & 4 else slope
+		p.append(Vector3(x, y, z))
+	kit.add_hexahedron(p, color)
 
 
 ## Habitacle creux : bas de caisse, toit, montants, sièges et tableau de bord

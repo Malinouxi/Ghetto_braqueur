@@ -20,6 +20,20 @@ const COMFORT_BRAKE := 3.0
 const MAX_BRAKE := 9.0
 ## Vitesse en physique pour rejoindre sa voie (m/s).
 const RECOVER_SPEED := 7.0
+## On peut ouvrir la portière d'une voiture qui roule encore au pas (m/s).
+const CARJACK_SPEED := 4.0
+## L'héroïne à pied, à cette distance de la carrosserie (m) : le conducteur
+## pile (elle va peut-être le braquer)...
+const STOP_DISTANCE := 1.2
+## ... ou à cette distance si elle vient vers la voiture...
+const APPROACH_DISTANCE := 2.8
+## ... et il reste arrêté tant qu'elle traîne à moins de ça.
+const LINGER_DISTANCE := 4.0
+const HOLD_TIME := 1.5
+## Au bout de ce temps arrêté pour rien, il klaxonne et repart (sauf si on le
+## braque avec une arme), sans plus s'occuper d'elle pendant IGNORE_TIME.
+const PATIENCE := 10.0
+const IGNORE_TIME := 6.0
 
 var traffic: Traffic
 var vehicle: Vehicle
@@ -68,6 +82,12 @@ var honk_cooldown := 0.0
 ## Après un retour sur rails : écart à la voie qui se résorbe.
 var offset := Vector3.ZERO
 var yaw_offset := 0.0
+## Arrêté à cause de l'héroïne (secondes restantes), et depuis combien de temps.
+var held := 0.0
+var held_total := 0.0
+var ignore_time := 0.0
+## Une arme braquée sur lui (secondes restantes) : il lève les mains.
+var threat_time := 0.0
 
 var _shock := 0.0
 var _stuck := 0.0
@@ -108,16 +128,75 @@ static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
 
 ## Peut-on le sortir de sa voiture (assez lent, encore au volant) ?
 func can_be_carjacked() -> bool:
-	return mode != Mode.GONE and visual != null and absf(vehicle.speed) < 2.5
+	return mode != Mode.GONE and visual != null and absf(vehicle.speed) < CARJACK_SPEED
 
 
-## L'héroïne ouvre la portière : le conducteur est jeté dehors et s'enfuit.
+## L'héroïne ouvre la portière : le conducteur est jeté dehors et s'enfuit
+## (braqué avec une arme, il sort de lui-même, les mains en l'air).
 func carjacked(by: Node3D) -> void:
+	var threatened := threat_time > 0.0
 	if mode == Mode.RAIL:
 		vehicle.set_on_rails(false, Vector3.ZERO)
-	_leave_car(by.global_position, true)
+	_leave_car(by.global_position, not threatened)
 	EventBus.crime_committed.emit(&"braquage_voiture", vehicle.global_position, 2, by)
 	EventBus.stimulus_emitted.emit(&"agression", vehicle.global_position, 18.0, by)
+
+
+## Distance horizontale de `p` à la carrosserie (m).
+func body_distance(p: Vector3) -> float:
+	var local := vehicle.global_transform.affine_inverse() * p
+	if absf(local.y) > 3.0:
+		return INF
+	var half := vehicle.data.body_size * 0.5
+	return Vector2(local.x - clampf(local.x, -half.x, half.x), local.z - clampf(local.z, -half.z, half.z)).length()
+
+
+## L'héroïne à pied en `pos`, à la vitesse `vel` (appelé à chaque image par
+## Traffic). Si elle vient vers la voiture, ou se colle à elle, le conducteur
+## pile et attend qu'elle s'éloigne : elle a le temps d'ouvrir la portière.
+func watch_heroine(pos: Vector3, vel: Vector3, delta: float) -> void:
+	held = maxf(held - delta, 0.0)
+	ignore_time = maxf(ignore_time - delta, 0.0)
+	var gap := body_distance(pos)
+	if gap > LINGER_DISTANCE:
+		held_total = 0.0
+		return
+	if ignore_time > 0.0 and threat_time <= 0.0:
+		return
+	var to_car := vehicle.global_position - pos
+	to_car.y = 0.0
+	var toward := Vector3(vel.x, 0.0, vel.z).dot(to_car.normalized()) if to_car.length_squared() > 0.01 else 0.0
+	if held > 0.0 or gap < STOP_DISTANCE or (gap < APPROACH_DISTANCE and toward > 1.0):
+		held = HOLD_TIME
+	if held > 0.0:
+		held_total += delta
+		if held_total > PATIENCE and threat_time <= 0.0:
+			# « Bon, elle veut quoi, celle-là ? » Coup de klaxon et il repart.
+			held = 0.0
+			held_total = 0.0
+			ignore_time = IGNORE_TIME
+			honk()
+
+
+## Une arme est braquée sur lui : il pile et lève les mains (Combat l'appelle
+## tant qu'elle le vise).
+func threaten(seconds := 2.5) -> void:
+	if mode == Mode.GONE or visual == null:
+		return
+	if threat_time <= 0.0:
+		visual.set_pose(CharacterVisual.Pose.HANDS_UP_SEATED)
+	threat_time = maxf(threat_time, seconds)
+	held = maxf(held, HOLD_TIME)
+	ignore_time = 0.0
+
+
+func _update_threat(delta: float) -> void:
+	if threat_time <= 0.0:
+		return
+	threat_time -= delta
+	held = maxf(held, HOLD_TIME)
+	if threat_time <= 0.0 and visual:
+		visual.set_pose(CharacterVisual.Pose.DRIVE)
 
 
 ## Passe en physique : un choc arrive.
@@ -137,6 +216,7 @@ func to_physics() -> void:
 
 func step_rail(delta: float) -> void:
 	honk_cooldown -= delta
+	_update_threat(delta)
 	var limit := cruise
 	var gap := leader_gap
 	var gap_speed := leader_speed
@@ -156,13 +236,17 @@ func step_rail(delta: float) -> void:
 		else:
 			wait_time = 0.0
 	var accel := _idm(speed, limit, gap, speed - gap_speed)
-	speed = maxf(speed + clampf(accel, -MAX_BRAKE, ACCEL) * delta, 0.0)
+	if held > 0.0:
+		# L'héroïne arrive sur lui : il pile.
+		accel = -MAX_BRAKE * 1.3
+	speed = maxf(speed + clampf(accel, -MAX_BRAKE * 1.3, ACCEL) * delta, 0.0)
 	if gap < 0.3:
 		speed = 0.0
-	# Bloqué : coup de klaxon (vite si c'est l'héroïne qui gêne).
-	if speed < 0.5 and obstacle_gap < 12.0:
+	# Bloqué : coup de klaxon (vite si c'est l'héroïne qui gêne ; jamais les
+	# mains en l'air).
+	if speed < 0.5 and (obstacle_gap < 12.0 or held > 0.0) and threat_time <= 0.0:
 		blocked_time += delta
-		var patience := 1.5 if obstacle_is_player else 5.0
+		var patience := 1.5 if obstacle_is_player else (3.0 if held > 0.0 else 5.0)
 		if blocked_time > patience and honk_cooldown <= 0.0:
 			honk()
 	else:
