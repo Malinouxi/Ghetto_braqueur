@@ -2,7 +2,7 @@ extends TestSuite
 ## Police dans les rues (J4) : commissariat et hôpital, voiture de police
 ## (gyrophare, sirène), policiers (cibles, témoins), menottes et sortie du
 ## commissariat, réveil à l'hôpital, renforts, tirs selon les étoiles,
-## barrages, et une voiture en poursuite qui rattrape l'héroïne à pied.
+## barrages, et une voiture en poursuite qui pile à côté de l'héroïne à pied.
 
 const IslandTests := preload("res://tests/unit/test_island.gd")
 const DT := 1.0 / 60.0
@@ -316,48 +316,70 @@ func test_roadblock_blocks_the_road_ahead() -> void:
 	GameState.new_game()
 
 
-func test_pursuit_car_catches_her_on_foot() -> void:
+func test_pursuit_car_stops_beside_her_on_foot() -> void:
+	# Droit devant la voiture, à trois étoiles (la poursuite la plus rapide).
+	for lateral: float in [0.0, 4.0]:
+		GameState.new_game()
+		var chase := await _chase_on_foot(lateral, 3)
+		var car: PoliceCar = chase["car"]
+		if car == null:
+			assert_true(false, "une patrouille")
+			return
+		var units: PoliceUnits = chase["units"]
+		var what := "à %.0f m de côté" % lateral
+		assert_true(car.sees, "elle la voit (%s)" % what)
+		assert_true(chase["dismounted"], "arrivée près d'elle, l'équipage descend (%s)" % what)
+		assert_true(float(chase["closest"]) > 0.8, "elle s'arrête à côté d'elle, sans l'écraser (%.1f m, %s)" % [chase["closest"], what])
+		assert_true(float(chase["distance"]) < PoliceCar.DISMOUNT_RANGE + 6.0, "tout près d'elle (%.1f m, %s)" % [chase["distance"], what])
+		assert_eq(car.task, PoliceCar.Task.PARKED, "la voiture reste là (%s)" % what)
+		assert_eq(units.cops.size(), 2, "deux policiers (%s)" % what)
+		for cop in units.cops:
+			assert_eq(cop.state, Cop.State.CHASE, "ils lui courent après (%s)" % what)
+		cleanup()
 	GameState.new_game()
+
+
+## Une voiture de police lancée vers l'héroïne immobile, à pied, 40 m devant
+## elle (et `lateral` m de côté), sur un grand sol plat. Renvoie la voiture,
+## l'équipage descendu ou non, la plus petite distance entre elle et la
+## carrosserie, et la distance finale.
+func _chase_on_foot(lateral: float, stars: int) -> Dictionary:
 	var at := _center()
 	var traffic := _traffic(at)
-	traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	var units := _units(_peds(), traffic)
 	var car := units.spawn_car(false, 10.0, 60.0)
-	assert_true(car != null, "une patrouille")
 	if car == null:
-		return
+		return {"car": null}
 	var v := car.vehicle
 	# (La circulation est à l'arrêt : on fait rouler cette voiture-là.)
 	v.process_mode = Node.PROCESS_MODE_PAUSABLE
-	# Un grand sol plat à la hauteur de la voie ; l'héroïne 40 m devant.
 	var ground_y: float = traffic.lane_pose(car.road, car.dir, car.lane, car.s)[0].y
 	_ground(Vector3(v.global_position.x, ground_y, v.global_position.z))
 	var forward := -v.global_basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
 	var player := _player()
-	player.global_position = Vector3(v.global_position.x, ground_y + 0.05, v.global_position.z) + forward * 40.0 + forward.cross(Vector3.UP) * 4.0
+	player.global_position = Vector3(v.global_position.x, ground_y + 0.05, v.global_position.z) + forward * 40.0 + forward.cross(Vector3.UP) * lateral
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	units.tracked = func() -> Vector3: return player.global_position
-	GameState.wanted.add_star(player.global_position)
+	for i in stars:
+		GameState.wanted.add_star(player.global_position)
 	car.start_pursuit()
 	var dismounted := false
+	var closest := INF
+	var half := v.data.body_size * 0.5
 	for i in 60 * 15:
 		await physics_frames(1)
 		units._update_heroine(DT)
 		units._update_sight()
 		car.step_physics(DT)
+		var local := v.global_transform.affine_inverse() * player.global_position
+		closest = minf(closest, Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.z) - half.z, 0.0)).length())
 		if not units.cops.is_empty():
 			dismounted = true
 			break
-	assert_true(car.sees, "elle la voit")
-	assert_true(dismounted, "arrivée près d'elle, l'équipage descend")
-	assert_eq(car.task, PoliceCar.Task.PARKED, "la voiture reste là")
-	assert_true(v.global_position.distance_to(player.global_position) < PoliceCar.DISMOUNT_RANGE + 6.0, "tout près d'elle (%.1f m)" % v.global_position.distance_to(player.global_position))
-	assert_eq(units.cops.size(), 2, "deux policiers")
-	for cop in units.cops:
-		assert_eq(cop.state, Cop.State.CHASE, "ils lui courent après")
-	GameState.new_game()
+	return {"car": car, "units": units, "dismounted": dismounted, "closest": closest,
+			"distance": v.global_position.distance_to(player.global_position)}
 
 
 # --- Outils ---------------------------------------------------------------------------

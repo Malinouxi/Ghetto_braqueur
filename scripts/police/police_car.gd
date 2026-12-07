@@ -18,6 +18,10 @@ const DIRECT_RANGE := 45.0
 const ROUTE_EVERY := 1.5
 ## L'héroïne à pied à moins de ça : on s'arrête pour descendre.
 const DISMOUNT_RANGE := 11.0
+## Elle est à pied : on pile à côté d'elle (m de côté), en freinant à temps
+## (décélération prévue, m/s²) pour ne pas l'écraser.
+const SIDE_STOP := 3.2
+const BRAKE_DECEL := 6.0
 ## Après la descente, l'équipage ne remonte pas avant ce temps (s).
 const DISMOUNT_HOLD := 4.0
 
@@ -190,6 +194,12 @@ func _pursue(delta: float) -> void:
 		# Droit sur elle, en visant un peu devant (là où elle sera).
 		var lead := clampf(d / maxf(absf(vehicle.speed), 8.0), 0.0, 0.8)
 		aim = goal + units.heroine_velocity() * lead
+		if on_foot:
+			# À pied : on s'arrête à côté d'elle, pas dessus.
+			var right := xf.basis.x
+			right.y = 0.0
+			var side := 1.0 if (xf.affine_inverse() * goal).x >= 0.0 else -1.0
+			aim -= right.normalized() * side * SIDE_STOP
 		_route = PackedVector2Array()
 	else:
 		aim = _route_point(pos, goal, delta)
@@ -201,6 +211,10 @@ func _pursue(delta: float) -> void:
 	target_speed = minf(target_speed, lerpf(max_speed, 7.0, clampf((absf(angle) - 0.15) / 1.1, 0.0, 1.0)))
 	if not direct:
 		target_speed = minf(target_speed, _corner_speed(pos, max_speed))
+	if on_foot and sees:
+		# Freiner à temps pour piler à quelques mètres d'elle.
+		var room := maxf(d - DISMOUNT_RANGE * 0.5, 0.0)
+		target_speed = minf(target_speed, sqrt(2.0 * BRAKE_DECEL * room) + 1.0)
 	if on_foot and sees and d < DISMOUNT_RANGE:
 		target_speed = 0.0
 		if absf(vehicle.speed) < 1.5 and crew > 0:

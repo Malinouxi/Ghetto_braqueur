@@ -139,7 +139,9 @@ func test_stopping_the_witness_prevents_the_call() -> void:
 		ped.step(DT)
 		police._process(DT)
 	assert_eq(GameState.wanted.stars, 0, "pas de signalement")
-	# Un autre témoin, abattu en route.
+	# Un autre témoin, abattu en route. (Le premier s'en va : sinon, toujours
+	# là, il pourrait aussi partir appeler.)
+	ped.global_position += Vector3(400.0, 0.0, 0.0)
 	var other := _ped(peds, _away_from(booth, 15.0))
 	_crime(&"agression", _away_from(booth, 22.0))
 	assert_true(other.is_calling(), "un deuxième témoin")

@@ -728,6 +728,19 @@ static func _in_view(camera: Camera3D, p: Vector3) -> bool:
 	return camera != null and camera.is_position_in_frustum(p + Vector3.UP) and camera.global_position.distance_to(p) < 160.0
 
 
+## Pour l'écran de debug : voitures (en poursuite, en barrage), agents à pied.
+func debug_text() -> String:
+	var active := 0
+	var blocks := 0
+	for car in cars:
+		if car.mode == TrafficCar.Mode.GONE:
+			continue
+		active += 1
+		if car.task == PoliceCar.Task.BLOCK:
+			blocks += 1
+	return "Police %d voitures (%d en poursuite, %d en barrage) · %d agents" % [active, pursuing_count(), blocks, _active_cops()]
+
+
 ## Pour le radar : [position, est_une_voiture] des policiers proches.
 func blips() -> Array:
 	var out: Array = []
