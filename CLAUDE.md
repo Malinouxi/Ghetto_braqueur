@@ -14,7 +14,11 @@ semaine, et répond à une liste numérotée de points à vérifier.
 ## Outils
 
 Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset externe : maillages
-procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders.
+procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : les grands
+monuments (mairie, église) sont modélisés dans Blender (MCP Blender sur le PC du joueur) et
+exportés en `models/buildings/*.glb` ; les sources `.blend` sont dans `models/sources/`
+(`.gdignore` : Godot ne les importe pas). `LandmarkModel` relit le `.glb` et refait des
+surfaces `MeshKit` (couleurs des matériaux passées en linéaire avec `srgb_to_linear`).
 
 ```bash
 tools/godot.sh --version                       # télécharge Godot la première fois si besoin
@@ -29,11 +33,16 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   peuvent tourner en parallèle (`( ... &)`). Regarder l'image avec l'outil Read.
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
-  `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (mobilier, `vitrine`...),
-  `--shop=N[,back[,menu]]`, `--watch-traffic`, `--quit-after-ready=N` (test de fumée),
+  `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
+  `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`),
+  `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
+  proche, d'un style donné : `tow`, `moto`...),
+  `--casse[=rayon]` (tout casser autour d'elle), `--bench=<secondes>` (mesure jeu, physique,
+  appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
-- Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`).
+- Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
+  `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N vu de près).
   Galerie de personnages : `scripts/test/character_gallery.gd` (`--pose=`, `--style=`, `--walk`).
 
 ## CI et livraison
@@ -56,7 +65,20 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Scène principale `scenes/world/island.tscn` → `scripts/world/island_world.gd` : génère l'île
   (`island/island_generator.gd` → `IslandMap`, plan fixe dans `island_layout.gd`), la construit
   (`island/island_builder.gd`), puis crée la vie : `life/pedestrians.gd`, `life/traffic.gd`,
-  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`, puis la police (`scripts/police/police.gd`).
+  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`, la police (`scripts/police/police.gd`) et
+  la casse (`breakables.gd`).
+- Construction : `BuildingDetails` (toits, balcons, escaliers de secours... en MultiMesh d'un
+  cube et d'un cylindre unitaires), `LandmarkModel` et `ServiceModel` (`world/services/`),
+  `StreetInfra` (génération : feux, passages piétons, lignes électriques, pubs, parkings,
+  clôtures) et `StreetInfraBuilder` (leur construction). Collisions du décor : un corps
+  statique par morceau d'île (`IslandBuilder.chunk_body`), formes ajoutées au serveur
+  physique. Feux tricolores : `life/traffic_signals.gd` (cycle commun, lampes animées par
+  `traffic_light.gdshader`), respectés par `Traffic.red_light`.
+- Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
+  des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
+  zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
+  `Vehicle.shatter_glass`, `ShopSite.shatter`, uniform d'instance `shatter` de
+  `glass.gdshader`. Cabine démolie : `Breakables.point_broken(idx)`.
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les
@@ -81,7 +103,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `CharacterVisual` + poses (`CharacterVisual.Pose`), look par quartier (`character_look.gd`).
 - Véhicules : physique à rayons maison (`vehicles/vehicle.gd`), surfaces dans `surfaces.gd`.
   Les voitures de la circulation roulent **sur rails** (cinématique, presque gratuit) et
-  repassent en physique au choc (`life/traffic_car.gd`).
+  repassent en physique au choc (`life/traffic_car.gd`). `VehicleData.drivable` (la moto est un
+  décor), `livery` (garde ses couleurs). Dépanneuse : `TowHitch` (enfant « Attelage »),
+  `Generic6DOFJoint3D` en physique, remorque qui suit sur rails dans la circulation.
+- Poses : `CharacterVisual.Pose` = les `special_pose(id)` de `character.gdshader` ; les poses
+  du haut du corps vont de `FIRST_UPPER_POSE` à `LAST_UPPER_POSE` (15 à 18), `RIDE` (19, à
+  moto) est une pose entière. Ajouter une pose = l'ajouter aux deux endroits.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
@@ -95,16 +122,19 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   émissives ne brillent qu'avec l'uniform d'instance `lights_on` ; le groupe `STREET_LIGHTS` est
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :
-  - un **RNG séparé par nouvelle passe** (`L.SEED + 31`, `+47`, `+53`, `+59` déjà pris) pour ne
-    pas décaler le reste de l'île ;
+  - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
+    `+67`, `+71`, `+73`, `+79` déjà pris) pour ne pas décaler le reste de l'île ;
   - grille d'occupation `OCC_CELL` 2 m (`OCC_ROAD`, `OCC_SOLID`, `OCC_FURNITURE`) ;
   - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m.
 - Orientations : bâtiment `yaw = atan2(-t.y, t.x)` (X local le long de la route, +Z local à
   droite) ; mobilier `atan2(out.x, out.y)` (−Z face à la route) ; un `Label3D` regarde +Z, le
   tourner de PI pour qu'il regarde −Z.
 - Performances (Poco F5) : `visibility_range_end` sur tout ce qui est petit, pas d'ombres pour
-  les petits objets, maillages fusionnés par chunk. Repères : environ 280 draw calls dans le
-  ghetto ; île générée en environ 1,7 s et construite en 1,2 s (machine de dev).
+  les petits objets, maillages fusionnés par chunk. Repères (`--bench=10`, machine de dev) :
+  environ 345 appels de dessin et 2,3 ms de physique au ghetto, 445 et 4,3 ms au centre-ville.
+- Pas de nouveau `StandardMaterial3D` (ni de nouveau shader) créé en cours de partie : sa
+  compilation fige le jeu (30 ms mesurées). Le préparer au chargement ou réutiliser un
+  matériau existant (`MeshKit.vertex_color_material`, `CombatFx._glow_material`).
 
 ## Pièges déjà rencontrés (Godot 4.7)
 
@@ -116,4 +146,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Un signal d'autoload connecté à une lambda dans un Control : préférer une méthode.
 - Après un nouveau `class_name`, relancer l'import avant les tests.
 - Dans un test, une voiture de la circulation créée par `Traffic.add_car` roule déjà
-  (`speed = cruise * 0.8`) : la mettre à 0 si le scénario la veut à l'arrêt.
+  (`speed = cruise * 0.8`) : la mettre à 0 si le scénario la veut à l'arrêt. `Traffic._spawn`
+  peut tirer une moto ou une dépanneuse : filtrer avec `VehicleCatalog.is_car()`.
+- `signal` est un mot-clé : pas de variable ni de paramètre de ce nom.
+- `PackedStringArray` n'a pas de `.any()` : `Array(args).any(...)`.
+- Jolt reconstruit la forme composée d'un corps à chaque forme ajoutée : des milliers de formes
+  dans un seul corps, c'est quadratique (des secondes au chargement). Un corps par morceau.
+- `Generic6DOFJoint3D` (Jolt) : les repères sont pris quand `node_a`/`node_b` sont posés dans
+  l'arbre ; limites linéaires verrouillées par défaut ; vider `node_a`/`node_b` détache.
+- En test (sans écran), le serveur de rendu est factice : `MultiMesh.get_instance_transform()`
+  et `get_instance_custom_data()` ne relisent rien. Garder ses propres copies.

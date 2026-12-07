@@ -20,30 +20,28 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## En cours : jalon J4 (crime et police)
+## Dernier jalon : « Ville dense » (graphismes, densité, véhicules, casse)
 
-Déjà dans l'APK « dev » :
+Une passe sur le décor et la vie des rues, entre le J4 et le J5 :
 
-- **Armes** : une batte de baseball attend Marisol sur le trottoir devant la planque. Les armes
-  à feu se vendent à la **Ferretería Paco**, à deux rues de là (icône de pistolet sur le radar) :
-  pistolet, pistolet-mitrailleur « Tchac-Tchac » et fusil à pompe « Bonne Nuit ». Les munitions
-  s'y rachètent.
-- **Combat** : bouton **Frapper / Tirer**, bouton **Viser**, bouton **Arme** en haut à droite
-  (munitions affichées). La visée est automatique sur la cible la plus proche devant Marisol ;
-  toucher quelqu'un à l'écran verrouille la cible (crochets jaunes).
-- **Les passants réagissent** : blessés puis tués, sang (réglable), chute à coups de batte.
-  Braqués, ils lèvent les mains et finissent par lâcher leurs billets (racket), ou s'enfuient.
-  Un conducteur braqué lève les mains ; les voitures paniquent aux coups de feu.
-- **Témoins et étoiles** : un passant qui voit un délit (ou entend des coups de feu) peut
-  courir à la cabine téléphonique la plus proche pour appeler la police (pastille jaune
-  au-dessus de lui, point jaune sur le radar). Rattrapé à temps (frappé, braqué, abattu), il
-  n'appelle pas. S'il y arrive, des **étoiles** s'allument en haut de l'écran (une à cinq) et
-  une **zone de recherche** rouge et bleue apparaît sur le radar et la carte : il faut en
-  sortir et s'y faire oublier quelques secondes pour semer la police.
-- Menu **Debug** : « Armes : tout donner », « Étoiles +1 », « Étoiles : effacer ».
-- Pas encore de policiers dans les rues : ils arrivent à l'étape suivante.
+- **Une ville plus dense** : des immeubles derrière ceux de la rue, des ruelles, des pâtés de
+  maisons pleins (environ 2 650 bâtiments au lieu de 1 000), avec toits-terrasses, tuiles ou
+  tôle, climatiseurs, réservoirs d'eau, antennes, balcons et escaliers de secours.
+- **Bâtiments publics et industriels** : mairie et église San Judas (modélisées dans Blender),
+  caserne des pompiers, poste, école, garage de Tío Fredo, casse du Ferrailleur, déchetterie,
+  entrepôts du port, hangars de l'aérodrome, deux stations-service **Gas Flamingo**
+  (braquables).
+- **Infrastructures** : 31 carrefours à **feux tricolores** respectés par la circulation,
+  passages piétons, lignes électriques, panneaux publicitaires, parkings, terrains vagues
+  grillagés et jardins à murets.
+- **Véhicules** : camionnette **Furgón Bravo**, dépanneuse **Grúa Paco** qui remorque pour de
+  vrai, motos **Rayo 250** (décor pour l'instant).
+- **La casse** : lampadaires et feux pliés, cabines renversées, bouches d'incendie en geyser,
+  vitrines et vitres qui éclatent.
 
-## Ce qu'il y a dans la version actuelle (jalon J4 : crime et police)
+Prochain jalon : **J5, missions et économie** (voir [`docs/SUIVI.md`](docs/SUIVI.md)).
+
+## Ce qu'il y a dans la version actuelle (jalon « Ville dense »)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche.
@@ -78,9 +76,20 @@ en poche.
   trottoirs, traversent, s'assoient sur les bancs, téléphonent dans les cabines, bronzent et se
   baignent, mangent aux stands et font leurs courses. Ils esquivent les voitures, paniquent et
   fuient quand ça tourne mal.
-- **Circulation** : les voitures roulent à droite, s'arrêtent aux carrefours, klaxonnent quand
-  ça bloque. Percutées, elles valsent pour de vrai puis reprennent leur route. On voit les
-  conducteurs (et Marisol) au volant.
+- **Circulation** : les voitures roulent à droite, s'arrêtent aux carrefours et aux **feux
+  rouges** (sauf les sirènes et ceux qui fuient une fusillade), klaxonnent quand ça bloque.
+  Percutées, elles valsent pour de vrai puis reprennent leur route. On voit les conducteurs
+  (et Marisol) au volant. On y croise des camionnettes, des motos et des dépanneuses qui
+  emmènent une voiture accrochée.
+- **Dépanneuse** : au volant de la Grúa Paco, reculer jusqu'à une voiture garée puis
+  **Remorquer** (touche T) : la voiture est soulevée et suit, elle tangue et se met en travers
+  dans les virages ; **Lâcher** pour la reposer.
+- **La casse** : en voiture, un lampadaire ou un feu se plie au choc (à partir d'une vingtaine
+  de km/h), une cabine téléphonique se renverse si on arrive fort (on ne peut plus y appeler
+  la police : le témoin file vers une autre cabine ou abandonne), une bouche d'incendie
+  arrachée crache un geyser qui soulève les voitures. Feu plié : le carrefour passe à l'orange
+  clignotant. Les vitrines éclatent sous les balles ou sous le choc d'une voiture lancée, les
+  vitres des voitures sous les balles. Tout est réparé quand on s'éloigne.
 - **Braquer une voiture** : devant une voiture arrêtée, le bouton devient **Braquer** et le
   conducteur est jeté dehors.
 - **Boutiques** : la supérette **SUPER 24** (près de la planque, au centre-ville et dans le
@@ -94,12 +103,17 @@ en poche.
   chez les riches).
 - **Habillage** : vitrines avec enseignes (BODEGA CHUCHO, PRÊTS RAPIDES, HOTEL FLAMINGO...),
   stores rayés et néons allumés la nuit, tags, sacs poubelle, pneus et carcasses de voitures
-  au ghetto ; lampadaires, bancs, cabines, arrêts de bus ; serviettes et parasols sur les
-  plages.
+  au ghetto ; lampadaires, bancs, cabines, arrêts de bus, bouches d'incendie ; serviettes et
+  parasols sur les plages. Lignes électriques et terrains vagues grillagés dans les quartiers
+  populaires, panneaux publicitaires des années 80 le long des grands axes, parkings.
+- **Lieux** : mairie et sa place, église San Judas, caserne des pompiers, poste, école, garage
+  de Tío Fredo, casse du Ferrailleur, déchetterie, entrepôts du port, hangars de
+  l'aérodrome, stations-service Gas Flamingo (braquables comme les supérettes). Tous dans le
+  GPS et sur la carte.
 - **L'île entière** (environ 2,7 × 2,1 km plus un îlot), toujours la même : 12 quartiers
   (Ghetto, Centre-ville et ses tours, Quartier des Palmiers, Les Hauts, Grande Plage, Port,
   Marina, Golf, Aérodrome, Volcan et jungle, la Brousse, l'Îlot des Contrebandiers), environ
-  1 000 bâtiments, 29 km de routes.
+  2 650 bâtiments (immeubles sur rue, rangées derrière, ruelles), 29 km de routes.
 - **Voitures garées selon la richesse du quartier** : épaves et breaks au ghetto, berlines au
   Quartier des Palmiers, sportives rouges dans Les Hauts. Toutes se volent.
 - **Cycle jour/nuit** (une journée = 24 min), **radar** (touche pour ouvrir la carte),
@@ -138,7 +152,8 @@ en poche.
   **Braquer** près d'une voiture avec quelqu'un dedans, **Acheter** au comptoir d'une boutique
   et **Crier** pendant un braquage. **Frapper** (ou **Tirer** avec une arme à feu) et **Viser** ;
   toucher le panneau de l'arme pour en changer.
-- **En voiture** : Gaz, Frein (marche arrière à l'arrêt), Frein à main, Sortir.
+- **En voiture** : Gaz, Frein (marche arrière à l'arrêt), Frein à main, Sortir ; dans une
+  dépanneuse, **Remorquer** / **Lâcher**.
   Trois façons de diriger, au choix dans le menu **Debug** → « Conduite » :
   - **Joystick** (par défaut) : le joystick à gauche ;
   - **Boutons** : deux flèches gauche/droite ;
@@ -176,13 +191,17 @@ godot --path . res://scenes/test/test_level.tscn -- --touch --demo-sand --screen
 godot --path . -- --at=Centre-ville --hour=21.5 --screenshot=/chemin/nuit.png
 godot --path . -- --gps="Les Hauts" --map --screenshot=/chemin/carte.png --screenshot-delay=1
 godot --path . -- --overview=-150,1500,700,0,-32 --hour=11 --screenshot=/chemin/ile.png
+
+# Devant un objet (mobilier, vitrine...), tout casser autour, mesurer les performances
+godot --path . -- --at=Centre-ville --near=feu,12 --casse=25 --screenshot=/chemin/casse.png
+godot --path . -- --at=Centre-ville --bench=10
 ```
 
 Sur PC : clic pour contrôler la caméra, ZQSD pour bouger, Espace pour sauter, Maj pour
 sprinter, E pour voler une voiture (ou en sortir) et pour acheter au comptoir (touches 1 à 9
 dans le menu), M pour la carte, F1 pour le menu de debug,
 Échap pour libérer la souris. En voiture : Z/S (ou flèches) pour accélérer et freiner, Q/D pour tourner, Espace
-pour le frein à main. Une manette fonctionne aussi (gâchettes, stick gauche, RB).
+pour le frein à main, T pour remorquer avec la dépanneuse. Une manette fonctionne aussi (gâchettes, stick gauche, RB).
 
 ### Arborescence
 

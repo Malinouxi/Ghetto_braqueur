@@ -12,12 +12,97 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
 | J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
-| J5 Missions et économie | à venir, après les retours sur le J4 |
+| Ville dense (graphismes, densité, véhicules, casse) | ✅ terminé, à tester sur le téléphone (liste plus bas) |
+| J5 Missions et économie | à venir, après les retours sur « Ville dense » |
 
-Dernier commit du J4 : « J4 (4/4) : braquage express », puis la doc. 151 tests, 0 échec.
+Dernier commit : « Ville dense (5/5) : destructibilité », puis la doc. 185 tests, 0 échec.
 
-**Par quoi reprendre** : le J5 (missions et économie, section 10 du [`PLAN.md`](PLAN.md)),
-une fois son découpage validé par le joueur.
+**Par quoi reprendre** : les retours du joueur sur la liste « À tester (Ville dense) », puis
+le J5 (missions et économie, section 10 du [`PLAN.md`](PLAN.md)), une fois son découpage
+validé par le joueur.
+
+## Ville dense : avancement
+
+Demandé par le joueur après le J4 : « revoir un peu les graphismes », plus de détails
+(mairie, déchetterie, hangar, garage, bâtiments municipaux, infrastructures urbaines), plus
+de densité, des véhicules variés (dépanneuse, camionnette, moto) et la casse des petits
+objets. Ses choix : modèles procéduraux, plus Blender pour les deux grands monuments ; moto
+en décor pour l'instant ; la dépanneuse remorque vraiment ; casse : cabines (choc fort),
+lampadaires et feux pliés, bouches d'incendie, vitres qui éclatent (pas de mobilier qui
+vole). Une étape = un push et un APK.
+
+1. ✅ **Bâtiments et densité** (`e25a210`)
+   - Rangées d'immeubles derrière ceux de la rue (`_place_back_rows`, `L.SEED + 67`) et cœurs
+     de pâtés (`_fill_blocks`, `+73`) : environ 2 650 bâtiments. `Building.row`.
+   - Toits et détails (`_dress_buildings`, `+71`) construits par `BuildingDetails` : un cube et
+     un cylindre unitaires en MultiMesh par morceau d'île, une couleur par instance.
+   - Collisions des immeubles par carrés de 64 m (`COLLISION_CELL`). Option `--bench=<s>`.
+2. ✅ **Bâtiments publics et industriels** (`2f865ef`)
+   - `LandmarkModel` (`scripts/world/services/`) : mairie et église chargées depuis
+     `models/buildings/*.glb` (sources Blender dans `models/sources/`, ignorées par Godot),
+     couleurs des matériaux converties en linéaire (`srgb_to_linear`) ; le reste en boîtes.
+     Placés avec les services du J4 (`_place_services`, `+61`).
+   - Stations-service Gas Flamingo : boutiques de type `station` (`ShopModel`, auvent).
+3. ✅ **Infrastructures urbaines** (`7051c92`)
+   - `StreetInfra` (génération, `+79`) et `StreetInfraBuilder` (construction) : feux,
+     passages piétons, lignes électriques, panneaux, parkings, clôtures
+     (`shaders/chain_link.gdshader`).
+   - `TrafficSignals` : cycle commun, lampes animées par `shaders/traffic_light.gdshader`
+     (données par instance : décalage, groupe ; groupe 2 = orange clignotant). La
+     circulation s'arrête au rouge (`Traffic.red_light`). Feux du ghetto en panne
+     (`ZoneData.broken_signals`).
+   - Collisions du mobilier : un corps statique par morceau d'île (`chunk_body`).
+4. ✅ **Véhicules** (`70f2450`)
+   - `furgon.tres` (camionnette), `grua_paco.tres` (dépanneuse, `livery`), `rayo_250.tres`
+     (moto, `drivable = false`, pose `RIDE`). `VehicleCatalog.is_car()`.
+   - `TowHitch` : attelage par `Generic6DOFJoint3D` (avant soulevé ou arrière), ou sur rails
+     pour la circulation (remorque qui suit). Bouton tactile « Remorquer », touche T.
+   - Moto couchée au choc (`Vehicle.is_knocked_down`).
+5. ✅ **Destructibilité** (`7274c3e`)
+   - `Breakables` (`scripts/world/breakables.gd`, nœud de l'île) : les objets sont des
+     instances des MultiMesh du mobilier (`IslandBuilder.prop_slots`, `pool_slots`). Casser =
+     instance à l'échelle zéro, forme de collision coupée (`body_set_shape_disabled`), épave
+     posée à côté. Le choc est vu une image avant le contact (position, vitesse vers l'objet).
+   - Seuils : `BREAK_SPEED` (lampadaire et feu 6 m/s, cabine 9, bouche d'incendie 1,5),
+     vitrine 7 m/s. Réparation à plus de 200 m et hors du champ de la caméra.
+   - Feu plié : `Traffic.set_signals_working(j, false)`, les autres feux du carrefour en
+     groupe 2. Cabine : `Breakables.point_broken(idx)` (police et passants l'évitent).
+   - Vitres : `EventBus.bullet_hit` (émis par `Combat`), `Vehicle.shatter_glass`,
+     `ShopSite.shatter` ; `shaders/glass.gdshader` a un uniform d'instance `shatter`
+     (centre, rayon) : éclats de Voronoï troués et fendillés. Vitrines du décor : un maillage
+     de verre brisé par-dessus.
+   - Tout ce qui sert au choc est préparé au chargement (sons, maillages) : un nouveau
+     `StandardMaterial3D` posé au moment du choc coûtait 30 ms de compilation.
+   - `--casse[=rayon]` : tout casser autour de l'héroïne (captures).
+
+Mesures (`--bench=10`, PC de développement) : ghetto 344 appels de dessin, physique 2,3 ms ;
+centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
+
+## À tester sur le téléphone (Ville dense)
+
+1. FPS au ghetto et au centre-ville (menu Debug), en marchant et en voiture.
+2. Temps de chargement de l'île (il y a beaucoup plus de bâtiments).
+3. Se promener : rangées d'immeubles, ruelles, toits, balcons, escaliers de secours. Ça fait
+   plus « ville » ? Trop chargé ou pas assez ?
+4. Les nouveaux lieux (GPS) : mairie, église San Judas, pompiers, poste, école, garage de Tío
+   Fredo, casse du Ferrailleur, déchetterie, entrepôts, hangars de l'aérodrome.
+5. Braquer une station-service Gas Flamingo.
+6. Feux tricolores au centre-ville : les voitures s'arrêtent au rouge, repartent au vert ; la
+   police en sirène passe quand même. Au ghetto : orange clignotant.
+7. Lignes électriques, panneaux publicitaires (de nuit aussi), parkings, terrains grillagés.
+8. Dépanneuse (Grúa Paco, au port par exemple) : reculer jusqu'à une voiture garée,
+   « Remorquer » (ou T), rouler, tourner, « Lâcher ». Une dépanneuse de la circulation qui
+   emmène une voiture.
+9. Camionnette Furgón Bravo à conduire ; motos garées et dans la circulation (percutées, elles
+   tombent).
+10. Foncer dans un lampadaire et dans un feu (plus de 20 km/h) ; au pas, on s'arrête dessus.
+    Feu plié : orange clignotant au carrefour.
+11. Foncer dans une cabine (plus de 32 km/h), puis commettre un délit à côté : le témoin
+    court-il vers une autre cabine ?
+12. Rouler sur une bouche d'incendie : geyser, et garer une voiture dessus.
+13. Tirer dans une vitrine du décor, dans celle d'une supérette, dans les vitres d'une voiture ;
+    foncer dans une vitrine.
+14. S'éloigner (plus de 200 m) puis revenir : tout est réparé.
 
 ## Retours du joueur sur le J3 (Poco F5)
 
