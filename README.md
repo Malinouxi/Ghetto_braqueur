@@ -20,30 +20,45 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Ce qu'il y a dans la version actuelle (jalon J2 : l'île)
+## Ce qu'il y a dans la version actuelle (jalon J3 : le ghetto et le centre-ville prennent vie)
 
-Le jeu démarre maintenant sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto.
+Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
+en poche.
 
-- **L'île entière** (environ 2,7 × 2,1 km plus un îlot, 4,7 km² de terre), générée au lancement à partir
-  d'un plan fixe (toujours la même île) : 12 quartiers (Ghetto, Centre-ville et ses tours,
-  Quartier des Palmiers, Les Hauts, Grande Plage, Port, Marina, Golf, Aérodrome, Volcan et
-  jungle, la Brousse, l'Îlot des Contrebandiers), environ 1 000 bâtiments, 1 400 palmiers,
-  29 km de routes (avenues, rues, corniche, pistes de terre jusqu'au sommet du volcan, piste
-  d'avion), la mer avec écume et hauts-fonds.
+- **Des gens dans les rues** : passants habillés à la mode des années 80 selon le quartier
+  (débardeurs et casquettes au ghetto, costumes pastel chez les riches, maillots à la plage). Ils marchent sur les
+  trottoirs, traversent, s'assoient sur les bancs, téléphonent dans les cabines, bronzent et se
+  baignent, mangent aux stands et font leurs courses. Ils esquivent les voitures, paniquent et
+  fuient quand ça tourne mal.
+- **Circulation** : les voitures roulent à droite, s'arrêtent aux carrefours, klaxonnent quand
+  ça bloque. Percutées, elles valsent pour de vrai puis reprennent leur route. On voit les
+  conducteurs (et Marisol) au volant.
+- **Braquer une voiture** : devant une voiture arrêtée, le bouton devient **Braquer** et le
+  conducteur est jeté dehors.
+- **Boutiques** : la supérette **SUPER 24** (près de la planque, au centre-ville et dans le
+  Quartier des Palmiers), avec ses rayons et son caissier, et des stands de nourriture (Tacos
+  Loco, Frita Cubana, Coco Loco à la plage, Hot Dog Paradiso à la marina), fermés la nuit.
+  Icônes sur le radar et la carte. Au comptoir, le bouton devient **Acheter** : la nourriture
+  soigne, le café fait sprinter plus vite, et Marisol mange en sortant.
+- **Argent et vie** (en haut à droite et sous le radar) : renversée par une voiture ou blessée
+  en tombant de haut, Marisol peut mourir ; elle se réveille à la planque avec 10 % d'argent
+  en moins. Un passant renversé laisse tomber ses billets (une misère au ghetto, une liasse
+  chez les riches).
+- **Habillage** : vitrines avec enseignes (BODEGA CHUCHO, PRÊTS RAPIDES, HOTEL FLAMINGO...),
+  stores rayés et néons allumés la nuit, tags, sacs poubelle, pneus et carcasses de voitures
+  au ghetto ; lampadaires, bancs, cabines, arrêts de bus ; serviettes et parasols sur les
+  plages.
+- **L'île entière** (environ 2,7 × 2,1 km plus un îlot), toujours la même : 12 quartiers
+  (Ghetto, Centre-ville et ses tours, Quartier des Palmiers, Les Hauts, Grande Plage, Port,
+  Marina, Golf, Aérodrome, Volcan et jungle, la Brousse, l'Îlot des Contrebandiers), environ
+  1 000 bâtiments, 29 km de routes.
 - **Voitures garées selon la richesse du quartier** : épaves et breaks au ghetto, berlines au
-  Quartier des Palmiers, sportives rouges dans Les Hauts. Toutes se volent. Une voiture volée
-  ne réapparaît pas tant qu'on reste dans le coin.
-- **Cycle jour/nuit** (une journée = 24 min) : coucher de soleil rose et violet, fenêtres
-  allumées la nuit, phares de la voiture qu'on conduit.
-- **Radar** en haut à gauche : il tourne avec la caméra, dézoome avec la vitesse, montre la
-  planque (vert) et l'itinéraire GPS (rose). Le toucher ouvre la carte.
-- **Carte** plein écran (touche M sur PC) : glisser pour se déplacer, pincer pour zoomer,
-  toucher un endroit pour y poser une destination ; le **GPS** trace l'itinéraire par la
-  route et le recalcule en roulant.
-- Nom du quartier affiché quand on y entre. Tomber à l'eau ramène sur la terre ferme
-  (Marisol ne sait pas encore nager).
-- Menu **Debug** : téléportation vers chaque lieu, heure (+2 h), vitesse du temps (×1, ×10,
-  figé), passage au circuit d'essai du J1 (et retour).
+  Quartier des Palmiers, sportives rouges dans Les Hauts. Toutes se volent.
+- **Cycle jour/nuit** (une journée = 24 min), **radar** (touche pour ouvrir la carte),
+  **carte** plein écran (glisser, pincer, toucher pour poser une destination) et **GPS** qui
+  trace l'itinéraire par la route.
+- Menu **Debug** : téléportation, heure, vitesse du temps, +100 $, soigner, circuit d'essai du
+  J1.
 
 ## Jalon J1 : la conduite (toujours disponible dans le circuit d'essai)
 
@@ -70,7 +85,8 @@ Le jeu démarre maintenant sur **Puerto Ghetto**, devant la planque de Marisol, 
 ### Commandes tactiles
 
 - **À pied** : joystick à gauche (il apparaît sous le doigt), glisser à droite pour la caméra,
-  boutons d'action à droite. Près d'une voiture, le bouton **Action** devient **Voler**.
+  boutons d'action à droite. Le bouton **Action** devient **Voler** près d'une voiture garée,
+  **Braquer** près d'une voiture avec quelqu'un dedans et **Acheter** au comptoir d'une boutique.
 - **En voiture** : Gaz, Frein (marche arrière à l'arrêt), Frein à main, Sortir.
   Trois façons de diriger, au choix dans le menu **Debug** → « Conduite » :
   - **Joystick** (par défaut) : le joystick à gauche ;
@@ -109,7 +125,8 @@ godot --path . -- --overview=-150,1500,700,0,-32 --hour=11 --screenshot=/chemin/
 ```
 
 Sur PC : clic pour contrôler la caméra, ZQSD pour bouger, Espace pour sauter, Maj pour
-sprinter, E pour voler une voiture ou en sortir, M pour la carte, F1 pour le menu de debug,
+sprinter, E pour voler une voiture (ou en sortir) et pour acheter au comptoir (touches 1 à 9
+dans le menu), M pour la carte, F1 pour le menu de debug,
 Échap pour libérer la souris. En voiture : Z/S (ou flèches) pour accélérer et freiner, Q/D pour tourner, Espace
 pour le frein à main. Une manette fonctionne aussi (gâchettes, stick gauche, RB).
 
