@@ -5,8 +5,8 @@ extends TrafficCar
 ## En patrouille, elle roule sur rails comme la circulation. En poursuite
 ## (PoliceUnits), elle passe en physique, sirène hurlante : par les routes
 ## (itinéraire du GPS) tant que l'héroïne est loin, droit sur elle de près —
-## et elle la tamponne. Près de l'héroïne à pied, elle pile et l'équipage
-## descend. Au barrage, elle reste garée en travers de la route.
+## et elle la tamponne. Près de l'héroïne à pied (ou coincée en voiture), elle
+## pile et l'équipage descend. Au barrage, elle reste garée en travers de la route.
 ## Les policiers ne paniquent pas et ne lèvent pas les mains.
 
 enum Task { PATROL, PURSUIT, PARKED, BLOCK }
@@ -22,6 +22,13 @@ const DISMOUNT_RANGE := 11.0
 ## (décélération prévue, m/s²) pour ne pas l'écraser.
 const SIDE_STOP := 3.2
 const BRAKE_DECEL := 6.0
+## En voiture, on ne la tamponne que si elle roule (m/s) : arrêtée, on se gare
+## à côté d'elle comme quand elle est à pied.
+const RAM_MIN_SPEED := 3.0
+## Bouchée par un autre véhicule (à moins de BLOCKED_GAP m devant) alors
+## qu'elle est à moins de BLOCKED_DISMOUNT m : l'équipage descend quand même.
+const BLOCKED_GAP := 2.5
+const BLOCKED_DISMOUNT := 24.0
 ## Après la descente, l'équipage ne remonte pas avant ce temps (s).
 const DISMOUNT_HOLD := 4.0
 
@@ -179,7 +186,10 @@ func _pursue(delta: float) -> void:
 		_leave_car(pos, false)
 		return
 	var heroine := units.heroine_position()
-	var on_foot := not units.heroine_in_vehicle()
+	# À pied, ou coincée en voiture : on pile à côté d'elle et on descend.
+	# Presque arrêtée en voiture : on pile aussi (pas de tamponnage).
+	var on_foot := not units.heroine_in_vehicle() or units.heroine_pinned()
+	var slow := on_foot or units.heroine_velocity().length() < RAM_MIN_SPEED
 	var wanted := GameState.wanted
 	var goal := heroine if sees or search_goal == Vector3.INF else search_goal
 	var to_goal := goal - pos
@@ -194,8 +204,8 @@ func _pursue(delta: float) -> void:
 		# Droit sur elle, en visant un peu devant (là où elle sera).
 		var lead := clampf(d / maxf(absf(vehicle.speed), 8.0), 0.0, 0.8)
 		aim = goal + units.heroine_velocity() * lead
-		if on_foot:
-			# À pied : on s'arrête à côté d'elle, pas dessus.
+		if slow:
+			# On s'arrête à côté d'elle, pas dessus.
 			var right := xf.basis.x
 			right.y = 0.0
 			var side := 1.0 if (xf.affine_inverse() * goal).x >= 0.0 else -1.0
@@ -211,17 +221,19 @@ func _pursue(delta: float) -> void:
 	target_speed = minf(target_speed, lerpf(max_speed, 7.0, clampf((absf(angle) - 0.15) / 1.1, 0.0, 1.0)))
 	if not direct:
 		target_speed = minf(target_speed, _corner_speed(pos, max_speed))
-	if on_foot and sees:
+	if slow and sees:
 		# Freiner à temps pour piler à quelques mètres d'elle.
 		var room := maxf(d - DISMOUNT_RANGE * 0.5, 0.0)
 		target_speed = minf(target_speed, sqrt(2.0 * BRAKE_DECEL * room) + 1.0)
-	if on_foot and sees and d < DISMOUNT_RANGE:
+	# Une autre voiture (pas la sienne) bouche le passage : on finit à pied.
+	var blocked := obstacle_gap < BLOCKED_GAP and not obstacle_is_player and d < BLOCKED_DISMOUNT
+	if slow and sees and (d < DISMOUNT_RANGE or blocked):
 		target_speed = 0.0
-		if absf(vehicle.speed) < 1.5 and crew > 0:
+		if on_foot and absf(vehicle.speed) < 1.5 and crew > 0:
 			units.dismount(self, heroine)
 			park(false)
 			return
-	elif not on_foot and direct and d < 14.0:
+	elif not slow and direct and d < 14.0:
 		# Au contact : on la tamponne.
 		target_speed = maxf(units.heroine_velocity().length() + 6.0, 12.0)
 	elif not sees and d < 12.0:

@@ -60,24 +60,30 @@ func _refresh() -> void:
 	var wanted := GameState.wanted
 	visible = wanted.stars > 0
 	if visible:
-		_label.text = status_text(wanted, _arrest_progress())
+		var units := _units()
+		_label.text = status_text(wanted, _arrest_progress(), units != null and units.heroine_in_vehicle())
 		queue_redraw()
+
+
+func _units() -> PoliceUnits:
+	var world := IslandWorld.current
+	if world == null or world.police == null:
+		return null
+	return world.police.units
 
 
 ## Progression des menottes (0 à 1).
 func _arrest_progress() -> float:
-	var world := IslandWorld.current
-	if world == null or world.police == null or world.police.units == null:
-		return 0.0
-	return world.police.units.arrest_progress()
+	var units := _units()
+	return units.arrest_progress() if units else 0.0
 
 
 ## Ce qu'il faut faire, en une ligne.
-static func status_text(wanted: Wanted, arrest := 0.0) -> String:
+static func status_text(wanted: Wanted, arrest := 0.0, in_car := false) -> String:
 	if wanted.stars <= 0:
 		return ""
 	if arrest > 0.0:
-		return "Menottes ! Dégage-toi !"
+		return "On t'arrache de ta voiture ! Fonce !" if in_car else "Menottes ! Dégage-toi !"
 	if wanted.seen:
 		return "Repérée !"
 	if wanted.outside:

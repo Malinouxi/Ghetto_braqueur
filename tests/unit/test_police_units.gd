@@ -339,11 +339,116 @@ func test_pursuit_car_stops_beside_her_on_foot() -> void:
 	GameState.new_game()
 
 
-## Une voiture de police lancée vers l'héroïne immobile, à pied, 40 m devant
-## elle (et `lateral` m de côté), sur un grand sol plat. Renvoie la voiture,
-## l'équipage descendu ou non, la plus petite distance entre elle et la
-## carrosserie, et la distance finale.
-func _chase_on_foot(lateral: float, stars: int) -> Dictionary:
+func test_pursuit_car_stuck_in_traffic_crew_runs_on() -> void:
+	GameState.new_game()
+	# Arrêtée dans un bouchon, à 18 m d'elle.
+	var chase := await _chase_on_foot(0.0, 1, true, 18.0)
+	var car: PoliceCar = chase["car"]
+	if car == null:
+		assert_true(false, "une patrouille")
+		return
+	assert_true(chase["dismounted"], "bouchée par une voiture, l'équipage descend quand même")
+	assert_true(float(chase["distance"]) > PoliceCar.DISMOUNT_RANGE, "de plus loin que d'habitude (%.1f m)" % chase["distance"])
+	assert_eq(car.task, PoliceCar.Task.PARKED, "la voiture reste là")
+	GameState.new_game()
+
+
+func test_stuck_in_her_car_the_police_pull_her_out() -> void:
+	GameState.new_game()
+	var stuck := await _stuck_in_car(false)
+	if stuck.is_empty():
+		assert_true(false, "une patrouille")
+		return
+	assert_true(stuck["pushed"] < 1.0, "la patrouille se gare contre elle sans la tamponner (poussée de %.1f m)" % stuck["pushed"])
+	assert_true(stuck["pinned"], "arrêtée, une patrouille collée à elle : coincée")
+	assert_true(stuck["dismounted"], "l'équipage descend")
+	assert_true(stuck["peak"] > 0.9, "un policier à sa portière : la jauge se remplit")
+	assert_true(stuck["arrested"], "sortie de sa voiture et menottée")
+	assert_true(stuck["player"].vehicle == null, "plus au volant")
+	GameState.new_game()
+
+
+func test_stuck_in_her_car_she_can_still_drive_off() -> void:
+	GameState.new_game()
+	var stuck := await _stuck_in_car(true)
+	if stuck.is_empty():
+		assert_true(false, "une patrouille")
+		return
+	assert_true(stuck["fled"], "la jauge monte, elle redémarre")
+	assert_false(stuck["arrested"], "elle s'en sort")
+	assert_eq(stuck["progress"], 0.0, "la jauge retombe")
+	assert_false(stuck["units"].heroine_pinned(), "plus coincée")
+	assert_true(stuck["player"].vehicle != null, "toujours au volant")
+	GameState.new_game()
+
+
+## L'héroïne attend dans sa voiture arrêtée, 35 m devant une patrouille lancée
+## à sa poursuite (une étoile), sur un grand sol plat. Si `escape`, elle
+## redémarre dès que la jauge des menottes dépasse 40 %.
+func _stuck_in_car(escape: bool) -> Dictionary:
+	var at := _center()
+	var traffic := _traffic(at)
+	var units := _units(_peds(), traffic)
+	var car := units.spawn_car(false, 10.0, 60.0)
+	if car == null:
+		return {}
+	var pv := car.vehicle
+	pv.process_mode = Node.PROCESS_MODE_PAUSABLE
+	var ground_y: float = traffic.lane_pose(car.road, car.dir, car.lane, car.s)[0].y
+	_ground(Vector3(pv.global_position.x, ground_y, pv.global_position.z))
+	var forward := -pv.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var mine := Vehicle.create(load("res://data/vehicles/sedanita.tres") as VehicleData)
+	add_node(mine)
+	var spot := Vector3(pv.global_position.x, ground_y + 1.0, pv.global_position.z) + forward * 35.0
+	mine.global_transform = Transform3D(Basis(Vector3.UP, pv.global_rotation.y), spot)
+	var player := _player()
+	player.global_position = spot
+	player.enter_vehicle(mine)
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	units.tracked = func() -> Vector3: return mine.global_position
+	# Elle se pose sur ses roues.
+	await physics_frames(40)
+	GameState.wanted.add_star(mine.global_position)
+	car.start_pursuit()
+	var pinned := false
+	var dismounted := false
+	var peak := 0.0
+	var fled := false
+	var settled := mine.global_position
+	var pushed := 0.0
+	for i in 60 * 20:
+		await physics_frames(1)
+		units._update_heroine(DT)
+		units._update_pin(DT)
+		units._update_sight()
+		if car.mode != TrafficCar.Mode.GONE and car.task == PoliceCar.Task.PURSUIT:
+			car.step_physics(DT)
+		units._step_cops(DT)
+		units._check_arrest(DT)
+		if not fled:
+			pushed = maxf(pushed, Vector2(mine.global_position.x - settled.x, mine.global_position.z - settled.z).length())
+		pinned = pinned or units.heroine_pinned()
+		dismounted = dismounted or not units.cops.is_empty()
+		peak = maxf(peak, units.arrest_progress())
+		if escape and not fled and units.arrest_progress() > 0.4:
+			# Elle écrase l'accélérateur.
+			fled = true
+			mine.input_throttle = 1.0
+		if player.is_arrested() or (fled and mine.global_position.distance_to(spot) > 30.0):
+			break
+	return {"units": units, "player": player, "pinned": pinned, "dismounted": dismounted,
+			"peak": peak, "fled": fled, "arrested": player.is_arrested(),
+			"progress": units.arrest_progress(), "pushed": pushed}
+
+
+## Une voiture de police lancée vers l'héroïne immobile, à pied, `ahead` m
+## devant elle (et `lateral` m de côté), sur un grand sol plat. Renvoie la
+## voiture, l'équipage descendu ou non, la plus petite distance entre elle et
+## la carrosserie, et la distance finale. Si `jam`, une voiture de la
+## circulation lui bouche le passage.
+func _chase_on_foot(lateral: float, stars: int, jam := false, ahead := 40.0) -> Dictionary:
 	var at := _center()
 	var traffic := _traffic(at)
 	var units := _units(_peds(), traffic)
@@ -359,7 +464,7 @@ func _chase_on_foot(lateral: float, stars: int) -> Dictionary:
 	forward.y = 0.0
 	forward = forward.normalized()
 	var player := _player()
-	player.global_position = Vector3(v.global_position.x, ground_y + 0.05, v.global_position.z) + forward * 40.0 + forward.cross(Vector3.UP) * lateral
+	player.global_position = Vector3(v.global_position.x, ground_y + 0.05, v.global_position.z) + forward * ahead + forward.cross(Vector3.UP) * lateral
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	units.tracked = func() -> Vector3: return player.global_position
 	for i in stars:
@@ -372,6 +477,9 @@ func _chase_on_foot(lateral: float, stars: int) -> Dictionary:
 		await physics_frames(1)
 		units._update_heroine(DT)
 		units._update_sight()
+		if jam:
+			car.obstacle_gap = 1.0
+			car.obstacle_is_player = false
 		car.step_physics(DT)
 		var local := v.global_transform.affine_inverse() * player.global_position
 		closest = minf(closest, Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.z) - half.z, 0.0)).length())

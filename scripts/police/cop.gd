@@ -265,8 +265,10 @@ func _step_chase(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 		state = State.SHOOT
 		shots = 0
 		return
-	# Tout près : il marche (il va la saisir), sinon il court.
-	_move_to(heroine, RUN_SPEED if d > 2.0 else 3.0, delta, true, 0.9)
+	# Tout près : il marche (il va la saisir), sinon il court. En voiture, il
+	# va jusqu'à la carrosserie (sa portière).
+	var in_car := units.heroine_in_vehicle()
+	_move_to(units.chase_point(global_position), RUN_SPEED if d > 2.0 else 3.0, delta, true, 0.15 if in_car else 0.9)
 
 
 func _step_shoot(delta: float, heroine: Vector3, may_shoot: bool) -> void:
@@ -294,8 +296,8 @@ func _step_guard(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 			units.cop_fire(self, heroine)
 	else:
 		visual.set_pose(CharacterVisual.Pose.NONE)
-	# Elle passe à pied tout près : on lui court après.
-	if d < 12.0 and not units.heroine_in_vehicle():
+	# Elle passe à pied tout près, ou reste coincée en voiture : on y va.
+	if d < 12.0 and (not units.heroine_in_vehicle() or units.heroine_pinned()):
 		state = State.CHASE
 
 

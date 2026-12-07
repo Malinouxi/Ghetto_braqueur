@@ -17,6 +17,9 @@ extends Node3D
 ##   barrages (deux voitures en travers) apparaissent sur sa route.
 ## - Collé à elle quand elle est à pied : il lui passe les menottes
 ##   (ARREST_TIME), elle ressort du commissariat (Player.arrest).
+## - Coincée en voiture (presque arrêtée, une voiture de police tout près) :
+##   l'équipage descend, un policier ouvre sa portière et la sort de là
+##   (PULL_TIME), sauf si elle redémarre à temps.
 
 ## Voitures en poursuite selon les étoiles.
 const UNITS := [0, 2, 3, 4, 5, 6]
@@ -41,6 +44,16 @@ const MAX_COPS := 8
 ## Menottes : un policier collé à elle (m) pendant ce temps (s).
 const ARREST_REACH := 1.5
 const ARREST_TIME := 1.6
+## Coincée en voiture : presque arrêtée (m/s), une voiture de police à moins
+## de PIN_RANGE m, depuis PIN_TIME s.
+const PIN_SPEED := 1.8
+const PIN_RANGE := 20.0
+const PIN_TIME := 1.2
+## Un policier à la portière (m de la carrosserie) la sort de la voiture en
+## PULL_TIME s. Les policiers visent DOOR_GAP m à côté de la carrosserie.
+const DOOR_GAP := 0.45
+const DOOR_REACH := 0.9
+const PULL_TIME := 2.4
 ## Dégâts d'une balle de policier, et précision (de près / de loin).
 const SHOT_DAMAGE := 8.0
 const ACCURACY := Vector2(0.62, 0.14)
@@ -79,6 +92,7 @@ var _response := 0.0
 var _reinforce := 0.0
 var _roadblock_timer := 0.0
 var _arrest := 0.0
+var _pinned := 0.0
 var _toast_cd := 0.0
 var _dead_time := {}
 var _was_wanted := false
@@ -98,6 +112,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_heroine(delta)
+	_update_pin(delta)
 	var wanted := GameState.wanted
 	_toast_cd -= delta
 	_cleanup()
@@ -153,6 +168,51 @@ func heroine_in_vehicle() -> bool:
 ## Peut-on l'arrêter (à pied, debout ou à terre, pas morte) ?
 func _heroine_catchable() -> bool:
 	return _player != null and _player.vehicle == null and not _player.is_dead() and not _player.is_arrested()
+
+
+## Coincée en voiture : presque arrêtée, une voiture de police collée à elle.
+func _update_pin(delta: float) -> void:
+	var v: Vehicle = _player.vehicle if _player else null
+	var stuck := false
+	if v and GameState.wanted.is_wanted() and v.linear_velocity.length() < PIN_SPEED:
+		for car in cars:
+			if car.mode != TrafficCar.Mode.GONE and car.task != PoliceCar.Task.PATROL \
+					and car.vehicle != v and car.vehicle.global_position.distance_to(v.global_position) < PIN_RANGE:
+				stuck = true
+				break
+	_pinned = _pinned + delta if stuck else 0.0
+
+
+## Elle est coincée en voiture : l'équipage descend la sortir de là.
+func heroine_pinned() -> bool:
+	return heroine_in_vehicle() and _pinned >= PIN_TIME
+
+
+## Où courent les policiers : sur elle, ou contre sa voiture (le côté le plus
+## proche) quand elle est au volant.
+func chase_point(from: Vector3) -> Vector3:
+	if not heroine_in_vehicle():
+		return _heroine
+	var xf := _player.vehicle.global_transform
+	var half := _player.vehicle.data.body_size * 0.5 + Vector3(DOOR_GAP, 0.0, DOOR_GAP)
+	var local := xf.affine_inverse() * from
+	var p := Vector3(clampf(local.x, -half.x, half.x), 0.0, clampf(local.z, -half.z, half.z))
+	if absf(p.x) < half.x and absf(p.z) < half.z:
+		# Déjà contre la carrosserie : on se colle au côté le plus proche.
+		if half.x - absf(p.x) < half.z - absf(p.z):
+			p.x = half.x if p.x >= 0.0 else -half.x
+		else:
+			p.z = half.z if p.z >= 0.0 else -half.z
+	var at := xf * p
+	at.y = from.y
+	return at
+
+
+## Distance à plat de `p` à la carrosserie de `v` (0 dedans).
+static func distance_to_car(v: Vehicle, p: Vector3) -> float:
+	var local := v.global_transform.affine_inverse() * p
+	var half := v.data.body_size * 0.5
+	return Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.z) - half.z, 0.0)).length()
 
 
 ## Où l'on vise : la poitrine, ou le haut de la voiture.
@@ -552,19 +612,31 @@ func _check_arrest(delta: float) -> void:
 					and Vector2(cop.global_position.x - _heroine.x, cop.global_position.z - _heroine.z).length() < ARREST_REACH:
 				near = true
 				break
+	elif GameState.wanted.is_wanted() and heroine_pinned() and not _player.is_dead():
+		# Coincée en voiture : un policier à sa portière la sort de là.
+		for cop in cops:
+			if cop.is_target_valid() and cop.state in [Cop.State.CHASE, Cop.State.SHOOT, Cop.State.GUARD] \
+					and distance_to_car(_player.vehicle, cop.global_position) < DOOR_REACH:
+				near = true
+				break
 	if near:
 		# À terre, c'est plus rapide.
 		_arrest += delta * (2.0 if _player.is_down() else 1.0)
-		if _arrest >= ARREST_TIME:
+		if _arrest >= _arrest_time():
 			_arrest = 0.0
 			_player.arrest()
 	else:
 		_arrest = maxf(_arrest - delta * 1.5, 0.0)
 
 
+## Plus long en voiture : le temps de redémarrer.
+func _arrest_time() -> float:
+	return PULL_TIME if heroine_in_vehicle() else ARREST_TIME
+
+
 ## Progression des menottes (0 à 1), pour l'écran.
 func arrest_progress() -> float:
-	return clampf(_arrest / ARREST_TIME, 0.0, 1.0)
+	return clampf(_arrest / _arrest_time(), 0.0, 1.0)
 
 
 func _on_arrested() -> void:
@@ -732,13 +804,22 @@ static func _in_view(camera: Camera3D, p: Vector3) -> bool:
 func debug_text() -> String:
 	var active := 0
 	var blocks := 0
+	var nearest: PoliceCar = null
 	for car in cars:
 		if car.mode == TrafficCar.Mode.GONE:
 			continue
 		active += 1
 		if car.task == PoliceCar.Task.BLOCK:
 			blocks += 1
-	return "Police %d voitures (%d en poursuite, %d en barrage) · %d agents" % [active, pursuing_count(), blocks, _active_cops()]
+		if nearest == null or car.vehicle.global_position.distance_to(_heroine) < nearest.vehicle.global_position.distance_to(_heroine):
+			nearest = car
+	var text := "Police %d voitures (%d en poursuite, %d en barrage) · %d agents" % [active, pursuing_count(), blocks, _active_cops()]
+	if nearest:
+		text += "\nLa plus proche : %.0f m, %s%s" % [nearest.vehicle.global_position.distance_to(_heroine),
+				PoliceCar.Task.keys()[nearest.task].to_lower(), ", la voit" if nearest.sees else ""]
+	if heroine_in_vehicle() and _pinned > 0.0:
+		text += " · coincée %.1f s" % _pinned
+	return text
 
 
 ## Pour le radar : [position, est_une_voiture] des policiers proches.

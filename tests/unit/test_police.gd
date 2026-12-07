@@ -75,6 +75,8 @@ func test_hud_says_what_to_do() -> void:
 	assert_true(WantedHud.status_text(w).begins_with("Planque-toi encore"), "hors de la zone : le compte à rebours")
 	w.seen = true
 	assert_eq(WantedHud.status_text(w), "Repérée !", "vue par la police")
+	assert_eq(WantedHud.status_text(w, 0.3), "Menottes ! Dégage-toi !", "les menottes, à pied")
+	assert_eq(WantedHud.status_text(w, 0.3, true), "On t'arrache de ta voiture ! Fonce !", "coincée en voiture")
 	assert_eq(WantedHud.star_points(Vector2.ZERO, 10.0).size(), 10, "une étoile à cinq branches")
 
 
