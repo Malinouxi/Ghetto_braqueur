@@ -162,6 +162,8 @@ class Prop:
 	var zone_index := 0
 	## Feu tricolore : (décalage du cycle, groupe) ; groupe 2 = en panne.
 	var traffic_signal := Vector2.ZERO
+	## Feu tricolore : son carrefour (index dans `junctions`), ou -1.
+	var junction := -1
 
 
 ## Passage piéton en travers d'une branche de carrefour (bandes blanches) et

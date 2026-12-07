@@ -1,7 +1,8 @@
 class_name CombatSounds
 extends RefCounted
 ## Bruits de combat synthétisés (pas de fichier) : détonations selon l'arme,
-## coup de poing, coup de batte, cliquetis du chargeur vide, rechargement.
+## coup de poing, coup de batte, cliquetis du chargeur vide, rechargement ;
+## et la casse : verre brisé, tôle froissée, jet d'eau (en boucle).
 
 const RATE := 22050
 
@@ -35,6 +36,12 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _click(rng, 0.05, 3200.0)
 		&"recharge":
 			return _reload(rng)
+		&"verre":
+			return _glass(rng)
+		&"tole":
+			return _crunch(rng)
+		&"jet_eau":
+			return _water(rng)
 	return _click(rng, 0.05, 1500.0)
 
 
@@ -108,6 +115,71 @@ static func _reload(rng: RandomNumberGenerator) -> AudioStreamWAV:
 				v += (sin(TAU * 2400.0 * u) * 0.5 + rng.randf_range(-0.5, 0.5)) * exp(-u * 70.0)
 		samples[i] = v * 0.7
 	return _wav(samples)
+
+
+## Vitre qui éclate : un craquement aigu, puis des éclats qui tintent en tombant.
+static func _glass(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 0.9)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var last := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		# Bruit « blanc moins sa moyenne » : il ne reste que les aigus.
+		var hiss := noise - last
+		last = noise
+		samples[i] = hiss * 0.55 * exp(-t * 14.0)
+	for k in 26:
+		var start := rng.randf_range(0.02, 0.75)
+		var freq := rng.randf_range(2800.0, 6500.0)
+		var gain := rng.randf_range(0.12, 0.3) * (1.0 - start)
+		var first := int(start * RATE)
+		for i in range(first, mini(first + int(RATE * 0.06), n)):
+			var u := float(i - first) / RATE
+			samples[i] += sin(TAU * freq * u) * exp(-u * 70.0) * gain
+	return _wav(samples)
+
+
+## Tôle froissée et poteau qui plie : choc sourd, grincement métallique.
+static func _crunch(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 0.6)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.18)
+		var bang := low * exp(-t * 9.0)
+		var groan := sin(TAU * (330.0 - t * 160.0) * t + sin(TAU * 23.0 * t) * 2.0) * exp(-t * 4.0) * 0.35
+		var ring := sin(TAU * 1240.0 * t) * exp(-t * 12.0) * 0.2
+		samples[i] = (bang + groan + ring) * 0.9
+	return _wav(samples)
+
+
+## Jet d'eau d'une bouche d'incendie : souffle continu (joué en boucle).
+static func _water(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := RATE
+	var fade := 600
+	var raw := PackedFloat32Array()
+	raw.resize(n + fade)
+	var low := 0.0
+	var mid := 0.0
+	for i in raw.size():
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, noise, 0.08)
+		mid = lerpf(mid, noise, 0.4)
+		raw[i] = (low * 1.2 + (mid - low) * 0.5) * (0.85 + 0.15 * sin(TAU * 3.0 * t))
+	# Fondu enchaîné de la fin sur le début : la boucle ne claque pas.
+	var samples := raw.slice(0, n)
+	for i in fade:
+		var f := float(i) / fade
+		samples[i] = raw[i] * f + raw[n + i] * (1.0 - f)
+	var wav := _wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	return wav
 
 
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:

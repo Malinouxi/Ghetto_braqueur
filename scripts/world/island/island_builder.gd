@@ -57,6 +57,12 @@ var map: IslandMap
 var root := Node3D.new()
 var height_texture: ImageTexture
 
+## Objets cassables (Breakables.KINDS) : où ils sont dessinés et leur collision.
+## Prop -> [MultiMesh, n° d'instance, RID du corps (ou vide), n° de la forme (ou -1)].
+var prop_slots := {}
+## Lampadaire -> [MultiMesh, n° d'instance, Transform3D] de sa flaque de lumière.
+var pool_slots := {}
+
 var _road_materials := {}
 var _chunk_count := Vector2i.ZERO
 
@@ -788,10 +794,16 @@ func _build_props() -> void:
 			mm.set_instance_transform(i, xform)
 			if mm.use_custom_data:
 				mm.set_instance_custom_data(i, Color(prop.traffic_signal.x, prop.traffic_signal.y, 0, 0))
+			var rid := RID()
+			var shape := -1
 			if not collision.is_empty():
 				var body := chunk_body(bodies, "Mobilier_collisions", key[2], Surfaces.Type.CONCRETE)
-				PhysicsServer3D.body_add_shape(body.get_rid(), (collision[0] as Shape3D).get_rid(),
+				rid = body.get_rid()
+				PhysicsServer3D.body_add_shape(rid, (collision[0] as Shape3D).get_rid(),
 						xform * Transform3D(Basis.IDENTITY, collision[1]))
+				shape = PhysicsServer3D.body_get_shape_count(rid) - 1
+			if kind in Breakables.KINDS:
+				prop_slots[prop] = [mm, i, rid, shape]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
 		instance.multimesh = mm
@@ -838,7 +850,9 @@ func _build_light_pools(parent: Node3D) -> void:
 			var right := up.cross(Vector3.FORWARD).normalized()
 			var basis := Basis(right, up, right.cross(up)).orthonormalized()
 			# Sur la chaussée (un peu plus haute que le terrain dessous).
-			mm.set_instance_transform(i, Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z)))
+			var xform := Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z))
+			mm.set_instance_transform(i, xform)
+			pool_slots[prop] = [mm, i, xform]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Halo_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm

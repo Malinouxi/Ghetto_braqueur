@@ -13,6 +13,10 @@ signal stimulus_emitted(kind: StringName, position: Vector3, radius: float, sour
 ## Un délit commis. Le système de police décide s'il a été vu.
 signal crime_committed(kind: StringName, position: Vector3, severity: int, offender: Node)
 
+## Une balle touche le décor ou un véhicule (pas une personne) en `position` ;
+## `direction` : sens du tir. Les vitres s'en servent pour éclater.
+signal bullet_hit(position: Vector3, direction: Vector3, collider: Object)
+
 ## Le joueur vient d'apparaître (début de partie, réapparition).
 signal player_spawned(player: Node3D)
 

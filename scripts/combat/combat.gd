@@ -430,6 +430,7 @@ func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
 		stop = at
 	elif not hit.is_empty():
 		_fx.impact(stop, hit["normal"], false)
+		EventBus.bullet_hit.emit(stop, dir, hit["collider"])
 		var v := hit["collider"] as Vehicle
 		if v and v.driver is TrafficCar:
 			(v.driver as TrafficCar).panic(player.global_position)

@@ -262,6 +262,17 @@ func call_eta() -> float:
 	return global_position.distance_to(manager.map.scenario_points[_booth].position) / RUN_SPEED + _call_time
 
 
+## L'appel n'aura pas lieu (cabine démolie) : il laisse tomber.
+func stop_call() -> void:
+	call_id = 0
+	call_made = false
+	_booth = -1
+	if point >= 0:
+		_stand_up()
+	else:
+		_resume_walk()
+
+
 func _step_call(delta: float) -> void:
 	timer -= delta
 	if timer <= 0.0:

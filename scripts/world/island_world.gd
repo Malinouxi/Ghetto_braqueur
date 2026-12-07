@@ -37,6 +37,7 @@ var shops: Shops
 var services: Services
 var pickups: Pickups
 var police: Police
+var breakables: Breakables
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -113,6 +114,14 @@ func _ready() -> void:
 	police.traffic = traffic
 	police.tracked = actor_position
 	add_child(police)
+	breakables = Breakables.new()
+	breakables.map = map
+	breakables.prop_slots = builder.prop_slots
+	breakables.pool_slots = builder.pool_slots
+	breakables.traffic = traffic
+	breakables.shops = shops
+	breakables.tracked = actor_position
+	add_child(breakables)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -180,6 +189,11 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
 		elif arg.begins_with("--bench="):
 			_bench(arg.trim_prefix("--bench=").to_float())
+		elif arg.begins_with("--casse"):
+			# Captures : tout casser autour d'elle une fois posée.
+			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
+			get_tree().create_timer(1.0).timeout.connect(func() -> void:
+				breakables.smash_around(player.global_position, radius if radius > 0.0 else 40.0))
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
 	for svc in map.services:

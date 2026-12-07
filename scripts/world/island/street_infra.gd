@@ -134,7 +134,9 @@ func _signal_arm(j: IslandMap.Junction, road: IslandMap.Road, at_start: bool) ->
 		var at := Vector2(p.x, p.z) + out * (hw + G.CURB_OFFSET + 0.1) + away * shift
 		var zid := map.zone_index_at(at.x, at.y)
 		if gen._put_prop(&"feu", at, atan2(out.x, out.y), zid, 0.3):
-			map.props.back().traffic_signal = Vector2(j.signal_offset, group)
+			var prop: IslandMap.Prop = map.props.back()
+			prop.traffic_signal = Vector2(j.signal_offset, group)
+			prop.junction = map.junctions.find(j)
 			break
 	var near: Array = TrafficSignals.arm_point(road, at_start, TrafficSignals.CROSS_NEAR)
 	var far: Array = TrafficSignals.arm_point(road, at_start, TrafficSignals.CROSS_FAR)

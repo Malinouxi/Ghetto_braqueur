@@ -85,6 +85,8 @@ var _skid_marks: SkidMarks
 var _max_wheel_y := INF
 ## Moto sans pilote heurtée : elle se couche (et ne se relève pas toute seule).
 var _knocked := false
+## Vitres brisées : centre (repère du véhicule) et rayon, ou rayon < 0.
+var glass_shatter := Vector4(0, 0, 0, -1)
 
 
 ## État d'une roue.
@@ -330,6 +332,35 @@ func _update_moto_fall(forward: Vector3, up: Vector3) -> void:
 	if _knocked and up.dot(Vector3.UP) > 0.35:
 		var side := 1.0 if get_instance_id() % 2 == 0 else -1.0
 		apply_torque(forward * side * mass * 3.0)
+
+
+## Une balle touche le véhicule en `at` : si c'est à hauteur des vitres, elles
+## éclatent autour (vrai). Plusieurs balles agrandissent le trou.
+func shatter_glass(at: Vector3) -> bool:
+	if data.body_style == &"moto":
+		return false
+	var local := to_local(at)
+	var top := data.ground_clearance + data.body_size.y
+	if local.y < top - 0.08 or local.y > top + data.cabin_size.y + 0.1:
+		return false
+	glass_shatter = merge_shatter(glass_shatter, local, 1.1)
+	_visual.set_instance_shader_parameter(&"shatter", glass_shatter)
+	return true
+
+
+## Zone brisée (centre, rayon) agrandie pour couvrir aussi `point`.
+static func merge_shatter(zone: Vector4, point: Vector3, radius: float) -> Vector4:
+	if zone.w <= 0.0:
+		return Vector4(point.x, point.y, point.z, radius)
+	var center := Vector3(zone.x, zone.y, zone.z)
+	var d := center.distance_to(point)
+	if d + radius <= zone.w:
+		return zone
+	if d + zone.w <= radius:
+		return Vector4(point.x, point.y, point.z, radius)
+	var r := (d + zone.w + radius) * 0.5
+	var c := center + (point - center) / d * (r - zone.w)
+	return Vector4(c.x, c.y, c.z, r)
 
 
 ## Moto couchée (elle ne se relève pas toute seule).

@@ -267,7 +267,7 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		if _point_rolled.has(idx) or _point_user.has(idx):
 			continue
 		var point := map.scenario_points[idx]
-		if not _point_open(point) or not _spawn_allowed(point.position, camera):
+		if not _point_open(idx) or not _spawn_allowed(point.position, camera):
 			continue
 		_point_rolled[idx] = true
 		var zone := map.zones[point.zone_index - 1]
@@ -426,7 +426,7 @@ func try_scenario(ped: Pedestrian) -> bool:
 		var point := map.scenario_points[idx]
 		if point.kind == &"serviette" or point.indoor or point.position.distance_to(ped.global_position) > 7.0:
 			continue
-		if not _point_open(point):
+		if not _point_open(idx):
 			continue
 		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6:
 			_point_user[idx] = ped
@@ -437,8 +437,12 @@ func try_scenario(ped: Pedestrian) -> bool:
 	return false
 
 
-## Les points d'une boutique ne servent qu'aux heures d'ouverture.
-func _point_open(point: IslandMap.ScenarioPoint) -> bool:
+## Les points d'une boutique ne servent qu'aux heures d'ouverture, et une
+## cabine démolie ne sert plus à rien.
+func _point_open(idx: int) -> bool:
+	if Breakables.point_broken(idx):
+		return false
+	var point := map.scenario_points[idx]
 	return point.shop < 0 or shops == null or shops.is_open(point.shop)
 
 

@@ -154,6 +154,40 @@ func test_stopping_the_witness_prevents_the_call() -> void:
 	GameState.new_game()
 
 
+func test_wrecked_booth_stops_or_moves_the_call() -> void:
+	GameState.new_game()
+	var peds := _peds()
+	var police := _police(peds)
+	var booth := _booth_near_hideout()
+	var ped := _ped(peds, _away_from(booth, 12.0))
+	_crime(&"agression", _away_from(booth, 20.0))
+	assert_eq(police.active_calls(), 1, "un témoin part appeler")
+	var first: int = police._calls[0].booth
+	for i in 20:
+		ped.step(DT)
+		police._process(DT)
+	# Elle démolit la cabine en voiture : il court à une autre, ou laisse tomber.
+	Breakables.set_point_broken(first, true)
+	police._process(DT)
+	if police.active_calls() == 1:
+		assert_true(police._calls[0].booth != first, "il vise une autre cabine")
+		assert_true(ped.is_calling(), "et il y court")
+	assert_true(police.find_booth(booth.position) != first, "une cabine démolie ne sert plus")
+	# Toutes les cabines du coin démolies : l'appel tombe à l'eau.
+	for idx in police._booths:
+		Breakables.set_point_broken(idx, true)
+	police._process(DT)
+	assert_eq(police.active_calls(), 0, "plus de cabine : plus d'appel")
+	assert_false(ped.is_calling(), "il raccroche avant d'avoir appelé")
+	for i in 60 * 10:
+		ped.step(DT)
+		police._process(DT)
+	assert_eq(GameState.wanted.stars, 0, "pas de signalement")
+	for idx in police._booths:
+		Breakables.set_point_broken(idx, false)
+	GameState.new_game()
+
+
 func test_only_those_who_see_or_hear_call() -> void:
 	GameState.new_game()
 	var peds := _peds()

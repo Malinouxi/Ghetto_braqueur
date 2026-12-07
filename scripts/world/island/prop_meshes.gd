@@ -42,6 +42,14 @@ static func mesh(kind: StringName, variant := 0) -> ArrayMesh:
 	return _cache[key]
 
 
+## Le même objet cassé (lampes éteintes, sans matériau à part) : feu plié.
+static func dead_mesh(kind: StringName) -> ArrayMesh:
+	var key := "%s/mort" % kind
+	if not _cache.has(key):
+		_cache[key] = _build(kind, 0, true)
+	return _cache[key]
+
+
 ## Combien de coloris pour ce type.
 static func variants(kind: StringName) -> int:
 	if kind == &"serviette" or kind == &"parasol":
@@ -82,10 +90,11 @@ static func collision(kind: StringName) -> Array:
 	return []
 
 
-static func _build(kind: StringName, variant: int) -> ArrayMesh:
+static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var glow := MeshKit.new()
-	var lamps := MeshKit.new()
+	# Lampes éteintes : avec le reste, assombries.
+	var lamps := MeshKit.new() if not dead else kit
 	match kind:
 		&"feu":
 			# Mât au bord du trottoir, potence au-dessus de la voie (-Z), feux
@@ -97,8 +106,8 @@ static func _build(kind: StringName, variant: int) -> ArrayMesh:
 			var brace := Vector3(0, 0.9, -1.4)
 			kit.add_box(Vector3(0.04, 0.04, brace.length()), _at(0, 5.25, -0.7, Basis(Vector3.RIGHT, atan2(brace.y, -brace.z))), METAL.darkened(0.2))
 			kit.add_box(Vector3(0.05, 0.3, 0.05), _at(0, 5.55, -SIGNAL_ARM + 0.2), DARK)
-			_signal_head(kit, lamps, Vector3(0, 4.95, -SIGNAL_ARM + 0.2), 1.0)
-			_signal_head(kit, lamps, Vector3(-0.22, 3.1, 0), 0.8)
+			_signal_head(kit, lamps, Vector3(0, 4.95, -SIGNAL_ARM + 0.2), 1.0, dead)
+			_signal_head(kit, lamps, Vector3(-0.22, 3.1, 0), 0.8, dead)
 			# Petit panneau du nom de rue sur la potence.
 			kit.add_box(Vector3(0.03, 0.26, 1.1), _at(0, 5.95, -1.6), Color(0.1, 0.35, 0.2))
 			kit.add_box(Vector3(0.035, 0.2, 1.04), _at(0, 5.95, -1.6), Color(0.85, 0.9, 0.85))
@@ -225,13 +234,13 @@ static func _build(kind: StringName, variant: int) -> ArrayMesh:
 	var result := kit.commit(MeshKit.vertex_color_material(0.75))
 	if not glow.is_empty():
 		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)
-	if not lamps.is_empty():
+	if not dead and not lamps.is_empty():
 		result = lamps.commit(TrafficSignals.lamp_material(), result)
 	return result
 
 
 ## Tête de feu tricolore jaune, lampes vers -X (rouge en haut), centrée sur `at`.
-static func _signal_head(kit: MeshKit, lamps: MeshKit, at: Vector3, scale: float) -> void:
+static func _signal_head(kit: MeshKit, lamps: MeshKit, at: Vector3, scale: float, dead := false) -> void:
 	var h := 0.95 * scale
 	var step := 0.3 * scale
 	kit.add_box(Vector3(0.28, h, 0.36) * Vector3(1, 1, scale), _at(at.x, at.y, at.z), SIGNAL_YELLOW)
@@ -240,7 +249,8 @@ static func _signal_head(kit: MeshKit, lamps: MeshKit, at: Vector3, scale: float
 	for k in 3:
 		var y := at.y + step * (1 - k)
 		var side := Basis(Vector3.BACK, PI * 0.5)
-		lamps.add_cylinder(0.11 * scale, 0.11 * scale, 0.04, 8, _at(at.x - 0.15, y, at.z, side), lamp_colors[k])
+		var lamp: Color = lamp_colors[k]
+		lamps.add_cylinder(0.11 * scale, 0.11 * scale, 0.04, 8, _at(at.x - 0.15, y, at.z, side), lamp.darkened(0.85) if dead else lamp)
 		# Visière au-dessus de chaque lampe.
 		kit.add_box(Vector3(0.2, 0.025, 0.28 * scale), _at(at.x - 0.24, y + 0.12 * scale, at.z), DARK)
 

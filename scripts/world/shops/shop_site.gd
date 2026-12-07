@@ -57,6 +57,10 @@ var counter: Marker3D
 var holdup := Holdup.new()
 ## Richesse du quartier (0 à 1) : la caisse est plus pleine chez les riches.
 var wealth := 0.5
+## Vitrines (repère de la boutique) : elles éclatent sous les balles (Breakables).
+var panes: Array[AABB] = []
+## Verre brisé : centre (repère de la boutique) et rayon, ou rayon < 0.
+var glass_shatter := Vector4(0, 0, 0, -1)
 
 var _mesh: MeshInstance3D
 var _sign: Label3D
@@ -87,6 +91,7 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = built["mesh"]
+	panes.assign(built["panes"])
 	_mesh.visibility_range_end = 450.0
 	add_child(_mesh)
 	var body := StaticBody3D.new()
@@ -163,6 +168,24 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 func _exit_tree() -> void:
 	if robbing == self:
 		robbing = null
+
+
+## Une balle (ou une voiture lancée) touche la façade en `at` : la vitrine
+## éclate autour (vrai s'il y avait une vitre là).
+func shatter(at: Vector3) -> bool:
+	var local := to_local(at)
+	for pane in panes:
+		if pane.grow(0.2).has_point(local):
+			glass_shatter = Vehicle.merge_shatter(glass_shatter, local, 2.2)
+			_mesh.set_instance_shader_parameter(&"shatter", glass_shatter)
+			return true
+	return false
+
+
+## Vitrines neuves (réparées loin des yeux).
+func repair_glass() -> void:
+	glass_shatter = Vector4(0, 0, 0, -1)
+	_mesh.set_instance_shader_parameter(&"shatter", glass_shatter)
 
 
 ## Ouvert : à l'heure, et le vendeur est là (vivant).

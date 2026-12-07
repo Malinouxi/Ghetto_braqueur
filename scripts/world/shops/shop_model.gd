@@ -89,11 +89,12 @@ static func customer_points(kind: StringName) -> Array[Dictionary]:
 ## Construit le maillage et les formes de collision d'une boutique.
 ## `foundation` : profondeur du soubassement sous le plancher (terrain en pente).
 ## `step` : hauteur du plancher au-dessus du trottoir, devant la porte (rampe).
-## Renvoie {"mesh": ArrayMesh, "shapes": [[Shape3D, Transform3D], ...]}.
+## Renvoie {"mesh": ArrayMesh, "shapes": [[Shape3D, Transform3D], ...],
+## "panes": [AABB, ...]} (les vitrines, qui éclatent sous les balles).
 static func build(data: ShopData, foundation: float, step: float, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var parts := {"main": MeshKit.new(), "lights": MeshKit.new(), "glass": MeshKit.new(), "shapes": []}
+	var parts := {"main": MeshKit.new(), "lights": MeshKit.new(), "glass": MeshKit.new(), "shapes": [], "panes": []}
 	var kind := StringName(data.kind)
 	if has_store(kind):
 		_build_superette(parts, data, foundation, step, rng)
@@ -104,7 +105,7 @@ static func build(data: ShopData, foundation: float, step: float, seed_value: in
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.75))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
-	return {"mesh": mesh, "shapes": parts["shapes"]}
+	return {"mesh": mesh, "shapes": parts["shapes"], "panes": parts["panes"]}
 
 
 # --- Supérette ----------------------------------------------------------------------
@@ -144,6 +145,7 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 	for span: Vector2 in [left, right]:
 		_box(kit, Vector3(span.y - span.x, SILL, WALL), Vector3((span.x + span.y) * 0.5, SILL * 0.5, front_z), trim)
 		_box(glass, Vector3(span.y - span.x, GLASS_TOP - SILL, 0.04), Vector3((span.x + span.y) * 0.5, (SILL + GLASS_TOP) * 0.5, front_z), Color(0.55, 0.75, 0.8))
+		(parts["panes"] as Array).append(AABB(Vector3(span.x, SILL, front_z - 0.02), Vector3(span.y - span.x, GLASS_TOP - SILL, 0.04)))
 		# Meneau au milieu de la vitrine.
 		_box(kit, Vector3(0.1, GLASS_TOP - SILL, WALL * 0.8), Vector3((span.x + span.y) * 0.5, (SILL + GLASS_TOP) * 0.5, front_z), trim)
 	for x: float in [DOOR.x - 0.15, DOOR.y + 0.15]:

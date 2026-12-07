@@ -412,6 +412,15 @@ func signal_time() -> float:
 	return _clock
 
 
+## Feux d'un carrefour cassés (un poteau plié) : on y passe chacun son tour,
+## comme aux feux en panne du ghetto ; réparés, ils comptent de nouveau.
+func set_signals_working(j: IslandMap.Junction, working: bool) -> void:
+	if working and j.has_signals() and not j.signal_broken:
+		_signals[j.node] = j
+	else:
+		_signals.erase(j.node)
+
+
 ## Feu rouge devant la voiture (ou orange quand elle peut encore s'arrêter avant
 ## la ligne). Pas pour les sirènes, ni pour qui fuit une fusillade, ni pour qui
 ## a déjà passé la ligne ou s'est déjà engagé.

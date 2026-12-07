@@ -216,7 +216,7 @@ func find_booth(from: Vector3) -> int:
 	for idx in _booths:
 		var p := map.scenario_points[idx].position
 		var d := Vector2(p.x - from.x, p.z - from.z).length()
-		if d <= BOOTH_RANGE and not _booth_taken(idx):
+		if d <= BOOTH_RANGE and not _booth_taken(idx) and not Breakables.point_broken(idx):
 			options.append([d, idx])
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for i in mini(options.size(), 4):
@@ -283,8 +283,25 @@ func _update_calls(delta: float) -> void:
 		elif not ped.is_calling():
 			ped.call_id = 0
 			_drop(call, ped)
+		elif Breakables.point_broken(call.booth):
+			_booth_wrecked(call, ped)
 		else:
 			_show_marker(call, ped)
+
+
+## La cabine du témoin vient d'être démolie : il court à une autre, s'il y en
+## a une ; sinon l'appel tombe à l'eau.
+func _booth_wrecked(call: Call, ped: Pedestrian) -> void:
+	var other := find_booth(ped.global_position)
+	if other < 0:
+		ped.call_id = 0
+		ped.stop_call()
+		_remove(call)
+		_toast("Cabine en miettes : le témoin n'appellera pas.", true)
+		return
+	call.booth = other
+	ped.go_call(other, _rng.randf_range(CALL_TIME.x, CALL_TIME.y), call.id)
+	_toast("Cabine en miettes : le témoin court à une autre.")
 
 
 func _on_caller_despawned(call_id: int, eta: float) -> void:

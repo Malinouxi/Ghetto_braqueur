@@ -254,14 +254,18 @@ func _traffic() -> Traffic:
 	return traffic
 
 
-## Une voiture posée sur une voie du centre-ville (gestionnaire à l'arrêt).
+## Une voiture posée sur une voie du centre-ville (gestionnaire à l'arrêt). Une
+## vraie voiture : pas une moto (décor, on ne la vole pas) ni une dépanneuse.
 func _one_car(traffic: Traffic) -> TrafficCar:
 	traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	var center: Vector3 = _map().landmark("Centre-ville")["position"]
 	traffic._player_pos = center
 	for attempt in 40:
 		if traffic._spawn(null, 0.0):
-			break
+			if VehicleCatalog.is_car(traffic.cars()[0].vehicle.data):
+				break
+			for other in traffic.cars().duplicate():
+				traffic._remove(other)
 	var car: TrafficCar = traffic.cars()[0]
 	car.step_rail(0.0)
 	traffic.process_mode = Node.PROCESS_MODE_INHERIT
