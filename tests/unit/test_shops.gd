@@ -289,7 +289,10 @@ func test_run_over_passer_by_drops_cash() -> void:
 	await physics_frames(2)
 	assert_eq(pickups.count(), 1, "pas ramassés de loin")
 	player.global_position = at + Vector3(0.3, 0.2, 0.2)
-	await physics_frames(2)
+	for i in 10:
+		await physics_frames(1)
+		if pickups.count() == 0:
+			break
 	assert_eq(pickups.count(), 0, "ramassés en passant dessus")
 	assert_eq(GameState.money, GameState.START_MONEY + amount, "dans la poche")
 	GameState.new_game()

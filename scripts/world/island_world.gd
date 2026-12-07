@@ -15,7 +15,8 @@ extends Node3D
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc), --watch-traffic (fige la circulation au bout de 4 s et
-## regarde la voiture la plus proche), --quit-after-ready=<images> (quitte
+## regarde la voiture la plus proche), --bench=<secondes> (mesure moyenne,
+## puis quitte), --quit-after-ready=<images> (quitte
 ## après N images à 60 i/s).
 
 const SPAWN := "Planque (Ghetto)"
@@ -176,6 +177,8 @@ func _apply_command_line() -> void:
 			# Minuteur qui tourne aussi pendant la pause (carte ouverte).
 			var frames := arg.trim_prefix("--quit-after-ready=").to_int()
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
+		elif arg.begins_with("--bench="):
+			_bench(arg.trim_prefix("--bench=").to_float())
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
 	for svc in map.services:
@@ -357,6 +360,32 @@ func _physics_process(delta: float) -> void:
 
 func actor_position() -> Vector3:
 	return actor().global_position
+
+
+## Mesure (après 3 s de mise en route) pendant `seconds` secondes : temps moyen
+## et pire temps du jeu et de la physique, appels de dessin, triangles ;
+## l'affiche dans la console (« Mesure : ... »), puis quitte.
+func _bench(seconds: float) -> void:
+	await get_tree().create_timer(3.0).timeout
+	var frames := 0
+	var sums := Vector2.ZERO
+	var worst := Vector2.ZERO
+	var draws := 0.0
+	var triangles := 0.0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < seconds * 1000.0:
+		await get_tree().process_frame
+		var t := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		sums += t
+		worst = worst.max(t)
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		frames += 1
+	frames = maxi(frames, 1)
+	print("Mesure : jeu %.2f ms (pire %.1f), physique %.2f ms (pire %.1f), %d appels de dessin, %dk triangles, %d images" % [
+			sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames), int(triangles / frames / 1000.0), frames])
+	get_tree().quit()
 
 
 ## Vue aérienne pour vérifier l'île : caméra fixe, sans brouillard, et tout

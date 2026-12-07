@@ -20,6 +20,12 @@ const BUILDING_SHADER := preload("res://shaders/building.gdshader")
 const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
 const BUILDING_VISIBILITY := 1200.0
+## Côté des cases de collision des bâtiments (m).
+const COLLISION_CELL := 64.0
+## Détails des bâtiments : rebords, toits en pente et réservoirs de loin, le reste de près.
+const DETAIL_FAR_VISIBILITY := 450.0
+const DETAIL_NEAR_VISIBILITY := 280.0
+const ROOF_VISIBILITY := 700.0
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0}
@@ -53,8 +59,6 @@ var height_texture: ImageTexture
 
 var _road_materials := {}
 var _chunk_count := Vector2i.ZERO
-## Garde les formes de collision ajoutées directement au serveur physique.
-var _shapes: Array[Shape3D] = []
 
 
 func _init(island_map: IslandMap) -> void:
@@ -84,7 +88,10 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	await tree.process_frame
 	_build_buildings()
 	_build_facades()
-	_report(progress, 0.9)
+	_report(progress, 0.85)
+	await tree.process_frame
+	_build_building_details()
+	_report(progress, 0.92)
 	await tree.process_frame
 	_build_palms()
 	_build_props()
@@ -429,10 +436,11 @@ func _build_buildings() -> void:
 	var node := Node3D.new()
 	node.name = "Batiments"
 	root.add_child(node)
-	var body := _new_body("Batiments_collisions", null, Surfaces.Type.CONCRETE)
-	var rid := body.get_rid()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED
+	# Collisions : un corps par case de COLLISION_CELL m, pour que la physique ne
+	# teste que les boîtes proches (un seul corps pour toute l'île coûtait cher).
+	var bodies := {}
 	for chunk: Vector2i in by_chunk:
 		var list: Array = by_chunk[chunk]
 		var mm := MultiMesh.new()
@@ -447,17 +455,111 @@ func _build_buildings() -> void:
 			mm.set_instance_transform(i, xform)
 			mm.set_instance_color(i, b.color)
 			mm.set_instance_custom_data(i, Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y))
+			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
+			if not bodies.has(cell):
+				var created := _new_body("Batiments_collisions_%d_%d" % [cell.x, cell.y], null, Surfaces.Type.CONCRETE)
+				created.set_meta(&"shapes", [] as Array[Shape3D])
+				bodies[cell] = created
+			var body: StaticBody3D = bodies[cell]
 			var shape := BoxShape3D.new()
 			shape.size = b.size
-			_shapes.append(shape)
-			PhysicsServer3D.body_add_shape(rid, shape.get_rid(),
+			(body.get_meta(&"shapes") as Array[Shape3D]).append(shape)
+			PhysicsServer3D.body_add_shape(body.get_rid(), shape.get_rid(),
 					Transform3D(Basis(Vector3.UP, b.yaw), xform.origin))
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Batiments_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm
 		instance.visibility_range_end = BUILDING_VISIBILITY
 		node.add_child(instance)
-	body.set_meta(&"shapes", _shapes)
+
+
+# --- Détails des bâtiments ----------------------------------------------------------
+
+## Toits, balcons, escaliers de secours, climatiseurs... (BuildingDetails) : par
+## morceau, deux MultiMesh de cubes (de loin, de près), un de cylindres et un
+## maillage de toits en pente. Pas d'ombres : les bâtiments en font déjà.
+func _build_building_details() -> void:
+	var batches := {}
+	# Vitrines de chaque bâtiment (début, fin le long de la façade) : pas de porte devant.
+	var shopfronts := {}
+	for sf in map.storefronts:
+		if sf.building < 0:
+			continue
+		var owner := map.buildings[sf.building]
+		var u := (sf.position - owner.position).dot(Basis(Vector3.UP, owner.yaw).x)
+		var spans: PackedVector2Array = shopfronts.get(sf.building, PackedVector2Array())
+		spans.append(Vector2(u - sf.width * 0.5, u + sf.width * 0.5))
+		shopfronts[sf.building] = spans
+	for bi in map.buildings.size():
+		var b := map.buildings[bi]
+		var chunk := _chunk_of(b.position)
+		if not batches.has(chunk):
+			batches[chunk] = BuildingDetails.Batch.new()
+		var basis := Basis(Vector3.UP, b.yaw)
+		var face := b.position + basis.z * (b.front if b.front != 0.0 else 1.0) * (b.size.z * 0.5 + 1.0)
+		var zone := map.zones[b.zone_index - 1]
+		BuildingDetails.add(batches[chunk], b, map.height_at(face.x, face.z), zone.wealth,
+				shopfronts.get(bi, PackedVector2Array()))
+	var node := Node3D.new()
+	node.name = "Details_batiments"
+	root.add_child(node)
+	var box := BuildingDetails.unit_box()
+	var cylinder := BuildingDetails.unit_cylinder()
+	var roof_material := MeshKit.vertex_color_material(0.75)
+	for chunk: Vector2i in batches:
+		var batch: BuildingDetails.Batch = batches[chunk]
+		var suffix := "%d_%d" % [chunk.x, chunk.y]
+		_add_detail_instances(node, "Details_loin_" + suffix, box, batch.far, batch.far_colors, DETAIL_FAR_VISIBILITY)
+		_add_detail_instances(node, "Details_pres_" + suffix, box, batch.near, batch.near_colors, DETAIL_NEAR_VISIBILITY)
+		_add_detail_instances(node, "Cylindres_" + suffix, cylinder, batch.cylinders, batch.cylinder_colors,
+				DETAIL_FAR_VISIBILITY * 0.7)
+		if not batch.roofs.is_empty():
+			var roofs := MeshInstance3D.new()
+			roofs.name = "Toits_" + suffix
+			roofs.mesh = batch.roofs.commit(roof_material)
+			roofs.visibility_range_end = ROOF_VISIBILITY
+			roofs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(roofs)
+
+
+func _add_detail_instances(parent: Node3D, node_name: String, mesh: Mesh, xforms: Array[Transform3D],
+		colors: PackedColorArray, visibility: float) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	var buffer := PackedFloat32Array()
+	buffer.resize(xforms.size() * 16)
+	for i in xforms.size():
+		var t := xforms[i]
+		var c := colors[i]
+		var o := i * 16
+		buffer[o] = t.basis.x.x
+		buffer[o + 1] = t.basis.y.x
+		buffer[o + 2] = t.basis.z.x
+		buffer[o + 3] = t.origin.x
+		buffer[o + 4] = t.basis.x.y
+		buffer[o + 5] = t.basis.y.y
+		buffer[o + 6] = t.basis.z.y
+		buffer[o + 7] = t.origin.y
+		buffer[o + 8] = t.basis.x.z
+		buffer[o + 9] = t.basis.y.z
+		buffer[o + 10] = t.basis.z.z
+		buffer[o + 11] = t.origin.z
+		buffer[o + 12] = c.r
+		buffer[o + 13] = c.g
+		buffer[o + 14] = c.b
+		buffer[o + 15] = c.a
+	mm.buffer = buffer
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = mm
+	instance.visibility_range_end = visibility
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
 
 
 # --- Vitrines et tags ------------------------------------------------------------

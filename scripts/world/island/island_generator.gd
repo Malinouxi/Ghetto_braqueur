@@ -114,6 +114,12 @@ func generate() -> IslandMap:
 	_place_storefronts()
 	_place_grime()
 	_lap("mobilier")
+	_place_back_rows()
+	_lap("arrière-cours")
+	_fill_blocks()
+	_lap("cœurs d'îlots")
+	_dress_buildings()
+	_lap("toits")
 	_build_graph()
 	_place_landmarks()
 	_lap("graphe")
@@ -901,7 +907,10 @@ func _place_buildings() -> void:
 					next[side_i] = s + 4.0
 
 
-func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zone: ZoneData) -> bool:
+func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zone: ZoneData,
+		rng: RandomNumberGenerator = null) -> bool:
+	if rng == null:
+		rng = _rng
 	var zid := map.zone_index_at(center.x, center.y)
 	if zid == IslandMap.SEA or map.zones[zid - 1] != zone:
 		return false
@@ -924,11 +933,162 @@ func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zo
 	b.position = Vector3(center.x, lowest - 0.5, center.y)
 	b.size = Vector3(w, h + (highest - lowest) + 0.5, d)
 	b.yaw = atan2(-t.y, t.x)
-	b.color = zone.building_colors[_rng.randi() % zone.building_colors.size()]
+	b.color = zone.building_colors[rng.randi() % zone.building_colors.size()]
 	b.window_size = zone.window_size
 	b.zone_index = zid
 	map.buildings.append(b)
 	return true
+
+
+## Rangées d'immeubles derrière celles qui donnent sur la rue, séparées par des
+## ruelles : le ghetto et le centre-ville ne sont plus une rangée de façades
+## devant des terrains vagues. Tirage à part (après le mobilier) : le reste de
+## l'île ne bouge pas.
+func _place_back_rows() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 67
+	var previous: Array[int] = []
+	for i in map.buildings.size():
+		if map.buildings[i].front != 0.0:
+			previous.append(i)
+	for row in range(1, 4):
+		var placed: Array[int] = []
+		for bi in previous:
+			var b := map.buildings[bi]
+			var zone := map.zones[b.zone_index - 1]
+			if zone.back_rows < row or rng.randf() > zone.back_row_chance:
+				continue
+			var basis := Basis(Vector3.UP, b.yaw)
+			var back := basis.z * -b.front
+			var t := Vector2(basis.x.x, basis.x.z)
+			var away := Vector2(back.x, back.z)
+			var d := rng.randf_range(zone.building_depth.x, zone.building_depth.y)
+			var alley := rng.randf_range(zone.alley_width.x, zone.alley_width.y)
+			var h := rng.randf_range(zone.building_height.x, zone.building_height.y)
+			if rng.randf() < zone.tower_chance * 0.5:
+				h = minf(h * rng.randf_range(1.5, 2.5), 90.0)
+			var w := b.size.x * rng.randf_range(0.7, 1.0)
+			var slide := rng.randf_range(-(b.size.x - w) * 0.5, (b.size.x - w) * 0.5)
+			var center := Vector2(b.position.x, b.position.z) + away * (b.size.z * 0.5 + alley + d * 0.5) + t * slide
+			if _try_building(center, t, w, d, h, zone, rng):
+				var added: IslandMap.Building = map.buildings.back()
+				# Même orientation : la façade regarde la ruelle (et la rue au loin).
+				added.front = b.front
+				added.row = row
+				placed.append(map.buildings.size() - 1)
+		previous = placed
+
+
+## Cœur des pâtés de maisons : là où il reste de la place loin des rues, on
+## bâtit encore, orienté comme l'immeuble le plus proche (les rues du quartier
+## gardent leur alignement). Tirage à part.
+func _fill_blocks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 73
+	const STEP := 14.0
+	const BUCKET := 40.0
+	var buckets := {}
+	for i in map.buildings.size():
+		var p := map.buildings[i].position
+		var key := Vector2i(floori(p.x / BUCKET), floori(p.z / BUCKET))
+		if not buckets.has(key):
+			buckets[key] = []
+		(buckets[key] as Array).append(i)
+	var size := map.size_meters()
+	var nx := int(size.x / STEP)
+	var nz := int(size.y / STEP)
+	for gz in nz:
+		for gx in nx:
+			var p := map.origin + Vector2(gx + 0.5, gz + 0.5) * STEP
+			p += Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+			var zid := map.zone_index_at(p.x, p.y)
+			if zid == IslandMap.SEA:
+				continue
+			var zone := map.zones[zid - 1]
+			if zone.infill_chance <= 0.0 or rng.randf() > zone.infill_chance:
+				continue
+			var k := _occ_index(p)
+			if k < 0 or _occ[k] != 0:
+				continue
+			if map.road_clearance_at(p.x, p.y).x < 24.0:
+				continue
+			var near := _nearest_building(buckets, p, BUCKET)
+			if near < 0:
+				continue
+			var model := map.buildings[near]
+			var basis := Basis(Vector3.UP, model.yaw)
+			var t := Vector2(basis.x.x, basis.x.z)
+			var w := rng.randf_range(zone.building_width.x, zone.building_width.y) * 0.8
+			var d := rng.randf_range(zone.building_depth.x, zone.building_depth.y) * 0.8
+			var h := rng.randf_range(zone.building_height.x, zone.building_height.y)
+			# Coins déjà pris : inutile d'essayer (rapide, avant le test complet).
+			var n := Vector2(-t.y, t.x)
+			var blocked := false
+			for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				var c := p + t * (w * 0.5 * corner.x) + n * (d * 0.5 * corner.y)
+				var ck := _occ_index(c)
+				if ck < 0 or _occ[ck] != 0:
+					blocked = true
+					break
+			if blocked:
+				continue
+			if _try_building(p, t, w, d, h, zone, rng):
+				var added: IslandMap.Building = map.buildings.back()
+				added.front = model.front
+				added.row = 4
+				var key := Vector2i(floori(p.x / BUCKET), floori(p.y / BUCKET))
+				if not buckets.has(key):
+					buckets[key] = []
+				(buckets[key] as Array).append(map.buildings.size() - 1)
+
+
+func _nearest_building(buckets: Dictionary, p: Vector2, bucket: float) -> int:
+	var best := -1
+	var best_d := INF
+	var cell := Vector2i(floori(p.x / bucket), floori(p.y / bucket))
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			for i: int in buckets.get(cell + Vector2i(dx, dz), []):
+				var q := map.buildings[i].position
+				var d := Vector2(q.x - p.x, q.z - p.y).length_squared()
+				if d < best_d:
+					best_d = d
+					best = i
+	return best
+
+
+## Toits et détails de chaque bâtiment selon son quartier (tirage à part).
+func _dress_buildings() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 71
+	for b in map.buildings:
+		var zone := map.zones[b.zone_index - 1]
+		b.detail_seed = rng.randi()
+		var floors := b.floors()
+		if floors <= 2 and rng.randf() < zone.pitched_roof_chance:
+			b.roof = IslandMap.ROOF_PITCHED
+			b.roof_color = zone.roof_colors[rng.randi() % zone.roof_colors.size()]
+		elif rng.randf() < zone.parapet_chance:
+			b.roof = IslandMap.ROOF_PARAPET
+		var details := 0
+		if floors >= 1 and rng.randf() < zone.balcony_chance:
+			details |= IslandMap.DETAIL_BALCONIES
+		elif floors >= 2 and rng.randf() < zone.fire_escape_chance:
+			details |= IslandMap.DETAIL_FIRE_ESCAPE
+		if floors >= 1 and rng.randf() < zone.wall_ac_chance:
+			details |= IslandMap.DETAIL_WALL_AC
+		if b.roof != IslandMap.ROOF_PITCHED:
+			if rng.randf() < zone.roof_clutter:
+				details |= IslandMap.DETAIL_ROOF_AC
+			if b.size.x >= 8.0 and b.size.z >= 8.0 and rng.randf() < zone.water_tank_chance:
+				details |= IslandMap.DETAIL_WATER_TANK
+			if rng.randf() < zone.roof_clutter * 0.6:
+				details |= IslandMap.DETAIL_ANTENNA
+			if rng.randf() < zone.roof_clutter * (1.0 - zone.wealth) * 0.6:
+				details |= IslandMap.DETAIL_DISH
+			if b.roof == IslandMap.ROOF_PARAPET and floors >= 3 and rng.randf() < 0.6:
+				details |= IslandMap.DETAIL_STAIRWELL
+		b.details = details
 
 
 func _place_parking() -> void:

@@ -283,6 +283,127 @@ func test_radar_clips_lines_on_its_rim() -> void:
 	assert_eq(Radar._circle_hits(Vector2(0, 0), Vector2(20, 0), 10.0).size(), 1, "sortie du radar")
 
 
+func test_dense_districts_fill_their_blocks() -> void:
+	var map := _map()
+	var rows := {}
+	for b in map.buildings:
+		var key := "%s/%d" % [map.zones[b.zone_index - 1].id, b.row]
+		rows[key] = rows.get(key, 0) + 1
+		# Arrière-cours et cœurs d'îlots restent dans leur quartier.
+		assert_eq(map.zone_index_at(b.position.x, b.position.z), b.zone_index, "bâtiment dans son quartier")
+	print("      ghetto : %d sur rue, %d derrière, %d au cœur des pâtés" % [rows.get("ghetto/0", 0),
+			rows.get("ghetto/1", 0) + rows.get("ghetto/2", 0) + rows.get("ghetto/3", 0), rows.get("ghetto/4", 0)])
+	assert_true(rows.get("ghetto/1", 0) > 100, "deuxième rangée au ghetto")
+	assert_true(rows.get("ghetto/3", 0) > 20, "quatrième rangée au ghetto")
+	assert_true(rows.get("ghetto/4", 0) > 200, "cœurs d'îlots bâtis au ghetto")
+	assert_true(rows.get("centre/1", 0) > 30, "deuxième rangée au centre-ville")
+	assert_eq(rows.get("riche/1", 0) + rows.get("riche/4", 0), 0, "Les Hauts gardent leurs jardins")
+	assert_eq(rows.get("plage/4", 0), 0, "pas de cœurs d'îlots à la plage")
+
+
+func test_back_rows_keep_away_from_the_streets() -> void:
+	var map := _map()
+	var close := 0
+	for b in map.buildings:
+		if b.row == 0:
+			continue
+		assert_true(b.front != 0.0, "façade orientée")
+		# Le centre d'un immeuble de cœur d'îlot est loin de l'asphalte.
+		if b.row == 4 and map.road_clearance_at(b.position.x, b.position.z).x < 24.0:
+			close += 1
+	assert_eq(close, 0, "cœurs d'îlots à plus de 24 m des rues")
+
+
+func test_roofs_follow_the_building() -> void:
+	var map := _map()
+	var counts := [0, 0, 0]
+	for b in map.buildings:
+		counts[b.roof] += 1
+		var floors := b.floors()
+		if b.roof == IslandMap.ROOF_PITCHED:
+			assert_true(floors <= 2, "toit en pente seulement sur les petits immeubles")
+			assert_eq(b.details & (IslandMap.DETAIL_ROOF_AC | IslandMap.DETAIL_WATER_TANK
+					| IslandMap.DETAIL_ANTENNA | IslandMap.DETAIL_DISH | IslandMap.DETAIL_STAIRWELL), 0,
+					"rien sur un toit en tuiles")
+		if b.details & IslandMap.DETAIL_STAIRWELL:
+			assert_eq(b.roof, IslandMap.ROOF_PARAPET, "cage d'escalier sur un toit-terrasse")
+			assert_true(floors >= 3, "cage d'escalier sur un immeuble")
+		if b.details & IslandMap.DETAIL_WATER_TANK:
+			assert_true(b.size.x >= 8.0 and b.size.z >= 8.0, "réservoir sur un toit assez grand")
+		if b.details & IslandMap.DETAIL_FIRE_ESCAPE:
+			assert_true(floors >= 2, "escalier de secours sur deux étages au moins")
+			assert_eq(b.details & IslandMap.DETAIL_BALCONIES, 0, "balcons ou escalier, pas les deux")
+	print("      toits : %d plats, %d à rebord, %d en pente" % counts)
+	assert_true(counts[IslandMap.ROOF_PITCHED] > 100, "des toits en tuiles")
+	assert_true(counts[IslandMap.ROOF_PARAPET] > 500, "des toits-terrasses à rebord")
+
+
+func test_window_columns_match_the_shader_grid() -> void:
+	var map := _map()
+	var checked := 0
+	for i in range(0, map.buildings.size(), 37):
+		var b := map.buildings[i]
+		var basis := Basis(Vector3.UP, b.yaw)
+		for n: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var face := BuildingDetails.Face.new(n, b)
+			var world_n := basis * n
+			for u in BuildingDetails.window_columns(b, face):
+				assert_true(absf(u) + BuildingDetails.WS * 0.5 <= face.half_length + 0.01, "fenêtre entière sur le mur")
+				# Même abscisse que le shader : (x, z) · (−n.z, n.x).
+				var p := b.position + basis * face.point(u, 0.0, 0.0)
+				var along := p.x * -world_n.z + p.z * world_n.x
+				var phase := fposmod(along, BuildingDetails.WS)
+				assert_almost(phase, BuildingDetails.WS * 0.5, 0.01, "milieu d'une colonne de fenêtres")
+				checked += 1
+	assert_true(checked > 200, "colonnes vérifiées")
+
+
+func test_building_details_stay_on_the_building() -> void:
+	var map := _map()
+	var batch := BuildingDetails.Batch.new()
+	var tested := 0
+	for b in map.buildings:
+		if b.details == 0 and b.roof != IslandMap.ROOF_PARAPET:
+			continue
+		var before := batch.near.size() + batch.far.size() + batch.cylinders.size()
+		var start := [batch.near.size(), batch.far.size(), batch.cylinders.size()]
+		BuildingDetails.add(batch, b, b.position.y, 0.3)
+		var inv := Transform3D(Basis(Vector3.UP, b.yaw), b.position).affine_inverse()
+		var lists := [batch.near, batch.far, batch.cylinders]
+		for li in 3:
+			var list: Array[Transform3D] = lists[li]
+			for k in range(start[li], list.size()):
+				var local := inv * list[k].origin
+				assert_true(absf(local.x) <= b.size.x * 0.5 + 1.6 and absf(local.z) <= b.size.z * 0.5 + 1.6,
+						"détail collé au bâtiment")
+				assert_true(local.y > -0.5 and local.y < b.size.y + 6.0, "détail à hauteur du bâtiment")
+		assert_true(batch.near.size() + batch.far.size() + batch.cylinders.size() > before, "détails ajoutés")
+		tested += 1
+		if tested >= 150:
+			break
+	assert_eq(tested, 150, "bâtiments habillés")
+
+
+func test_doors_avoid_shopfronts() -> void:
+	var b := IslandMap.Building.new()
+	b.size = Vector3(14.0, 10.0, 10.0)
+	b.front = 1.0
+	b.color = Color(0.7, 0.6, 0.5)
+	# Toute la façade est une vitrine sauf un passage au bout.
+	var spans := PackedVector2Array([Vector2(-7.0, 2.0)])
+	var doors := 0
+	for n in 20:
+		b.detail_seed = n
+		var batch := BuildingDetails.Batch.new()
+		BuildingDetails.add(batch, b, 0.0, 0.5, spans)
+		for xf in batch.near:
+			# La porte : boîte de 1,3 × 2,3 m posée au sol sur la façade.
+			if is_equal_approx(xf.basis.get_scale().y, 2.3):
+				assert_true(xf.origin.x > 3.0 - 0.01, "porte hors de la vitrine")
+				doors += 1
+	assert_true(doors >= 10, "une porte trouve sa place le plus souvent")
+
+
 static func _footprints_overlap(a: IslandMap.Building, b: IslandMap.Building) -> bool:
 	# Test des axes séparateurs sur les deux rectangles (plan x, z).
 	var axes := [Vector2(cos(a.yaw), -sin(a.yaw)), Vector2(sin(a.yaw), cos(a.yaw)),

@@ -18,6 +18,23 @@ const ROAD_MARGIN := 3.0
 ## La chaussée affichée est un peu au-dessus de son tracé (voir IslandBuilder).
 const ROAD_LIFT := 0.02
 
+## Toits des bâtiments.
+const ROOF_FLAT := 0
+const ROOF_PARAPET := 1
+const ROOF_PITCHED := 2
+## Détails d'un bâtiment (Building.details).
+const DETAIL_BALCONIES := 1
+const DETAIL_FIRE_ESCAPE := 2
+const DETAIL_WALL_AC := 4
+const DETAIL_ROOF_AC := 8
+const DETAIL_WATER_TANK := 16
+const DETAIL_ANTENNA := 32
+const DETAIL_STAIRWELL := 64
+const DETAIL_DISH := 128
+## Grille des fenêtres dessinées par shaders/building.gdshader (à garder égales).
+const FLOOR_HEIGHT := 3.2
+const WINDOW_SPACING := 3.6
+
 var origin := Vector2.ZERO
 var cell := 8.0
 ## Nombre de sommets en x et en z.
@@ -95,6 +112,19 @@ class Building:
 	var zone_index := 0
 	## Côté de la façade sur rue : +1 (Z local), -1 (-Z local), 0 si inconnu.
 	var front := 0.0
+	## 0 : donne sur la rue ; 1, 2... : rangées derrière (au fond des ruelles).
+	var row := 0
+	## Toit : ROOF_FLAT, ROOF_PARAPET (rebord, toit-terrasse) ou ROOF_PITCHED (tuiles, tôle).
+	var roof := ROOF_FLAT
+	var roof_color := Color(0.6, 0.3, 0.22)
+	## Détails construits avec le bâtiment (DETAIL_*, combinables).
+	var details := 0
+	## Graine des détails (position des climatiseurs, des réservoirs...).
+	var detail_seed := 0
+
+	## Nombre d'étages complets au-dessus du rez-de-chaussée (fenêtres du shader).
+	func floors() -> int:
+		return maxi(int((size.y - 1.0 - FLOOR_HEIGHT * 0.85) / FLOOR_HEIGHT), 0)
 
 	func transform() -> Transform3D:
 		var r := Basis(Vector3.UP, yaw)

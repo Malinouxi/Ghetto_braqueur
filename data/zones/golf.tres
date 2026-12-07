@@ -20,6 +20,10 @@ building_gap = Vector2(60, 120)
 building_setback = 10.0
 building_colors = PackedColorArray(1, 0.7, 0.78, 1)
 window_size = 0.8
+pitched_roof_chance = 0.5
+roof_colors = PackedColorArray(0.72, 0.36, 0.24, 1)
+balcony_chance = 0.4
+roof_clutter = 0.15
 parking_chance = 0.15
 vehicle_weights = {
 "sedanita": 40,
