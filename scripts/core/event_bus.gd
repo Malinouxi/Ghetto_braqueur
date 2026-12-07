@@ -25,6 +25,8 @@ signal settings_changed
 ## Le joueur monte dans un véhicule / en descend.
 signal vehicle_entered(vehicle: Node3D)
 signal vehicle_exited(vehicle: Node3D)
+## Une dépanneuse accroche (vrai) ou lâche (faux) une voiture.
+signal tow_changed(truck: Node3D, towing: bool)
 
 ## Texte de l'action possible à proximité (« Voler : Sedanita GL »), vide s'il n'y en a pas.
 signal interaction_hint_changed(text: String)

@@ -108,7 +108,12 @@ func _spawn(idx: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = idx * 7919 + 17
 	var model := zone.pick_vehicle(rng)
-	if not _catalog.has(model):
+	# Trop long pour la place (dépanneuse dans une case de parking) : on retire.
+	for attempt in 4:
+		if not _catalog.has(model) or vehicle_length(_catalog[model]) <= spot.length:
+			break
+		model = zone.pick_vehicle(rng)
+	if not _catalog.has(model) or vehicle_length(_catalog[model]) > spot.length:
 		_taken[idx] = true
 		return
 	var v := Vehicle.create(_catalog[model])
@@ -117,6 +122,11 @@ func _spawn(idx: int) -> void:
 	v.set_meta(&"parking_spot", idx)
 	add_child(v)
 	_cars[idx] = v
+
+
+## Longueur hors tout (le bras de levage d'une dépanneuse compris).
+static func vehicle_length(data: VehicleData) -> float:
+	return data.body_size.z + (VehicleModel.TOW_ARM + 0.3 if data.body_style == &"tow" else 0.0)
 
 
 func _on_vehicle_entered(vehicle: Node3D) -> void:

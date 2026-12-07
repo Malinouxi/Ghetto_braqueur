@@ -52,6 +52,9 @@ const PEDALS: Array[Dictionary] = [
 	{"action": &"interact", "label": "Sortir", "offset": Vector2(-1.1, -7.0), "scale": 0.8},
 ]
 
+## Au volant d'une dépanneuse (« Lâcher » quand une voiture est accrochée).
+const TOW_BUTTON: Dictionary = {"action": &"tow", "label": "Remorquer", "offset": Vector2(-4.2, -4.1), "scale": 0.85}
+
 const STEER_BUTTONS: Array[Dictionary] = [
 	{"action": &"steer_left", "icon": &"left", "offset": Vector2(1.6, -1.5), "scale": 1.3, "left": true},
 	{"action": &"steer_right", "icon": &"right", "offset": Vector2(4.6, -1.5), "scale": 1.3, "left": true},
@@ -61,6 +64,9 @@ const STEER_BUTTONS: Array[Dictionary] = [
 var driving := false
 ## Vrai avec une arme à feu en main (bouton « Viser », « Tirer » au lieu de « Frapper »).
 var armed := false
+## Vrai au volant d'une dépanneuse, et quand elle remorque.
+var tow_truck := false
+var towing := false
 
 var _buttons: Array[Dictionary] = []
 var _joystick_enabled := true
@@ -90,7 +96,7 @@ static func compute_stick(offset: Vector2, radius: float, deadzone: float) -> Ve
 
 
 ## Boutons et joystick pour un mode et un schéma de conduite donnés.
-static func layout_for(is_driving: bool, scheme: int, is_armed := false) -> Dictionary:
+static func layout_for(is_driving: bool, scheme: int, is_armed := false, can_tow := false) -> Dictionary:
 	if not is_driving:
 		var foot: Array[Dictionary] = []
 		foot.append_array(FOOT_BUTTONS)
@@ -99,6 +105,8 @@ static func layout_for(is_driving: bool, scheme: int, is_armed := false) -> Dict
 		return {"buttons": foot, "joystick": true}
 	var buttons: Array[Dictionary] = []
 	buttons.append_array(PEDALS)
+	if can_tow:
+		buttons.append(TOW_BUTTON)
 	match scheme:
 		Settings.DriveScheme.BUTTONS:
 			buttons.append_array(STEER_BUTTONS)
@@ -112,8 +120,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	EventBus.settings_changed.connect(_refresh)
-	EventBus.vehicle_entered.connect(func(_v: Node3D) -> void: _set_driving(true))
-	EventBus.vehicle_exited.connect(func(_v: Node3D) -> void: _set_driving(false))
+	EventBus.vehicle_entered.connect(_on_vehicle_entered)
+	EventBus.vehicle_exited.connect(_on_vehicle_exited)
+	EventBus.tow_changed.connect(_on_tow_changed)
 	EventBus.interaction_hint_changed.connect(_on_hint)
 	GameState.arsenal.changed.connect(_on_arsenal_changed)
 	armed = GameState.arsenal.weapon().is_gun()
@@ -131,6 +140,25 @@ func _notification(what: int) -> void:
 func _set_driving(value: bool) -> void:
 	driving = value
 	_refresh()
+
+
+func _on_vehicle_entered(vehicle: Node3D) -> void:
+	var hitch := (vehicle as Vehicle).tow if vehicle is Vehicle else null
+	tow_truck = hitch != null
+	towing = hitch != null and hitch.towed != null
+	_set_driving(true)
+
+
+func _on_vehicle_exited(_vehicle: Node3D) -> void:
+	tow_truck = false
+	towing = false
+	_set_driving(false)
+
+
+func _on_tow_changed(truck: Node3D, now_towing: bool) -> void:
+	if (truck as Vehicle).is_player_driven():
+		towing = now_towing
+		queue_redraw()
 
 
 func _on_hint(text: String) -> void:
@@ -160,7 +188,7 @@ func _refresh() -> void:
 
 
 func _apply_layout() -> void:
-	var layout := layout_for(driving, Settings.drive_scheme, armed)
+	var layout := layout_for(driving, Settings.drive_scheme, armed, tow_truck)
 	_buttons.assign(layout["buttons"])
 	_joystick_enabled = layout["joystick"]
 	_layout()
@@ -317,6 +345,8 @@ func _draw() -> void:
 			label = _interact_label
 		elif b["action"] == &"attack" and armed:
 			label = "Tirer"
+		elif b["action"] == &"tow" and towing:
+			label = "Lâcher"
 		var font_size := int(radius * (0.4 if label.length() <= 6 else 0.28))
 		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, c + Vector2(-text_size.x * 0.5, font_size * 0.35), label,

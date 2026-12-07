@@ -15,8 +15,8 @@ extends Node3D
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
-## barbele), --watch-traffic (fige la circulation au bout de 4 s et regarde la
-## voiture la plus proche), --bench=<secondes> (mesure moyenne,
+## barbele), --watch-traffic[=style] (fige la circulation au bout de 4 s et
+## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
 ## après N images à 60 i/s).
 
@@ -168,8 +168,8 @@ func _apply_command_line() -> void:
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
-		elif arg == "--watch-traffic":
-			get_tree().create_timer(4.0).timeout.connect(_watch_traffic)
+		elif arg.begins_with("--watch-traffic"):
+			get_tree().create_timer(4.0).timeout.connect(_watch_traffic.bind(StringName(arg.trim_prefix("--watch-traffic").trim_prefix("="))))
 		elif arg.begins_with("--near="):
 			near = arg.trim_prefix("--near=").split(",")
 		elif arg.begins_with("--shop="):
@@ -330,10 +330,12 @@ func go_to_shop(index: int, back := 0.0) -> void:
 
 
 ## Captures : fige la circulation et se poste près de la voiture la plus proche.
-func _watch_traffic() -> void:
+func _watch_traffic(style: StringName) -> void:
 	traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	var best: TrafficCar = null
 	for car in traffic.cars():
+		if not style.is_empty() and car.vehicle.data.body_style != style:
+			continue
 		if car.mode == TrafficCar.Mode.RAIL and (best == null or car.vehicle.global_position.distance_to(player.global_position)
 				< best.vehicle.global_position.distance_to(player.global_position)):
 			best = car

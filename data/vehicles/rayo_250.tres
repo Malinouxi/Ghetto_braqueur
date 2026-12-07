@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Rayo 250"
+wealth_tier = 0
+drivable = false
+body_style = &"moto"
+body_color = Color(0.75, 0.1, 0.08, 1)
+body_size = Vector3(0.5, 0.42, 1.95)
+ground_clearance = 0.32
+cabin_size = Vector3(0.45, 0.35, 0.7)
+cabin_offset_z = 0.15
+mass = 200.0
+center_of_mass_height = 0.55
+power_kw = 25.0
+max_drive_force = 2600.0
+top_speed_kmh = 150.0
+reverse_speed_kmh = 8.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 1200.0
+redline_rpm = 9500.0
+cylinders = 2
+engine_brake = 250.0
+brake_force = 3200.0
+handbrake_force = 1200.0
+max_steer_deg = 30.0
+steer_rate = 3.5
+high_speed_steer = 0.35
+wheel_radius = 0.32
+wheel_width = 0.12
+wheelbase = 1.38
+track_width = 0.46
+suspension_rest = 0.14
+suspension_frequency = 2.2
+suspension_damping = 0.5
+anti_roll = 2500.0
+grip = 1.2
+lateral_response = 0.55
+handbrake_grip = 0.35
+stability = 0.6
+downforce = 0.1

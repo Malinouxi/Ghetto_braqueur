@@ -320,6 +320,9 @@ class ParkingSpot:
 	var position := Vector3.ZERO
 	var yaw := 0.0
 	var zone_index := 0
+	## Longueur de la place (m) : le long du trottoir, il y a de la marge ; une
+	## case de parking est trop courte pour une dépanneuse.
+	var length := 8.0
 
 
 ## Graphe routier pour le GPS : les carrefours sont les points, chaque tronçon

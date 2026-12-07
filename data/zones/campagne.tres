@@ -26,8 +26,10 @@ parapet_chance = 0.0
 roof_clutter = 0.1
 parking_chance = 0.04
 vehicle_weights = {
-"grosso_familia": 50,
-"mulo_4x4": 50
+"grosso_familia": 40,
+"mulo_4x4": 40,
+"furgon": 10,
+"rayo_250": 10
 }
 vehicle_colors = PackedColorArray(0.45, 0.35, 0.25, 1, 0.35, 0.42, 0.3, 1, 0.6, 0.55, 0.45, 1)
 palm_chance = 0.15

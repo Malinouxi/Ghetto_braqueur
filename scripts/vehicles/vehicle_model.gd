@@ -21,6 +21,21 @@ const HEADLIGHT := Color(1.0, 0.95, 0.75)
 const TAILLIGHT := Color(0.9, 0.08, 0.05)
 const TIRE := Color(0.07, 0.07, 0.08)
 const RIM := Color(0.7, 0.7, 0.72)
+const AMBER := Color(1.0, 0.55, 0.05)
+## Potence de la dépanneuse.
+const BOOM := Color(0.16, 0.16, 0.17)
+
+## Dépanneuse : la traverse du bras de levage est à TOW_ARM m derrière la
+## caisse, à TOW_LOW m du sol replié, et monte de TOW_RAISE m pour remorquer.
+const TOW_ARM := 1.05
+const TOW_LOW := 0.3
+const TOW_RAISE := 0.36
+## Les berceaux des roues remorquées, derrière la traverse.
+const TOW_CRADLE := 0.85
+## Camionnette : longueur de la cabine vitrée (le reste est la caisse).
+const VAN_CAB := 1.2
+## Moto : haut de la selle au-dessus du sol (le pilote est assis dessus).
+const MOTO_SEAT := 0.86
 
 
 ## Carrosserie complète en un seul maillage (trois surfaces : peinture, feux
@@ -36,6 +51,9 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	instance.mesh = _meshes[key]
 	if data.body_style == &"police":
 		instance.add_child(_light_bar(data))
+	elif data.body_style == &"tow":
+		instance.add_child(_tow_lift(data))
+		_tow_lettering(instance, data)
 	return instance
 
 
@@ -60,6 +78,8 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 
 
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	if data.body_style == &"moto":
+		return _build_moto_mesh(data, paint)
 	var kit := MeshKit.new()
 	var lights := MeshKit.new()
 	var glass := MeshKit.new()
@@ -75,7 +95,10 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			_add_bulge(kit, box, paint)
 		else:
 			kit.add_box(box.size, _at(box.get_center().x, box.get_center().y, box.get_center().z), DARK if part[1] == &"sombre" else paint)
-	_add_cabin(kit, glass, data, paint)
+	if data.body_style == &"van":
+		_add_van_cabin(kit, glass, data, paint)
+	else:
+		_add_cabin(kit, glass, data, paint)
 	# Pare-chocs.
 	var bumper_y := bottom + 0.12
 	var bumper := CHROME if data.wealth_tier >= 1 else TRIM
@@ -119,9 +142,245 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			kit.add_box(Vector3(cabin.x * 0.95, 0.06, cabin.z * 0.9), _at(0, bottom + s.y + cabin.y + 0.08, cz), DARK)
 			var spare := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, body_y + 0.1, s.z * 0.5 + data.wheel_width * 0.5 + 0.02))
 			kit.add_cylinder(data.wheel_radius, data.wheel_radius, data.wheel_width, 12, spare, TIRE)
+		&"van":
+			# Galerie sur le toit et marchepied arrière.
+			var roof := bottom + s.y + cabin.y
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(0.05, 0.05, cabin.z * 0.7), _at(side * cabin.x * 0.42, roof + 0.1, cz + 0.2), TRIM)
+				for k in 3:
+					kit.add_box(Vector3(0.04, 0.1, 0.04), _at(side * cabin.x * 0.42, roof + 0.05, cz + 0.2 + (k - 1) * cabin.z * 0.32), TRIM)
+			for k in 4:
+				kit.add_box(Vector3(cabin.x * 0.84, 0.035, 0.04), _at(0, roof + 0.13, cz + 0.2 + (k - 1.5) * cabin.z * 0.22), TRIM)
+			kit.add_box(Vector3(s.x * 0.5, 0.05, 0.22), _at(0, bottom + 0.06, s.z * 0.5 + 0.12), DARK)
+		&"tow":
+			_add_tow_body(kit, lights, data, paint)
 	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
 	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
+
+
+## Dépanneuse : coffres à outils, potence (montants, flèche, câble, crochet),
+## treuil, échappement vertical, pare-buffle et rampe de feux orange.
+static func _add_tow_body(kit: MeshKit, lights: MeshKit, data: VehicleData, paint: Color) -> void:
+	var s := data.body_size
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var top := data.ground_clearance + s.y
+	var bed := cz + cabin.z * 0.5
+	var rear := s.z * 0.5
+	var length := rear - bed - 0.15
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.42, 0.5, length), _at(side * (s.x * 0.5 - 0.21), top + 0.25, bed + 0.15 + length * 0.5), paint)
+		kit.add_box(Vector3(0.44, 0.03, length + 0.02), _at(side * (s.x * 0.5 - 0.21), top + 0.51, bed + 0.15 + length * 0.5), TRIM)
+		# Poignées des coffres.
+		for k in 2:
+			kit.add_box(Vector3(0.02, 0.04, 0.2), _at(side * (s.x * 0.5 + 0.005), top + 0.38, bed + 0.15 + length * (0.28 + k * 0.45)), CHROME)
+	# Potence : deux montants qui partent du plateau et se rejoignent en haut.
+	var head := Vector3(0, top + 1.55, rear - 0.4)
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.5, top, bed + 0.35), head + Vector3(side * 0.09, 0, 0), 0.13, BOOM)
+		_beam(kit, Vector3(side * 0.55, top, rear - 0.2), head + Vector3(side * 0.09, -0.1, 0), 0.1, BOOM)
+	var tip := Vector3(0, top + 1.25, rear + 0.6)
+	_beam(kit, head + Vector3(0, 0.05, -0.1), tip, 0.15, paint)
+	kit.add_cylinder(0.09, 0.09, 0.2, 8, Transform3D(Basis(Vector3.BACK, PI * 0.5), tip), DARK)
+	# Câble et crochet.
+	var hook := Vector3(0, top + 0.35, rear + 0.62)
+	_beam(kit, tip, hook, 0.025, DARK)
+	kit.add_box(Vector3(0.05, 0.18, 0.05), _at(hook.x, hook.y - 0.09, hook.z), CHROME)
+	kit.add_box(Vector3(0.05, 0.05, 0.14), _at(hook.x, hook.y - 0.18, hook.z - 0.05), CHROME)
+	# Treuil au pied de la potence.
+	kit.add_cylinder(0.15, 0.15, 0.75, 10, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, top + 0.18, bed + 0.55)), DARK, true, TRIM)
+	# Échappement vertical chromé derrière la cabine.
+	kit.add_cylinder(0.06, 0.06, 1.35, 8, _at(s.x * 0.5 - 0.1, top + 0.7, bed + 0.1), CHROME)
+	# Pare-buffle.
+	kit.add_box(Vector3(s.x * 0.78, 0.34, 0.08), _at(0, data.ground_clearance + 0.24, -s.z * 0.5 - 0.16), CHROME)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.06, 0.5, 0.06), _at(side * s.x * 0.3, data.ground_clearance + 0.3, -s.z * 0.5 - 0.16), CHROME)
+	# Rampe de feux orange sur le toit (ils brillent la nuit).
+	var roof := top + cabin.y
+	kit.add_box(Vector3(cabin.x * 0.86, 0.06, 0.3), _at(0, roof + 0.03, cz - 0.15), DARK)
+	for k in 3:
+		lights.add_box(Vector3(0.38, 0.13, 0.22), _at((k - 1) * 0.52, roof + 0.125, cz - 0.15), AMBER)
+
+
+## Bras de levage (traverse et berceaux) : un nœud à part que l'attelage monte
+## quand il remorque (voir TowHitch). Origine = milieu de la traverse replié.
+static func _tow_lift(data: VehicleData) -> MeshInstance3D:
+	var key := "levage/%.2f" % data.body_size.x
+	if not _meshes.has(key):
+		var kit := MeshKit.new()
+		# Le bras part sous le plateau (il y rentre en partie quand on le lève).
+		kit.add_box(Vector3(0.2, 0.14, TOW_ARM + 0.6), _at(0, 0, -(TOW_ARM + 0.6) * 0.5 + 0.08), BOOM)
+		kit.add_box(Vector3(1.7, 0.12, 0.16), _at(0, 0, 0), Color(0.95, 0.6, 0.08))
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.12, 0.1, TOW_CRADLE + 0.2), _at(side * 0.74, -0.01, (TOW_CRADLE + 0.2) * 0.5), BOOM)
+			# Berceau : deux barreaux de part et d'autre de la roue.
+			for dz: float in [-0.32, 0.32]:
+				kit.add_box(Vector3(0.36, 0.08, 0.07), _at(side * 0.74, 0.02, TOW_CRADLE + dz), TRIM)
+		# Feux arrière de la traverse.
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.16, 0.08, 0.05), _at(side * 0.7, 0.06, -0.06), TAILLIGHT)
+		_meshes[key] = kit.commit(MeshKit.vertex_color_material(0.6))
+	var lift := MeshInstance3D.new()
+	lift.name = "Levage"
+	lift.mesh = _meshes[key]
+	lift.position = tow_lift_rest(data)
+	return lift
+
+
+## Milieu de la traverse du bras de levage replié, repère du véhicule.
+static func tow_lift_rest(data: VehicleData) -> Vector3:
+	return Vector3(0.0, rest_ground(data) + TOW_LOW, data.body_size.z * 0.5 + TOW_ARM)
+
+
+## « GRÚAS PACO » sur les portières.
+static func _tow_lettering(instance: Node3D, data: VehicleData) -> void:
+	var y := data.ground_clearance + data.body_size.y * 0.55
+	for side: float in [-1.0, 1.0]:
+		var label := Label3D.new()
+		label.name = "Lettrage"
+		label.text = "GRÚAS PACO\n24 H · TEL 555-GRUA"
+		label.font_size = 64
+		label.pixel_size = 0.0034
+		label.line_spacing = -8.0
+		label.modulate = Color(0.1, 0.08, 0.08)
+		label.outline_size = 0
+		label.shaded = true
+		label.double_sided = false
+		label.visibility_range_end = 45.0
+		label.position = Vector3(side * (data.body_size.x * 0.5 + 0.012), y, data.cabin_offset_z + 0.05)
+		label.rotation.y = side * PI * 0.5
+		instance.add_child(label)
+
+
+## Camionnette : cabine vitrée à l'avant, caisse de chargement pleine derrière
+## (bande décorative, porte coulissante, portes arrière à petites vitres).
+static func _add_van_cabin(kit: MeshKit, glass: MeshKit, data: VehicleData, paint: Color) -> void:
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var floor_y := data.ground_clearance + data.body_size.y
+	var front := cz - cabin.z * 0.5
+	var back := cz + cabin.z * 0.5
+	var belt := cabin.y * 0.26
+	var roof := 0.16
+	var pillar := 0.08
+	var window := cabin.y - belt - roof
+	var window_y := floor_y + belt + window * 0.5
+	var cab := VAN_CAB
+	var cargo := cabin.z - cab
+	var wall := cabin.y - roof
+	kit.add_box(Vector3(cabin.x, belt, cab), _at(0, floor_y + belt * 0.5, front + cab * 0.5), paint)
+	kit.add_box(Vector3(cabin.x, roof, cabin.z), _at(0, floor_y + cabin.y - roof * 0.5, cz), paint)
+	for sx: float in [-1.0, 1.0]:
+		for z: float in [front + pillar * 0.5, front + cab - pillar * 0.5]:
+			kit.add_box(Vector3(pillar, window, pillar), _at(sx * (cabin.x * 0.5 - pillar * 0.5), window_y, z), paint)
+	kit.add_box(Vector3(cabin.x, wall, cargo), _at(0, floor_y + wall * 0.5, front + cab + cargo * 0.5), paint)
+	# Bande de couleur sur les flancs et l'arrière (claire sur fond sombre).
+	var stripe := Color(0.8, 0.2, 0.1) if paint.get_luminance() > 0.5 else Color(0.92, 0.86, 0.7)
+	var accent := Color(0.95, 0.6, 0.1) if paint.get_luminance() > 0.5 else Color(0.85, 0.3, 0.15)
+	var mid := front + cab + cargo * 0.5
+	kit.add_box(Vector3(cabin.x + 0.02, 0.16, cargo - 0.12), _at(0, floor_y + belt + 0.14, mid), stripe)
+	kit.add_box(Vector3(cabin.x + 0.02, 0.06, cargo - 0.12), _at(0, floor_y + belt + 0.01, mid), accent)
+	kit.add_box(Vector3(cabin.x - 0.1, 0.16, 0.02), _at(0, floor_y + belt + 0.14, back + 0.005), stripe)
+	# Porte coulissante (côté trottoir, à droite) : joints et rail.
+	var door_z := front + cab + 0.05
+	for z: float in [door_z, door_z + 1.05]:
+		kit.add_box(Vector3(0.02, wall - 0.12, 0.025), _at(cabin.x * 0.5 + 0.006, floor_y + wall * 0.5, z), DARK)
+	kit.add_box(Vector3(0.025, 0.04, cargo - 0.3), _at(cabin.x * 0.5 + 0.01, floor_y + wall - 0.12, mid + 0.1), TRIM)
+	kit.add_box(Vector3(0.03, 0.05, 0.14), _at(cabin.x * 0.5 + 0.015, floor_y + belt + 0.3, door_z + 0.15), CHROME)
+	# Portes arrière : joint, deux petites vitres, poignée.
+	kit.add_box(Vector3(0.025, wall - 0.08, 0.02), _at(0, floor_y + wall * 0.5, back + 0.006), DARK)
+	for sx: float in [-1.0, 1.0]:
+		glass.add_box(Vector3(0.62, window * 0.5, 0.03), _at(sx * 0.45, window_y + window * 0.15, back + 0.005), GLASS)
+	kit.add_box(Vector3(0.14, 0.04, 0.03), _at(0.12, floor_y + belt + 0.3, back + 0.012), CHROME)
+	# Intérieur de la cabine : plancher, tableau de bord, sièges, cloison.
+	kit.add_box(Vector3(cabin.x - 0.1, 0.04, cab - 0.1), _at(0, floor_y + belt + 0.02, front + cab * 0.5), DARK)
+	kit.add_box(Vector3(cabin.x - 0.12, 0.14, 0.32), _at(0, floor_y + belt + 0.07, front + 0.2), DARK)
+	for sx: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(cabin.x * 0.36, window * 0.6, 0.1), _at(sx * data.track_width * 0.22, floor_y + belt + window * 0.3, front + cab - 0.18), TRIM)
+	kit.add_box(Vector3(cabin.x - 0.1, window, 0.03), _at(0, window_y, front + cab - 0.05), DARK)
+	glass.add_box(Vector3(cabin.x - 0.02, window, cab - 0.02), _at(0, window_y, front + cab * 0.5), GLASS)
+
+
+## Moto (décor) : réservoir, selle, moteur, échappement, fourche, guidon et
+## phare. Les roues sont celles du véhicule (au milieu, voir Vehicle).
+static func _build_moto_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var glass := MeshKit.new()
+	var ground := rest_ground(data)
+	var r := data.wheel_radius
+	var axle_y := ground + r
+	var fz := -data.wheelbase * 0.5
+	var rz := data.wheelbase * 0.5
+	var seat := ground + MOTO_SEAT
+	# Moteur et cylindre à ailettes.
+	kit.add_box(Vector3(0.3, 0.3, 0.42), _at(0, ground + 0.42, -0.02), TRIM)
+	for k in 3:
+		kit.add_box(Vector3(0.36, 0.035, 0.26), _at(0, ground + 0.6 + k * 0.06, -0.12), DARK)
+	# Cadre : poutre du réservoir à la colonne de direction, berceau sous le moteur.
+	var steer_head := Vector3(0, seat + 0.14, fz + 0.2)
+	_beam(kit, Vector3(0, seat - 0.05, rz - 0.55), steer_head, 0.07, DARK)
+	_beam(kit, Vector3(0, ground + 0.28, 0.2), Vector3(0, ground + 0.3, -0.3), 0.06, DARK)
+	_beam(kit, Vector3(0, ground + 0.3, -0.3), steer_head + Vector3(0, -0.08, 0.02), 0.06, DARK)
+	# Réservoir (bombé : deux boîtes), bouchon chromé, bande sur les flancs.
+	kit.add_box(Vector3(0.3, 0.18, 0.5), _at(0, seat + 0.03, -0.16), paint)
+	kit.add_box(Vector3(0.24, 0.06, 0.42), _at(0, seat + 0.14, -0.17), paint)
+	kit.add_cylinder(0.035, 0.035, 0.03, 8, _at(0, seat + 0.18, -0.22), CHROME)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.01, 0.05, 0.36), _at(side * 0.152, seat + 0.04, -0.16), Color(0.95, 0.9, 0.8))
+	# Selle, cache latéral, coque arrière et feu.
+	kit.add_box(Vector3(0.27, 0.09, 0.62), _at(0, seat - 0.02, 0.36), DARK)
+	kit.add_box(Vector3(0.28, 0.2, 0.32), _at(0, seat - 0.16, 0.3), paint)
+	kit.add_box(Vector3(0.2, 0.09, 0.32), _at(0, seat - 0.03, 0.78), paint)
+	lights.add_box(Vector3(0.13, 0.06, 0.03), _at(0, seat - 0.03, 0.95), TAILLIGHT)
+	kit.add_box(Vector3(0.17, 0.11, 0.02), _at(0, seat - 0.16, 0.95), Color(0.92, 0.9, 0.8))
+	# Garde-boue.
+	kit.add_box(Vector3(0.15, 0.035, 0.46), _at(0, axle_y + r + 0.06, rz + 0.06), paint)
+	kit.add_box(Vector3(0.14, 0.035, 0.42), _at(0, axle_y + r + 0.05, fz - 0.02), paint)
+	# Bras oscillant et amortisseurs.
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.1, ground + 0.38, 0.18), Vector3(side * 0.1, axle_y, rz), 0.05, DARK)
+		_beam(kit, Vector3(side * 0.11, axle_y + 0.04, rz - 0.06), Vector3(side * 0.11, seat - 0.08, 0.42), 0.04, CHROME)
+	# Échappement : tube puis silencieux.
+	_beam(kit, Vector3(0.12, ground + 0.5, -0.24), Vector3(0.17, ground + 0.24, 0.05), 0.06, CHROME)
+	_beam(kit, Vector3(0.17, ground + 0.24, 0.05), Vector3(0.17, ground + 0.33, 0.45), 0.06, CHROME)
+	_beam(kit, Vector3(0.17, ground + 0.33, 0.45), Vector3(0.17, ground + 0.4, 0.88), 0.1, CHROME)
+	# Fourche, té, guidon, rétroviseurs.
+	var crown := steer_head + Vector3(0, 0.06, -0.04)
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.085, axle_y, fz), crown + Vector3(side * 0.085, 0, 0), 0.045, CHROME)
+	kit.add_box(Vector3(0.24, 0.05, 0.08), _at(0, crown.y, crown.z), DARK)
+	var bar_y := crown.y + 0.14
+	_beam(kit, crown, Vector3(0, bar_y, crown.z + 0.08), 0.04, DARK)
+	kit.add_box(Vector3(0.66, 0.035, 0.035), _at(0, bar_y, crown.z + 0.08), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.05, 0.05, 0.11), _at(side * 0.3, bar_y, crown.z + 0.08), DARK)
+		_beam(kit, Vector3(side * 0.24, bar_y, crown.z + 0.08), Vector3(side * 0.3, bar_y + 0.2, crown.z + 0.06), 0.015, CHROME)
+		kit.add_box(Vector3(0.09, 0.06, 0.02), _at(side * 0.3, bar_y + 0.22, crown.z + 0.06), CHROME)
+	# Phare rond et compteur.
+	var lamp := Vector3(0, crown.y - 0.04, crown.z - 0.12)
+	kit.add_cylinder(0.1, 0.085, 0.13, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), lamp), CHROME)
+	lights.add_cylinder(0.08, 0.08, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), lamp + Vector3(0, 0, -0.07)), HEADLIGHT)
+	kit.add_cylinder(0.05, 0.05, 0.05, 8, Transform3D(Basis(Vector3.RIGHT, -0.9), Vector3(0, bar_y + 0.05, crown.z + 0.02)), DARK)
+	glass.add_cylinder(0.04, 0.04, 0.01, 8, Transform3D(Basis(Vector3.RIGHT, -0.9), Vector3(0, bar_y + 0.075, crown.z + 0.035)), GLASS)
+	# Repose-pieds.
+	kit.add_box(Vector3(0.5, 0.03, 0.06), _at(0, ground + 0.3, 0.22), DARK)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
+	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	return glass.commit(glass_material(), mesh)
+
+
+## Poutre de section carrée `thick` de `a` à `b`.
+static func _beam(kit: MeshKit, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
+	var d := b - a
+	var length := d.length()
+	if length < 0.001:
+		return
+	var y := d / length
+	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	kit.add_box(Vector3(thick, length, thick), Transform3D(Basis(x, y, z), (a + b) * 0.5), color)
 
 
 ## Épaisseur minimale de l'aile au-dessus du passage de roue (m).

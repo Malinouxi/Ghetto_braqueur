@@ -7,6 +7,10 @@ const PATHS: Array[String] = [
 	"res://data/vehicles/sedanita.tres",
 	"res://data/vehicles/vendetta_turbo.tres",
 	"res://data/vehicles/mulo_4x4.tres",
+	# Ville dense : camionnette, dépanneuse (elle remorque), moto (décor).
+	"res://data/vehicles/furgon.tres",
+	"res://data/vehicles/grua_paco.tres",
+	"res://data/vehicles/rayo_250.tres",
 	# Voiture de police (J4) : jamais tirée au hasard dans les quartiers.
 	"res://data/vehicles/patrulla.tres",
 ]
@@ -19,3 +23,9 @@ static func load_all() -> Array[VehicleData]:
 		if data:
 			result.append(data)
 	return result
+
+
+## Une voiture ordinaire (ni camion, ni moto, ni police) : celles qu'une
+## dépanneuse peut emmener.
+static func is_car(data: VehicleData) -> bool:
+	return data.body_style in [&"sedan", &"wagon", &"sport", &"offroad"]

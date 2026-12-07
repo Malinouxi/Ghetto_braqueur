@@ -419,6 +419,8 @@ func _on_vehicle_entered(vehicle: Node3D) -> void:
 	_prompt.text = ""
 	if not InputRouter.uses_touch():
 		_help.text = "Z/S : gaz/frein · Q/D : tourner · Espace : frein à main · E : sortir · F1 : debug"
+		if _vehicle and _vehicle.tow:
+			_help.text += " · T : remorquer"
 
 
 func _on_vehicle_exited(_vehicle_node: Node3D) -> void:

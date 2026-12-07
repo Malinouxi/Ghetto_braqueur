@@ -410,6 +410,7 @@ func _try_lot(center: Vector2, t: Vector2, out: Vector2, size: Vector2, lot_name
 			continue
 		var at := xf * Vector3(x, 0, size.y * 0.5 - STALL.y * 0.5)
 		var spot := IslandMap.ParkingSpot.new()
+		spot.length = STALL.y + 0.4
 		spot.position = Vector3(at.x, map.height_at(at.x, at.z) + LOT_LIFT, at.z)
 		spot.yaw = atan2(-facing.x, -facing.y)
 		spot.zone_index = lot.zone_index

@@ -109,7 +109,7 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 	visual.visibility_range_end = 70.0
 	vehicle.add_child(visual)
 	visual.setup(look)
-	visual.set_pose(CharacterVisual.Pose.DRIVE, true)
+	visual.set_pose(seated_pose(vehicle.data), true)
 	visual.position = seat_position(vehicle.data, look.height)
 	vehicle.set_driver(self)
 	vehicle.set_on_rails(true)
@@ -120,12 +120,24 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 const SEATED_HEAD := 1.25
 
 
+## Bas du bassin (pose RIDE du shader : bassin descendu de 0,3 m), pour une
+## taille de 1.
+const RIDE_HIPS := 0.53
+
+
 ## Place du conducteur (à gauche, comme partout) : la tête juste sous le toit,
-## un peu en arrière du pare-brise.
+## un peu en arrière du pare-brise. À moto : assis au milieu de la selle.
 static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
+	if data.body_style == &"moto":
+		return Vector3(0.0, VehicleModel.rest_ground(data) + VehicleModel.MOTO_SEAT + 0.03 - RIDE_HIPS * height, 0.2)
 	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
 	return Vector3(-data.track_width * 0.22, roof - 0.1 - SEATED_HEAD * height,
 			data.cabin_offset_z - data.cabin_size.z * 0.5 + 0.75)
+
+
+## Au volant, ou à califourchon sur une moto.
+static func seated_pose(data: VehicleData) -> CharacterVisual.Pose:
+	return CharacterVisual.Pose.RIDE if data.body_style == &"moto" else CharacterVisual.Pose.DRIVE
 
 
 ## Peut-on le sortir de sa voiture (assez lent, encore au volant) ?
@@ -217,7 +229,7 @@ func _update_threat(delta: float) -> void:
 	threat_time -= delta
 	held = maxf(held, HOLD_TIME)
 	if threat_time <= 0.0 and visual:
-		visual.set_pose(CharacterVisual.Pose.DRIVE)
+		visual.set_pose(seated_pose(vehicle.data))
 
 
 ## Passe en physique : un choc arrive.
@@ -393,6 +405,12 @@ func track() -> Vector3i:
 
 func half_length() -> float:
 	return vehicle.data.body_size.z * 0.5
+
+
+## Du centre au bout de l'arrière (une dépanneuse traîne son bras, et peut-être
+## une voiture).
+func rear_length() -> float:
+	return half_length() + (vehicle.tow.extra_length() if vehicle.tow else 0.0)
 
 
 static func _idm(v: float, v0: float, gap: float, dv: float) -> float:

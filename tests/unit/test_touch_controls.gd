@@ -66,3 +66,14 @@ func test_clicking_a_menu_does_not_fire() -> void:
 	click.pressed = false
 	InputRouter.mouse_button(click)
 	assert_false(Input.is_action_pressed(&"aim"), "on baisse l'arme")
+
+
+func test_tow_button_only_in_a_tow_truck() -> void:
+	for scheme in [Settings.DriveScheme.BUTTONS, Settings.DriveScheme.TILT]:
+		var plain: Array = TouchControls.layout_for(true, scheme)["buttons"]
+		var tow: Array = TouchControls.layout_for(true, scheme, false, true)["buttons"]
+		assert_false(plain.any(func(b: Dictionary) -> bool: return b["action"] == &"tow"), "pas de bouton dans une voiture")
+		assert_true(tow.any(func(b: Dictionary) -> bool: return b["action"] == &"tow"), "« Remorquer » dans une dépanneuse")
+	var foot: Array = TouchControls.layout_for(false, Settings.DriveScheme.BUTTONS, false, true)["buttons"]
+	assert_false(foot.any(func(b: Dictionary) -> bool: return b["action"] == &"tow"), "pas à pied")
+	assert_true(InputMap.has_action(&"tow"), "action déclarée (touche T)")

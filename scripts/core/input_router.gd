@@ -59,6 +59,8 @@ func _register_actions() -> void:
 	_axis_action(&"steer_left", [KEY_A, KEY_LEFT], JOY_AXIS_LEFT_X, -1.0)
 	_axis_action(&"steer_right", [KEY_D, KEY_RIGHT], JOY_AXIS_LEFT_X, 1.0)
 	_button_action(&"handbrake", [KEY_SPACE], [JOY_BUTTON_RIGHT_SHOULDER])
+	# Dépanneuse : accrocher ou lâcher la voiture de derrière.
+	_button_action(&"tow", [KEY_T], [JOY_BUTTON_X])
 	_button_action(&"toggle_debug", [KEY_F1], [JOY_BUTTON_BACK])
 	_button_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 	_button_action(&"map", [KEY_M], [JOY_BUTTON_DPAD_DOWN])

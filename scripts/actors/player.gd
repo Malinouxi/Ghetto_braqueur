@@ -238,8 +238,22 @@ func _drive() -> void:
 	vehicle.input_steer = InputRouter.get_steer()
 	vehicle.input_handbrake = InputRouter.is_handbrake()
 	global_position = vehicle.global_position
+	if vehicle.tow:
+		_update_tow(vehicle.tow)
 	if Input.is_action_just_pressed(&"interact"):
 		exit_vehicle()
+
+
+## Dépanneuse : la voiture juste derrière s'accroche (ou se lâche) au bouton
+## « Remorquer ».
+func _update_tow(hitch: TowHitch) -> void:
+	if Input.is_action_just_pressed(&"tow"):
+		hitch.toggle()
+	if hitch.towed:
+		_set_hint("Lâcher : %s" % hitch.towed.data.display_name)
+		return
+	var target := hitch.find_target()
+	_set_hint("Remorquer : %s" % (target[0] as Vehicle).data.display_name if not target.is_empty() else "")
 
 
 ## Côté conducteur d'abord, puis passager, arrière, avant, et le toit en dernier recours.
@@ -329,7 +343,10 @@ func _update_nearby_vehicle() -> void:
 
 
 ## Libre, ou avec un conducteur qu'on peut sortir (voiture presque arrêtée).
+## Pas une moto (décor pour l'instant) ni une voiture en remorque.
 func _can_take(v: Vehicle) -> bool:
+	if not v.data.drivable or v.towed_by != null:
+		return false
 	if v.driver == null:
 		return true
 	var npc := v.driver as TrafficCar

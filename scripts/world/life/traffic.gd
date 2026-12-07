@@ -37,6 +37,8 @@ const MAX_WAIT := 9.0
 const CONTACT_MARGIN := 0.35
 ## Rayon dans lequel on cherche les obstacles devant une voiture (m).
 const OBSTACLE_RANGE := 30.0
+## Une dépanneuse sur deux emmène une voiture (en panne, en fourrière...).
+const TOW_CARRY_CHANCE := 0.5
 
 var map: IslandMap
 var pedestrians: Pedestrians
@@ -213,6 +215,8 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		car.step_rail(0.0)
 		v.reset_physics_interpolation()
 		_cars.append(car)
+		if v.tow and _rng.randf() < TOW_CARRY_CHANCE:
+			_tow_a_car(v, zone)
 		return true
 	return false
 
@@ -246,6 +250,24 @@ func find_spawn(near: float, far: float, camera: Camera3D, toward := Vector3.ZER
 			best_score = score
 			best = [_sample_road[idx], _sample_s[idx], p]
 	return best
+
+
+## Une dépanneuse de la circulation part avec une voiture du quartier accrochée.
+func _tow_a_car(truck: Vehicle, zone: ZoneData) -> void:
+	var data: VehicleData = null
+	for attempt in 6:
+		var candidate := _catalog.get(zone.pick_vehicle(_rng)) as VehicleData
+		if candidate and VehicleCatalog.is_car(candidate):
+			data = candidate
+			break
+	if data == null:
+		data = _catalog.get("sedanita") as VehicleData
+	if data == null:
+		return
+	var wreck := Vehicle.create(data)
+	wreck.paint = zone.pick_vehicle_color(_rng)
+	add_child(wreck)
+	truck.tow.carry(wreck)
 
 
 ## Ajoute une voiture créée ailleurs (police) sur le tronçon `road`, en `at_s`,
@@ -569,13 +591,13 @@ func _find_leaders() -> void:
 			car.leader_speed = 0.0
 			if i + 1 < list.size():
 				var leader: TrafficCar = list[i + 1]
-				car.leader_gap = leader.progress() - car.progress() - leader.half_length() - car.half_length()
+				car.leader_gap = leader.progress() - car.progress() - leader.rear_length() - car.half_length()
 				car.leader_speed = leader.speed
 			elif not car.in_junction:
 				var next: Array = _by_track.get(Vector3i(car.next_road, car.next_dir, car.next_lane), [])
 				if not next.is_empty():
 					var leader: TrafficCar = next[0]
-					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.half_length() - car.half_length()
+					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.rear_length() - car.half_length()
 					car.leader_speed = leader.speed
 
 
@@ -649,15 +671,24 @@ func _prevent_collisions(delta: float) -> void:
 	for car in _cars:
 		if car.mode != TrafficCar.Mode.RAIL:
 			continue
-		var a := car.vehicle
-		for b in movers:
-			if a.global_position.distance_squared_to(b.global_position) > 15.0 * 15.0:
-				continue
-			var rail_velocity := -a.global_basis.z * car.speed
-			var closing := (b.linear_velocity - rail_velocity).length()
-			if _boxes_touch(a, b, CONTACT_MARGIN + closing * delta * 2.0):
-				car.to_physics()
+		# Une dépanneuse et la voiture qu'elle remorque passent ensemble en physique.
+		var bodies: Array[Vehicle] = [car.vehicle]
+		if car.vehicle.tow and is_instance_valid(car.vehicle.tow.towed):
+			bodies.append(car.vehicle.tow.towed)
+		var hit := false
+		for a in bodies:
+			for b in movers:
+				if a.global_position.distance_squared_to(b.global_position) > 15.0 * 15.0:
+					continue
+				var rail_velocity := -a.global_basis.z * car.speed
+				var closing := (b.linear_velocity - rail_velocity).length()
+				if _boxes_touch(a, b, CONTACT_MARGIN + closing * delta * 2.0):
+					hit = true
+					break
+			if hit:
 				break
+		if hit:
+			car.to_physics()
 
 
 ## Les deux carrosseries (vues de dessus) sont-elles à moins de `margin` ?

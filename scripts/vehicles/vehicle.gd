@@ -75,10 +75,16 @@ var _ray_query := PhysicsRayQueryParameters3D.new()
 var _visual: Node3D
 ## Sirène et gyrophares (voitures de police).
 var siren_on := false
+## Dépanneuse : son attelage (null pour les autres véhicules).
+var tow: TowHitch
+## Remorquée par cette dépanneuse (null sinon) : roues libres, pas de frein à main.
+var towed_by: Vehicle
 var _siren: AudioStreamPlayer3D
 var _skid_marks: SkidMarks
 ## Centre de roue le plus haut affiché (la roue ne traverse pas l'aile).
 var _max_wheel_y := INF
+## Moto sans pilote heurtée : elle se couche (et ne se relève pas toute seule).
+var _knocked := false
 
 
 ## État d'une roue.
@@ -142,9 +148,13 @@ func _ready() -> void:
 	_ray_query.exclude = [get_rid()]
 
 	_build_collision()
-	_visual = VehicleModel.build(data, paint)
+	_visual = VehicleModel.build(data, Color(-1, 0, 0) if data.livery else paint)
 	add_child(_visual)
 	_build_wheels()
+	if data.body_style == &"tow":
+		tow = TowHitch.new()
+		tow.name = "Attelage"
+		add_child(tow)
 	add_child(VehicleAudio.new())
 	set_driver(null)
 
@@ -154,10 +164,11 @@ func set_driver(new_driver: Node) -> void:
 	input_throttle = 0.0
 	input_brake = 0.0
 	input_steer = 0.0
-	# Sans conducteur, le frein à main est serré.
-	input_handbrake = new_driver == null
+	# Sans conducteur, le frein à main est serré (sauf en remorque).
+	input_handbrake = new_driver == null and towed_by == null
 	if new_driver:
 		sleeping = false
+		_knocked = false
 	# Conduit, il heurte aussi la circulation sur rails.
 	if not on_rails:
 		collision_mask = BODY_MASK | LAYER_TRAFFIC if new_driver else BODY_MASK
@@ -215,6 +226,8 @@ func set_on_rails(on: bool, velocity := Vector3.ZERO) -> void:
 		sleeping = false
 		linear_velocity = velocity
 		angular_velocity = Vector3.ZERO
+	if tow:
+		tow.rails_changed(on, velocity)
 
 
 ## Enfoncement des suspensions à l'arrêt (m) : l'origine du véhicule est
@@ -230,6 +243,8 @@ func rail_move(xform: Transform3D, rail_speed: float, steer_angle: float) -> voi
 	_steer_angle = steer_angle
 	for w in wheels:
 		w.spin_speed = rail_speed / data.wheel_radius
+	if tow:
+		tow.follow_rails()
 
 
 func get_speed_kmh() -> float:
@@ -266,6 +281,8 @@ func _physics_process(delta: float) -> void:
 	var com := xform * center_of_mass
 	speed = linear_velocity.dot(forward)
 
+	if data.body_style == &"moto":
+		_update_moto_fall(forward, up)
 	_update_steering(delta)
 	_update_suspension(delta, xform, up)
 	_apply_anti_roll(up, xform)
@@ -302,9 +319,28 @@ func _update_headlights() -> void:
 		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
 
 
+## Moto sans pilote : debout sur sa béquille tant qu'on n'y touche pas ; un
+## choc (ou une bousculade) et elle se couche sur le flanc.
+func _update_moto_fall(forward: Vector3, up: Vector3) -> void:
+	if driver != null:
+		return
+	# Vitesse horizontale seulement : posée un peu en l'air, elle tombe sur ses roues.
+	if not _knocked and Vector2(linear_velocity.x, linear_velocity.z).length_squared() > 1.0:
+		_knocked = true
+	if _knocked and up.dot(Vector3.UP) > 0.35:
+		var side := 1.0 if get_instance_id() % 2 == 0 else -1.0
+		apply_torque(forward * side * mass * 3.0)
+
+
+## Moto couchée (elle ne se relève pas toute seule).
+func is_knocked_down() -> bool:
+	return _knocked
+
+
 func _update_rest(delta: float) -> void:
 	var still := linear_velocity.length_squared() < 0.02 and angular_velocity.length_squared() < 0.02
-	if driver == null and still and grounded_wheels == wheels.size():
+	var settled := grounded_wheels == wheels.size() or (_knocked and grounded_wheels == 0)
+	if driver == null and towed_by == null and still and settled:
 		_rest_time += delta
 		if _rest_time >= REST_DELAY:
 			_rest_time = 0.0
@@ -380,8 +416,9 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 	var reverse_factor := 0.6 if drive < 0.0 else 1.0
 	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor
 	var driven_count := 4 if data.drivetrain == VehicleData.Drivetrain.AWD else 2
-	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de glissade).
-	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0
+	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de
+	# glissade), sauf en remorque (roues libres).
+	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0 and towed_by == null
 
 	var mass_share := mass / 4.0
 	var slip_total := 0.0
@@ -460,8 +497,9 @@ func _apply_assists(delta: float, xform: Transform3D, up: Vector3) -> void:
 		var torque := xform.basis.x * (-pitch) * _pitch_inertia + up * (-input_steer) * _yaw_inertia
 		apply_torque(torque * data.air_control * 2.0 - angular_velocity * _yaw_inertia * 0.8)
 
-	# Sur le toit ou sur le côté et presque arrêté : on se remet sur ses roues.
-	if up.dot(Vector3.UP) < 0.3 and linear_velocity.length() < 2.0:
+	# Sur le toit ou sur le côté et presque arrêté : on se remet sur ses roues
+	# (pas une moto couchée sans pilote).
+	if up.dot(Vector3.UP) < 0.3 and linear_velocity.length() < 2.0 and not _knocked:
 		_flip_timer += delta
 		if _flip_timer > FLIP_DELAY:
 			flip_upright()
@@ -504,6 +542,8 @@ func _build_wheels() -> void:
 	var half_base := data.wheelbase * 0.5
 	var mount_y := data.wheel_radius + data.suspension_rest
 	_max_wheel_y = VehicleModel.max_wheel_center(data)
+	# Moto : quatre rayons (stable comme sur une béquille), deux roues au milieu.
+	var moto := data.body_style == &"moto"
 	# Ordre : avant gauche, avant droite, arrière gauche, arrière droite.
 	for i in 4:
 		var w := Wheel.new()
@@ -519,7 +559,11 @@ func _build_wheels() -> void:
 				w.driven = true
 		w.pivot = Node3D.new()
 		w.pivot.position = w.mount - Vector3(0.0, data.suspension_rest, 0.0)
-		w.tire_mesh = VehicleModel.build_wheel(data, w.left)
+		if moto:
+			w.pivot.position.x = 0.0
+			w.tire_mesh = VehicleModel.build_wheel(data, true) if w.left else Node3D.new()
+		else:
+			w.tire_mesh = VehicleModel.build_wheel(data, w.left)
 		w.pivot.add_child(w.tire_mesh)
 		w.particles = VehicleModel.build_wheel_particles()
 		add_child(w.pivot)

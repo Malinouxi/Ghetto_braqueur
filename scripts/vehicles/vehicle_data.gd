@@ -10,11 +10,16 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var display_name := "Véhicule"
 ## 0 = pauvre, 1 = moyen, 2 = riche, 3 = spécial (tout-terrain, service...).
 @export_range(0, 3) var wealth_tier := 1
+## Faux : décor seulement, l'héroïne ne peut pas le prendre (la moto, pour l'instant).
+@export var drivable := true
 
 @export_group("Carrosserie")
-## Style du modèle provisoire : sedan, wagon, sport, offroad.
+## Style du modèle : sedan, wagon, sport, offroad, police, van (camionnette),
+## tow (dépanneuse, qui remorque), moto.
 @export var body_style: StringName = &"sedan"
 @export var body_color := Color(0.8, 0.8, 0.8)
+## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
+@export var livery := false
 ## Largeur, hauteur, longueur de la caisse (m).
 @export var body_size := Vector3(1.75, 0.62, 4.5)
 @export var ground_clearance := 0.3
