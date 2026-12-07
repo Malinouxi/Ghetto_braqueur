@@ -218,17 +218,26 @@ func _place(xform: Transform3D, refresh := true) -> void:
 ## un peu de biais.
 func _go_near(kind: StringName, distance: float) -> void:
 	var from := player.global_position
-	var best: IslandMap.Prop = null
-	for prop in map.props:
-		if prop.kind == kind and (best == null or prop.position.distance_to(from) < best.position.distance_to(from)):
-			best = prop
-	if best == null:
+	var best_pos := Vector3.INF
+	var best_yaw := 0.0
+	if kind == &"vitrine":
+		for sf in map.storefronts:
+			if sf.position.distance_to(from) < best_pos.distance_to(from):
+				best_pos = sf.position
+				best_yaw = sf.yaw
+	else:
+		for prop in map.props:
+			if prop.kind == kind and prop.position.distance_to(from) < best_pos.distance_to(from):
+				best_pos = prop.position
+				best_yaw = prop.yaw
+	if best_pos == Vector3.INF:
 		push_warning("Aucun objet : %s" % kind)
 		return
-	var front := Basis(Vector3.UP, best.yaw + 0.5) * Vector3.FORWARD
-	var at := best.position + front * distance
+	var front := Basis(Vector3.UP, best_yaw + 0.5) * Vector3.FORWARD
+	var at := best_pos + front * distance
 	at.y = map.height_at(at.x, at.z)
-	var look := best.position - at
+	var look := best_pos + Vector3.UP * (2.0 if kind == &"vitrine" else 0.0) - at
+	look.y = 0.0
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
 
 

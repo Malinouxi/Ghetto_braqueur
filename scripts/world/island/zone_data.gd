@@ -69,6 +69,14 @@ extends Resource
 ## Ce qu'un passant a dans les poches ($, min et max) : on le ramasse s'il est renversé.
 @export var pocket_money := Vector2i(2, 12)
 
+@export_group("Habillage")
+## Part des immeubles avec une boutique au rez-de-chaussée (vitrine, auvent, enseigne).
+@export_range(0.0, 1.0) var storefront_chance := 0.0
+## Enseignes possibles (tirées sans répétition tant qu'il en reste).
+@export var storefront_names := PackedStringArray()
+## Saleté : tags sur les murs, sacs poubelle, épaves de voitures (0 = propre).
+@export_range(0.0, 1.0) var grime := 0.0
+
 @export_group("Police")
 ## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.
 @export var police_response_s := 60.0

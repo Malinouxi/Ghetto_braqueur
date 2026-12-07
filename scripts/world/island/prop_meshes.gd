@@ -55,6 +55,10 @@ static func collision(kind: StringName) -> Array:
 			var b := BoxShape3D.new()
 			b.size = Vector3(1.8, 0.5, 0.5)
 			return [b, Vector3(0, 0.25, 0)]
+		&"carcasse":
+			var b := BoxShape3D.new()
+			b.size = Vector3(1.8, 1.2, 4.3)
+			return [b, Vector3(0, 0.6, 0)]
 	return []
 
 
@@ -128,6 +132,36 @@ static func _build(kind: StringName, variant: int) -> ArrayMesh:
 				# Les deux faces : on le voit aussi par en dessous.
 				kit.add_triangle(top, p1, p0, c)
 				kit.add_triangle(top, p0, p1, c.darkened(0.25))
+		&"sacs":
+			# Sacs poubelle noirs et verts, un carton éventré.
+			var bags := [[Vector3(-0.35, 0.28, 0.05), 0.55, Color(0.08, 0.08, 0.09)],
+					[Vector3(0.25, 0.25, -0.1), 0.5, Color(0.1, 0.16, 0.1)],
+					[Vector3(-0.05, 0.22, 0.38), 0.45, Color(0.07, 0.07, 0.08)],
+					[Vector3(-0.1, 0.62, 0.1), 0.4, Color(0.11, 0.11, 0.12)]]
+			for bag: Array in bags:
+				var c: Vector3 = bag[0]
+				var r: float = bag[1]
+				kit.add_frustum(Vector2(r, r * 0.9), Vector2(r * 0.55, r * 0.5), c.y - r * 0.5, c.y + r * 0.45, bag[2], c.x, c.z)
+				kit.add_box(Vector3(0.08, 0.1, 0.08), _at(c.x, c.y + r * 0.5, c.z), bag[2])
+			kit.add_box(Vector3(0.55, 0.38, 0.42), _at(0.55, 0.19, 0.35, Basis(Vector3.UP, 0.4)), Color(0.62, 0.48, 0.3))
+		&"pneus":
+			for k in 3:
+				var off := Vector3(0.04 * (k % 2), 0.12 + k * 0.23, -0.03 * k)
+				kit.add_cylinder(0.33, 0.33, 0.22, 10, _at(off.x, off.y, off.z), Color(0.07, 0.07, 0.07), true, Color(0.2, 0.2, 0.2))
+		&"carcasse":
+			# Épave brûlée posée sur ses jantes : caisse rouillée, habitacle noirci.
+			var rust := Color(0.42, 0.24, 0.13)
+			var char_c := Color(0.11, 0.1, 0.09)
+			kit.add_box(Vector3(1.8, 0.55, 4.3), _at(0, 0.5, 0), rust)
+			kit.add_box(Vector3(1.7, 0.12, 1.3), _at(0, 0.83, -1.45), rust.darkened(0.3))
+			kit.add_frustum(Vector2(1.62, 1.9), Vector2(1.3, 1.4), 0.77, 1.22, char_c, 0.0, 0.3)
+			kit.add_box(Vector3(1.75, 0.15, 0.8), _at(0, 0.85, 1.7), rust.darkened(0.15))
+			for x: float in [-0.92, 0.92]:
+				for z: float in [-1.35, 1.35]:
+					kit.add_cylinder(0.24, 0.24, 0.14, 8, _at(x, 0.24, z, Basis(Vector3.BACK, PI * 0.5)), METAL.darkened(0.4))
+			# Taches de rouille et de suie.
+			kit.add_box(Vector3(1.82, 0.2, 0.9), _at(0, 0.45, 0.6), rust.lightened(0.15))
+			kit.add_box(Vector3(1.0, 0.02, 1.2), _at(0.1, 0.785, -1.4), char_c)
 	var result := kit.commit(MeshKit.vertex_color_material(0.75))
 	if not glow.is_empty():
 		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)

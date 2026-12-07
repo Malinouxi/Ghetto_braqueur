@@ -35,3 +35,6 @@ traffic_density = 1.6
 furniture = 1.0
 police_response_s = 25.0
 pocket_money = Vector2i(5, 30)
+storefront_chance = 0.55
+storefront_names = PackedStringArray("HOTEL FLAMINGO", "DISCO INFERNO", "CASINO PALMERA", "ARCADE 2000", "PIZZERIA MAFIOSO", "BIJOUTERIE D'OR", "BANCO DEL SOL", "CAFÉ CUBANO", "NIGHT CLUB NÉON", "HI-FI & TÉLÉS", "MIAMI VOYAGES", "AVOCATS & ASSOCIÉS", "COCKTAIL BAR", "PARFUMERIE", "CINÉ ROYAL", "AÉROBIC CLUB", "STUDIO PHOTO", "TAILLEUR ITALIEN", "BOUTIQUE DISCO", "SUSHI 1985")
+grime = 0.12

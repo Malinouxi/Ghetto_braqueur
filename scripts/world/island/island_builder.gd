@@ -21,7 +21,8 @@ const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
 const BUILDING_VISIBILITY := 1200.0
 const PALM_VISIBILITY := 420.0
-const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0}
+const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
+		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0}
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -82,6 +83,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	_report(progress, 0.75)
 	await tree.process_frame
 	_build_buildings()
+	_build_facades()
 	_report(progress, 0.9)
 	await tree.process_frame
 	_build_palms()
@@ -458,6 +460,148 @@ func _build_buildings() -> void:
 	body.set_meta(&"shapes", _shapes)
 
 
+# --- Vitrines et tags ------------------------------------------------------------
+
+## Vitrines des rez-de-chaussée (allumées la nuit), auvents rayés, enseignes en
+## néon (Label3D), et tags sur les murs des quartiers sales.
+func _build_facades() -> void:
+	var node := Node3D.new()
+	node.name = "Facades"
+	root.add_child(node)
+	var kits := {}
+	var lit := {}
+	for sf in map.storefronts:
+		var chunk := _chunk_of(sf.position)
+		if not kits.has(chunk):
+			kits[chunk] = MeshKit.new()
+			lit[chunk] = MeshKit.new()
+		var xf := Transform3D(Basis(Vector3.UP, sf.yaw), sf.position)
+		_add_storefront(kits[chunk], lit[chunk], sf, xf)
+		var label := Label3D.new()
+		label.text = sf.name
+		label.font_size = 64
+		label.shaded = false
+		label.outline_size = 10
+		label.modulate = sf.neon
+		label.outline_modulate = sf.neon.darkened(0.7)
+		var board := minf(sf.width - 0.6, 5.5)
+		label.pixel_size = minf(0.0065, (board - 0.3) / (maxf(sf.name.length(), 4) * 0.62 * 64.0))
+		label.visibility_range_end = 110.0
+		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Un Label3D se lit depuis +Z : on le tourne vers la rue (-Z de la vitrine).
+		label.transform = xf * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 3.35, -0.12))
+		node.add_child(label)
+	_add_graffiti(kits)
+	var material := MeshKit.vertex_color_material(0.8, false, true)
+	for chunk: Vector2i in kits:
+		var kit: MeshKit = kits[chunk]
+		var mesh := kit.commit(material)
+		var glow: MeshKit = lit.get(chunk)
+		if glow and not glow.is_empty():
+			glow.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+		var instance := MeshInstance3D.new()
+		instance.name = "Facades_%d_%d" % [chunk.x, chunk.y]
+		instance.mesh = mesh
+		instance.visibility_range_end = 260.0
+		instance.add_to_group(STREET_LIGHTS)
+		node.add_child(instance)
+
+
+## Une vitrine : porte, vitrine (qui s'allume la nuit), cadre, auvent rayé, panneau.
+func _add_storefront(kit: MeshKit, lit: MeshKit, sf: IslandMap.Storefront, xf: Transform3D) -> void:
+	var w := sf.width
+	var frame := sf.awning.darkened(0.45)
+	var door_x := -w * 0.5 + 0.75
+	kit.add_box(Vector3(1.05, 2.25, 0.08), xf * Transform3D(Basis.IDENTITY, Vector3(door_x, 1.12, -0.04)), Color(0.16, 0.12, 0.1))
+	var x0 := -w * 0.5 + 1.45
+	var x1 := w * 0.5 - 0.2
+	lit.add_box(Vector3(x1 - x0, 1.85, 0.05), xf * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, 1.45, -0.03)), Color(0.42, 0.31, 0.17))
+	for y: float in [0.47, 2.43]:
+		kit.add_box(Vector3(x1 - x0 + 0.2, 0.12, 0.1), xf * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, y, -0.06)), frame)
+	for x: float in [x0, x1, (x0 + x1) * 0.5]:
+		kit.add_box(Vector3(0.1, 2.0, 0.1), xf * Transform3D(Basis.IDENTITY, Vector3(x, 1.45, -0.06)), frame)
+	# Auvent rayé en pente, et son lambrequin.
+	var stripes := maxi(int(w / 0.6), 4)
+	for i in stripes:
+		var a := -w * 0.5 + w * i / stripes
+		var b := -w * 0.5 + w * (i + 1) / stripes
+		var c := sf.awning if i % 2 == 0 else Color(0.93, 0.92, 0.88)
+		var p: Array[Vector3] = []
+		for k in 8:
+			var x := b if k & 1 else a
+			var y := (0.05 if k & 2 else 0.0) + (2.45 if k & 4 else 2.9)
+			var z := -1.3 if k & 4 else 0.0
+			p.append(xf * Vector3(x, y, z))
+		kit.add_hexahedron(p, c)
+		kit.add_box(Vector3(b - a, 0.25, 0.03), xf * Transform3D(Basis.IDENTITY, Vector3((a + b) * 0.5, 2.36, -1.31)), c)
+	var board := minf(w - 0.6, 5.5)
+	kit.add_box(Vector3(board, 0.75, 0.1), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 3.35, -0.06)), Color(0.07, 0.05, 0.09))
+
+
+## Tags à la bombe sur les façades des quartiers sales : une tache de couleur
+## cernée de noir, et quelques traits de « lettres » par-dessus.
+func _add_graffiti(kits: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 59
+	const SPRAY: Array[Color] = [Color(1.0, 0.25, 0.55), Color(0.2, 0.85, 1.0), Color(1.0, 0.85, 0.15),
+			Color(0.35, 0.95, 0.35), Color(1.0, 0.5, 0.1), Color(0.65, 0.4, 1.0), Color(0.95, 0.95, 0.95)]
+	for b in map.buildings:
+		if b.front == 0.0:
+			continue
+		var grime := map.zones[b.zone_index - 1].grime
+		if grime <= 0.0:
+			continue
+		var count := int(rng.randf() * 3.5 * grime)
+		var basis := Basis(Vector3.UP, b.yaw)
+		var out := basis.z * b.front
+		var along := (-out).cross(Vector3.UP)
+		for n in count:
+			var tag_w := rng.randf_range(1.2, 2.8)
+			var tag_h := rng.randf_range(0.5, 1.1)
+			var slide := rng.randf_range(-b.size.x * 0.5 + tag_w * 0.6, b.size.x * 0.5 - tag_w * 0.6)
+			var base := b.position + out * (b.size.z * 0.5) + basis.x * slide
+			base.y = map.height_at(base.x, base.z) + rng.randf_range(0.9, 1.7)
+			var chunk := _chunk_of(base)
+			if not kits.has(chunk):
+				kits[chunk] = MeshKit.new()
+			var kit: MeshKit = kits[chunk]
+			var fill := SPRAY[rng.randi() % SPRAY.size()]
+			var ink := SPRAY[rng.randi() % SPRAY.size()]
+			var blob := PackedVector2Array()
+			var sides := 10
+			for i in sides:
+				var a := TAU * i / sides
+				var r := rng.randf_range(0.8, 1.05)
+				blob.append(Vector2(cos(a) * tag_w * 0.5 * r, sin(a) * tag_h * 0.5 * r))
+			_fan(kit, base, along, out, blob, 1.12, 0.03, Color(0.05, 0.04, 0.06))
+			_fan(kit, base, along, out, blob, 1.0, 0.04, fill)
+			# Lettres : des traits penchés en zigzag.
+			var letters := rng.randi_range(3, 5)
+			for i in letters:
+				var x := lerpf(-tag_w * 0.35, tag_w * 0.35, (i + 0.5) / letters)
+				var lean := rng.randf_range(-0.15, 0.15)
+				var h := tag_h * rng.randf_range(0.45, 0.7)
+				var q := PackedVector2Array([Vector2(x - 0.06 + lean, h * 0.5), Vector2(x + 0.06 + lean, h * 0.5),
+						Vector2(x + 0.06 - lean, -h * 0.5), Vector2(x - 0.06 - lean, -h * 0.5)])
+				_fan(kit, base, along, out, q, 1.0, 0.05, ink if ink != fill else Color(0.05, 0.04, 0.06))
+
+
+## Éventail de triangles d'un polygone (repère du mur : `along` vers la droite,
+## haut vers le haut), décollé du mur de `lift` vers `out`.
+func _fan(kit: MeshKit, base: Vector3, along: Vector3, out: Vector3, pts: PackedVector2Array,
+		scale_factor: float, lift: float, color: Color) -> void:
+	var center := Vector2.ZERO
+	for p in pts:
+		center += p
+	center /= pts.size()
+	var c3 := base + along * center.x + Vector3.UP * center.y + out * lift
+	for i in pts.size():
+		var a := pts[i] * scale_factor
+		var b := pts[(i + 1) % pts.size()] * scale_factor
+		kit.add_triangle(c3, base + along * b.x + Vector3.UP * b.y + out * lift,
+				base + along * a.x + Vector3.UP * a.y + out * lift, color)
+
+
 # --- Palmiers ----------------------------------------------------------------------
 
 func _build_palms() -> void:
@@ -535,7 +679,7 @@ func _build_props() -> void:
 		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
 		instance.multimesh = mm
 		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
-		if kind == &"serviette" or kind == &"bouche_incendie":
+		if kind == &"serviette" or kind == &"bouche_incendie" or kind == &"sacs" or kind == &"pneus":
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
 			instance.add_to_group(STREET_LIGHTS)

@@ -119,6 +119,38 @@ func test_scenario_points_sit_on_their_furniture() -> void:
 	assert_eq(orphans, 0, "chaque point est sur son objet")
 
 
+func test_storefronts_face_the_street() -> void:
+	var map := _map()
+	var by_zone := {}
+	var wrong := 0
+	for sf in map.storefronts:
+		var zone := map.zones[sf.zone_index - 1]
+		by_zone[zone.id] = by_zone.get(zone.id, 0) + 1
+		var forward := Basis(Vector3.UP, sf.yaw) * Vector3.FORWARD
+		var front := sf.position + forward * 3.0
+		var back := sf.position - forward * 3.0
+		if map.road_clearance_at(front.x, front.z).x >= map.road_clearance_at(back.x, back.z).x:
+			wrong += 1
+		assert_false(sf.name.is_empty(), "une enseigne")
+	print("      vitrines : %s" % by_zone)
+	assert_eq(wrong, 0, "les vitrines regardent la rue")
+	assert_true(by_zone.get(&"ghetto", 0) > 40, "des boutiques au ghetto")
+	assert_true(by_zone.get(&"centre", 0) > 30, "des boutiques en centre-ville")
+	assert_eq(by_zone.get(&"riche", 0), 0, "pas de vitrines chez les riches (villas)")
+
+
+func test_grime_stays_in_poor_neighbourhoods() -> void:
+	var map := _map()
+	var counts := {}
+	for prop in map.props:
+		if prop.kind == &"sacs" or prop.kind == &"pneus" or prop.kind == &"carcasse":
+			counts[prop.kind] = counts.get(prop.kind, 0) + 1
+			assert_true(map.zones[prop.zone_index - 1].grime > 0.0, "%s dans un quartier sale" % prop.kind)
+	print("      saleté : %s" % counts)
+	assert_true(counts.get(&"sacs", 0) > 15, "des sacs poubelle")
+	assert_true(counts.get(&"carcasse", 0) >= 3, "des épaves")
+
+
 func test_road_surface_sits_above_the_terrain() -> void:
 	var map := _map()
 	var checked := 0

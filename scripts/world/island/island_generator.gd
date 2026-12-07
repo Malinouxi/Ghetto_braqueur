@@ -110,6 +110,8 @@ func generate() -> IslandMap:
 	_lap("bâtiments")
 	_place_furniture()
 	_place_beach_spots()
+	_place_storefronts()
+	_place_grime()
 	_lap("mobilier")
 	_build_graph()
 	_place_landmarks()
@@ -811,6 +813,9 @@ func _place_buildings() -> void:
 				var offset := road.half_width + SIDEWALK + zone.building_setback + d * 0.5
 				var center := p + t * (w * 0.5) + right * side * offset
 				if _try_building(center, t, w, d, h, zone):
+					# Le Z local de l'immeuble est la droite de la route : la façade
+					# sur rue est donc du côté opposé au côté de la route.
+					map.buildings.back().front = -side
 					next[side_i] = s + w + _rng.randf_range(zone.building_gap.x, zone.building_gap.y)
 				else:
 					next[side_i] = s + 4.0
@@ -1008,6 +1013,105 @@ func _place_furniture() -> void:
 					if _rng.randf() < 0.25 * f:
 						if _put_prop(&"poubelle", p + out * (hw + BENCH_OFFSET - 0.3) + t * 1.5, facing_road, zid, 0.4):
 							next[&"poubelle"][side_i] = s + _rng.randf_range(25.0, 60.0)
+
+
+## Vitrines au rez-de-chaussée des immeubles qui donnent sur la rue.
+## Tirage à part : l'habillage ne déplace rien d'autre.
+func _place_storefronts() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 47
+	var decks := {}
+	const NEONS: Array[Color] = [Color(1.0, 0.3, 0.7), Color(0.3, 0.95, 1.0), Color(1.0, 0.9, 0.2),
+			Color(0.4, 1.0, 0.5), Color(1.0, 0.55, 0.15), Color(0.75, 0.45, 1.0)]
+	const AWNINGS: Array[Color] = [Color(0.85, 0.15, 0.2), Color(0.15, 0.45, 0.8), Color(0.15, 0.6, 0.35),
+			Color(0.95, 0.6, 0.1), Color(0.6, 0.2, 0.6), Color(0.1, 0.65, 0.65)]
+	for bi in map.buildings.size():
+		var b := map.buildings[bi]
+		if b.front == 0.0:
+			continue
+		var zone := map.zones[b.zone_index - 1]
+		if zone.storefront_chance <= 0.0 or zone.storefront_names.is_empty() or b.size.x < 6.5:
+			continue
+		if rng.randf() > zone.storefront_chance:
+			continue
+		var basis := Basis(Vector3.UP, b.yaw)
+		var out := basis.z * b.front
+		var face := b.position + out * (b.size.z * 0.5)
+		# Façade trop loin de la rue (en retrait) : personne ne la verrait.
+		if map.road_clearance_at(face.x, face.z).x > 9.0:
+			continue
+		var w := minf(b.size.x - 1.5, rng.randf_range(5.5, 9.0))
+		var slide := rng.randf_range(-(b.size.x - w) * 0.5, (b.size.x - w) * 0.5)
+		var at := face + basis.x * slide
+		at.y = map.height_at(at.x, at.z)
+		var sf := IslandMap.Storefront.new()
+		sf.position = at
+		sf.yaw = atan2(-out.x, -out.z)
+		sf.width = w
+		sf.zone_index = b.zone_index
+		sf.building = bi
+		# Paquet d'enseignes par quartier, mélangé, sans répétition tant qu'il en reste.
+		var deck: PackedStringArray = decks.get(zone.id, PackedStringArray())
+		if deck.is_empty():
+			deck = zone.storefront_names.duplicate()
+			for i in range(deck.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var tmp := deck[i]
+				deck[i] = deck[j]
+				deck[j] = tmp
+		sf.name = deck[deck.size() - 1]
+		deck.remove_at(deck.size() - 1)
+		decks[zone.id] = deck
+		sf.neon = NEONS[rng.randi() % NEONS.size()]
+		var awning := AWNINGS[rng.randi() % AWNINGS.size()]
+		# Au ghetto, les couleurs ont passé au soleil.
+		sf.awning = awning.lerp(Color(0.6, 0.58, 0.52), zone.grime * 0.35)
+		map.storefronts.append(sf)
+
+
+## Saleté des quartiers pauvres : sacs poubelle au bord du trottoir, pneus,
+## épaves de voitures sur les terrains vagues.
+func _place_grime() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 53
+	for road in map.roads:
+		if not L.ROAD_TYPES[road.type]["buildings"]:
+			continue
+		var hw := road.half_width
+		var s := road.trim_start + 6.0
+		var end := road.length() - road.trim_end - 6.0
+		var idx := 1
+		while s < end:
+			while idx < road.points.size() - 2 and road.distances[idx] < s:
+				idx += 1
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+					- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+			var right := Vector2(-t.y, t.x)
+			s += rng.randf_range(5.0, 9.0)
+			if _near_junction(p, 3.0):
+				continue
+			for side: float in [1.0, -1.0]:
+				var out := right * side
+				var probe := p + out * (hw + 6.0)
+				var zid := map.zone_index_at(probe.x, probe.y)
+				if zid == IslandMap.SEA:
+					continue
+				var grime := map.zones[zid - 1].grime
+				if grime <= 0.0:
+					continue
+				var facing_road := atan2(out.x, out.y)
+				var roll := rng.randf()
+				if roll < 0.1 * grime:
+					_put_prop(&"sacs", p + out * (hw + BENCH_OFFSET + 0.3) + t * rng.randf_range(-1.5, 1.5),
+							facing_road + rng.randf_range(-0.6, 0.6), zid, 0.8)
+				elif roll < 0.13 * grime:
+					_put_prop(&"pneus", p + out * (hw + BENCH_OFFSET + 0.3) + t * rng.randf_range(-1.5, 1.5),
+							rng.randf() * TAU, zid, 0.5)
+				elif roll < 0.16 * grime:
+					# Épave garée de travers sur un terrain vague (libre de tout).
+					var along := atan2(-t.x, -t.y) + rng.randf_range(-0.35, 0.35) + (PI if rng.randf() < 0.5 else 0.0)
+					_put_prop(&"carcasse", p + out * (hw + SIDEWALK + 3.4), along, zid, 2.6)
 
 
 ## Serviettes (et parasols) sur le sable des plages : on y bronze.

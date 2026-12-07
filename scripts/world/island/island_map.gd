@@ -44,6 +44,8 @@ var scenario_points: Array[ScenarioPoint] = []
 var landmarks: Array[Dictionary] = []
 ## Supérettes et stands de nourriture.
 var shops: Array[Shop] = []
+## Boutiques de décor au rez-de-chaussée des immeubles (vitrine, auvent, enseigne).
+var storefronts: Array[Storefront] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -89,6 +91,8 @@ class Building:
 	var color := Color.WHITE
 	var window_size := 0.5
 	var zone_index := 0
+	## Côté de la façade sur rue : +1 (Z local), -1 (-Z local), 0 si inconnu.
+	var front := 0.0
 
 	func transform() -> Transform3D:
 		var r := Basis(Vector3.UP, yaw)
@@ -153,6 +157,21 @@ class Shop:
 		var local := transform().affine_inverse() * Vector3(x, position.y, z)
 		var half := ShopModel.SUPERETTE_SIZE * 0.5
 		return absf(local.x) <= half.x and absf(local.z) <= half.z
+
+
+## Vitrine de décor au pied d'un immeuble. Repère : sol au milieu de la vitrine,
+## façade en z = 0, la rue vers -Z.
+class Storefront:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	var width := 6.0
+	var name := ""
+	var awning := Color.WHITE
+	var neon := Color.WHITE
+	var zone_index := 0
+	## Index de l'immeuble dans `buildings`.
+	var building := -1
 
 
 class ParkingSpot:

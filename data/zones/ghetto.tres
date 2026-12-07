@@ -33,3 +33,6 @@ traffic_density = 0.8
 furniture = 0.6
 police_response_s = 90.0
 pocket_money = Vector2i(1, 6)
+storefront_chance = 0.5
+storefront_names = PackedStringArray("BODEGA CHUCHO", "BARBERÍA EL GALLO", "BOTÁNICA", "PRÊTS RAPIDES", "MONT-DE-PIÉTÉ", "LAVERIE LAVA-LAVA", "LOTERÍA", "BAR EL TIBURÓN", "PELUQUERÍA LOLA", "TATOUAGES", "VIDÉO CLUB", "CHÈQUES ENCAISSÉS", "COMIDA CHINA", "BILLARD", "RÉPARATIONS TV", "CERVEZA FRÍA", "SALSA CLUB", "DENTISTE PAS CHER", "PAWN SHOP", "ÉPICERIE MAMI")
+grime = 1
