@@ -43,10 +43,35 @@ Déjà dans l'APK « dev » :
 - Menu **Debug** : « Armes : tout donner », « Étoiles +1 », « Étoiles : effacer ».
 - Pas encore de policiers dans les rues : ils arrivent à l'étape suivante.
 
-## Ce qu'il y a dans la version actuelle (jalon J3 : le ghetto et le centre-ville prennent vie)
+## Ce qu'il y a dans la version actuelle (jalon J4 : crime et police)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche.
+
+- **Armes** : une **batte** gratuite posée devant la planque ; pistolet « El Chulo » (80 $),
+  pistolet-mitrailleur « Tchac-Tchac » (250 $) et fusil à pompe « Bonne Nuit » (350 $), plus
+  les munitions, chez la **Ferretería Paco**, à 90 m de la planque, ouverte jour et nuit.
+- **Combat** : visée automatique sur la menace la plus proche (toucher une cible pour la
+  verrouiller), bouton **Frapper** ou **Tirer**, bouton **Viser** pour tenir quelqu'un en
+  joue, toucher le panneau de l'arme (en haut à droite) pour en changer. Passants blessés,
+  sang, morts, fuite et mains en l'air ; viser un conducteur le fait sortir de sa voiture.
+- **Témoins et étoiles** : un délit vu (ou un coup de feu entendu) fait courir un témoin à la
+  cabine la plus proche (pastille jaune au-dessus de lui, point jaune sur le radar) ; s'il
+  appelle, la police te recherche : étoiles de 1 à 5 en haut de l'écran et zone de recherche
+  bleue sur le radar. Pour semer : sortir de la zone et y rester un moment.
+- **Police** : commissariat et hôpital au centre-ville, patrouilles dans la circulation
+  (gyrophares, sirène) et policiers à pied. En poursuite, les voitures foncent par les routes,
+  puis droit sur toi, et te tamponnent ; à pied, l'équipage descend et te court après. Tirs à
+  partir de 2 étoiles, barrages à partir de 3. Arrêtée en voiture, on t'arrache de ton siège.
+- **Arrestation** : jauge des menottes à l'écran, puis « COFFRÉE ! » : sortie du commissariat
+  avec une amende (15 % de l'argent, 25 $ au moins) et les armes confisquées.
+- **Braquage express** : viser le caissier d'une supérette SUPER 24 ou d'un stand lance le
+  braquage. Il lève les mains et remplit le sac ; le panneau « BRAQUAGE » montre la jauge
+  d'intimidation et le sac. Le bouton **Crier** (« Le fric, vite ! ») et un coup de feu en
+  l'air font monter la pression ; si on baisse l'arme ou qu'on s'éloigne, il lorgne le bouton
+  puis déclenche l'alarme (deux étoiles, on garde ce qui est déjà dans le sac). Sac plein : il
+  appelle la police quelques secondes après (une étoile). Caisse vide pendant 5 minutes.
+  Paco, lui, ne se laisse pas braquer.
 
 - **Des gens dans les rues** : passants habillés à la mode des années 80 selon le quartier
   (débardeurs et casquettes au ghetto, costumes pastel chez les riches, maillots à la plage). Ils marchent sur les
@@ -63,9 +88,9 @@ en poche.
   Loco, Frita Cubana, Coco Loco à la plage, Hot Dog Paradiso à la marina), fermés la nuit.
   Icônes sur le radar et la carte. Au comptoir, le bouton devient **Acheter** : la nourriture
   soigne, le café fait sprinter plus vite, et Marisol mange en sortant.
-- **Argent et vie** (en haut à droite et sous le radar) : renversée par une voiture ou blessée
-  en tombant de haut, Marisol peut mourir ; elle se réveille à la planque avec 10 % d'argent
-  en moins. Un passant renversé laisse tomber ses billets (une misère au ghetto, une liasse
+- **Argent et vie** (en haut à droite et sous le radar) : renversée, blessée en tombant de
+  haut ou abattue, Marisol peut mourir ; elle se réveille à l'hôpital avec 10 % d'argent en
+  moins. Un passant renversé laisse tomber ses billets (une misère au ghetto, une liasse
   chez les riches).
 - **Habillage** : vitrines avec enseignes (BODEGA CHUCHO, PRÊTS RAPIDES, HOTEL FLAMINGO...),
   stores rayés et néons allumés la nuit, tags, sacs poubelle, pneus et carcasses de voitures
@@ -80,8 +105,9 @@ en poche.
 - **Cycle jour/nuit** (une journée = 24 min), **radar** (touche pour ouvrir la carte),
   **carte** plein écran (glisser, pincer, toucher pour poser une destination) et **GPS** qui
   trace l'itinéraire par la route.
-- Menu **Debug** : téléportation, heure, vitesse du temps, +100 $, soigner, circuit d'essai du
-  J1.
+- Menu **Debug** : téléportation, heure, vitesse du temps, +100 $, soigner, toutes les armes,
+  étoiles +1 ou effacer, faire venir une patrouille, aller au comptoir de la boutique suivante,
+  circuit d'essai du J1.
 
 ## Jalon J1 : la conduite (toujours disponible dans le circuit d'essai)
 
@@ -109,7 +135,9 @@ en poche.
 
 - **À pied** : joystick à gauche (il apparaît sous le doigt), glisser à droite pour la caméra,
   boutons d'action à droite. Le bouton **Action** devient **Voler** près d'une voiture garée,
-  **Braquer** près d'une voiture avec quelqu'un dedans et **Acheter** au comptoir d'une boutique.
+  **Braquer** près d'une voiture avec quelqu'un dedans, **Acheter** au comptoir d'une boutique
+  et **Crier** pendant un braquage. **Frapper** (ou **Tirer** avec une arme à feu) et **Viser** ;
+  toucher le panneau de l'arme pour en changer.
 - **En voiture** : Gaz, Frein (marche arrière à l'arrêt), Frein à main, Sortir.
   Trois façons de diriger, au choix dans le menu **Debug** → « Conduite » :
   - **Joystick** (par défaut) : le joystick à gauche ;

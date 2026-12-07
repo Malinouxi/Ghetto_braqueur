@@ -65,8 +65,16 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   passants qui voient (ou entendent) un délit de l'héroïne courent à une cabine ; un appel
   abouti appelle `GameState.wanted.report()` (`police/wanted.gd` : chaleur, étoiles, zone de
   recherche). Barème des délits : `Wanted.CRIMES`.
+- Police (`scripts/police/`) : `Police` (témoins, appels) crée `PoliceUnits` (voitures
+  `PoliceCar` = `TrafficCar` avec une tâche PATROL/PURSUIT/PARKED/BLOCK, agents `Cop`, barrages,
+  vue, arrestation, « coincée en voiture »). Commissariat et hôpital : `world/services/`.
+  Sons synthétisés (sirène, alarme) : `police_sounds.gd`.
 - Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
   cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
+- Boutiques (`scripts/world/shops/`) : `ShopSite` (une par boutique, comptoir, vendeur
+  `ShopClerk` qui est une cible) ; braquage express = `Holdup` (jauge d'intimidation, sac,
+  alarme), affiché par `ui/holdup_hud.gd`. `ShopSite.robbing` = le braquage en cours (le
+  joueur s'en sert pour le bouton « Crier »).
 - Souris (PC) : pas dans la table des actions ; `InputRouter.mouse_button()` ne reçoit que les
   clics que l'interface n'a pas pris.
 - Personnages : un seul maillage low-poly animé **par shader** (pas de squelette),
@@ -107,3 +115,5 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `set_anchors_and_offsets_preset()` pour un Control plein écran.
 - Un signal d'autoload connecté à une lambda dans un Control : préférer une méthode.
 - Après un nouveau `class_name`, relancer l'import avant les tests.
+- Dans un test, une voiture de la circulation créée par `Traffic.add_car` roule déjà
+  (`speed = cruise * 0.8`) : la mettre à 0 si le scénario la veut à l'arrêt.

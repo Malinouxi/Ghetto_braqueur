@@ -11,9 +11,14 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J1 Conduite | ✅ validé |
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
-| **J4 Crime et police** | **en cours** : étapes 1 et 2 sur 4 poussées |
+| **J4 Crime et police** | ✅ les 4 étapes sont poussées, **à valider sur le téléphone** |
+| J5 Missions et économie | à venir, après les retours sur le J4 |
 
-Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc. 92 tests, 0 échec.
+Dernier commit du J4 : « J4 (4/4) : braquage express », puis la doc. 151 tests, 0 échec.
+
+**Par quoi reprendre** : les retours du joueur sur la liste de tests du J4 (section
+« À tester sur le téléphone » plus bas). Critère du jalon : *une poursuite de 5 min est fun et
+lisible*. Corriger ce qui gêne, puis démarrer le J5 (section 10 du [`PLAN.md`](PLAN.md)).
 
 ## Retours du joueur sur le J3 (Poco F5)
 
@@ -26,8 +31,12 @@ Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc.
 
 ## Bugs connus
 
-Aucun. Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues
-cachées par la carrosserie) sont corrigés et validés par le joueur.
+Aucun bug connu. Les deux bugs remontés après le J3 (braquer une voiture de la circulation,
+roues cachées par la carrosserie) sont corrigés et validés par le joueur.
+
+À surveiller pendant les tests du J4 : l'équilibrage (durée d'un braquage, nombre de policiers,
+précision de leurs tirs, montant des amendes) et le comportement des voitures de police dans
+les rues étroites du ghetto.
 
 ## J4 : avancement
 
@@ -64,8 +73,54 @@ chacune.
    - Morte : plus d'étoiles. Menu Debug en 3 colonnes : « Étoiles +1 », « Étoiles : effacer ».
    - Corrigé en passant : sur PC, un clic dans un menu tirait (souris retirée de la table des
      actions). Sur le téléphone, un toucher ne tirait pas (test ajouté).
-3. ⏳ Police.
-4. ⏳ Braquage express.
+3. ✅ **Police** (`scripts/police/`, `scripts/world/services/`, 141 tests)
+   - Commissariat et hôpital au centre-ville (`Services`, `IslandMap.services`), deux
+     patrouilles garées devant. Mort : réveil à l'hôpital. Arrêtée : sortie du commissariat,
+     amende (`GameState.ARREST_COST` 15 %, 25 $ au moins), armes confisquées.
+   - `PoliceUnits` : patrouilles dans la circulation (`PoliceCar`, tâches PATROL, PURSUIT,
+     PARKED, BLOCK), agents à pied (`Cop`, cibles qui ripostent), renforts selon les étoiles et
+     le quartier, barrages de 2 voitures à partir de 3 étoiles, tirs à partir de 2.
+   - Poursuite : itinéraire par les routes, puis droit sur elle (`DIRECT_RANGE`), tamponnage
+     seulement si elle roule (`RAM_MIN_SPEED`) ; à pied ou presque arrêtée, la voiture pile à
+     côté d'elle et l'équipage descend. Bloquée par une autre voiture à moins de 24 m :
+     l'équipage finit à pied.
+   - Arrestation : un agent à portée remplit la jauge des menottes. En voiture, « coincée »
+     (arrêtée, une patrouille à moins de 20 m) : un agent à sa portière l'en sort en 2,4 s.
+   - Menu Debug : ligne « Police » dans les stats (voitures, poursuite, barrages, agents, la plus
+     proche) et « Police : une patrouille ».
+4. ✅ **Braquage express** (`scripts/world/shops/`, 151 tests)
+   - Vendeur = `ShopClerk` (cible du combat). Le viser lance `Holdup` : jauge d'intimidation
+     (viser la fait monter jusqu'à 0,6 ; crier +0,3 ; coup de feu en l'air +0,45), sac qui se
+     remplit en 8 à 12 s en visant seulement, moins en criant. Montant : `ShopData.robbery_cash`
+     × richesse du quartier (Super 24 : 150 à 250 $).
+   - Plus visé : la jauge baisse, il lorgne le bouton, alarme en 1 à 3 s (ou si elle s'éloigne à
+     plus de 9 m) : 2 étoiles (`braquage`), sonnerie 25 s, boutique fermée pendant l'alarme,
+     elle garde le sac. Sac plein : appel 6 s plus tard (`braquage_express`, 1 étoile), retardé
+     tant qu'elle le tient en joue. Caisse vide 5 min.
+   - Tué : la moitié de la caisse au sol, remplaçant au bout de 150 s (quand elle est loin).
+     Paco refuse (`ShopData.refuse_line`).
+   - Bouton Action → « Crier » pendant le braquage ; panneau `HoldupHud` en haut au centre.
+   - Debug : « Boutique : <nom> · <lieu> » téléporte au comptoir suivant.
+   - Vérifié en jeu (éditeur, MCP) : jauge, cri, coup de semonce, sac plein (+175 $), alarme et
+     2 étoiles.
+
+## À tester sur le téléphone (J4)
+
+Liste envoyée au joueur à la fin du J4 ; reporter ici ses réponses.
+
+1. La batte devant la planque, puis la Ferretería Paco : acheter le pistolet et des munitions.
+2. Visée auto et changement de cible au toucher ; changer d'arme en touchant le panneau.
+3. Frapper et tirer sur des passants : sang, fuite, mains en l'air, morts.
+4. Un témoin court à une cabine : pastille jaune, appel, étoiles, zone bleue sur le radar.
+5. Semer la police à 1 et 2 étoiles (sortir de la zone et attendre).
+6. Poursuite en voiture à 3 étoiles ou plus : tamponnage, barrages, lisibilité.
+7. À pied : les voitures pilent à côté, les policiers descendent et courent ; arrestation.
+8. S'arrêter en voiture près de la police : on se fait sortir de la voiture ; redémarrer à temps.
+9. Mourir : réveil à l'hôpital.
+10. Braquage du Super 24 en visant seulement, puis en criant et en tirant en l'air.
+11. Baisser l'arme pendant un braquage : alarme, 2 étoiles, sonnerie.
+12. Braquer un stand (Tacos Loco, Frita...), tenter Paco.
+13. La poursuite de 5 min : fun ? lisible ? FPS ?
 
 ## J4 : crime et police (plan de départ)
 
