@@ -206,6 +206,10 @@ func _build_menu() -> void:
 		func() -> void: Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else 0.3)
 	_add_item(grid, func() -> String: return "Réapparaître",
 		func() -> void: EventBus.respawn_requested.emit())
+	_add_item(grid, func() -> String: return "Argent : %d $ (+100 $)" % GameState.money,
+		func() -> void: GameState.add_money(100))
+	_add_item(grid, func() -> String: return "Vie : %d (soigner)" % roundi(GameState.health),
+		func() -> void: GameState.heal(GameState.MAX_HEALTH))
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
 

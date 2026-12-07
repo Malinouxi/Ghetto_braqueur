@@ -1,0 +1,40 @@
+class_name ShopData
+extends Resource
+## Une boutique ou un stand : enseigne, couleurs, horaires, articles.
+## Les fichiers sont dans data/shops/ (un par enseigne) ; l'île en place
+## plusieurs exemplaires (voir IslandLayout.SHOPS).
+
+## Supérette (petit magasin de plain-pied) ou stand de nourriture (sur le trottoir).
+@export_enum("superette", "stand") var kind := "stand"
+@export var display_name := ""
+## Texte de l'enseigne lumineuse.
+@export var sign_text := ""
+@export var sign_color := Color(1.0, 0.3, 0.7)
+## Couleur principale (murs du magasin, caisse du stand, auvent).
+@export var color := Color(0.9, 0.5, 0.2)
+## Heures d'ouverture [ouverture, fermeture) ; (0, 24) : toujours ouvert.
+@export var hours := Vector2(8, 21)
+## Ce que dit le vendeur quand on arrive.
+@export var greeting := ""
+@export var items: Array[ShopItem] = []
+
+
+func is_open(hour: float) -> bool:
+	if hours.x <= 0.0 and hours.y >= 24.0:
+		return true
+	return hour >= hours.x and hour < hours.y
+
+
+## « fermé (ouvre à 8 h) ».
+func closed_text() -> String:
+	return "%s : fermé (ouvre à %d h)" % [display_name, int(hours.x)]
+
+
+static var _cache := {}
+
+
+## Charge data/shops/<id>.tres (mis en cache).
+static func find(id: StringName) -> ShopData:
+	if not _cache.has(id):
+		_cache[id] = load("res://data/shops/%s.tres" % id) as ShopData
+	return _cache[id]

@@ -107,6 +107,11 @@ func _draw_overlay() -> void:
 	if not home.is_empty():
 		var hp: Vector3 = home["position"]
 		_draw_icon(c, r, to_radar(Vector2(hp.x, hp.z)), HOME_COLOR, true)
+	# Boutiques proches (pas accrochées au bord : on ne les voit que de près).
+	for shop in world.map.shops:
+		var sp := to_radar(Vector2(shop.position.x, shop.position.z))
+		if sp.length() < r - 8.0:
+			draw_shop_icon(_overlay, c + sp, shop.kind == ShopModel.SUPERETTE, 0.85)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -167,6 +172,23 @@ static func _circle_hits(a: Vector2, b: Vector2, r: float) -> PackedVector2Array
 		if t >= 0.0 and t <= 1.0:
 			hits.append(a + d * t)
 	return hits
+
+
+## Icône de boutique : sac de courses (supérette) ou hamburger (stand).
+static func draw_shop_icon(ci: CanvasItem, at: Vector2, superette: bool, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	if superette:
+		ci.draw_circle(at, r, Color(0.25, 0.95, 0.75))
+		var body := Rect2(at + Vector2(-4.5, -2.0) * scale, Vector2(9.0, 7.0) * scale)
+		ci.draw_rect(body, OUTLINE)
+		ci.draw_arc(at + Vector2(0, -2.0) * scale, 2.8 * scale, PI, TAU, 8, OUTLINE, 1.6 * scale)
+	else:
+		ci.draw_circle(at, r, Color(1.0, 0.55, 0.15))
+		var w := 10.0 * scale
+		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -4.5 * scale), Vector2(w, 3.0 * scale)), Color(1.0, 0.85, 0.45))
+		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -1.2 * scale), Vector2(w, 2.4 * scale)), Color(0.35, 0.15, 0.08))
+		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, 1.6 * scale), Vector2(w, 2.6 * scale)), Color(1.0, 0.85, 0.45))
 
 
 ## Icône ronde ; collée au bord si elle est hors du radar.

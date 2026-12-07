@@ -23,6 +23,8 @@ const KEYS := [
 const TIME_SCALES: Array[float] = [1.0, 10.0, 0.0]
 
 static var night := 0.0
+## Heure courante (0 à 24), lisible partout (boutiques, passants) ; midi sans cycle.
+static var clock := 12.0
 
 ## Heure de la journée (0 à 24).
 @export var hour := 17.0
@@ -98,6 +100,7 @@ static func sun_direction(at_hour: float) -> Vector3:
 
 
 func _apply() -> void:
+	clock = hour
 	var k := _keyframe(hour)
 	_sky.sky_top_color = k[1]
 	_sky.sky_horizon_color = k[2]

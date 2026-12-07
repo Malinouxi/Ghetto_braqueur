@@ -9,7 +9,7 @@ extends Node3D
 ## travers. C'est le gestionnaire (Pedestrians) qui appelle `step()` : pas de
 ## traitement par passant dans l'arbre de scène.
 
-enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD }
+enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT }
 
 const GRAVITY := 9.8
 const RUN_SPEED := 4.6
@@ -208,6 +208,10 @@ func step(delta: float) -> void:
 		State.GO_TO:
 			if _move_toward(target, walk_speed, delta):
 				start_using(point, manager.use_duration(point))
+		State.EXIT:
+			# On sort du magasin par la porte avant de rejoindre le trottoir.
+			if _move_toward(target, walk_speed, delta):
+				_resume_walk()
 		State.USE:
 			timer -= delta
 			if timer <= 0.0:
@@ -372,7 +376,12 @@ func _stand_up() -> void:
 	visual.set_pose(CharacterVisual.Pose.NONE)
 	var leaving := point
 	_leave_point()
-	if road >= 0:
+	if leaving >= 0 and manager.map.scenario_points[leaving].indoor:
+		var used := manager.map.scenario_points[leaving]
+		road = -1
+		target = used.exit
+		state = State.EXIT
+	elif road >= 0:
 		state = State.LEAVE
 		target = manager.sidewalk_position(road, side, s, _lane_offset())
 	elif manager.map.scenario_points[leaving].kind == &"serviette":
@@ -473,6 +482,9 @@ func _side_vector() -> Vector3:
 func _place(p: Vector3, on_water := false) -> void:
 	if on_water:
 		p.y = 0.0
+	elif point >= 0 and manager.map.scenario_points[point].indoor:
+		# Dans la supérette : sur son plancher.
+		p.y = manager.map.scenario_points[point].position.y
 	elif state == State.WALK or state == State.USE or state == State.WANDER:
 		# Sur le trottoir ou le sable : le terrain suffit (et coûte moins cher).
 		p.y = manager.ground_height(p)

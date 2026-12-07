@@ -29,11 +29,14 @@ const VISIBILITY := 140.0
 const MAX_BLOOD := 16
 ## Vitesse (m/s) à partir de laquelle une voiture renverse au lieu de bousculer.
 const HIT_SPEED := 2.5
-const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55}
-const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240)}
+const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35}
+const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240),
+		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25)}
 const BLOOD_SHADER := preload("res://shaders/blood.gdshader")
 
 var map: IslandMap
+## Pour savoir si une boutique est ouverte (facultatif : tout est ouvert sans).
+var shops: Shops
 
 var _rng := RandomNumberGenerator.new()
 var _pool: Array[Pedestrian] = []
@@ -253,7 +256,7 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		if _point_rolled.has(idx) or _point_user.has(idx):
 			continue
 		var point := map.scenario_points[idx]
-		if not _spawn_allowed(point.position, camera):
+		if not _point_open(point) or not _spawn_allowed(point.position, camera):
 			continue
 		_point_rolled[idx] = true
 		var zone := map.zones[point.zone_index - 1]
@@ -406,7 +409,9 @@ func try_scenario(ped: Pedestrian) -> bool:
 		if _point_user.has(idx):
 			continue
 		var point := map.scenario_points[idx]
-		if point.kind == &"serviette" or point.position.distance_to(ped.global_position) > 7.0:
+		if point.kind == &"serviette" or point.indoor or point.position.distance_to(ped.global_position) > 7.0:
+			continue
+		if not _point_open(point):
 			continue
 		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6:
 			_point_user[idx] = ped
@@ -415,6 +420,11 @@ func try_scenario(ped: Pedestrian) -> bool:
 			ped.state = Pedestrian.State.GO_TO
 			return true
 	return false
+
+
+## Les points d'une boutique ne servent qu'aux heures d'ouverture.
+func _point_open(point: IslandMap.ScenarioPoint) -> bool:
+	return point.shop < 0 or shops == null or shops.is_open(point.shop)
 
 
 func use_duration(idx: int) -> float:

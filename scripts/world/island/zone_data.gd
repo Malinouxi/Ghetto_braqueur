@@ -66,6 +66,8 @@ extends Resource
 @export var traffic_density := 0.0
 ## Mobilier urbain (bancs, cabines, lampadaires, arrêts de bus) : 0 = aucun.
 @export_range(0.0, 1.0) var furniture := 0.0
+## Ce qu'un passant a dans les poches ($, min et max) : on le ramasse s'il est renversé.
+@export var pocket_money := Vector2i(2, 12)
 
 @export_group("Police")
 ## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.

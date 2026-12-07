@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Noix de coco"
+price = 2
+heal = 10.0
+energy_s = 30.0
+quip = "Avec une paille et un parasol. Le luxe."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Brochette de poisson"
+price = 5
+heal = 30.0
+energy_s = 0.0
+quip = "Pêché ce matin. Lequel, ce matin ?"
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Glace à l'eau de mer"
+price = 1
+heal = 3.0
+energy_s = 0.0
+quip = "Salée. Très salée."
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Coco Loco"
+sign_text = "COCO LOCO"
+sign_color = Color(0.3, 0.95, 1, 1)
+color = Color(0.2, 0.7, 0.45, 1)
+hours = Vector2(9, 20)
+greeting = "« Coco frais ! Bien frais ! Enfin, frais d'hier. »"
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

@@ -103,6 +103,7 @@ func generate() -> IslandMap:
 	_compute_surfaces()
 	_lap("sols")
 	_init_occupancy()
+	_place_shops()
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -655,6 +656,125 @@ func _rect_points(center: Vector2, u: Vector2, half: Vector2, step: float) -> Pa
 		for b in nv + 1:
 			out.append(center + u * lerpf(-half.x, half.x, float(a) / nu) + v * lerpf(-half.y, half.y, float(b) / nv))
 	return out
+
+
+## Boutiques près des lieux nommés, avant les immeubles (qui laissent la place).
+## Tirage à part : ajouter une boutique ne déplace pas tout le reste de l'île.
+func _place_shops() -> void:
+	map.index_roads()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 31
+	for spec: Dictionary in L.SHOPS:
+		var near := Vector2.INF
+		for l: Dictionary in L.LANDMARKS:
+			if l["name"] == spec["near"]:
+				near = l["at"]
+		if near == Vector2.INF:
+			push_warning("Boutique %s : lieu inconnu « %s »" % [spec["id"], spec["near"]])
+			continue
+		var wanted: float = spec["distance"]
+		var candidates: Array = []
+		for ri in map.roads.size():
+			var road := map.roads[ri]
+			if not L.ROAD_TYPES[road.type]["buildings"]:
+				continue
+			var s_min := road.trim_start + 8.0
+			var s_max := road.length() - road.trim_end - 8.0
+			for idx in range(1, road.points.size() - 1):
+				var s := road.distances[idx]
+				if s < s_min or s > s_max:
+					continue
+				var d := Vector2(road.points[idx].x, road.points[idx].z).distance_to(near)
+				if d < 12.0 or d > wanted + 150.0:
+					continue
+				for side: float in [1.0, -1.0]:
+					candidates.append([absf(d - wanted) + rng.randf() * 6.0, ri, idx, side])
+		candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var placed := false
+		for c: Array in candidates:
+			if _try_shop(spec, c[1], c[2], c[3]):
+				placed = true
+				break
+		if not placed:
+			push_warning("Boutique %s : pas de place près de « %s »" % [spec["id"], spec["near"]])
+
+
+func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
+	var road := map.roads[road_index]
+	var kind: StringName = spec["kind"]
+	var p := Vector2(road.points[idx].x, road.points[idx].z)
+	var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+			- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+	var out := Vector2(-t.y, t.x) * side
+	var size := ShopModel.size_of(kind)
+	var superette := kind == ShopModel.SUPERETTE
+	# Supérette : un mètre de parvis après le trottoir. Stand : au bord du
+	# trottoir, les clients mangent sur le trottoir.
+	var front := road.half_width + SIDEWALK + (1.0 if superette else 0.45)
+	var center_z := 0.0 if superette else ShopModel.STAND_CENTER_Z
+	var origin := p + out * (front + size.z * 0.5 - center_z) if superette else p + out * (front + 0.6)
+	if _near_junction(p, size.x * 0.5 + 3.0):
+		return false
+	var zid := map.zone_index_at(origin.x, origin.y)
+	if zid == IslandMap.SEA:
+		return false
+	# Repère de la boutique : -Z local vers la rue.
+	var yaw := atan2(out.x, out.y)
+	var basis := Basis(Vector3.UP, yaw)
+	var u := Vector2(basis.x.x, basis.x.z)
+	var v := Vector2(basis.z.x, basis.z.z)
+	var foot_center := origin + v * center_z
+	var half := Vector2(size.x, size.z) * 0.5
+	var lowest := INF
+	var highest := -INF
+	# La grille d'occupation est grossière près des routes : on y accepte les
+	# cases de trottoir et on mesure la vraie distance à la chaussée.
+	var min_clearance := SIDEWALK + 0.6 if superette else SIDEWALK - 0.1
+	for q in _rect_points(foot_center, u, half, 1.0):
+		var k := _occ_index(q)
+		if k < 0 or _occ[k] >= OCC_SOLID or map.coast_distance_at(q.x, q.y) < 4.0:
+			return false
+		if map.road_clearance_at(q.x, q.y).x < min_clearance:
+			return false
+		var gh := map.height_at(q.x, q.y)
+		lowest = minf(lowest, gh)
+		highest = maxf(highest, gh)
+	if highest - lowest > (0.6 if superette else 0.5):
+		return false
+	var shop := IslandMap.Shop.new()
+	shop.id = spec["id"]
+	shop.kind = kind
+	shop.yaw = yaw
+	shop.zone_index = zid
+	shop.landmark = spec["near"]
+	if superette:
+		var door_local := ShopModel.door_outside(kind)
+		var door := origin + u * door_local.x + v * door_local.z
+		shop.position = Vector3(origin.x, highest + 0.08, origin.y)
+		shop.foundation = shop.position.y - lowest + 0.3
+		shop.step = maxf(shop.position.y - map.height_at(door.x, door.y), 0.0)
+	else:
+		shop.position = Vector3(origin.x, map.height_at(origin.x, origin.y), origin.y)
+	# On réserve la place (et un peu autour) : ni immeuble ni mobilier dessus.
+	for q in _rect_points(foot_center, u, half + Vector2(1.5, 1.5), 1.0):
+		var k := _occ_index(q)
+		if k >= 0:
+			_occ[k] = OCC_SOLID
+	var shop_index := map.shops.size()
+	map.shops.append(shop)
+	var xf := shop.transform()
+	var exit := xf * ShopModel.door_outside(kind)
+	exit.y = map.height_at(exit.x, exit.z)
+	for c: Dictionary in ShopModel.customer_points(kind):
+		var at: Vector3 = xf * (c["at"] as Vector3)
+		if not c["indoor"]:
+			at.y = map.height_at(at.x, at.z)
+		_add_point(c["kind"], at, yaw + float(c["yaw"]), c["pose"], zid)
+		var point: IslandMap.ScenarioPoint = map.scenario_points.back()
+		point.shop = shop_index
+		point.indoor = c["indoor"]
+		point.exit = exit
+	return true
 
 
 func _place_buildings() -> void:

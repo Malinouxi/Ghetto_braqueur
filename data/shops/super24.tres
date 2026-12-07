@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=8 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Soda Fizz Cola"
+price = 2
+heal = 8.0
+energy_s = 0.0
+quip = "Burp. La classe à la cubaine."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Sandwich jambon douteux"
+price = 4
+heal = 25.0
+energy_s = 0.0
+quip = "Le jambon avait l'air sûr de lui."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Café cubano triple"
+price = 3
+heal = 5.0
+energy_s = 90.0
+quip = "Ton cœur fait du mambo."
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+display_name = "Barre Maxi-Gras"
+price = 3
+heal = 15.0
+energy_s = 30.0
+quip = "Cent grammes de bonheur, mille de calories."
+
+[sub_resource type="Resource" id="item_4"]
+script = ExtResource("2_item")
+display_name = "Trousse de secours (périmée)"
+price = 12
+heal = 60.0
+energy_s = 0.0
+quip = "Périmée depuis 1979, mais ça colle encore."
+
+[resource]
+script = ExtResource("1_data")
+kind = "superette"
+display_name = "Super 24"
+sign_text = "SUPER 24"
+sign_color = Color(0.25, 1, 0.75, 1)
+color = Color(0.62, 0.86, 0.8, 1)
+hours = Vector2(0, 24)
+greeting = "« Ouvert 24 h sur 24. Le sourire, c'est en option. »"
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4")])

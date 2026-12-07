@@ -1,14 +1,45 @@
 extends Node
-## État de la partie en cours : argent, progression.
+## État de la partie en cours : argent, vie de l'héroïne, effets en cours.
 ##
 ## Pour l'instant minimal ; la sauvegarde versionnée viendra au jalon J5.
 
 signal money_changed(amount: int)
+## La vie change (0 à MAX_HEALTH). `delta` < 0 : blessure.
+signal health_changed(value: float, delta: float)
+## « Plein d'énergie » (sprint plus rapide) : secondes restantes, 0 = fini.
+signal energy_changed(seconds: float)
 
-var money: int = 0:
+const MAX_HEALTH := 100.0
+const START_MONEY := 60
+## Bonus de vitesse au sprint quand on a mangé un truc qui réveille.
+const ENERGY_SPRINT := 1.2
+## Part de l'argent laissée à l'hôpital (ou au voisin) quand on meurt.
+const DEATH_COST := 0.1
+
+var money: int = START_MONEY:
 	set(value):
 		money = maxi(value, 0)
 		money_changed.emit(money)
+
+var health := MAX_HEALTH
+var energy := 0.0
+
+
+## Repart de zéro (début de partie, tests).
+func new_game() -> void:
+	money = START_MONEY
+	health = MAX_HEALTH
+	energy = 0.0
+	health_changed.emit(health, 0.0)
+	energy_changed.emit(0.0)
+
+
+func _process(delta: float) -> void:
+	if energy > 0.0:
+		var before := ceili(energy)
+		energy = maxf(energy - delta, 0.0)
+		if ceili(energy) != before:
+			energy_changed.emit(energy)
 
 
 func add_money(amount: int) -> void:
@@ -24,4 +55,60 @@ func spend(price: int) -> bool:
 	if not can_afford(price):
 		return false
 	money -= price
+	return true
+
+
+func is_dead() -> bool:
+	return health <= 0.0
+
+
+## Blesse l'héroïne ; renvoie vrai si ce coup la tue.
+func damage(amount: float) -> bool:
+	if amount <= 0.0 or is_dead():
+		return false
+	var before := health
+	health = maxf(health - amount, 0.0)
+	health_changed.emit(health, health - before)
+	return health <= 0.0
+
+
+func heal(amount: float) -> void:
+	if amount <= 0.0 or is_dead():
+		return
+	var before := health
+	health = minf(health + amount, MAX_HEALTH)
+	if health != before:
+		health_changed.emit(health, health - before)
+
+
+func add_energy(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	energy = minf(energy + seconds, 300.0)
+	energy_changed.emit(energy)
+
+
+## Multiplicateur de vitesse au sprint.
+func sprint_bonus() -> float:
+	return ENERGY_SPRINT if energy > 0.0 else 1.0
+
+
+## Réveil après la mort : vie pleine, effets perdus, une part de l'argent en moins.
+## Renvoie la somme perdue.
+func revive() -> int:
+	var lost := ceili(money * DEATH_COST)
+	money -= lost
+	health = MAX_HEALTH
+	energy = 0.0
+	health_changed.emit(health, 0.0)
+	energy_changed.emit(0.0)
+	return lost
+
+
+## Achat d'un article : paye et applique ses effets. Faux si pas assez d'argent.
+func buy(item: ShopItem) -> bool:
+	if not spend(item.price):
+		return false
+	heal(item.heal)
+	add_energy(item.energy_s)
 	return true

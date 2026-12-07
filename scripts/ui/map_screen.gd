@@ -295,6 +295,8 @@ func _draw_map() -> void:
 		var pos := at + Vector2(10, 6)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
+	for shop in world.map.shops:
+		Radar.draw_shop_icon(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop.kind == ShopModel.SUPERETTE, 1.1)
 	if gps.has_target():
 		var t := to_screen(gps.target)
 		var diamond := PackedVector2Array([t + Vector2(0, -14), t + Vector2(11, 0), t + Vector2(0, 14), t + Vector2(-11, 0)])

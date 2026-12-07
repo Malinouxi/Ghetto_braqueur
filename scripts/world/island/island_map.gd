@@ -42,6 +42,8 @@ var props: Array[Prop] = []
 var scenario_points: Array[ScenarioPoint] = []
 ## Lieux nommés : {"name", "position" (Vector3), "yaw"}.
 var landmarks: Array[Dictionary] = []
+## Supérettes et stands de nourriture.
+var shops: Array[Shop] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -115,6 +117,42 @@ class ScenarioPoint:
 	var yaw := 0.0
 	var pose := 0
 	var zone_index := 0
+	## Boutique du point (index dans `shops`), ou -1 : on n'y va qu'aux heures d'ouverture.
+	var shop := -1
+	## À l'intérieur d'un bâtiment : on n'y vient pas à pied depuis le trottoir
+	## (on y est déjà en arrivant) et on ressort par `exit`.
+	var indoor := false
+	var exit := Vector3.ZERO
+
+
+## Une boutique : supérette (à la place d'un immeuble) ou stand de nourriture
+## (au bord du trottoir). Plan et modèle : voir ShopModel.
+class Shop:
+	extends RefCounted
+	## Enseigne : data/shops/<id>.tres.
+	var id: StringName
+	var kind: StringName
+	## Centre, au niveau du plancher ; la façade (-Z local) regarde la rue.
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Profondeur du soubassement sous le plancher et hauteur de la marche
+	## devant la porte (terrain en pente).
+	var foundation := 0.3
+	var step := 0.0
+	var zone_index := 0
+	## Lieu nommé près duquel elle a été placée.
+	var landmark := ""
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position)
+
+	## Le point (x, z) est-il sur son plancher (supérette) ?
+	func covers(x: float, z: float) -> bool:
+		if kind != &"superette":
+			return false
+		var local := transform().affine_inverse() * Vector3(x, position.y, z)
+		var half := ShopModel.SUPERETTE_SIZE * 0.5
+		return absf(local.x) <= half.x and absf(local.z) <= half.z
 
 
 class ParkingSpot:
@@ -358,9 +396,20 @@ func road_clearance_at(x: float, z: float) -> Vector2:
 ## Altitude du sol en tenant compte des chaussées (le terrain est un peu
 ## enfoncé dessous) : pour poser quelqu'un sur la route.
 func ground_at(x: float, z: float) -> float:
+	var floor_y := shop_floor_at(x, z)
+	if not is_nan(floor_y):
+		return floor_y
 	var h := height_at(x, z)
 	var road := road_clearance_at(x, z)
 	return maxf(h, road.y) if road.x <= 0.0 else h
+
+
+## Altitude du plancher de la supérette en (x, z), ou NAN dehors.
+func shop_floor_at(x: float, z: float) -> float:
+	for shop in shops:
+		if absf(shop.position.x - x) < 8.0 and absf(shop.position.z - z) < 8.0 and shop.covers(x, z):
+			return shop.position.y
+	return NAN
 
 
 ## (Re)construit l'index des chaussées (une fois les routes posées).

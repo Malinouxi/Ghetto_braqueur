@@ -47,4 +47,14 @@ signal toast_requested(text: String)
 ## La destination ou l'itinéraire du GPS a changé.
 signal gps_changed
 
+## L'héroïne s'adresse au comptoir d'une boutique (ShopSite) : le menu d'achat s'ouvre.
+signal shop_opened(site: Node3D)
+## Le menu d'achat est refermé ; `ate` : elle a acheté de quoi manger.
+signal shop_closed(ate: bool)
+
+## L'héroïne est blessée (`amount` points de vie) par `cause` (« voiture », « chute »...).
+signal player_hurt(amount: float, cause: String)
+## L'héroïne est morte ; elle se réveille à la planque quelques secondes plus tard.
+signal player_died(cause: String)
+
 @warning_ignore_restore("unused_signal")

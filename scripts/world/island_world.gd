@@ -31,6 +31,8 @@ var day_night: DayNight
 var parked_cars: ParkedCars
 var pedestrians: Pedestrians
 var traffic: Traffic
+var shops: Shops
+var pickups: Pickups
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -86,6 +88,15 @@ func _ready() -> void:
 	traffic.map = map
 	traffic.pedestrians = pedestrians
 	add_child(traffic)
+	shops = Shops.new()
+	shops.name = "Boutiques"
+	shops.map = map
+	add_child(shops)
+	pedestrians.shops = shops
+	pickups = Pickups.new()
+	pickups.name = "Ramassage"
+	pickups.map = map
+	add_child(pickups)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -126,6 +137,7 @@ func _apply_command_line() -> void:
 	var yaw_override := NAN
 	var gps_target := Vector2.INF
 	var near := PackedStringArray()
+	var shop_view := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--at="):
 			at = arg.trim_prefix("--at=")
@@ -143,6 +155,8 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(4.0).timeout.connect(_watch_traffic)
 		elif arg.begins_with("--near="):
 			near = arg.trim_prefix("--near=").split(",")
+		elif arg.begins_with("--shop="):
+			shop_view = arg.trim_prefix("--shop=").split(",")
 		elif arg.begins_with("--quit-after-ready="):
 			# Minuteur qui tourne aussi pendant la pause (carte ouverte).
 			var frames := arg.trim_prefix("--quit-after-ready=").to_int()
@@ -152,6 +166,13 @@ func _apply_command_line() -> void:
 	teleport(at)
 	if not near.is_empty():
 		_go_near(StringName(near[0]), near[1].to_float() if near.size() > 1 else 5.0)
+	if not shop_view.is_empty():
+		_go_to_shop(shop_view[0].to_int(), shop_view[1].to_float() if shop_view.size() > 1 else 0.0)
+		if shop_view.size() > 2 and shop_view[2] == "menu":
+			get_tree().create_timer(1.5).timeout.connect(func() -> void:
+				var site := Shops.counter_near(get_tree(), player.global_position)
+				if site:
+					player.open_shop(site))
 	if not is_nan(yaw_override):
 		player.camera_rig.yaw = yaw_override
 	if gps_target != Vector2.INF:
@@ -208,6 +229,22 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var at := best.position + front * distance
 	at.y = map.height_at(at.x, at.z)
 	var look := best.position - at
+	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
+
+
+## Captures : devant la boutique n° `index`, face au comptoir ; `back` : on
+## recule d'autant (m) pour voir la façade.
+func _go_to_shop(index: int, back: float) -> void:
+	if index < 0 or index >= map.shops.size():
+		push_warning("Boutique inconnue : %d" % index)
+		return
+	var shop := map.shops[index]
+	var xf := shop.transform()
+	var spot := ShopModel.buy_spot(shop.kind)
+	var at := xf * Vector3(spot.x, 0.0, spot.z - back) if back <= 0.0 else xf * (ShopModel.door_outside(shop.kind) + Vector3(0, 0, -back))
+	at.y = map.ground_at(at.x, at.z) + 0.1
+	var target := xf * (ShopModel.vendor_spot(shop.kind) if back <= 0.0 else Vector3(0, 2.0, 0))
+	var look := target - at
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
 
 

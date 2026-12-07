@@ -2,6 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## Personnage joueur à la troisième personne : course, sprint, saut, et
 ## conduite des véhicules (on monte dans n'importe lequel : c'est du vol).
+## Elle achète au comptoir des boutiques, se fait renverser (elle vole, tombe,
+## se relève), se blesse en tombant de haut, et se réveille à la planque
+## quand sa vie tombe à zéro (en laissant 10 % de son argent).
 ##
 ## Le saut pardonne : on peut sauter un court instant après avoir quitté le sol
 ## (« coyote time ») et un appui juste avant l'atterrissage est mémorisé.
@@ -25,6 +28,18 @@ const ENTER_DISTANCE := 1.6
 ## En dessous de cette altitude, on réapparaît.
 @export var fall_limit := -40.0
 
+## Vitesse (m/s) d'une voiture à partir de laquelle elle renverse l'héroïne.
+const HIT_SPEED := 3.0
+## Vitesse de chute (m/s) supportée sans se faire mal (environ 7 m de haut).
+const SAFE_FALL_SPEED := 12.0
+## Temps passé au sol, morte, avant de se réveiller à la planque.
+const DEATH_TIME := 3.5
+const REVIVE_MESSAGES: Array[String] = [
+	"Un voisin t'a ramenée à la planque. Il a gardé %d $ pour l'essence.",
+	"Réveil à la planque. Le toubib du quartier a pris %d $ et ta montre.",
+	"Ressuscitée ! La santería, ça marche. Tarif : %d $.",
+]
+
 var spawn_transform: Transform3D
 ## Véhicule conduit, ou null à pied.
 var vehicle: Vehicle = null
@@ -33,7 +48,19 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _coyote := 0.0
 var _jump_buffer := 0.0
 var _nearby_vehicle: Vehicle = null
+var _nearby_shop: ShopSite = null
 var _hint := ""
+## Vitesse de chute la plus forte depuis qu'on a quitté le sol.
+var _fall_speed := 0.0
+## Temps restant au sol (renversée) ; morte : avant le réveil.
+var _down_time := 0.0
+var _dead := false
+var _hit_cooldown := 0.0
+## On ne se fait pas renverser par la voiture qu'on vient de quitter.
+var _left_vehicle: Vehicle = null
+var _left_time := 0.0
+var _eat_time := 0.0
+var _rng := RandomNumberGenerator.new()
 
 @onready var model: Node3D = $Model
 ## Marisol, animée par le shader des personnages.
@@ -49,13 +76,20 @@ func _ready() -> void:
 	model.add_child(visual)
 	visual.setup(CharacterLook.marisol(), CharacterModel.PLAYER_ROW)
 	spawn_transform = global_transform
+	_rng.randomize()
 	EventBus.respawn_requested.connect(respawn)
+	EventBus.shop_closed.connect(_on_shop_closed)
 	EventBus.player_spawned.emit(self)
 
 
 func _physics_process(delta: float) -> void:
 	if vehicle:
 		_drive()
+		return
+	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
+	_left_time = maxf(_left_time - delta, 0.0)
+	if _down_time > 0.0 or _dead:
+		_step_down(delta)
 		return
 
 	var on_floor := is_on_floor()
@@ -75,7 +109,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= jump_cut
 
 	var input := InputRouter.get_move_vector()
-	var max_speed := sprint_speed if Input.is_action_pressed(&"sprint") else run_speed
+	var max_speed := sprint_speed * GameState.sprint_bonus() if Input.is_action_pressed(&"sprint") else run_speed
 	var target := camera_rig.get_yaw_basis() * Vector3(input.x, 0.0, input.y) * max_speed
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	var accel := air_acceleration
@@ -85,22 +119,33 @@ func _physics_process(delta: float) -> void:
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 
+	if not on_floor:
+		_fall_speed = maxf(_fall_speed, -velocity.y)
 	move_and_slide()
+	if is_on_floor() and _fall_speed > 0.0:
+		_land(_fall_speed)
+		_fall_speed = 0.0
 	_push_bodies()
 	_turn_model(delta)
 	_animate(delta, on_floor)
 
 	if global_position.y < fall_limit:
 		respawn()
-
-	_update_nearby_vehicle()
-	if _nearby_vehicle and Input.is_action_just_pressed(&"interact"):
-		enter_vehicle(_nearby_vehicle)
+	if _down_time > 0.0 or _dead:
+		return
+	_check_vehicle_hits()
+	_update_interaction()
 
 
 func respawn() -> void:
 	if vehicle:
 		exit_vehicle()
+	_dead = false
+	_down_time = 0.0
+	_fall_speed = 0.0
+	_eat_time = 0.0
+	visual.set_pose(CharacterVisual.Pose.NONE, true)
+	visual.blend_speed = 7.0
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
@@ -134,6 +179,8 @@ func enter_vehicle(target: Vehicle) -> void:
 func exit_vehicle() -> void:
 	var target := vehicle
 	vehicle = null
+	_left_vehicle = target
+	_left_time = 1.0
 	target.set_driver(null)
 	visual.reparent(model, false)
 	visual.position = Vector3.ZERO
@@ -185,6 +232,33 @@ func _find_exit_position(target: Vehicle) -> Vector3:
 	return target.global_position + Vector3.UP * (data.ground_clearance + data.body_size.y + data.cabin_size.y + 0.5)
 
 
+## Comptoir de boutique d'abord (on y est venue exprès), sinon un véhicule.
+func _update_interaction() -> void:
+	_nearby_shop = Shops.counter_near(get_tree(), global_position)
+	if _nearby_shop:
+		_nearby_vehicle = null
+		_set_hint(_nearby_shop.hint_text())
+		if Input.is_action_just_pressed(&"interact") and _nearby_shop.is_open():
+			open_shop(_nearby_shop)
+		return
+	_update_nearby_vehicle()
+	if _nearby_vehicle and Input.is_action_just_pressed(&"interact"):
+		enter_vehicle(_nearby_vehicle)
+
+
+## Face au vendeur, le menu d'achat s'ouvre (le HUD met le jeu en pause).
+func open_shop(site: ShopSite) -> void:
+	velocity = Vector3.ZERO
+	var to_vendor := site.vendor.global_position - global_position
+	model.rotation.y = atan2(-to_vendor.x, -to_vendor.z)
+	EventBus.shop_opened.emit(site)
+
+
+func _on_shop_closed(ate: bool) -> void:
+	if ate and vehicle == null and not _dead:
+		_eat_time = 2.5
+
+
 func _update_nearby_vehicle() -> void:
 	var best: Vehicle = null
 	var best_distance := ENTER_DISTANCE
@@ -225,9 +299,146 @@ func _set_hint(text: String) -> void:
 
 func _animate(delta: float, on_floor: bool) -> void:
 	var airborne := not on_floor and absf(velocity.y) > 1.5
-	visual.set_pose(CharacterVisual.Pose.JUMP if airborne else CharacterVisual.Pose.NONE, false, airborne)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	# Elle mange ce qu'elle vient d'acheter (on arrête si elle repart).
+	_eat_time = 0.0 if speed > 0.8 or airborne else maxf(_eat_time - delta, 0.0)
+	var pose := CharacterVisual.Pose.NONE
+	if airborne:
+		pose = CharacterVisual.Pose.JUMP
+	elif _eat_time > 0.0:
+		pose = CharacterVisual.Pose.EAT
+	visual.set_pose(pose, false, airborne)
 	visual.blend_speed = 7.0
-	visual.animate(delta, Vector2(velocity.x, velocity.z).length())
+	visual.animate(delta, speed)
+
+
+# --- Blessures -------------------------------------------------------------------
+
+## Blesse l'héroïne ; à zéro, elle meurt (et se réveille à la planque).
+func hurt(amount: float, cause: String) -> void:
+	if _dead or amount <= 0.0:
+		return
+	var killed := GameState.damage(amount)
+	EventBus.player_hurt.emit(amount, cause)
+	if killed:
+		_die(cause)
+
+
+## Renversée : elle part avec `push` (m/s), puis reste au sol `seconds`.
+func knock_down(push: Vector3, seconds: float) -> void:
+	if vehicle:
+		return
+	velocity = push
+	_down_time = maxf(_down_time, seconds)
+	_eat_time = 0.0
+	visual.blend_speed = 10.0
+	_nearby_vehicle = null
+	_nearby_shop = null
+	_set_hint("")
+
+
+func is_down() -> bool:
+	return _down_time > 0.0 or _dead
+
+
+func is_dead() -> bool:
+	return _dead
+
+
+func _die(cause: String) -> void:
+	_dead = true
+	if vehicle:
+		exit_vehicle()
+	_down_time = DEATH_TIME
+	_set_hint("")
+	EventBus.player_died.emit(cause)
+
+
+## Au sol : elle glisse, s'arrête, reste allongée, puis se relève (ou se réveille
+## à la planque si elle est morte).
+func _step_down(delta: float) -> void:
+	var on_floor := is_on_floor()
+	if on_floor:
+		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 14.0 * delta)
+		velocity.x = flat.x
+		velocity.z = flat.z
+	else:
+		velocity.y -= _gravity * delta
+	move_and_slide()
+	# En l'air, le temps passe moins vite (elle ne se relève pas en vol).
+	_down_time -= delta * (1.0 if on_floor else 0.3)
+	visual.set_pose(CharacterVisual.Pose.LIE if on_floor else CharacterVisual.Pose.FLAIL, false, true)
+	visual.animate(delta, 0.0)
+	if global_position.y < fall_limit:
+		_down_time = 0.0
+	if _down_time > 0.0:
+		return
+	if _dead:
+		_revive()
+	else:
+		_down_time = 0.0
+		visual.set_pose(CharacterVisual.Pose.NONE)
+		visual.blend_speed = 4.0
+
+
+func _revive() -> void:
+	var lost := GameState.revive()
+	respawn()
+	if lost > 0:
+		EventBus.toast_requested.emit(REVIVE_MESSAGES[_rng.randi() % REVIVE_MESSAGES.size()] % lost)
+	else:
+		EventBus.toast_requested.emit("Réveil à la planque. Heureusement, tu n'avais rien sur toi.")
+
+
+func _land(speed: float) -> void:
+	if speed <= SAFE_FALL_SPEED:
+		return
+	if speed > SAFE_FALL_SPEED + 4.0:
+		knock_down(Vector3(velocity.x, 0.0, velocity.z) * 0.3, 1.2)
+	hurt((speed - SAFE_FALL_SPEED) * 6.0, "Chute mortelle")
+
+
+## Une voiture qui fonce sur elle la renverse (comme les passants).
+func _check_vehicle_hits() -> void:
+	if _hit_cooldown > 0.0:
+		return
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v == null or (v == _left_vehicle and _left_time > 0.0):
+			continue
+		var vel := vehicle_velocity(v)
+		var speed := vel.length()
+		if speed < HIT_SPEED:
+			continue
+		var to_me := global_position - v.global_position
+		if to_me.length_squared() > 64.0 or absf(to_me.y) > 2.5:
+			continue
+		var local := v.global_transform.affine_inverse() * global_position
+		var half := v.data.body_size * 0.5
+		if absf(local.x) > half.x + 0.45 or absf(local.z) > half.z + 0.45:
+			continue
+		to_me.y = 0.0
+		# Devant la voiture (dans le sens où elle roule), pas en train de la frôler.
+		if to_me.normalized().dot(vel / speed) < 0.35:
+			continue
+		_hit_by(v, vel, speed)
+		return
+
+
+func _hit_by(v: Vehicle, vel: Vector3, speed: float) -> void:
+	_hit_cooldown = 1.0
+	if not v.on_rails:
+		v.apply_central_impulse(-vel / speed * minf(speed, 20.0) * 50.0)
+	EventBus.stimulus_emitted.emit(&"accident", global_position, 25.0, v)
+	knock_down(vel * 0.75 + Vector3.UP * (2.0 + speed * 0.2), 1.4 + speed * 0.05)
+	hurt(clampf((speed - HIT_SPEED) * 4.5, 5.0, 150.0), "Renversée par : %s" % v.data.display_name)
+
+
+## Vitesse d'un véhicule, qu'il soit physique ou sur les rails de la circulation.
+static func vehicle_velocity(v: Vehicle) -> Vector3:
+	if v.on_rails:
+		return -v.global_basis.z * v.speed
+	return v.linear_velocity
 
 
 func _turn_model(delta: float) -> void:

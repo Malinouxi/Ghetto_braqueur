@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Interface en jeu : commandes tactiles, aide clavier sur PC, invite
 ## d'action (« Voler : … »), compteur de vitesse digital façon années 80,
 ## nom du quartier quand on y entre, messages brefs (« Plouf ! »),
+## argent en haut à droite, vie (et énergie) sous le radar, écran rouge quand
+## on est blessée, bandeau quand on meurt, menu d'achat des boutiques,
 ## et sur l'île : radar en haut à gauche et carte plein écran (touche M).
 
 const SPEEDO_COLOR := Color(1.0, 0.45, 0.15)
@@ -10,6 +12,14 @@ const ZONE_COLOR := Color(1.0, 0.45, 0.75)
 const ZONE_OUTLINE := Color(0.12, 0.02, 0.18)
 const ZONE_SHADOW := Color(0.15, 0.85, 0.95)
 const BANNER_TIME := 3.0
+const MONEY_COLOR := Color(0.42, 1.0, 0.42)
+const MONEY_OUTLINE := Color(0.02, 0.12, 0.03)
+const HEALTH_COLOR := Color(1.0, 0.25, 0.4)
+const HEALTH_LOW := Color(1.0, 0.1, 0.1)
+const ENERGY_COLOR := Color(1.0, 0.85, 0.2)
+const BAR_WIDTH := 220.0
+const BAR_TOP := 244.0
+const DEATH_TITLES: Array[String] = ["¡ AY, CARAMBA !", "¡ MADRE MÍA !", "C'EST LA FIN... OU PAS"]
 
 var _vehicle: Vehicle
 var _speedo: Label
@@ -20,6 +30,20 @@ var _zone_tween: Tween
 var _toast_tween: Tween
 var _radar: Radar
 var _map_screen: MapScreen
+var _money: Label
+var _money_delta: Label
+var _money_tween: Tween
+var _shown_money := -1
+var _health_back: ColorRect
+var _health_fill: ColorRect
+var _energy_fill: ColorRect
+var _energy_label: Label
+var _flash: ColorRect
+var _flash_tween: Tween
+var _death: Label
+var _death_cause: Label
+var _death_tween: Tween
+var shop_menu: ShopMenu
 
 @onready var _help: Label = $Help
 
@@ -69,6 +93,8 @@ func _ready() -> void:
 	_toast.modulate.a = 0.0
 	add_child(_toast)
 
+	_build_status()
+
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)
 	EventBus.toast_requested.connect(show_toast)
@@ -76,7 +102,131 @@ func _ready() -> void:
 	EventBus.interaction_hint_changed.connect(_on_hint)
 	EventBus.vehicle_entered.connect(_on_vehicle_entered)
 	EventBus.vehicle_exited.connect(_on_vehicle_exited)
+	EventBus.shop_opened.connect(func(site: Node3D) -> void: shop_menu.open(site as ShopSite))
+	EventBus.player_hurt.connect(_on_player_hurt)
+	EventBus.player_died.connect(_on_player_died)
+	GameState.money_changed.connect(_on_money_changed)
+	GameState.health_changed.connect(func(_v: float, _d: float) -> void: _update_health())
+	GameState.energy_changed.connect(func(_e: float) -> void: _update_health())
 	_refresh()
+	_on_money_changed(GameState.money)
+	_update_health()
+
+
+## Argent, barres de vie et d'énergie, écran rouge, bandeau de mort, menu d'achat.
+func _build_status() -> void:
+	_money = _make_label(38, MONEY_COLOR)
+	_money.label_settings.outline_color = MONEY_OUTLINE
+	_money.label_settings.outline_size = 10
+	_money.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_money.offset_left = -320
+	_money.offset_right = -16
+	_money.offset_top = 60
+	_money.offset_bottom = 108
+	add_child(_money)
+	_money_delta = _make_label(26, MONEY_COLOR)
+	_money_delta.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_money_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_money_delta.offset_left = -320
+	_money_delta.offset_right = -16
+	_money_delta.offset_top = 104
+	_money_delta.offset_bottom = 140
+	_money_delta.modulate.a = 0.0
+	add_child(_money_delta)
+
+	_health_back = ColorRect.new()
+	_health_back.color = Color(0.05, 0.03, 0.06, 0.75)
+	_health_back.position = Vector2(14, BAR_TOP)
+	_health_back.size = Vector2(BAR_WIDTH, 14)
+	_health_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_health_back)
+	_health_fill = ColorRect.new()
+	_health_fill.color = HEALTH_COLOR
+	_health_fill.position = Vector2(2, 2)
+	_health_fill.size = Vector2(BAR_WIDTH - 4, 10)
+	_health_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_health_back.add_child(_health_fill)
+	_energy_fill = ColorRect.new()
+	_energy_fill.color = ENERGY_COLOR
+	_energy_fill.position = Vector2(14, BAR_TOP + 18)
+	_energy_fill.size = Vector2(BAR_WIDTH, 6)
+	_energy_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_energy_fill)
+	_energy_label = _make_label(15, ENERGY_COLOR)
+	_energy_label.position = Vector2(16, BAR_TOP + 26)
+	_energy_label.text = "Plein d'énergie : sprint +20 %"
+	add_child(_energy_label)
+
+	_flash = ColorRect.new()
+	_flash.color = Color(0.85, 0.0, 0.05)
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.modulate.a = 0.0
+	add_child(_flash)
+
+	_death = _make_label(72, Color(1.0, 0.15, 0.2))
+	_death.label_settings.outline_color = Color(0.1, 0.0, 0.02)
+	_death.label_settings.outline_size = 16
+	_death.label_settings.shadow_color = Color(1.0, 0.8, 0.2)
+	_death.label_settings.shadow_offset = Vector2(5, 5)
+	_death.set_anchors_preset(Control.PRESET_CENTER)
+	_death.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death.offset_left = -600
+	_death.offset_right = 600
+	_death.offset_top = -60
+	_death.offset_bottom = 30
+	_death.modulate.a = 0.0
+	add_child(_death)
+	_death_cause = _make_label(28, Color(1, 0.95, 0.85))
+	_death_cause.set_anchors_preset(Control.PRESET_CENTER)
+	_death_cause.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_death_cause.offset_left = -600
+	_death_cause.offset_right = 600
+	_death_cause.offset_top = 40
+	_death_cause.offset_bottom = 80
+	_death_cause.modulate.a = 0.0
+	add_child(_death_cause)
+
+	shop_menu = ShopMenu.new()
+	shop_menu.name = "MenuBoutique"
+	add_child(shop_menu)
+
+
+func _on_money_changed(amount: int) -> void:
+	if _shown_money >= 0 and amount != _shown_money:
+		var delta := amount - _shown_money
+		_money_delta.text = "%+d $" % delta
+		_money_delta.label_settings.font_color = MONEY_COLOR if delta > 0 else HEALTH_COLOR
+		_money_tween = _fade(_money_delta, _money_tween, 1.2)
+	_shown_money = amount
+	_money.text = "$%07d" % amount
+
+
+func _update_health() -> void:
+	var ratio := clampf(GameState.health / GameState.MAX_HEALTH, 0.0, 1.0)
+	_health_fill.size.x = (BAR_WIDTH - 4.0) * ratio
+	_health_fill.color = HEALTH_LOW if ratio < 0.25 else HEALTH_COLOR
+	var energized := GameState.energy > 0.0
+	_energy_fill.visible = energized
+	_energy_label.visible = energized
+	if energized:
+		_energy_fill.size.x = BAR_WIDTH * clampf(GameState.energy / 90.0, 0.05, 1.0)
+
+
+func _on_player_hurt(amount: float, _cause: String) -> void:
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash.modulate.a = clampf(0.15 + amount / 120.0, 0.15, 0.55)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_flash, "modulate:a", 0.0, 0.6)
+
+
+func _on_player_died(cause: String) -> void:
+	_death.text = DEATH_TITLES[randi() % DEATH_TITLES.size()]
+	_death_cause.text = cause
+	_death_tween = _fade(_death, _death_tween, 2.6)
+	_fade(_death_cause, null, 2.6)
 
 
 func _process(_delta: float) -> void:
@@ -100,12 +250,13 @@ func _on_island_ready(_map: RefCounted) -> void:
 	_radar.opened.connect(_map_screen.open)
 	# Les messages restent lisibles par-dessus la carte.
 	move_child(_toast, -1)
+	move_child(shop_menu, -1)
 	if "--map" in OS.get_cmdline_user_args():
 		_map_screen.open()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _map_screen and event.is_action_pressed(&"map") and not _map_screen.visible:
+	if _map_screen and event.is_action_pressed(&"map") and not _map_screen.visible and not shop_menu.visible:
 		get_viewport().set_input_as_handled()
 		_map_screen.open()
 

@@ -186,6 +186,20 @@ const LANDMARKS: Array[Dictionary] = [
 ]
 
 
+## Boutiques, près des lieux nommés : supérettes (un petit magasin à la place
+## d'un immeuble) et stands de nourriture (au bord du trottoir).
+## `id` : fichier data/shops/<id>.tres ; `distance` : distance visée au lieu (m).
+const SHOPS: Array[Dictionary] = [
+	{"id": &"super24", "kind": &"superette", "near": "Planque (Ghetto)", "distance": 45.0},
+	{"id": &"tacos_loco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 22.0},
+	{"id": &"super24", "kind": &"superette", "near": "Centre-ville", "distance": 55.0},
+	{"id": &"frita", "kind": &"stand", "near": "Centre-ville", "distance": 25.0},
+	{"id": &"super24", "kind": &"superette", "near": "Quartier des Palmiers", "distance": 50.0},
+	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 25.0},
+	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 150.0},
+	{"id": &"paradiso", "kind": &"stand", "near": "Marina", "distance": 30.0},
+]
+
 ## Polygones de la côte, convertis.
 static func coast_polygons() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []

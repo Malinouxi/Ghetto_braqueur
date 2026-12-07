@@ -35,3 +35,4 @@ night_life = 0.3
 traffic_density = 0.7
 furniture = 0.4
 police_response_s = 70.0
+pocket_money = Vector2i(2, 8)

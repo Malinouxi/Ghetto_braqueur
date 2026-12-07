@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Hot-dog de luxe"
+price = 8
+heal = 30.0
+energy_s = 0.0
+quip = "Huit dollars. C'est la moutarde qui coûte."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Champagne en canette"
+price = 12
+heal = 5.0
+energy_s = 90.0
+quip = "Les bulles montent directement au cerveau."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Cocktail sans alcool"
+price = 6
+heal = 12.0
+energy_s = 20.0
+quip = "Sans alcool, c'est ce que dit l'étiquette."
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Hot Dog Paradiso"
+sign_text = "HOT DOG PARADISO"
+sign_color = Color(1, 0.55, 0.15, 1)
+color = Color(0.95, 0.9, 0.85, 1)
+hours = Vector2(10, 23)
+greeting = "« Saucisses importées de Miami. En contrebande, bien sûr. »"
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

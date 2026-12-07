@@ -117,7 +117,10 @@ func _set_driving(value: bool) -> void:
 
 
 func _on_hint(text: String) -> void:
-	_interact_label = "Voler" if text.begins_with("Voler") else "Action"
+	_interact_label = "Action"
+	for verb: String in ["Voler", "Braquer", "Acheter"]:
+		if text.begins_with(verb):
+			_interact_label = verb
 	queue_redraw()
 
 

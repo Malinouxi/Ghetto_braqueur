@@ -98,6 +98,12 @@ func test_scenario_points_sit_on_their_furniture() -> void:
 		props[cell] = list
 	var orphans := 0
 	for point in map.scenario_points:
+		if point.shop >= 0:
+			# Client d'une boutique : au comptoir du stand ou dans la supérette.
+			var shop := map.shops[point.shop]
+			if shop.position.distance_to(point.position) > 8.0:
+				orphans += 1
+			continue
 		var cell := Vector2i(floori(point.position.x / GRID), floori(point.position.z / GRID))
 		var found := false
 		for dz in range(-1, 2):
