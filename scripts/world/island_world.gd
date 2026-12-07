@@ -182,6 +182,8 @@ func _apply_command_line() -> void:
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
 	for svc in map.services:
+		if svc.kind != ServiceModel.HOPITAL and svc.kind != ServiceModel.COMMISSARIAT:
+			continue
 		var l := map.landmark(svc.name)
 		var xf := Transform3D(Basis(Vector3.UP, l["yaw"]), l["position"])
 		if svc.kind == ServiceModel.HOPITAL:

@@ -51,6 +51,9 @@ func test_shops_are_placed_near_their_landmarks() -> void:
 		if shop.landmark == IslandWorld.SPAWN and shop.kind == ShopModel.SUPERETTE:
 			near_home = true
 	assert_true(near_home, "une supérette près de la planque")
+	var stations := map.shops.filter(func(s: IslandMap.Shop) -> bool: return s.kind == ShopModel.STATION)
+	assert_eq(stations.size(), 2, "deux stations-service")
+	assert_true(ShopData.find(&"flamingo").can_be_robbed(), "on braque la station-service")
 
 
 func test_shops_stay_off_roads_and_buildings() -> void:
@@ -58,14 +61,18 @@ func test_shops_stay_off_roads_and_buildings() -> void:
 	var buildings := _building_grid(map)
 	for shop in map.shops:
 		var size := ShopModel.size_of(shop.kind)
-		var center_z := 0.0 if shop.kind == ShopModel.SUPERETTE else ShopModel.STAND_CENTER_Z
-		var min_clearance := 2.5 if shop.kind == ShopModel.SUPERETTE else 1.8
+		var store := ShopModel.has_store(shop.kind)
+		var center_z := 0.0 if store else ShopModel.STAND_CENTER_Z
+		var min_clearance := 2.5 if store else 1.8
+		# Station-service : l'aire des pompes devant le magasin compte aussi.
+		var court := ShopModel.FORECOURT if shop.kind == ShopModel.STATION else 0.0
 		var xf := shop.transform()
 		var bad_road := 0
 		var bad_building := 0
 		for i in 7:
 			for j in 7:
-				var local := Vector3((i / 6.0 - 0.5) * size.x, 0.0, center_z + (j / 6.0 - 0.5) * size.z)
+				var local := Vector3((i / 6.0 - 0.5) * size.x, 0.0,
+						center_z - court * 0.5 + (j / 6.0 - 0.5) * (size.z + court))
 				var p := xf * local
 				if map.road_clearance_at(p.x, p.z).x < min_clearance:
 					bad_road += 1
@@ -74,7 +81,7 @@ func test_shops_stay_off_roads_and_buildings() -> void:
 		assert_eq(bad_road, 0, "%s (%s) : pas sur la chaussée ni le trottoir" % [shop.id, shop.landmark])
 		assert_eq(bad_building, 0, "%s (%s) : pas dans un immeuble" % [shop.id, shop.landmark])
 		# La façade donne sur la rue : la chaussée est devant (-Z).
-		var front := xf * Vector3(0.0, 0.0, -size.z * 0.5 - 4.0)
+		var front := xf * Vector3(0.0, 0.0, -size.z * 0.5 - court - 4.0)
 		var back := xf * Vector3(0.0, 0.0, size.z * 0.5 + 4.0)
 		assert_true(map.road_clearance_at(front.x, front.z).x < map.road_clearance_at(back.x, back.z).x,
 				"%s : la façade regarde la rue" % shop.id)

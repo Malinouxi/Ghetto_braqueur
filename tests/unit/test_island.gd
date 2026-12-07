@@ -20,6 +20,17 @@ const LANDMARK_ZONES := {
 	# Services publics (J4), placés près du centre-ville.
 	"Commissariat": &"centre",
 	"Hôpital": &"centre",
+	# Bâtiments publics et industriels (Ville dense).
+	"Mairie": &"centre",
+	"Poste": &"moyen",
+	"Caserne des pompiers": &"centre",
+	"Église San Judas": &"moyen",
+	"École": &"moyen",
+	"Garage de Tío Fredo": &"ghetto",
+	"Casse du Ferrailleur": &"ghetto",
+	"Déchetterie": &"ghetto",
+	"Entrepôts": &"port",
+	"Hangars": &"aerodrome",
 }
 ## Pente maximale tolérée par type de route.
 const MAX_GRADE := {
@@ -192,7 +203,9 @@ func test_gps_connects_every_landmark() -> void:
 				if route[i - 1].distance_to(route[i]) > 10.0:
 					_fail("itinéraire troué " + label)
 					break
-			assert_true(IslandMap.RoadGraph.length_of(route) >= from.distance_to(to) - 1.0, "longueur de " + label)
+			# Les bouts hors de la route (cour, aire d'un hangar) comptent aussi.
+			var length := IslandMap.RoadGraph.length_of(route) + route[0].distance_to(from) 					+ route[route.size() - 1].distance_to(to)
+			assert_true(length >= from.distance_to(to) - 1.0, "longueur de " + label)
 		if not failures.is_empty():
 			return
 
@@ -402,6 +415,81 @@ func test_doors_avoid_shopfronts() -> void:
 				assert_true(xf.origin.x > 3.0 - 0.01, "porte hors de la vitrine")
 				doors += 1
 	assert_true(doors >= 10, "une porte trouve sa place le plus souvent")
+
+
+func test_public_buildings_find_their_place() -> void:
+	var map := _map()
+	var L := IslandLayoutScript
+	assert_eq(map.services.size(), L.SERVICES.size(), "tous les bâtiments publics ont trouvé une place")
+	var grid := {}
+	for i in map.buildings.size():
+		var p := map.buildings[i].position
+		var cell := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
+		if not grid.has(cell):
+			grid[cell] = []
+		grid[cell].append(i)
+	for i in mini(map.services.size(), L.SERVICES.size()):
+		var svc := map.services[i]
+		var spec: Dictionary = L.SERVICES[i]
+		assert_eq(svc.kind, spec["kind"], "dans l'ordre de la liste")
+		var near: Vector3 = map.landmark(spec["near"])["position"]
+		var d := Vector2(svc.position.x, svc.position.z).distance_to(Vector2(near.x, near.z))
+		assert_true(d < float(spec["distance"]) + 160.0, "%s près de %s (%.0f m)" % [svc.kind, spec["near"], d])
+		# L'emprise : ni sur la chaussée, ni dans un immeuble.
+		var size := ServiceModel.size_of(svc.kind)
+		var xf := svc.transform()
+		var on_road := 0
+		for a in 9:
+			for b in 9:
+				var p := xf * Vector3((a / 8.0 - 0.5) * size.x, 0.0, (b / 8.0 - 0.5) * size.z)
+				if map.road_clearance_at(p.x, p.z).x < 1.5:
+					on_road += 1
+		assert_eq(on_road, 0, "%s : pas sur la chaussée" % svc.kind)
+		var fake := IslandMap.Building.new()
+		fake.position = svc.position
+		fake.yaw = svc.yaw
+		fake.size = size
+		var c := Vector2i(floori(svc.position.x / 64.0), floori(svc.position.z / 64.0))
+		var hits := 0
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				for j: int in grid.get(c + Vector2i(dx, dz), []):
+					if _footprints_overlap(fake, map.buildings[j]):
+						hits += 1
+		assert_eq(hits, 0, "%s : aucun immeuble dans son emprise" % svc.kind)
+		if not svc.name.is_empty():
+			assert_false(map.landmark(svc.name).is_empty(), "%s : lieu du GPS" % svc.name)
+
+
+func test_landmark_models_fit_their_footprint() -> void:
+	for kind: StringName in LandmarkModel.SIZES:
+		var size := LandmarkModel.size_of(kind)
+		var built := LandmarkModel.build(kind, 0.9, 1)
+		var mesh: ArrayMesh = built["mesh"]
+		assert_true(mesh.get_surface_count() >= 2, "%s : un maillage" % kind)
+		var box := mesh.get_aabb()
+		assert_true(box.position.x >= -size.x * 0.5 - 1.0 and box.end.x <= size.x * 0.5 + 1.0, "%s : dans sa largeur (%s)" % [kind, box])
+		assert_true(box.position.z >= -size.z * 0.5 - 1.0 and box.end.z <= size.z * 0.5 + 1.0, "%s : dans sa profondeur (%s)" % [kind, box])
+		assert_true(box.end.y <= size.y + 0.6, "%s : pas plus haut que prévu (%.1f m)" % [kind, box.end.y])
+		var shapes: Array = built["shapes"]
+		assert_true(shapes.size() >= 3, "%s : des collisions" % kind)
+		for pair: Array in shapes:
+			var at: Vector3 = (pair[1] as Transform3D).origin
+			assert_true(absf(at.x) <= size.x * 0.5 + 0.5 and absf(at.z) <= size.z * 0.5 + 0.5, "%s : collision dans l'emprise" % kind)
+		# La façade ou le portail est dégagé pour qu'on puisse arriver par la rue.
+		var exit := LandmarkModel.exit_local(kind)
+		for pair: Array in shapes:
+			var shape: BoxShape3D = pair[0]
+			var local := (pair[1] as Transform3D).affine_inverse() * (exit + Vector3.UP)
+			var inside := absf(local.x) < shape.size.x * 0.5 and absf(local.y) < shape.size.y * 0.5 					and absf(local.z) < shape.size.z * 0.5
+			assert_false(inside, "%s : on arrive devant l'entrée sans être dans un mur" % kind)
+	# Les modèles faits dans Blender sont bien chargés (des milliers de triangles).
+	for kind: StringName in LandmarkModel.BLENDER_MODELS:
+		var mesh: ArrayMesh = LandmarkModel.build(kind, 0.5)["mesh"]
+		var triangles := 0
+		for s in mesh.get_surface_count():
+			triangles += (mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		assert_true(triangles > 1500, "%s : modèle Blender chargé (%d triangles)" % [kind, triangles])
 
 
 static func _footprints_overlap(a: IslandMap.Building, b: IslandMap.Building) -> bool:

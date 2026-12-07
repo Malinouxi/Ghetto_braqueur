@@ -690,13 +690,16 @@ func _place_shops() -> void:
 			push_warning("Boutique %s : pas de place près de « %s »" % [spec["id"], spec["near"]])
 
 
-## Bords de rue (avec immeubles) autour de `near`, les plus proches de la
-## distance voulue d'abord : [écart, tronçon, point, côté].
-func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator) -> Array:
+## Bords de rue (avec immeubles, ou des genres `types`) autour de `near`, les
+## plus proches de la distance voulue d'abord : [écart, tronçon, point, côté].
+func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types: Array = []) -> Array:
 	var candidates: Array = []
 	for ri in map.roads.size():
 		var road := map.roads[ri]
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if types.is_empty():
+			if not L.ROAD_TYPES[road.type]["buildings"]:
+				continue
+		elif not types.has(road.type):
 			continue
 		var s_min := road.trim_start + 8.0
 		var s_max := road.length() - road.trim_end - 8.0
@@ -721,10 +724,12 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 			- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
 	var out := Vector2(-t.y, t.x) * side
 	var size := ShopModel.size_of(kind)
-	var superette := kind == ShopModel.SUPERETTE
+	var superette := ShopModel.has_store(kind)
+	# Station-service : l'aire des pompes entre le trottoir et le magasin.
+	var court := ShopModel.FORECOURT if kind == ShopModel.STATION else 0.0
 	# Supérette : un mètre de parvis après le trottoir. Stand : au bord du
 	# trottoir, les clients mangent sur le trottoir.
-	var front := road.half_width + SIDEWALK + (1.0 if superette else 0.45)
+	var front := road.half_width + SIDEWALK + (1.0 + court if superette else 0.45)
 	var center_z := 0.0 if superette else ShopModel.STAND_CENTER_Z
 	var origin := p + out * (front + size.z * 0.5 - center_z) if superette else p + out * (front + 0.6)
 	if _near_junction(p, size.x * 0.5 + 3.0):
@@ -737,8 +742,8 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 	var basis := Basis(Vector3.UP, yaw)
 	var u := Vector2(basis.x.x, basis.x.z)
 	var v := Vector2(basis.z.x, basis.z.z)
-	var foot_center := origin + v * center_z
-	var half := Vector2(size.x, size.z) * 0.5
+	var foot_center := origin + v * (center_z - court * 0.5)
+	var half := Vector2(size.x, size.z + court) * 0.5
 	var lowest := INF
 	var highest := -INF
 	# La grille d'occupation est grossière près des routes : on y accepte les
@@ -753,7 +758,7 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 		var gh := map.height_at(q.x, q.y)
 		lowest = minf(lowest, gh)
 		highest = maxf(highest, gh)
-	if highest - lowest > (0.6 if superette else 0.5):
+	if highest - lowest > (0.6 if superette and court == 0.0 else (0.4 if superette else 0.5)):
 		return false
 	var shop := IslandMap.Shop.new()
 	shop.id = spec["id"]
@@ -805,7 +810,7 @@ func _place_services() -> void:
 			push_warning("Service %s : lieu inconnu « %s »" % [spec["kind"], spec["near"]])
 			continue
 		var placed := false
-		for c: Array in _spots_near(near, spec["distance"], rng):
+		for c: Array in _spots_near(near, spec["distance"], rng, spec.get("roads", [])):
 			if _try_service(spec, c[1], c[2], c[3]):
 				placed = true
 				break
@@ -835,7 +840,9 @@ func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> b
 	var half := Vector2(size.x, size.z) * 0.5
 	var lowest := INF
 	var highest := -INF
-	for q in _rect_points(origin, u, half, 1.0):
+	# Grille d'occupation de 2 m : un point tous les 2 m suffit aux grands sites.
+	var step := 2.0 if size.x > 20.0 else 1.0
+	for q in _rect_points(origin, u, half, step):
 		var k := _occ_index(q)
 		if k < 0 or _occ[k] >= OCC_SOLID or map.coast_distance_at(q.x, q.y) < 6.0:
 			return false
@@ -1479,6 +1486,8 @@ func _place_landmarks() -> void:
 		})
 	# Les services publics : on y réapparaît (et on s'y téléporte).
 	for svc in map.services:
+		if svc.name.is_empty():
+			continue
 		map.landmarks.append({
 			"name": svc.name,
 			"position": Vector3(svc.exit.x, map.height_at(svc.exit.x, svc.exit.z) + ROAD_SINK + 0.3, svc.exit.z),

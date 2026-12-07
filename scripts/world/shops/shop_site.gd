@@ -105,7 +105,7 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 	_sign.double_sided = false
 	_sign.outline_size = 10
 	_sign.visibility_range_end = 300.0
-	if kind == ShopModel.SUPERETTE:
+	if ShopModel.has_store(kind):
 		_sign.font_size = 96
 		_sign.pixel_size = minf(0.0095, 6.6 / (data.sign_text.length() * 0.62 * 96.0))
 		_sign.position = Vector3(0.0, 3.55, -ShopModel.SUPERETTE_SIZE.z * 0.5 - 0.15)
@@ -132,7 +132,21 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 	counter.set_meta(&"site", self)
 	add_child(counter)
 
-	if kind == ShopModel.SUPERETTE:
+	for extra: Array in ShopModel.extra_signs(kind, data):
+		var label := Label3D.new()
+		var text: String = extra[0]
+		label.text = text
+		label.font_size = 96
+		label.pixel_size = float(extra[2]) / (96.0 * 0.72)
+		label.modulate = extra[3]
+		label.outline_size = 12
+		label.shaded = false
+		label.double_sided = false
+		label.visibility_range_end = clampf(float(extra[2]) * 400.0, 80.0, 300.0)
+		label.position = extra[1]
+		label.rotation.y = PI
+		add_child(label)
+	if ShopModel.has_store(kind):
 		_light = OmniLight3D.new()
 		_light.position = Vector3(0.0, 3.5, 0.3)
 		_light.omni_range = 9.5

@@ -24,6 +24,16 @@ const POLICE_RED := Color(1.0, 0.2, 0.2)
 
 signal opened
 
+## Services montrés sur le radar (les autres seulement sur la carte).
+const RADAR_SERVICES: Array[StringName] = [&"commissariat", &"hopital", &"garage"]
+## Couleur de l'icône des bâtiments publics et industriels.
+const SERVICE_COLORS := {
+	&"mairie": Color(0.95, 0.78, 0.3), &"eglise": Color(0.7, 0.5, 0.9), &"caserne": Color(0.9, 0.2, 0.15),
+	&"poste": Color(1.0, 0.85, 0.15), &"ecole": Color(0.3, 0.75, 0.4), &"garage": Color(1.0, 0.55, 0.1),
+	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
+	&"hangar": Color(0.5, 0.7, 0.95),
+}
+
 var world: IslandWorld
 var radius_m := RADIUS_FOOT
 
@@ -124,6 +134,8 @@ func _draw_overlay() -> void:
 		if sp.length() < r - 8.0:
 			draw_shop(_overlay, c + sp, shop, 0.85)
 	for svc in world.map.services:
+		if not RADAR_SERVICES.has(svc.kind):
+			continue
 		var vp := to_radar(Vector2(svc.position.x, svc.position.z))
 		if vp.length() < r - 8.0:
 			draw_service(_overlay, c + vp, svc.kind, 0.85)
@@ -203,7 +215,10 @@ static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale :
 	if ShopData.find(shop.id).items.any(func(item: ShopItem) -> bool: return item.weapon != &""):
 		draw_gun_icon(ci, at, scale)
 	else:
-		draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
+		if shop.kind == ShopModel.STATION:
+			draw_station_icon(ci, at, scale)
+		else:
+			draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
 
 
 ## Témoin qui appelle la police : point jaune cerclé de noir.
@@ -231,7 +246,11 @@ func _draw_police(c: Vector2, r: float) -> void:
 static func draw_service(ci: CanvasItem, at: Vector2, kind: StringName, scale := 1.0) -> void:
 	var r := 9.5 * scale
 	ci.draw_circle(at, r + 2.0, OUTLINE)
-	if kind == ServiceModel.HOPITAL:
+	if LandmarkModel.has_kind(kind):
+		# Bâtiment public ou industriel : un rond de sa couleur, un carré blanc.
+		ci.draw_circle(at, r, SERVICE_COLORS.get(kind, Color(0.7, 0.7, 0.7)))
+		ci.draw_rect(Rect2(at - Vector2(3.0, 3.0) * scale, Vector2(6.0, 6.0) * scale), Color(1, 1, 1))
+	elif kind == ServiceModel.HOPITAL:
 		ci.draw_circle(at, r, Color(0.97, 0.97, 0.97))
 		ci.draw_rect(Rect2(at - Vector2(5.5, 1.8) * scale, Vector2(11.0, 3.6) * scale), Color(0.9, 0.1, 0.1))
 		ci.draw_rect(Rect2(at - Vector2(1.8, 5.5) * scale, Vector2(3.6, 11.0) * scale), Color(0.9, 0.1, 0.1))
@@ -255,6 +274,17 @@ static func draw_gun_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
 		at + Vector2(-5.5, -0.5) * scale, at + Vector2(-1.5, -0.5) * scale,
 		at + Vector2(-2.5, 5.0) * scale, at + Vector2(-6.0, 5.0) * scale,
 	]), OUTLINE)
+
+
+## Icône de station-service : une pompe sur fond rose.
+static func draw_station_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Color(1.0, 0.4, 0.65))
+	ci.draw_rect(Rect2(at + Vector2(-4.5, -5.0) * scale, Vector2(6.0, 10.0) * scale), OUTLINE)
+	ci.draw_rect(Rect2(at + Vector2(-3.3, -3.8) * scale, Vector2(3.6, 2.6) * scale), Color(1.0, 0.85, 0.9))
+	ci.draw_line(at + Vector2(1.5, -3.0) * scale, at + Vector2(4.5, -1.0) * scale, OUTLINE, 1.6 * scale)
+	ci.draw_line(at + Vector2(4.5, -1.0) * scale, at + Vector2(4.5, 3.5) * scale, OUTLINE, 1.6 * scale)
 
 
 ## Icône de boutique : sac de courses (supérette) ou hamburger (stand).

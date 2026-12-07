@@ -28,16 +28,22 @@ const WINDOW_LIT := Color(1.0, 0.9, 0.62)
 
 
 static func size_of(kind: StringName) -> Vector3:
+	if LandmarkModel.has_kind(kind):
+		return LandmarkModel.size_of(kind)
 	return SIZES.get(kind, Vector3(16.0, 7.0, 16.0))
 
 
 ## Façade du bâtiment (z local, côté cour).
 static func facade_z(kind: StringName) -> float:
+	if LandmarkModel.has_kind(kind):
+		return LandmarkModel.facade_z(kind)
 	return -size_of(kind).z * 0.5 + COURTYARD
 
 
 ## Dans la cour, devant la porte : on ressort là.
 static func exit_local(kind: StringName) -> Vector3:
+	if LandmarkModel.has_kind(kind):
+		return LandmarkModel.exit_local(kind)
 	return Vector3(0.0, 0.0, facade_z(kind) - 2.6)
 
 

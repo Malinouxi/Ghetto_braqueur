@@ -1,8 +1,9 @@
 class_name Services
 extends Node3D
-## Le commissariat et l'hôpital (IslandMap.services), construits au
-## chargement : bâtiment, enseignes, et deux voitures de patrouille garées
-## dans la cour du commissariat (on peut les voler... à ses risques).
+## Le commissariat, l'hôpital et les autres bâtiments publics ou industriels
+## (IslandMap.services), construits au chargement : bâtiment, enseignes, et
+## deux voitures de patrouille garées dans la cour du commissariat (on peut
+## les voler... à ses risques).
 
 const PATROL_CAR := preload("res://data/vehicles/patrulla.tres")
 
@@ -12,19 +13,24 @@ var parked: Array[Vehicle] = []
 
 
 func _ready() -> void:
+	var counts := {}
 	for svc in map.services:
-		_build(svc)
+		var variant: int = counts.get(svc.kind, 0)
+		counts[svc.kind] = variant + 1
+		_build(svc, variant)
 
 
-func _build(svc: IslandMap.Service) -> void:
+## `variant` : numéro du bâtiment parmi ceux du même genre (entrepôt 1, 2...).
+func _build(svc: IslandMap.Service, variant: int) -> void:
 	var root := Node3D.new()
-	root.name = svc.name.validate_node_name()
+	root.name = ("%s_%d" % [svc.kind, variant]) if svc.name.is_empty() else svc.name.validate_node_name()
 	root.transform = svc.transform()
 	add_child(root)
-	var built := ServiceModel.build(svc.kind, svc.foundation)
+	var landmark := LandmarkModel.has_kind(svc.kind)
+	var built := LandmarkModel.build(svc.kind, svc.foundation, variant) if landmark 			else ServiceModel.build(svc.kind, svc.foundation)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = built["mesh"]
-	mesh.visibility_range_end = 600.0
+	mesh.visibility_range_end = 700.0 if landmark else 600.0
 	mesh.add_to_group(IslandBuilder.STREET_LIGHTS)
 	mesh.set_instance_shader_parameter(&"lights_on", 1.0 if DayNight.night > 0.3 else 0.0)
 	root.add_child(mesh)
@@ -37,7 +43,8 @@ func _build(svc: IslandMap.Service) -> void:
 		cs.shape = pair[0]
 		cs.transform = pair[1]
 		body.add_child(cs)
-	for sign: Array in ServiceModel.signs(svc.kind):
+	var signs := LandmarkModel.signs(svc.kind, variant) if landmark else ServiceModel.signs(svc.kind)
+	for sign: Array in signs:
 		var label := Label3D.new()
 		var text: String = sign[0]
 		label.text = text
@@ -49,7 +56,8 @@ func _build(svc: IslandMap.Service) -> void:
 		label.outline_modulate = Color(0.05, 0.05, 0.1)
 		label.shaded = false
 		label.double_sided = false
-		label.visibility_range_end = 320.0
+		# Les petits textes ne se lisent que de près : on ne les dessine pas de loin.
+		label.visibility_range_end = clampf(float(sign[2]) * 400.0, 80.0, 320.0)
 		label.position = sign[1]
 		label.rotation.y = PI
 		root.add_child(label)

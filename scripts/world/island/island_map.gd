@@ -182,9 +182,9 @@ class Shop:
 	func transform() -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, yaw), position)
 
-	## Le point (x, z) est-il sur son plancher (supérette) ?
+	## Le point (x, z) est-il sur son plancher (supérette, station) ?
 	func covers(x: float, z: float) -> bool:
-		if kind != &"superette":
+		if not ShopModel.has_store(kind):
 			return false
 		var local := transform().affine_inverse() * Vector3(x, position.y, z)
 		var half := ShopModel.SUPERETTE_SIZE * 0.5

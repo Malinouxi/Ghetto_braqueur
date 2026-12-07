@@ -4,8 +4,9 @@ extends Resource
 ## Les fichiers sont dans data/shops/ (un par enseigne) ; l'île en place
 ## plusieurs exemplaires (voir IslandLayout.SHOPS).
 
-## Supérette (petit magasin de plain-pied) ou stand de nourriture (sur le trottoir).
-@export_enum("superette", "stand") var kind := "stand"
+## Supérette (petit magasin de plain-pied), stand de nourriture (sur le
+## trottoir) ou station-service (la supérette avec des pompes devant).
+@export_enum("superette", "stand", "station") var kind := "stand"
 @export var display_name := ""
 ## Texte de l'enseigne lumineuse.
 @export var sign_text := ""

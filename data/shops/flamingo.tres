@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=8 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Hot-dog de la veille"
+price = 3
+heal = 20.0
+energy_s = 0.0
+quip = "Il a vu des choses, ce hot-dog."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Soda Flamingo rose"
+price = 2
+heal = 6.0
+energy_s = 45.0
+quip = "Goût « rose ». Personne ne sait ce que c'est."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Café de machine"
+price = 1
+heal = 0.0
+energy_s = 80.0
+quip = "Le gobelet fond un peu. C'est normal."
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+display_name = "Chips au piment"
+price = 2
+heal = 10.0
+energy_s = 20.0
+quip = "Tu sens tes ancêtres te regarder."
+
+[sub_resource type="Resource" id="item_4"]
+script = ExtResource("2_item")
+display_name = "Kit de pansements routier"
+price = 10
+heal = 50.0
+energy_s = 0.0
+quip = "Pour les accidents. Et pour le reste."
+
+[resource]
+script = ExtResource("1_data")
+kind = "station"
+display_name = "Gas Flamingo"
+sign_text = "GAS FLAMINGO"
+sign_color = Color(1, 0.35, 0.65, 1)
+color = Color(0.96, 0.86, 0.88, 1)
+hours = Vector2(0, 24)
+greeting = "« Le plein ? Le cœur, je veux dire. Les pompes sont en panne depuis 1983. »"
+robbery_cash = Vector2i(120, 220)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4")])

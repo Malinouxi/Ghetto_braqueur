@@ -200,6 +200,9 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"paradiso", "kind": &"stand", "near": "Marina", "distance": 30.0},
 	# Marchand d'armes (J4), à la fin : les boutiques d'avant ne bougent pas.
 	{"id": &"paco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 90.0},
+	# Stations-service (Ville dense), braquables comme les supérettes.
+	{"id": &"flamingo", "kind": &"station", "near": "Quartier des Palmiers", "distance": 170.0},
+	{"id": &"flamingo", "kind": &"station", "near": "Port", "distance": 260.0},
 ]
 
 ## Services publics (J4), placés comme les boutiques près d'un lieu nommé :
@@ -208,6 +211,22 @@ const SHOPS: Array[Dictionary] = [
 const SERVICES: Array[Dictionary] = [
 	{"kind": &"commissariat", "name": "Commissariat", "near": "Centre-ville", "distance": 95.0},
 	{"kind": &"hopital", "name": "Hôpital", "near": "Centre-ville", "distance": 170.0},
+	# Bâtiments publics et industriels (Ville dense), à la suite : le
+	# commissariat et l'hôpital ne bougent pas. Sans nom : pas un lieu du GPS.
+	{"kind": &"mairie", "name": "Mairie", "near": "Centre-ville", "distance": 140.0},
+	{"kind": &"poste", "name": "Poste", "near": "Centre-ville", "distance": 220.0},
+	{"kind": &"caserne", "name": "Caserne des pompiers", "near": "Centre-ville", "distance": 300.0},
+	{"kind": &"eglise", "name": "Église San Judas", "near": "Quartier des Palmiers", "distance": 110.0},
+	{"kind": &"ecole", "name": "École", "near": "Quartier des Palmiers", "distance": 200.0},
+	{"kind": &"garage", "name": "Garage de Tío Fredo", "near": "Planque (Ghetto)", "distance": 70.0},
+	{"kind": &"casse", "name": "Casse du Ferrailleur", "near": "Port", "distance": 180.0},
+	{"kind": &"dechetterie", "name": "Déchetterie", "near": "Port", "distance": 320.0},
+	{"kind": &"entrepot", "name": "Entrepôts", "near": "Port", "distance": 90.0},
+	{"kind": &"entrepot", "name": "", "near": "Port", "distance": 150.0},
+	{"kind": &"entrepot", "name": "", "near": "Port", "distance": 230.0},
+	# Les hangars bordent la piste d'envol (`roads` : genres de routes permis).
+	{"kind": &"hangar", "name": "Hangars", "near": "Aérodrome", "distance": 170.0, "roads": [&"piste_avion"]},
+	{"kind": &"hangar", "name": "", "near": "Aérodrome", "distance": 260.0, "roads": [&"piste_avion"]},
 ]
 
 ## Polygones de la côte, convertis.

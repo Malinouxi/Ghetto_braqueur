@@ -20,6 +20,8 @@ var world: IslandWorld
 var _canvas: Control
 var _info: Label
 var _clear_button: Button
+## Zoom (pixels par mètre) à partir duquel on lit le nom des bâtiments publics.
+const NAMES_ZOOM := 0.75
 var _zoom := 0.3
 var _view_center := Vector2.ZERO
 ## Doigts posés : index → position.
@@ -296,6 +298,9 @@ func _draw_map() -> void:
 		else:
 			_canvas.draw_circle(at, 7.0, OUTLINE)
 			_canvas.draw_circle(at, 5.0, HOME_COLOR if home else Color(1.0, 0.85, 0.3))
+		# Les noms des bâtiments publics n'apparaissent qu'en zoomant.
+		if svc and LandmarkModel.has_kind(svc.kind) and _zoom < NAMES_ZOOM:
+			continue
 		var text: String = l["name"]
 		var pos := at + Vector2(15.0 if svc else 10.0, 6.0)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)

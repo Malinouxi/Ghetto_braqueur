@@ -77,19 +77,34 @@ func _paint_ground() -> Image:
 func _paint_buildings() -> void:
 	for b in map.buildings:
 		var zone := map.zones[b.zone_index - 1]
-		var col := zone.map_color.darkened(0.35)
-		var axis_x := Vector2(cos(b.yaw), -sin(b.yaw))
-		var axis_z := Vector2(sin(b.yaw), cos(b.yaw))
-		var half := Vector2(b.size.x, b.size.z) * 0.5 / METERS_PER_PIXEL
-		var center := to_pixel(Vector2(b.position.x, b.position.z))
-		var reach := ceili(half.length())
-		for py in range(floori(center.y) - reach, floori(center.y) + reach + 1):
-			for px in range(floori(center.x) - reach, floori(center.x) + reach + 1):
-				if px < 0 or py < 0 or px >= image.get_width() or py >= image.get_height():
-					continue
-				var rel := Vector2(px + 0.5, py + 0.5) - center
-				if absf(rel.dot(axis_x)) <= half.x and absf(rel.dot(axis_z)) <= half.y:
-					image.set_pixel(px, py, col)
+		_paint_rect(Vector2(b.position.x, b.position.z), b.yaw, Vector2(b.size.x, b.size.z), zone.map_color.darkened(0.35))
+	# Bâtiments publics : la cour plus claire, le bâtiment comme les autres.
+	for svc in map.services:
+		var zone := map.zones[svc.zone_index - 1]
+		var size := ServiceModel.size_of(svc.kind)
+		var at := Vector2(svc.position.x, svc.position.z)
+		_paint_rect(at, svc.yaw, Vector2(size.x, size.z), zone.map_color.darkened(0.15))
+		var fz := ServiceModel.facade_z(svc.kind)
+		if fz > -size.z * 0.5 + 0.5:
+			var depth := size.z * 0.5 - fz
+			var mid := Basis(Vector3.UP, svc.yaw) * Vector3(0, 0, (fz + size.z * 0.5) * 0.5)
+			_paint_rect(at + Vector2(mid.x, mid.z), svc.yaw, Vector2(size.x, depth), zone.map_color.darkened(0.35))
+
+
+## Rectangle (x, z) tourné de `yaw`, de taille `size` (m), sur la carte.
+func _paint_rect(at: Vector2, yaw: float, size: Vector2, col: Color) -> void:
+	var axis_x := Vector2(cos(yaw), -sin(yaw))
+	var axis_z := Vector2(sin(yaw), cos(yaw))
+	var half := size * 0.5 / METERS_PER_PIXEL
+	var center := to_pixel(at)
+	var reach := ceili(half.length())
+	for py in range(floori(center.y) - reach, floori(center.y) + reach + 1):
+		for px in range(floori(center.x) - reach, floori(center.x) + reach + 1):
+			if px < 0 or py < 0 or px >= image.get_width() or py >= image.get_height():
+				continue
+			var rel := Vector2(px + 0.5, py + 0.5) - center
+			if absf(rel.dot(axis_x)) <= half.x and absf(rel.dot(axis_z)) <= half.y:
+				image.set_pixel(px, py, col)
 
 
 ## Deux passes : d'abord le contour sombre de toutes les routes, puis le

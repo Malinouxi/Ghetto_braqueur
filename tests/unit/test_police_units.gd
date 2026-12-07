@@ -19,7 +19,9 @@ static func _map() -> IslandMap:
 
 func test_services_stand_in_town_off_the_roads() -> void:
 	var map := _map()
-	assert_eq(map.services.size(), 2, "un commissariat et un hôpital")
+	var kinds := map.services.map(func(s: IslandMap.Service) -> StringName: return s.kind)
+	assert_eq(kinds.count(ServiceModel.COMMISSARIAT), 1, "un commissariat")
+	assert_eq(kinds.count(ServiceModel.HOPITAL), 1, "un hôpital")
 	for kind: StringName in [ServiceModel.COMMISSARIAT, ServiceModel.HOPITAL]:
 		var svc := map.service(kind)
 		assert_true(svc != null, "%s placé" % kind)
