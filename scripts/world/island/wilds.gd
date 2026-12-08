@@ -254,13 +254,17 @@ func _place_jumps() -> void:
 				if jump:
 					candidates.append(jump)
 			s += 24.0
-	# Mélange (même tirage à chaque génération), puis un par quartier d'abord,
-	# deux ensuite.
-	for i in range(candidates.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var tmp := candidates[i]
-		candidates[i] = candidates[j]
-		candidates[j] = tmp
+	# Mélange : chaque candidat est rangé selon une graine tirée de sa place (un
+	# tremplin possible en plus ailleurs ne change pas l'ordre des autres), puis
+	# un par quartier d'abord, deux ensuite.
+	var order := PackedInt64Array()
+	for i in candidates.size():
+		order.append((G.spot_seed(183, candidates[i].position) & 0xFFFFFFFF) * 65536 + i)
+	order.sort()
+	var shuffled: Array[IslandMap.Jump] = []
+	for key in order:
+		shuffled.append(candidates[key & 0xFFFF])
+	candidates = shuffled
 	var per_zone := {}
 	for allowed in 3:
 		for jump in candidates:
@@ -273,7 +277,8 @@ func _place_jumps() -> void:
 			var lip := Vector2(jump.position.x, jump.position.z)
 			var f := Vector2(jump.forward.x, jump.forward.z)
 			_reserve_points(gen._rect_points(lip - f * RAMP.z * 0.5, f, Vector2(RAMP.z * 0.5 + 1.0, RAMP.x * 0.5 + 0.5), G.OCC_CELL))
-			_reserve_points(gen._rect_points(lip + f * LANDING.x * 0.5, f, Vector2(LANDING.x * 0.5, LANDING.y), G.OCC_CELL))
+			# Points tous les mètres : en biais, un pas de 2 m sautait des cases.
+			_reserve_points(gen._rect_points(lip + f * LANDING.x * 0.5, f, Vector2(LANDING.x * 0.5, LANDING.y), G.OCC_CELL * 0.5))
 			_reserve_points(gen._rect_points(lip - f * (RAMP.z + RUN_UP.x * 0.5), f, RUN_UP, G.OCC_CELL))
 
 
@@ -338,6 +343,8 @@ func _try_jump(road: IslandMap.Road, s: float, side: float) -> IslandMap.Jump:
 # --- Végétation et rochers -------------------------------------------------------------
 
 func _place_vegetation() -> void:
+	# Tirage à part : les tremplins et les lieux ne décalent pas les plantes.
+	rng.seed = G.local_seed(283, 0)
 	_place_crater_rocks()
 	for j in range(0, map.depth, 2):
 		for i in range(0, map.width, 2):

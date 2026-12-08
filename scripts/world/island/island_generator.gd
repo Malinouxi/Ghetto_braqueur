@@ -107,6 +107,8 @@ func generate() -> IslandMap:
 	_compute_surfaces()
 	_lap("sols")
 	_init_occupancy()
+	var docks := Docks.new()
+	docks.reserve(self)
 	_place_shops()
 	_place_services()
 	_place_buildings()
@@ -131,7 +133,21 @@ func generate() -> IslandMap:
 	_lap("graphe")
 	Wilds.new().place(self)
 	_lap("tout-terrain")
+	docks.place(self)
+	_lap("port")
 	return map
+
+
+## Graine d'un tirage local (une route, un immeuble, un bout de la grille) :
+## chaque passe repart de là, si bien qu'un ajout quelque part sur l'île ne
+## décale pas ce qui est tiré ailleurs.
+static func local_seed(salt: int, a: int, b: int = 0, c: int = 0) -> int:
+	return hash(Vector4i(L.SEED + salt, a, b, c))
+
+
+## Graine propre à un point du plan (au huitième de mètre).
+static func spot_seed(salt: int, p: Vector3, extra: int = 0) -> int:
+	return local_seed(salt, roundi(p.x * 8.0), roundi(p.z * 8.0), extra)
 
 
 func _lap(step: String) -> void:
@@ -246,7 +262,8 @@ func _distance_field() -> void:
 					var t := clampf((dist[k] - (EXACT_COAST_CELLS - 2.0)) / 2.0, 0.0, 1.0)
 					meters = lerpf(exact, meters, t)
 			var signed := meters * (1.0 if _land[k] else -1.0)
-			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0
+			# Le quai du port est droit : pas de bruit le long du terre-plein.
+			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0 * (1.0 - Docks.straight_coast(p))
 
 
 ## Segments de la côte rangés par cases de COAST_GRID mètres : chaque case
@@ -360,6 +377,8 @@ func _compute_heights() -> void:
 				h = lerpf(shore, _base[k] + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
 				h += quarry_height(p)
+				# Terre-plein du port : plat, au niveau du quai.
+				h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(p))
 			else:
 				# Fonds marins : pente douce devant une plage, chute rapide de
 				# 5 m au pied d'une falaise ou d'un quai.
@@ -369,6 +388,9 @@ func _compute_heights() -> void:
 				else:
 					h = -depth * 0.12
 				h = maxf(h, -30.0)
+				# Au pied du quai, l'eau est profonde (le cargo y mouille).
+				if Docks.in_port_water(p):
+					h = minf(h, Docks.QUAY_DEPTH)
 			map.heights[k] = h
 
 
@@ -472,6 +494,7 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	road.lines = spec["lines"]
 	road.from_node = nodes[0]
 	road.to_node = nodes[nodes.size() - 1]
+	road.bare = road_def.get("bare", false)
 
 	# Profil en long : altitude du terrain lissée, extrémités calées sur les carrefours.
 	var n := pts.size()
@@ -491,6 +514,8 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	for i in n:
 		var t := road.distances[i] / maxf(dist, 0.001)
 		var h := maxf(hs[i] + lerpf(start_fix, end_fix, t), ROAD_MIN_HEIGHT)
+		# Au port, l'impasse est au niveau du terre-plein qu'elle longe.
+		h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(pts[i]))
 		road.points.append(Vector3(pts[i].x, h, pts[i].y))
 	for i in range(1, n):
 		var run := road.distances[i] - road.distances[i - 1]
@@ -576,6 +601,9 @@ func _flatten_under_roads() -> void:
 		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight)
 	for k in n:
 		if weight[k] > 0.0:
+			# Le terre-plein du port reste plat : l'impasse qui le longe n'y creuse pas.
+			if Docks.in_port_apron(map.vertex_position(k % map.width, k / map.width)):
+				continue
 			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
 
 
@@ -635,7 +663,9 @@ func _compute_surfaces() -> void:
 			if i > 0 and j > 0 and i < w - 1 and j < map.depth - 1:
 				slope = maxf(absf(map.heights[k + 1] - map.heights[k - 1]),
 						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
-			if zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
+			if Docks.in_port_apron(p) or Docks.in_airfield_apron(p):
+				surface = Surfaces.Type.CONCRETE
+			elif zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
 				surface = Surfaces.Type.SAND
 			elif p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.8:
 				# La carrière : boue au fond, gravier sur les bords.
@@ -736,6 +766,8 @@ func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types
 	var candidates: Array = []
 	for ri in map.roads.size():
 		var road := map.roads[ri]
+		if road.bare:
+			continue
 		if types.is_empty():
 			if not L.ROAD_TYPES[road.type]["buildings"]:
 				continue
@@ -914,8 +946,9 @@ func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> b
 
 func _place_buildings() -> void:
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		_rng.seed = local_seed(2, road.key())
 		var next := [road.trim_start + 6.0, road.trim_start + 6.0]
 		var end := road.length() - road.trim_end - 6.0
 		for idx in range(1, road.points.size() - 1):
@@ -1003,6 +1036,7 @@ func _place_back_rows() -> void:
 		for bi in previous:
 			var b := map.buildings[bi]
 			var zone := map.zones[b.zone_index - 1]
+			rng.seed = spot_seed(67, b.position, row)
 			if zone.back_rows < row or rng.randf() > zone.back_row_chance:
 				continue
 			var basis := Basis(Vector3.UP, b.yaw)
@@ -1046,6 +1080,8 @@ func _fill_blocks() -> void:
 	var nz := int(size.y / STEP)
 	for gz in nz:
 		for gx in nx:
+			if gx % 8 == 0:
+				rng.seed = local_seed(73, gx, gz)
 			var p := map.origin + Vector2(gx + 0.5, gz + 0.5) * STEP
 			p += Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
 			var zid := map.zone_index_at(p.x, p.y)
@@ -1110,6 +1146,7 @@ func _dress_buildings() -> void:
 	rng.seed = L.SEED + 71
 	for b in map.buildings:
 		var zone := map.zones[b.zone_index - 1]
+		rng.seed = spot_seed(71, b.position)
 		b.detail_seed = rng.randi()
 		var floors := b.floors()
 		if floors <= 2 and rng.randf() < zone.pitched_roof_chance:
@@ -1140,8 +1177,9 @@ func _dress_buildings() -> void:
 
 func _place_parking() -> void:
 	for road in map.roads:
-		if road.type == &"piste" or road.type == &"piste_avion":
+		if road.bare or road.type == &"piste" or road.type == &"piste_avion":
 			continue
+		_rng.seed = local_seed(3, road.key())
 		var s := road.trim_start + 12.0
 		var end := road.length() - road.trim_end - 12.0
 		var idx := 1
@@ -1175,8 +1213,9 @@ func _place_parking() -> void:
 func _place_palms() -> void:
 	# Le long des routes.
 	for road in map.roads:
-		if road.type == &"piste_avion":
+		if road.bare or road.type == &"piste_avion":
 			continue
+		_rng.seed = local_seed(5, road.key())
 		var s := road.trim_start + 8.0
 		var end := road.length() - road.trim_end - 8.0
 		var idx := 1
@@ -1196,6 +1235,8 @@ func _place_palms() -> void:
 	# Sur les plages et dans la jungle.
 	for j in range(0, map.depth, 2):
 		for i in range(0, map.width, 2):
+			if i % 32 == 0:
+				_rng.seed = local_seed(6, i, j)
 			var k := j * map.width + i
 			var zid := map.zone_ids[k]
 			if zid == IslandMap.SEA:
@@ -1227,8 +1268,9 @@ func _place_furniture() -> void:
 	map.index_roads()
 	var pose_sit := CharacterVisual.Pose.SIT
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		_rng.seed = local_seed(7, road.key())
 		var hw := road.half_width
 		var big_road := road.type == &"avenue" or road.type == &"route"
 		var s0 := road.trim_start + 5.0
@@ -1319,6 +1361,7 @@ func _place_storefronts() -> void:
 		var zone := map.zones[b.zone_index - 1]
 		if zone.storefront_chance <= 0.0 or zone.storefront_names.is_empty() or b.size.x < 6.5:
 			continue
+		rng.seed = spot_seed(47, b.position)
 		if rng.randf() > zone.storefront_chance:
 			continue
 		var basis := Basis(Vector3.UP, b.yaw)
@@ -1362,8 +1405,9 @@ func _place_grime() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED + 53
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		rng.seed = local_seed(53, road.key())
 		var hw := road.half_width
 		var s := road.trim_start + 6.0
 		var end := road.length() - road.trim_end - 6.0
@@ -1405,6 +1449,8 @@ func _place_grime() -> void:
 func _place_beach_spots() -> void:
 	for j in range(1, map.depth - 1):
 		for i in range(1, map.width - 1):
+			if i % 32 == 1:
+				_rng.seed = local_seed(8, i, j)
 			var k := j * map.width + i
 			var zid := map.zone_ids[k]
 			if zid == IslandMap.SEA or map.surfaces[k] != Surfaces.Type.SAND:

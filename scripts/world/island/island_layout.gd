@@ -97,6 +97,16 @@ const RALLY_ROUTE := [[&"m_n2", &"v_1"], [&"v_1", &"v_2"], [&"v_2", &"v_3"], [&"
 ## celle-ci de la fin du dernier (m).
 const RALLY_TRIM := Vector2(140.0, 60.0)
 
+## Port (J6) : quai droit sur la rive est de la baie (bord à x = PORT_QUAY_X),
+## du nord au sud (PORT_QUAY_Z), terre-plein de PORT_APRON m de large derrière,
+## aplani à PORT_LEVEL. Le cargo est amarré le long du quai.
+const PORT_QUAY_X := -1050.0
+const PORT_QUAY_Z := Vector2(-198.0, -8.0)
+const PORT_APRON := 54.0
+const PORT_LEVEL := 2.6
+## Aérodrome : aire des avions au sud de la piste (x, z du coin nord-ouest, taille).
+const AIRFIELD_APRON := Rect2(-1095.0, -938.0, 115.0, 52.0)
+
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {
 	&"avenue": {"half_width": 6.5, "surface": Surfaces.Type.ASPHALT, "smooth": 120.0, "lines": 2, "buildings": true},
@@ -143,6 +153,8 @@ const NODES := {
 	&"v_3": Vector2(300, -930), &"v_4": Vector2(430, -760), &"v_5": Vector2(340, -600),
 	&"v_top": Vector2(190, -660), &"j_1": Vector2(700, -600), &"j_2": Vector2(560, -780), &"j_s": Vector2(450, -470),
 	&"j_w0": Vector2(-700, -560), &"j_w1": Vector2(-300, -720),
+	# Port (J6) : impasse le long du terre-plein du quai.
+	&"q_1": Vector2(-990, -150), &"q_2": Vector2(-990, -40),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -185,6 +197,8 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Piste des Hauts", "type": &"piste", "nodes": [&"m_n4", &"j_s", &"j_1"]},
 	{"name": "Piste de la Brousse", "type": &"piste", "nodes": [&"port_n", &"j_w0", &"j_w1", &"v_1"]},
 	{"name": "Piste de l'Aérodrome", "type": &"piste", "nodes": [&"aero_e", &"j_w1"]},
+	# Port (J6) : impasse nue le long du terre-plein (ni immeubles ni mobilier).
+	{"name": "Impasse du Cargo", "type": &"rue", "nodes": [&"port_m", &"q_1", &"q_2"], "bare": true},
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).
@@ -202,6 +216,8 @@ const LANDMARKS: Array[Dictionary] = [
 	{"name": "Aérodrome", "at": Vector2(-1100, -960), "heading": Vector2(1, 0)},
 	## Le repaire des Requins du Bitume (acte 1), rue du ghetto.
 	{"name": "QG des Requins", "at": Vector2(-720, 280), "heading": Vector2(1, 0)},
+	## Le quai du cargo (J6) : la liste d'export de Don Chatarra.
+	{"name": "Quai du cargo", "at": Vector2(-990, -110), "heading": Vector2(-1, 0)},
 ]
 
 

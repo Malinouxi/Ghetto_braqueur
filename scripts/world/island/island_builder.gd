@@ -51,6 +51,8 @@ const LAVA_ROCK_COLOR := Color(0.08, 0.07, 0.07)
 const ASH_COLOR := Color(0.18, 0.17, 0.16)
 const DRY_GRASS_COLOR := Color(0.6, 0.54, 0.28)
 const VOLCANIC_DIRT_COLOR := Color(0.27, 0.19, 0.13)
+## Béton du port et de l'aérodrome (J6).
+const CONCRETE_COLOR := Color(0.4, 0.39, 0.36)
 
 ## Styles de chaussée : marquage du shader et couleurs.
 const ROAD_STYLES := {
@@ -111,6 +113,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	_build_props()
 	StreetInfraBuilder.build(self)
 	WildsBuilder.build(self)
+	DocksBuilder.build(self)
 	_report(progress, 1.0)
 
 
@@ -288,6 +291,8 @@ func _ground_color(k: int, h: float) -> Color:
 		Surfaces.Type.GRAVEL:
 			if zone.id != &"volcan":
 				color = ROCK_COLOR
+		Surfaces.Type.CONCRETE:
+			color = CONCRETE_COLOR
 	return Color(color.r * jitter, color.g * jitter, color.b * jitter)
 
 
@@ -696,6 +701,7 @@ func _add_graffiti(kits: Dictionary) -> void:
 		var grime := map.zones[b.zone_index - 1].grime
 		if grime <= 0.0:
 			continue
+		rng.seed = IslandGenerator.spot_seed(59, b.position)
 		var count := int(rng.randf() * 3.5 * grime)
 		var basis := Basis(Vector3.UP, b.yaw)
 		var out := basis.z * b.front

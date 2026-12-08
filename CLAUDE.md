@@ -35,7 +35,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
-  (un tremplin), `cabane`),
+  (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper)),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -88,6 +88,18 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   En jeu : `StuntJumps` (sauts uniques, `flags["saut_<n>"]`), `Rally` (`missions/rally.gd`,
   bouton du HUD au départ, `StepGoTo.shared_clock`, `flags["record_rallye"]`), magot de la
   cabane (`Pickups.place_stash`, `flags["cabane_trouvee"]`).
+- Port et aérodrome (J6) : `Docks` (`reserve()` juste après la grille d'occupation : terre-plein
+  du quai et aire des avions libres ; `place()` en dernier, `L.SEED + 89`) remplit
+  `IslandMap.boxes` (conteneurs, caisses : `Box`), `port` (grues, cargo, passerelle, export,
+  postes des vigiles...) et `airfield` (avions, tour, balises) ; points de scénario `docker` et
+  `mecano` (tenue `docker`, `Pedestrians.POINT_STYLES`). Relief : `Docks.port_flatten`
+  (terre-plein à `PORT_LEVEL`, impasse comprise), `straight_coast` (pas de bruit sur la côte le
+  long du quai), `in_port_water` (fond à `QUAY_DEPTH`). `DocksBuilder` construit (MeshKit par
+  morceau et par partie, collisions par pile de conteneurs). En jeu : `SiteGuards` (`GangCrew`
+  postée : arme à la main près d'eux, délit ou coup de feu à côté → ils tirent ; calmes quand
+  elle est loin, morts remplacés), `ExportList` (`missions/export_list.gd` : trois modèles par
+  jour tirés de `GameState.day`, livrés arrêtés sur l'emplacement « EXPORT » ;
+  `flags["export_jour"|"export_faits"|"export_total"]`).
 - Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
@@ -170,7 +182,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
-    `+67`, `+71`, `+73`, `+79`, `+83` déjà pris) pour ne pas décaler le reste de l'île ;
+    `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97` et `+101` pour le décor de
+    `WildsBuilder` et `DocksBuilder`) pour ne pas décaler le reste de l'île ;
+  - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
+    de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
+    a, b, c)`, `spot_seed(passe, position)`) ; ajouter quelque chose ne change l'île qu'autour
+    (le port : 13 immeubles). Garder ce principe dans toute nouvelle passe. Une route
+    `"bare": true` (l'impasse du port) n'a ni immeubles, ni mobilier, ni boutique ;
   - grille d'occupation `OCC_CELL` 2 m (`OCC_ROAD`, `OCC_SOLID`, `OCC_FURNITURE`) ;
   - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m.
 - Orientations : bâtiment `yaw = atan2(-t.y, t.x)` (X local le long de la route, +Z local à
@@ -178,7 +196,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   tourner de PI pour qu'il regarde −Z.
 - Performances (Poco F5) : `visibility_range_end` sur tout ce qui est petit, pas d'ombres pour
   les petits objets, maillages fusionnés par chunk. Repères (`--bench=10`, machine de dev) :
-  environ 345 appels de dessin et 2,3 ms de physique au ghetto, 445 et 4,3 ms au centre-ville.
+  environ 300 appels de dessin et 3,2 ms de physique au ghetto (planque), 500 et 5,3 ms au
+  centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)).
 - Pas de nouveau `StandardMaterial3D` (ni de nouveau shader) créé en cours de partie : sa
   compilation fige le jeu (30 ms mesurées). Le préparer au chargement ou réutiliser un
   matériau existant (`MeshKit.vertex_color_material`, `CombatFx._glow_material`).

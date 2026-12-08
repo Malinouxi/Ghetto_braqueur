@@ -57,6 +57,9 @@ const PLAIN: Array[Color] = [
 	Color(0.75, 0.68, 0.5),
 ]
 const DENIM: Array[Color] = [Color(0.22, 0.32, 0.58), Color(0.35, 0.45, 0.68), Color(0.15, 0.2, 0.35)]
+## Tenues de travail (dockers, mécanos).
+const WORK_TOPS: Array[Color] = [Color(0.9, 0.45, 0.08), Color(0.2, 0.3, 0.55), Color(0.85, 0.82, 0.75), Color(0.55, 0.15, 0.1)]
+const WORK_PANTS: Array[Color] = [Color(0.18, 0.25, 0.45), Color(0.25, 0.28, 0.3)]
 const DARK_PANTS: Array[Color] = [Color(0.12, 0.12, 0.14), Color(0.3, 0.3, 0.33), Color(0.32, 0.24, 0.16), Color(0.75, 0.68, 0.5)]
 const SHOE_COLORS: Array[Color] = [
 	Color(0.95, 0.95, 0.95), Color(0.1, 0.08, 0.07), Color(0.4, 0.25, 0.14), Color(0.9, 0.9, 0.88),
@@ -153,6 +156,16 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 			if rng.randf() < 0.25:
 				l.hat = &"casquette" if rng.randf() < 0.6 else &"panama"
 				l.colors[Slot.HAT] = _pick(rng, NEON)
+		&"docker":
+			# Dockers et mécanos : bleu de travail, débardeur, casquette.
+			l.top = _pick_name(rng, [&"debardeur", &"tshirt", &"tshirt"])
+			l.bottom = &"pantalon"
+			l.colors[Slot.TOP] = _pick(rng, WORK_TOPS)
+			l.colors[Slot.BOTTOM] = _pick(rng, WORK_PANTS)
+			l.colors[Slot.SHOES] = Color(0.25, 0.18, 0.1)
+			if rng.randf() < 0.5:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = _pick(rng, WORK_TOPS)
 		&"affaires":
 			l.top = _pick_name(rng, [&"chemise", &"chemise", &"veste"])
 			l.bottom = &"jupe" if female and rng.randf() < 0.5 else &"pantalon"

@@ -16,7 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J6 (2/6) : tout-terrain, sauts uniques et rallye ». 256 tests, 0 échec.
+Dernier commit : « J6 (3/6) : port et aérodrome ». 268 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
 « À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
@@ -91,9 +91,47 @@ pleuvoir.
      (+100 $ par record battu).
    - Magot de la cabane : `Pickups.place_stash` (750 $, `flags["cabane_trouvee"]`).
    - Captures : `--near=saut`, `--near=cabane`, `--rallye[=véhicule]`.
-3. **Port et aérodrome** : quais, grues, conteneurs (on grimpe dessus), cargo à quai, chariot
-   élévateur, dockers et vigiles ; avions garés, tour de contrôle, vigiles armés ; **liste
-   d'export** de Don Chatarra (trois véhicules précis par jour, à livrer au cargo).
+3. ✅ **Port et aérodrome**
+   - Génération : `Docks` (`L.SEED + 89`). Le terre-plein du quai (x −1050 → −996,
+     z −198 → −8) et l'aire des avions sont réservés avant les immeubles ; terre-plein aplani à
+     2,6 m (`port_flatten`, impasse comprise), côte droite le long du quai (`straight_coast` :
+     pas de bruit), 8 m d'eau au pied du mur. Nouvelle rue « Impasse du Cargo », lieu
+     « Quai du cargo ».
+   - Port (`DocksBuilder`) : dalle et mur du quai, deux grues portiques (pieds solides), parc
+     de conteneurs empilés de 1 à 3 (collision par pile), un escalier de caisses jusqu'en haut
+     d'une pile de trois, cargo **Santa Chatarra** à quai (procédural : pont praticable,
+     passerelle, château et hublots allumés la nuit, conteneurs sur le pont), chariot
+     élévateur, bittes, mâts d'éclairage, guérite.
+   - Aérodrome : trois avionnettes et un bimoteur « Air Ghetto », tour de contrôle (vigie
+     allumée la nuit), manche à air, balises le long de la piste.
+   - Dockers et mécanos : points de scénario `docker` et `mecano` (bleu de travail,
+     `Pedestrians.POINT_STYLES`, les passants ne s'y arrêtent pas).
+   - **Vigiles** : `SiteGuards` (4 au port, 2 à l'aérodrome), une `GangCrew` postée. Ils
+     sortent le pistolet si elle approche à 12 m arme à la main, tire ou commet un délit à
+     35 m ; ils se calment quand elle est à 120 m ou invisible 25 s ; les morts sont remplacés
+     quand elle est loin.
+   - **Liste d'export** de Don Chatarra (`ExportList`) : trois modèles par jour (tirés du
+     jour, jamais la police), panneau sur le quai, livraison en s'arrêtant sur l'emplacement
+     « EXPORT » : la moitié de la valeur selon l'état, 500 $ de prime pour les trois. Refus :
+     modèle pas sur la liste, déjà livré, voiture de mission, épave, police aux trousses.
+     Message en montant dans un modèle de la liste.
+   - **Tirages locaux** : le décor (immeubles, arrière-cours, toits, vitrines, mobilier,
+     parkings, palmiers, poteaux, grillages, tremplins) repart d'une graine propre à chaque
+     tronçon de route, immeuble ou bout de grille (`IslandGenerator.local_seed`,
+     `spot_seed`, `Road.key()`). Avant, la moindre case prise au port décalait les immeubles
+     de toute l'île (et la planque avait changé de trottoir). L'île a été redistribuée une
+     dernière fois : lieux, routes, boutiques, bâtiments publics et planque n'ont pas bougé ;
+     désormais le port ne change que 13 immeubles autour de lui. L'impasse du Cargo est
+     « nue » (`bare` : ni immeubles, ni mobilier, ni boutique).
+   - Lignes électriques : plus aucun câble à moins de 4,8 m du sol (`MIN_WIRE_CLEARANCE`) ;
+     un décalage des poteaux avait fait descendre deux câbles du volcan à 4,4 m.
+   - Mesures (`--bench=10`, PC de développement) : port 145 appels de dessin, physique
+     2,6 ms ; aérodrome 231 et 2,7 ms ; planque 302 et 3,2 ms (287 avant) ; centre-ville
+     environ 505 et 5,3 ms (445 avant : plus de voitures garées et de vitrines dans le champ
+     après la redistribution). Génération de l'île inchangée (2,3 à 2,6 s).
+   - Le cargo est procédural en attendant le modèle Blender (le PC du joueur n'était pas
+     branché) : à remplacer avant l'acte 2.
+   - Captures : `--at="Quai du cargo"`, `--near=export`, `--near=conteneurs`.
 4. **Plage et marina** : postes de maîtres-nageurs, paillotes, promenade, policiers à quad ;
    pontons, yachts et hors-bords amarrés (décor jusqu'au J7), capitainerie, *La Dolce Mafia*
    au large.
@@ -267,6 +305,10 @@ centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
   pour que le journal donne la pile GDScript, et l'étape a un `timeout-minutes: 8`. Si ça
   recommence, lire la pile dans le journal de la CI. Corrigé au passage : un test de fusillade
   qui ratait de temps en temps (tireur caché par un mur).
+- **Test des billets ramassés** (`test_run_over_passer_by_drops_cash`) : raté une fois sur six
+  suites complètes pendant le J6 (3/6) (billets pas ramassés), jamais seul. Le test vérifie
+  maintenant ses conditions (c'est bien l'héroïne du test qui ramasse, le jeu n'est pas en
+  pause) : si ça recommence, le message dira laquelle manque.
 
 Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues cachées par
 la carrosserie) sont corrigés et validés par le joueur.

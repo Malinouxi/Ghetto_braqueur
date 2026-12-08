@@ -29,6 +29,8 @@ var members: Array[Gangster] = []
 var hostile := false
 var aggro_range := AGGRO_RANGE
 var released := false
+## Cause de la mort affichée quand leurs balles l'achèvent.
+var kill_text := "Abattue par les Requins du Bitume"
 
 var _player: Player
 var _heroine := Vector3.ZERO
@@ -287,7 +289,7 @@ func fire(g: Gangster, target: Vector3) -> void:
 	var dir := (chest - muzzle).normalized()
 	var stop := chest
 	if hit and _player:
-		_player.hurt(SHOT_DAMAGE, "Abattue par les Requins du Bitume")
+		_player.hurt(SHOT_DAMAGE, kill_text)
 		_fx.impact(chest, -dir, true)
 	elif is_inside_tree():
 		dir = Combat.spread(dir, 4.0, _rng)

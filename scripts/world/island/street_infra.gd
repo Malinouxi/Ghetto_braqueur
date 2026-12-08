@@ -35,6 +35,9 @@ const DRIVE_TYPES := [&"avenue", &"route", &"rue", &"piste"]
 ## Lignes électriques : écart entre poteaux, portée maximale d'un câble.
 const POLE_SPACING := Vector2(30.0, 38.0)
 const MAX_SPAN := 46.0
+## Les câbles passent au moins à cette hauteur au-dessus du sol (m) : les
+## camions passent dessous, même là où le terrain bombe entre deux poteaux.
+const MIN_WIRE_CLEARANCE := 4.8
 ## Panneaux publicitaires : écart entre les pieds, hauteur du bas de l'affiche.
 const BILLBOARD_LEGS := 4.8
 const BILLBOARD_LIFT := 3.4
@@ -115,6 +118,7 @@ func _place_signals() -> void:
 					axis = TrafficSignals.arm_point(road, at_start, TrafficSignals.POLE_AT)[1]
 		if paved < 3 or not (avenue or (paved >= 4 and zone.furniture >= 0.9)):
 			continue
+		rng.seed = G.local_seed(79, String(j.node).hash())
 		j.signal_offset = rng.randf_range(0.0, TrafficSignals.CYCLE)
 		j.signal_axis = axis
 		j.signal_broken = zone.broken_signals
@@ -154,8 +158,9 @@ func _signal_arm(j: IslandMap.Junction, road: IslandMap.Road, at_start: bool) ->
 
 func _place_power_lines() -> void:
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		rng.seed = G.local_seed(179, road.key())
 		var mid := road.points[road.points.size() / 2]
 		var zone := map.zone_at(mid.x, mid.z)
 		if zone == null or rng.randf() >= zone.power_lines:
@@ -201,7 +206,7 @@ func _string_wires(a: IslandMap.Prop, b: IslandMap.Prop) -> void:
 		wires.append([xa * w, xb * w, span * 0.018, false])
 	wires.append([xa * PropMeshes.POLE_PHONE, xb * PropMeshes.POLE_PHONE, span * 0.03, true])
 	for w: Array in wires:
-		if not _cable_clear(w[0], w[1], w[2]):
+		if not _cable_clear(w[0], w[1], w[2]) or _wire_too_low(w[0], w[1], w[2]):
 			return
 	for w: Array in wires:
 		_add_cable(w[0], w[1], w[2], w[3])
@@ -233,6 +238,15 @@ func _service_drop(pole: IslandMap.Prop) -> void:
 			best = anchor
 	if best != Vector3.ZERO and _cable_clear(from, best, 0.3, true):
 		_add_cable(from, best, 0.3, false)
+
+
+## Le câble descend-il trop près du sol quelque part ?
+func _wire_too_low(a: Vector3, b: Vector3, sag: float) -> bool:
+	for k in range(1, 12):
+		var q := cable_point(a, b, sag, k / 12.0)
+		if q.y - map.height_at(q.x, q.z) < MIN_WIRE_CLEARANCE:
+			return true
+	return false
 
 
 func _add_cable(a: Vector3, b: Vector3, sag: float, thick: bool) -> void:
@@ -297,6 +311,7 @@ func _place_billboards() -> void:
 	for road in map.roads:
 		if road.type != &"avenue" and road.type != &"route":
 			continue
+		rng.seed = G.local_seed(279, road.key())
 		for side: float in [1.0, -1.0]:
 			var s := road.trim_start + rng.randf_range(20.0, 80.0)
 			var end := road.length() - road.trim_end - 20.0
@@ -351,8 +366,9 @@ func _try_billboard(center: Vector2, t: Vector2, out: Vector2, ad: int) -> bool:
 func _place_lots() -> void:
 	var names: Array = LOT_NAMES.duplicate()
 	for road in map.roads:
-		if road.type != &"avenue" and road.type != &"rue" and road.type != &"route":
+		if road.bare or (road.type != &"avenue" and road.type != &"rue" and road.type != &"route"):
 			continue
+		rng.seed = G.local_seed(379, road.key())
 		for side: float in [1.0, -1.0]:
 			var s := road.trim_start + rng.randf_range(10.0, 40.0)
 			var end := road.length() - road.trim_end - 10.0
@@ -459,8 +475,9 @@ func _wall_color(zone: ZoneData) -> Color:
 ## les points de la route (tous les ~4 m).
 func _place_vacant_fences() -> void:
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		rng.seed = G.local_seed(479, road.key())
 		var s0 := road.trim_start + 6.0
 		var end := road.length() - road.trim_end - 6.0
 		for side: float in [1.0, -1.0]:
@@ -541,6 +558,7 @@ func _place_garden_walls() -> void:
 		if b.row != 0 or b.front == 0.0 or shopfront.has(i):
 			continue
 		var zone := map.zones[b.zone_index - 1]
+		rng.seed = G.spot_seed(579, b.position)
 		if zone.garden_walls <= 0.0 or zone.building_setback < 4.0 or rng.randf() >= zone.garden_walls:
 			continue
 		var xf := Transform3D(Basis(Vector3.UP, b.yaw), Vector3(b.position.x, 0, b.position.z))

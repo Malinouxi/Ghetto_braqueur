@@ -81,6 +81,11 @@ var wild_spots := {}
 var rally_gates: Array[RallyGate] = []
 ## Variation du sol par sommet (0 à 255 : herbe sèche, mousse...), tirée d'un bruit.
 var tint := PackedByteArray()
+## Port et aérodrome (J6, voir Docks) : boîtes posées (conteneurs, caisses),
+## et le reste par lieu dans `port` / `airfield` (grues, cargo, avions...).
+var boxes: Array[Box] = []
+var port := {}
+var airfield := {}
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -104,9 +109,16 @@ class Road:
 	var trim_end := 0.0
 	var from_node: StringName
 	var to_node: StringName
+	## Route nue (l'impasse du port) : ni immeubles, ni mobilier, ni poteaux le
+	## long, et les boutiques et services ne s'y installent pas.
+	var bare := false
 
 	func length() -> float:
 		return distances[distances.size() - 1] if distances.size() > 0 else 0.0
+
+	## Identifiant stable du tronçon (graine des tirages faits le long).
+	func key() -> int:
+		return ("%s|%s|%s" % [name, from_node, to_node]).hash()
 
 
 class Junction:
@@ -287,6 +299,22 @@ class Jump:
 			Vector3(position.x - r.x, ground[2], position.z - r.z), Vector3(position.x + r.x, ground[3], position.z + r.z),
 			Vector3(position.x - r.x, ground[2] + height, position.z - r.z),
 			Vector3(position.x + r.x, ground[3] + height, position.z + r.z)])
+
+
+## Boîte posée (conteneur, caisse) : `position` = milieu de la face du bas.
+class Box:
+	extends RefCounted
+	var kind: StringName
+	var position := Vector3.ZERO
+	var size := Vector3.ONE
+	var yaw := 0.0
+	var color := Color.WHITE
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position + Vector3.UP * size.y * 0.5)
+
+	func top() -> float:
+		return position.y + size.y
 
 
 ## Porte du rallye : au milieu de la piste, `along` = sens de la course.

@@ -18,6 +18,7 @@ const LANDMARK_ZONES := {
 	"Sommet du volcan": &"volcan",
 	"Aérodrome": &"aerodrome",
 	"QG des Requins": &"ghetto",
+	"Quai du cargo": &"port",
 	# Services publics (J4), placés près du centre-ville.
 	"Commissariat": &"centre",
 	"Hôpital": &"centre",
@@ -66,6 +67,21 @@ func test_generation_is_deterministic() -> void:
 	assert_eq(b.cables.size(), a.cables.size(), "mêmes câbles")
 	assert_eq(b.fences.size(), a.fences.size(), "mêmes clôtures")
 	assert_eq(b.lots.size(), a.lots.size(), "mêmes parkings")
+
+
+## Tirages locaux (J6) : chaque tronçon de route a sa graine, celle d'un point
+## ne dépend que de sa place (un ajout ailleurs ne décale rien ici).
+func test_local_seeds() -> void:
+	var keys := {}
+	for road in _map().roads:
+		var k := road.key()
+		assert_false(keys.has(k), "graine propre à %s (%s → %s)" % [road.name, road.from_node, road.to_node])
+		keys[k] = true
+	assert_eq(IslandGenerator.local_seed(2, 5, 7), IslandGenerator.local_seed(2, 5, 7), "même place, même graine")
+	assert_true(IslandGenerator.local_seed(2, 5, 7) != IslandGenerator.local_seed(3, 5, 7), "une graine par passe")
+	assert_true(IslandGenerator.local_seed(2, 5, 7) != IslandGenerator.local_seed(2, 7, 5), "une graine par place")
+	assert_eq(IslandGenerator.spot_seed(71, Vector3(10.01, 3.0, 4.0)), IslandGenerator.spot_seed(71, Vector3(10.02, 99.0, 4.0)),
+			"seule la place au sol compte")
 
 
 func test_island_has_a_sensible_size() -> void:

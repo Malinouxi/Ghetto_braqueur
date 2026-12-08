@@ -295,6 +295,9 @@ func test_run_over_passer_by_drops_cash() -> void:
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	await physics_frames(2)
 	assert_eq(pickups.count(), 1, "pas ramassés de loin")
+	# Conditions du ramassage (un échec rare en suite complète : savoir laquelle manque).
+	assert_true(player.get_tree().get_first_node_in_group(&"player") == player, "c'est elle qui ramasse")
+	assert_false(player.get_tree().paused, "le jeu n'est pas en pause")
 	player.global_position = at + Vector3(0.3, 0.2, 0.2)
 	for i in 10:
 		await physics_frames(1)

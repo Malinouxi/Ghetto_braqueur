@@ -160,6 +160,13 @@ func attack() -> void:
 		state = State.ATTACK
 
 
+## Retour au calme (vigiles) : il rengaine et regagne son poste en marchant.
+func calm() -> void:
+	if alive and state == State.ATTACK:
+		state = State.IDLE
+		shots = 0
+
+
 # --- Pas de simulation ---------------------------------------------------------------
 
 func step(delta: float, heroine: Vector3, may_shoot: bool) -> void:

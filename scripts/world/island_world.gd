@@ -15,7 +15,8 @@ extends Node3D
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
-## barbele, saut (un tremplin), cabane), --rallye[=véhicule] (course lancée),
+## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
+## conteneurs (les caisses pour y grimper)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -45,6 +46,9 @@ var missions: Missions
 var jobs: Jobs
 var rally: Rally
 var stunt_jumps: StuntJumps
+var export_list: ExportList
+## Vigiles armés du port et de l'aérodrome (J6).
+var site_guards: Array[SiteGuards] = []
 var workshop: Workshop
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
@@ -170,6 +174,19 @@ func _ready() -> void:
 	stunt_jumps.name = "SautsUniques"
 	stunt_jumps.map = map
 	add_child(stunt_jumps)
+	if map.port.has("export"):
+		export_list = ExportList.new()
+		export_list.name = "ListeExport"
+		export_list.setup(map)
+		add_child(export_list)
+	for site: Array in [["VigilesPort", map.port], ["VigilesAerodrome", map.airfield]]:
+		var spots: Array = (site[1] as Dictionary).get("guards", [])
+		if spots.is_empty():
+			continue
+		var guards := SiteGuards.create_site(self, site[0], spots)
+		add_child(guards)
+		guards.spawn_posts()
+		site_guards.append(guards)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
@@ -442,6 +459,12 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"cabane" and map.wild_spots.has(Wilds.CABIN):
 		var cabin: Dictionary = map.wild_spots[Wilds.CABIN]
 		spots.append([cabin["position"], cabin["yaw"]])
+	elif kind == &"export" and map.port.has("board"):
+		# Devant le panneau de Don Chatarra (côté impasse).
+		spots.append([map.port["board"]["position"], -PI * 0.5])
+	elif kind == &"conteneurs" and map.port.has("climb"):
+		# Au pied des caisses qui montent sur les conteneurs.
+		spots.append([map.port["climb"], PI * 0.5])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:
