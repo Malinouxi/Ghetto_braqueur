@@ -12,6 +12,8 @@ extends RigidBody3D
 ## Un conducteur (joueur ou IA) écrit dans `input_*` à chaque image physique.
 
 signal driver_changed(driver: Node)
+## L'état de la voiture a changé (chocs, balles, réparation).
+signal health_changed(health: float)
 
 const GROUP := &"vehicles"
 const LAYER_VEHICLES := 1 << 2
@@ -87,6 +89,21 @@ var _max_wheel_y := INF
 var _knocked := false
 ## Vitres brisées : centre (repère du véhicule) et rayon, ou rayon < 0.
 var glass_shatter := Vector4(0, 0, 0, -1)
+
+## État (J5) : 1 neuve, 0 épave. Les chocs (variation brusque de vitesse) et
+## les balles l'abîment ; fumée blanche sous SMOKE_BELOW, noire et moteur
+## affaibli sous WEAK_BELOW, plus de moteur du tout à 0.
+var health := 1.0
+## Variation de vitesse en une image (m/s) en dessous de laquelle rien ne s'abîme.
+const IMPACT_FROM := 4.0
+## Usure par m/s au-delà (choc frontal à 60 km/h contre un mur : environ 0,3).
+const IMPACT_DAMAGE := 0.022
+const SMOKE_BELOW := 0.45
+const WEAK_BELOW := 0.2
+const BULLET_DAMAGE := 0.025
+var _last_velocity := Vector3.ZERO
+var _impact_cooldown := 0.0
+var _smoke: CPUParticles3D
 
 
 ## État d'une roue.
@@ -228,6 +245,7 @@ func set_on_rails(on: bool, velocity := Vector3.ZERO) -> void:
 		sleeping = false
 		linear_velocity = velocity
 		angular_velocity = Vector3.ZERO
+		_last_velocity = velocity
 	if tow:
 		tow.rails_changed(on, velocity)
 
@@ -285,6 +303,7 @@ func _physics_process(delta: float) -> void:
 
 	if data.body_style == &"moto":
 		_update_moto_fall(forward, up)
+	_check_impact(delta)
 	_update_steering(delta)
 	_update_suspension(delta, xform, up)
 	_apply_anti_roll(up, xform)
@@ -361,6 +380,86 @@ static func merge_shatter(zone: Vector4, point: Vector3, radius: float) -> Vecto
 	var r := (d + zone.w + radius) * 0.5
 	var c := center + (point - center) / d * (r - zone.w)
 	return Vector4(c.x, c.y, c.z, r)
+
+
+## Un choc : variation brusque de vitesse (le vertical compte moitié, pour
+## les réceptions de saut).
+func _check_impact(delta: float) -> void:
+	var change := linear_velocity - _last_velocity
+	_last_velocity = linear_velocity
+	_impact_cooldown -= delta
+	change.y *= 0.5
+	var dv := change.length()
+	if dv > IMPACT_FROM and _impact_cooldown <= 0.0:
+		_impact_cooldown = 0.15
+		damage((dv - IMPACT_FROM) * IMPACT_DAMAGE)
+
+
+## Après une téléportation (vitesse remise à zéro) : ce n'est pas un choc.
+func forget_impacts() -> void:
+	_last_velocity = linear_velocity
+
+
+func damage(amount: float) -> void:
+	if amount <= 0.0 or health <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	_update_smoke()
+	health_changed.emit(health)
+
+
+## Comme neuve (moteur, fumée, vitres).
+func repair() -> void:
+	health = 1.0
+	glass_shatter = Vector4(0, 0, 0, -1)
+	if _visual:
+		_visual.set_instance_shader_parameter(&"shatter", glass_shatter)
+	_update_smoke()
+	health_changed.emit(health)
+
+
+## Une épave : le moteur ne tourne plus.
+func is_wrecked() -> bool:
+	return health <= 0.0
+
+
+## Puissance du moteur selon l'état.
+func engine_factor() -> float:
+	if health <= 0.0:
+		return 0.0
+	return 0.55 if health < WEAK_BELOW else 1.0
+
+
+## Nouvelle couleur de carrosserie (sauf les livrées : police, dépanneuse).
+func repaint(color: Color) -> bool:
+	if data.livery or not (_visual is MeshInstance3D):
+		return false
+	paint = color
+	(_visual as MeshInstance3D).mesh = VehicleModel.body_mesh(data, color)
+	return true
+
+
+## Fumée du capot : blanche puis noire. Créée au premier dégât sérieux (même
+## matériau que la fumée des roues : rien à compiler).
+func _update_smoke() -> void:
+	if health >= SMOKE_BELOW:
+		if _smoke:
+			_smoke.emitting = false
+		return
+	if _smoke == null:
+		_smoke = VehicleModel.build_wheel_particles()
+		_smoke.name = "FumeeMoteur"
+		_smoke.local_coords = false
+		_smoke.amount = 14
+		_smoke.lifetime = 1.6
+		_smoke.gravity = Vector3(0, 1.2, 0)
+		_smoke.spread = 25.0
+		_smoke.position = Vector3(0.0, data.ground_clearance + data.body_size.y + 0.1, -data.body_size.z * 0.36)
+		add_child(_smoke)
+	_smoke.emitting = true
+	var dark := health < WEAK_BELOW
+	_smoke.color = Color(0.12, 0.12, 0.12) if dark else Color(0.85, 0.85, 0.85)
+	_smoke.amount = 22 if dark else 12
 
 
 ## Moto couchée (elle ne se relève pas toute seule).
@@ -445,7 +544,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 	if drive < 0.0 and -speed > data.reverse_speed_kmh / 3.6:
 		drive = 0.0
 	var reverse_factor := 0.6 if drive < 0.0 else 1.0
-	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor
+	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor * engine_factor()
 	var driven_count := 4 if data.drivetrain == VehicleData.Drivetrain.AWD else 2
 	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de
 	# glissade), sauf en remorque (roues libres).

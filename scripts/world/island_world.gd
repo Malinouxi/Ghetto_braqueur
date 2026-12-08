@@ -41,6 +41,7 @@ var police: Police
 var breakables: Breakables
 var hideout: Hideout
 var missions: Missions
+var workshop: Workshop
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -128,6 +129,11 @@ func _ready() -> void:
 	breakables.tracked = actor_position
 	add_child(breakables)
 	for svc in map.services:
+		if svc.kind == LandmarkModel.GARAGE and workshop == null:
+			workshop = Workshop.new()
+			workshop.name = "Atelier"
+			workshop.setup(svc, map)
+			add_child(workshop)
 		if svc.kind == LandmarkModel.PLANQUE:
 			hideout = Hideout.new()
 			hideout.name = "Planque"
@@ -243,6 +249,9 @@ func _apply_command_line() -> void:
 			# (« offre:fredo »).
 			var what := arg.trim_prefix("--mission=")
 			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
+		elif arg == "--atelier":
+			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
+			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
 		elif arg.begins_with("--casse"):
 			# Captures : tout casser autour d'elle une fois posée.
 			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
@@ -286,6 +295,19 @@ func _debug_mission(what: String) -> void:
 			missions.start(data)
 
 
+func _debug_workshop() -> void:
+	if workshop == null:
+		return
+	var v := Vehicle.create(load("res://data/vehicles/vendetta_turbo.tres"))
+	v.transform = Transform3D(workshop.global_basis, workshop.bay + Vector3.UP * 0.4)
+	add_child(v)
+	v.damage(0.55)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = workshop.rotation.y + PI * 0.75
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		EventBus.workshop_opened.emit(workshop, v))
+
+
 ## La batte offerte : sur le trottoir, quelques mètres devant la planque.
 func bat_spot() -> Vector3:
 	var spawn := map.landmark(SPAWN)
@@ -319,6 +341,7 @@ func _place(xform: Transform3D, refresh := true) -> void:
 		v.global_transform = xform.translated(Vector3.UP * 0.4)
 		v.linear_velocity = Vector3.ZERO
 		v.angular_velocity = Vector3.ZERO
+		v.forget_impacts()
 		v.reset_physics_interpolation()
 	else:
 		player.global_transform = xform

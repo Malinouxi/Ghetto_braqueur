@@ -336,6 +336,7 @@ func smash_around(at: Vector3, radius: float) -> void:
 func _on_bullet_hit(at: Vector3, direction: Vector3, collider: Object) -> void:
 	var v := collider as Vehicle
 	if v:
+		v.damage(Vehicle.BULLET_DAMAGE)
 		if v.shatter_glass(at):
 			_play(&"verre", at, -3.0)
 			_burst(at, direction, 16)

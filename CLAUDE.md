@@ -38,7 +38,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--bench=<secondes>` (mesure jeu, physique,
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
@@ -92,7 +92,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   les donneurs (`MissionCatalog.GIVERS`, `MissionGiver` : icône, halo, « Parler à... »), fait
   tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
   (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
-  Échec (mort, arrestation, voiture perdue) : `MissionHud` propose Réessayer / Abandonner.
+  Échec (mort, arrestation, voiture perdue ou épave) : `MissionHud` propose Réessayer / Abandonner.
+- État des voitures : `Vehicle.health` (1 = neuve), baisse aux chocs (`_check_impact` :
+  variation de vitesse d'une image au-delà de `IMPACT_FROM`) et aux balles ; fumée sous
+  `SMOKE_BELOW`, moteur affaibli puis épave (`engine_factor()`). Après une téléportation,
+  appeler `forget_impacts()`. Garage : `Workshop` (`world/workshop.gd`, emplacement bleu devant
+  l'atelier) ouvre `ui/workshop_menu.gd` (réparer, repeindre = perdre la police si elle ne
+  voit pas, revendre `SALES_PER_DAY` voitures par jour). Capture : `--atelier`.
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les

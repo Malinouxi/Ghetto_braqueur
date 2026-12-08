@@ -75,6 +75,9 @@ signal mission_failed(reason: String)
 ## Mission abandonnée.
 signal mission_ended
 
+## Arrêtée en voiture à l'atelier de Tío Fredo (Workshop, Vehicle) : le menu s'ouvre.
+signal workshop_opened(workshop: Node3D, vehicle: Node3D)
+
 ## La partie vient d'être sauvegardée (`ok` : l'écriture a réussi).
 signal game_saved(ok: bool)
 

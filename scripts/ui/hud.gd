@@ -32,6 +32,9 @@ const HELP_FOOT := "Clic : caméra · ZQSD : bouger · Espace : saut · Maj : sp
 
 var _vehicle: Vehicle
 var _speedo: Label
+## État de la voiture conduite (barre au-dessus du compteur).
+var _car_health: ColorRect
+var _car_health_fill: ColorRect
 var _prompt: Label
 var _zone_label: Label
 var _toast: Label
@@ -77,6 +80,21 @@ func _ready() -> void:
 	_speedo.offset_bottom = -16
 	_speedo.visible = false
 	add_child(_speedo)
+	_car_health = ColorRect.new()
+	_car_health.color = Color(0.05, 0.03, 0.06, 0.75)
+	_car_health.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_car_health.offset_left = -110
+	_car_health.offset_right = 110
+	_car_health.offset_top = -84
+	_car_health.offset_bottom = -74
+	_car_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_car_health.visible = false
+	add_child(_car_health)
+	_car_health_fill = ColorRect.new()
+	_car_health_fill.position = Vector2(2, 2)
+	_car_health_fill.size = Vector2(216, 6)
+	_car_health_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_car_health.add_child(_car_health_fill)
 
 	_prompt = _make_label(24, PROMPT_COLOR)
 	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -118,6 +136,7 @@ func _ready() -> void:
 	add_child(WantedHud.new())
 	add_child(HoldupHud.new())
 	add_child(MissionHud.new())
+	add_child(WorkshopMenu.new())
 
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)
@@ -390,6 +409,17 @@ func _process(delta: float) -> void:
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
 		_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
+		_car_health_fill.size.x = 216.0 * _vehicle.health
+		_car_health_fill.color = car_health_color(_vehicle.health)
+
+
+## Vert en bon état, orange abîmée, rouge presque une épave.
+static func car_health_color(health: float) -> Color:
+	if health < Vehicle.WEAK_BELOW:
+		return Color(1.0, 0.2, 0.15)
+	if health < Vehicle.SMOKE_BELOW:
+		return Color(1.0, 0.6, 0.1)
+	return Color(0.35, 0.95, 0.4)
 
 
 static func clock_text(day: int, hour: float) -> String:
@@ -440,6 +470,7 @@ func _on_hint(text: String) -> void:
 func _on_vehicle_entered(vehicle: Node3D) -> void:
 	_vehicle = vehicle as Vehicle
 	_speedo.visible = true
+	_car_health.visible = _vehicle != null
 	_prompt.text = ""
 	if not InputRouter.uses_touch():
 		_help.text = "Z/S : gaz/frein · Q/D : tourner · Espace : frein à main · E : sortir · F1 : debug"
@@ -450,6 +481,7 @@ func _on_vehicle_entered(vehicle: Node3D) -> void:
 func _on_vehicle_exited(_vehicle_node: Node3D) -> void:
 	_vehicle = null
 	_speedo.visible = false
+	_car_health.visible = false
 	_help.text = HELP_FOOT
 
 

@@ -42,19 +42,24 @@ const MOTO_SEAT := 0.86
 ## lumineux, vitres teintées), soit trois appels de dessin par voiture.
 ## `paint` remplace la couleur des données (voitures garées variées).
 static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
-	var color := data.body_color if paint.r < 0.0 else paint
-	var key := "%s/%s" % [data.resource_path if data.resource_path else str(data.get_instance_id()), color.to_html()]
-	if not _meshes.has(key):
-		_meshes[key] = _build_body_mesh(data, color)
 	var instance := MeshInstance3D.new()
 	instance.name = "Modele"
-	instance.mesh = _meshes[key]
+	instance.mesh = body_mesh(data, paint)
 	if data.body_style == &"police":
 		instance.add_child(_light_bar(data))
 	elif data.body_style == &"tow":
 		instance.add_child(_tow_lift(data))
 		_tow_lettering(instance, data)
 	return instance
+
+
+## Carrosserie peinte (maillage partagé entre les voitures identiques).
+static func body_mesh(data: VehicleData, paint := Color(-1, 0, 0)) -> ArrayMesh:
+	var color := data.body_color if paint.r < 0.0 else paint
+	var key := "%s/%s" % [data.resource_path if data.resource_path else str(data.get_instance_id()), color.to_html()]
+	if not _meshes.has(key):
+		_meshes[key] = _build_body_mesh(data, color)
+	return _meshes[key]
 
 
 ## Rampe de gyrophares sur le toit (voir Vehicle.set_siren).

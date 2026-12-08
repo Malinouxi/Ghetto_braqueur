@@ -238,10 +238,20 @@ func _drive() -> void:
 	vehicle.input_steer = InputRouter.get_steer()
 	vehicle.input_handbrake = InputRouter.is_handbrake()
 	global_position = vehicle.global_position
+	var workshop := Workshop.current
+	var at_workshop := workshop != null and workshop.in_bay(vehicle)
 	if vehicle.tow:
 		_update_tow(vehicle.tow)
+	elif at_workshop:
+		_set_hint(Workshop.HINT)
+	elif _hint == Workshop.HINT:
+		_set_hint("")
 	if Input.is_action_just_pressed(&"interact"):
-		exit_vehicle()
+		if at_workshop:
+			velocity = Vector3.ZERO
+			EventBus.workshop_opened.emit(workshop, vehicle)
+		else:
+			exit_vehicle()
 
 
 ## Dépanneuse : la voiture juste derrière s'accroche (ou se lâche) au bouton

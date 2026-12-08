@@ -82,6 +82,9 @@ func vehicle_lost(tag: StringName) -> bool:
 	if v == null:
 		fail_reason = "La voiture a disparu."
 		return true
+	if v.is_wrecked():
+		fail_reason = "La %s est une épave." % v.data.display_name
+		return true
 	var map := missions.world.map if missions.world else null
 	var at := v.global_position
 	if map and at.y < -0.5 and map.coast_distance_at(at.x, at.z) < 0.0:
