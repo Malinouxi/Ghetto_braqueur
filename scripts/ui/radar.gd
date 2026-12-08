@@ -21,6 +21,9 @@ const NORTH_COLOR := Color(1.0, 0.85, 0.3)
 const CALLER_COLOR := Color(1.0, 0.84, 0.15)
 const POLICE_BLUE := Color(0.3, 0.55, 1.0)
 const POLICE_RED := Color(1.0, 0.2, 0.2)
+## Donneurs de missions : montrés à moins de cette distance (m), avec un fondu.
+const GIVER_RANGE := 250.0
+const GIVER_FADE := 50.0
 
 signal opened
 
@@ -147,6 +150,7 @@ func _draw_overlay() -> void:
 			var cp := to_radar(Vector2(at.x, at.z))
 			if cp.length() < r - 6.0:
 				draw_caller(_overlay, c + cp, 1.0)
+	_draw_givers(c, r)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -302,6 +306,40 @@ static func draw_shop_icon(ci: CanvasItem, at: Vector2, superette: bool, scale :
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -4.5 * scale), Vector2(w, 3.0 * scale)), Color(1.0, 0.85, 0.45))
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -1.2 * scale), Vector2(w, 2.4 * scale)), Color(0.35, 0.15, 0.08))
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, 1.6 * scale), Vector2(w, 2.6 * scale)), Color(1.0, 0.85, 0.45))
+
+
+## Donneurs qui ont une mission, à moins de GIVER_RANGE : collés au bord
+## quand ils sont hors du radar ; ils apparaissent en fondu.
+func _draw_givers(c: Vector2, r: float) -> void:
+	if world.missions == null:
+		return
+	var me := world.actor_position()
+	for g: MissionGiver in world.missions.givers.values():
+		if not g.available:
+			continue
+		var distance := g.global_position.distance_to(me)
+		if distance > GIVER_RANGE:
+			continue
+		var p := to_radar(Vector2(g.global_position.x, g.global_position.z))
+		if p.length() > r - 8.0:
+			p = p.normalized() * (r - 8.0)
+		var alpha := clampf((GIVER_RANGE - distance) / GIVER_FADE, 0.0, 1.0)
+		draw_giver(_overlay, c + p, g.color, 0.9, alpha)
+
+
+## Icône d'un donneur de missions : losange à sa couleur, point d'exclamation.
+static func draw_giver(ci: CanvasItem, at: Vector2, color: Color, scale := 1.0, alpha := 1.0) -> void:
+	var s := 11.0 * scale
+	var outline := PackedVector2Array([at + Vector2(0, -s - 3), at + Vector2(s * 0.85 + 3, 0), at + Vector2(0, s + 3), at + Vector2(-s * 0.85 - 3, 0)])
+	var fill := PackedVector2Array([at + Vector2(0, -s), at + Vector2(s * 0.85, 0), at + Vector2(0, s), at + Vector2(-s * 0.85, 0)])
+	var o := OUTLINE
+	o.a *= alpha
+	var c := color
+	c.a *= alpha
+	ci.draw_colored_polygon(outline, o)
+	ci.draw_colored_polygon(fill, c)
+	ci.draw_rect(Rect2(at + Vector2(-1.4, -6.0) * scale, Vector2(2.8, 7.0) * scale), o)
+	ci.draw_rect(Rect2(at + Vector2(-1.4, 2.6) * scale, Vector2(2.8, 2.6) * scale), o)
 
 
 ## Icône ronde ; collée au bord si elle est hors du radar.

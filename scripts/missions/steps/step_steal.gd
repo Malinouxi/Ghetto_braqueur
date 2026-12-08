@@ -1,0 +1,30 @@
+class_name StepSteal
+extends MissionStep
+## Voler une voiture précise : elle est garée sur une place de parking à
+## environ `distance` m du lieu `place`, peinte en `paint`. Fini quand
+## l'héroïne est au volant. Le véhicule est retenu sous le nom `tag`.
+
+@export var model: VehicleData
+@export var place := ""
+@export var distance := 30.0
+@export var paint := Color(0, 0, 0, 0)
+@export var tag: StringName = &"voiture"
+
+
+func begin(run: MissionRun) -> void:
+	if run.vehicles.has(tag) and is_instance_valid(run.vehicles[tag]):
+		return
+	run.spawn_parked(tag, model, run.resolve(place), distance, paint)
+
+
+func target(run: MissionRun) -> Vector3:
+	var v := run.vehicle(tag)
+	return v.global_position if v else Vector3.INF
+
+
+func tick(run: MissionRun, _delta: float) -> Result:
+	var v := run.vehicle(tag)
+	if v == null:
+		run.fail_reason = "La voiture a disparu."
+		return Result.FAILED
+	return Result.DONE if run.in_vehicle(tag) else Result.RUNNING

@@ -283,7 +283,8 @@ func _find_exit_position(target: Vehicle) -> Vector3:
 
 
 ## Un braquage en cours d'abord (on crie), puis le comptoir de boutique (on y
-## est venue exprès), la porte de la planque (dormir), sinon un véhicule.
+## est venue exprès), un donneur de missions, la porte de la planque (dormir),
+## sinon un véhicule.
 func _update_interaction() -> void:
 	var robbed := ShopSite.robbing
 	if robbed and robbed.counter.global_position.distance_to(global_position) < Holdup.LEAVE_RANGE:
@@ -299,6 +300,14 @@ func _update_interaction() -> void:
 		_set_hint(_nearby_shop.hint_text())
 		if Input.is_action_just_pressed(&"interact") and _nearby_shop.is_open():
 			open_shop(_nearby_shop)
+		return
+	var missions := Missions.current
+	var giver := missions.giver_near(global_position) if missions else null
+	if giver:
+		_nearby_vehicle = null
+		_set_hint("Parler à %s" % giver.display_name)
+		if Input.is_action_just_pressed(&"interact"):
+			missions.offer(giver)
 		return
 	var hideout := Hideout.current
 	if hideout and hideout.is_near(global_position):
@@ -352,7 +361,7 @@ func _update_nearby_vehicle() -> void:
 ## Libre, ou avec un conducteur qu'on peut sortir (voiture presque arrêtée).
 ## Pas une moto (décor pour l'instant) ni une voiture en remorque.
 func _can_take(v: Vehicle) -> bool:
-	if not v.data.drivable or v.towed_by != null:
+	if not v.data.drivable or v.towed_by != null or v.has_meta(&"mission_locked"):
 		return false
 	if v.driver == null:
 		return true

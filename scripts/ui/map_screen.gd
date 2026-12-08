@@ -307,6 +307,15 @@ func _draw_map() -> void:
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
 		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
+	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.
+	if world.missions:
+		for g: MissionGiver in world.missions.givers.values():
+			if g.discovered:
+				var gp := to_screen(Vector2(g.global_position.x, g.global_position.z))
+				Radar.draw_giver(_canvas, gp, g.color, 1.2, 1.0 if g.available else 0.45)
+				if _zoom >= NAMES_ZOOM:
+					_canvas.draw_string_outline(font, gp + Vector2(16, 6), g.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+					_canvas.draw_string(font, gp + Vector2(16, 6), g.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, g.color)
 	if gps.has_target():
 		var t := to_screen(gps.target)
 		var diamond := PackedVector2Array([t + Vector2(0, -14), t + Vector2(11, 0), t + Vector2(0, 14), t + Vector2(-11, 0)])

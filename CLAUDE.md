@@ -37,7 +37,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
-  `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC), `--bench=<secondes>` (mesure jeu, physique,
+  `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
@@ -85,6 +86,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   devant la planque. Planque = `Hideout` devant la porte du bâtiment `LandmarkModel.PLANQUE`
   (laverie de Chucho, le lieu « Planque (Ghetto) » est déplacé devant sa porte) : dormir fait
   passer le temps, soigne et sauvegarde. Les tests écrivent dans `user://test_partie.json`.
+- Missions (`scripts/missions/`) : `MissionData` (`data/missions/*.tres`, listées dans
+  `MissionCatalog.PATHS`, étapes en sous-ressources `MissionStep` : `StepGoTo`, `StepSteal`,
+  `StepLoseWanted`, `StepTalk`...), répliques « qui|texte ». `Missions` (enfant de l'île) place
+  les donneurs (`MissionCatalog.GIVERS`, `MissionGiver` : icône, halo, « Parler à... »), fait
+  tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
+  (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
+  Échec (mort, arrestation, voiture perdue) : `MissionHud` propose Réessayer / Abandonner.
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les

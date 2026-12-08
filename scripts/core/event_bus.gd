@@ -62,6 +62,19 @@ signal shop_closed(ate: bool)
 signal player_hurt(amount: float, cause: String)
 ## L'héroïne est morte ; elle se réveille à la planque quelques secondes plus tard.
 signal player_died(cause: String)
+## Missions (J5) : un donneur propose sa mission (MissionData, MissionGiver).
+signal mission_offered(data: Resource, giver: Node3D)
+signal mission_started(data: Resource)
+## Consigne du moment (vide : aucune).
+signal mission_objective(text: String)
+## Une réplique (qui, couleur, texte) ; texte vide : plus personne ne parle.
+signal dialogue_line(who: String, color: Color, text: String)
+signal mission_passed(data: Resource, reward: int)
+## Mission ratée (le HUD propose Réessayer / Abandonner).
+signal mission_failed(reason: String)
+## Mission abandonnée.
+signal mission_ended
+
 ## La partie vient d'être sauvegardée (`ok` : l'écriture a réussi).
 signal game_saved(ok: bool)
 

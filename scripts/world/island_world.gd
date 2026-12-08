@@ -18,7 +18,8 @@ extends Node3D
 ## barbele), --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
-## après N images à 60 i/s), --new-game (ignore la sauvegarde).
+## après N images à 60 i/s), --new-game (ignore la sauvegarde),
+## --mission=<id> (lance une mission) ou --mission=offre:<donneur>.
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
@@ -39,6 +40,7 @@ var pickups: Pickups
 var police: Police
 var breakables: Breakables
 var hideout: Hideout
+var missions: Missions
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -137,6 +139,10 @@ func _ready() -> void:
 	gps.map = map
 	gps.tracked = actor_position
 	add_child(gps)
+	missions = Missions.new()
+	missions.name = "Missions"
+	missions.world = self
+	add_child(missions)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
@@ -232,6 +238,11 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
 		elif arg.begins_with("--bench="):
 			_bench(arg.trim_prefix("--bench=").to_float())
+		elif arg.begins_with("--mission="):
+			# Captures : lance une mission (« fredo_1 ») ou montre sa proposition
+			# (« offre:fredo »).
+			var what := arg.trim_prefix("--mission=")
+			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
 		elif arg.begins_with("--casse"):
 			# Captures : tout casser autour d'elle une fois posée.
 			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
@@ -262,6 +273,17 @@ func _apply_command_line() -> void:
 		player.camera_rig.yaw = yaw_override
 	if gps_target != Vector2.INF:
 		gps.set_target(gps_target)
+
+
+func _debug_mission(what: String) -> void:
+	if what.begins_with("offre:"):
+		var g := missions.giver(StringName(what.trim_prefix("offre:")))
+		if g:
+			missions.offer(g)
+		return
+	for data in missions.catalog:
+		if String(data.id) == what:
+			missions.start(data)
 
 
 ## La batte offerte : sur le trottoir, quelques mètres devant la planque.

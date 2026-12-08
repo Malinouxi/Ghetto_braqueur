@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/vendetta_turbo.tres" id="4_car"]
+
+[sub_resource type="Resource" id="steal"]
+script = ExtResource("2_steal")
+model = ExtResource("4_car")
+place = "Quartier des Palmiers"
+distance = 60.0
+paint = Color(0.82, 0.06, 0.1, 1)
+tag = &"voiture"
+text = "Vole la Vendetta Turbo rouge, au Quartier des Palmiers."
+lines = PackedStringArray("fredo|Rouge, garée près du Quartier des Palmiers. Tu ne peux pas la rater, elle brille plus que ma dent en or.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Garage de Tío Fredo"
+radius = 6.0
+vehicle = &"voiture"
+leave_vehicle = true
+no_wanted = true
+wanted_text = "Sème les flics : pas de sirènes devant le garage !"
+text = "Ramène la Vendetta au garage de Tío Fredo."
+lines = PackedStringArray("marisol|Sièges en cuir, cassette de Julio Iglesias... Le propriétaire a du goût. Enfin, avait.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo_1"
+title = "Commande spéciale"
+giver = &"fredo"
+act = 1
+pitch = "Un client veut une Vendetta Turbo. La sienne, dit-il : il a juste perdu les clés. Et les papiers. Et il ne sait pas où il habite. Ramène-la au garage, sans les flics au derrière."
+intro = PackedStringArray("fredo|Bienvenue au Taller Tío Fredo, petite. Ici on répare tout et on ne pose aucune question.", "marisol|Et les voitures, elles viennent d'où ?", "fredo|Je viens de te dire : aucune question.")
+outro = PackedStringArray("fredo|Pas une égratignure ! Tu conduis comme ta mère. C'est un compliment : elle conduisait des camions de pastèques.", "fredo|Voilà ta part. Repasse me voir, j'aurai d'autres « commandes ».")
+steps = [SubResource("steal"), SubResource("deliver")]
+reward = 350

@@ -117,6 +117,7 @@ func _ready() -> void:
 	_build_weapon()
 	add_child(WantedHud.new())
 	add_child(HoldupHud.new())
+	add_child(MissionHud.new())
 
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)

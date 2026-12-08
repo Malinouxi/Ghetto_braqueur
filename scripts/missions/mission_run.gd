@@ -1,0 +1,204 @@
+class_name MissionRun
+extends RefCounted
+## Une mission en cours : étape courante, véhicules de mission (par nom),
+## variables des étapes, point de reprise (checkpoint) pour « Réessayer ».
+
+## Au-delà de cette distance, une voiture de mission abandonnée est perdue (m).
+const LOST_DISTANCE := 150.0
+
+var missions: Missions
+var data: MissionData
+var step := 0
+## Véhicules de mission, par nom (« voiture »...).
+var vehicles := {}
+## Variables des étapes (destinations calculées...).
+var vars := {}
+var fail_reason := ""
+var failed := false
+## Point de reprise : étape, où était l'héroïne, et la voiture qu'elle conduisait.
+var checkpoint := {}
+## Places de parking réservées aux voitures de mission.
+var reserved: Array[int] = []
+var elapsed := 0.0
+
+
+func _init(manager: Missions, mission: MissionData) -> void:
+	missions = manager
+	data = mission
+
+
+func current() -> MissionStep:
+	return data.steps[step] if step < data.steps.size() else null
+
+
+func world() -> IslandWorld:
+	return missions.world
+
+
+func player() -> Player:
+	return missions.world.player if missions.world else null
+
+
+func actor_position() -> Vector3:
+	return missions.world.actor_position() if missions.world else Vector3.ZERO
+
+
+## Un lieu nommé (landmark), un donneur (« giver:fredo ») ; vide : l'héroïne.
+func resolve(place: String) -> Vector3:
+	if place.is_empty():
+		return actor_position()
+	if place.begins_with("giver:"):
+		var giver := missions.giver(StringName(place.trim_prefix("giver:")))
+		return giver.talk_spot() if giver else actor_position()
+	var l := missions.world.map.landmark(place) if missions.world else {}
+	if l.is_empty():
+		push_warning("Mission %s : lieu inconnu « %s »" % [data.id, place])
+		return actor_position()
+	return l["position"]
+
+
+func vehicle(tag: StringName) -> Vehicle:
+	var v: Variant = vehicles.get(tag)
+	if v == null or not is_instance_valid(v):
+		return null
+	return v as Vehicle
+
+
+func vehicle_name(tag: StringName) -> String:
+	var v := vehicle(tag)
+	return v.data.display_name if v else "voiture"
+
+
+func in_vehicle(tag: StringName) -> bool:
+	var v := vehicle(tag)
+	var p := player()
+	return v != null and p != null and p.vehicle == v
+
+
+## La voiture de mission est perdue : détruite, à l'eau, ou abandonnée loin.
+## Remplit `fail_reason`.
+func vehicle_lost(tag: StringName) -> bool:
+	var v := vehicle(tag)
+	if v == null:
+		fail_reason = "La voiture a disparu."
+		return true
+	var map := missions.world.map if missions.world else null
+	var at := v.global_position
+	if map and at.y < -0.5 and map.coast_distance_at(at.x, at.z) < 0.0:
+		fail_reason = "La %s est au fond de l'eau." % v.data.display_name
+		return true
+	if not in_vehicle(tag) and at.distance_to(actor_position()) > LOST_DISTANCE:
+		fail_reason = "Tu as abandonné la %s." % v.data.display_name
+		return true
+	return false
+
+
+## Gare une voiture de mission sur une place de parking à environ `distance`
+## m de `near` (la place la plus proche de cette distance).
+func spawn_parked(tag: StringName, model: VehicleData, near: Vector3, distance: float, paint: Color) -> Vehicle:
+	var map := missions.world.map
+	var parked := missions.world.parked_cars
+	var best := -1
+	var best_error := INF
+	var spots: Array[int] = parked.spots_near(near, distance + 60.0) if parked else []
+	for idx in spots:
+		var spot := map.parking[idx]
+		if ParkedCars.vehicle_length(model) > spot.length or parked.is_reserved(idx):
+			continue
+		var error := absf(spot.position.distance_to(near) - distance)
+		if error < best_error:
+			best_error = error
+			best = idx
+	var xform := Transform3D(Basis(), near + Vector3(distance, 0.5, 0.0))
+	if best >= 0:
+		parked.reserve(best)
+		reserved.append(best)
+		var spot := map.parking[best]
+		xform = Transform3D(Basis(Vector3.UP, spot.yaw), spot.position + Vector3.UP * 0.35)
+	return spawn_vehicle(tag, model, paint, xform)
+
+
+func spawn_vehicle(tag: StringName, model: VehicleData, paint: Color, xform: Transform3D) -> Vehicle:
+	var v := Vehicle.create(model)
+	if paint.a > 0.0:
+		v.paint = paint
+	v.transform = xform
+	v.set_meta(&"mission", data.id)
+	missions.add_child(v)
+	vehicles[tag] = v
+	return v
+
+
+## L'héroïne laisse la voiture (livrée) : elle descend, la voiture n'est plus
+## à elle (on ne peut plus la reprendre) et disparaît quand on s'éloigne.
+func drop_vehicle(tag: StringName) -> void:
+	var v := vehicle(tag)
+	if v == null:
+		return
+	var p := player()
+	if p and p.vehicle == v:
+		p.exit_vehicle()
+	v.set_meta(&"mission_locked", true)
+	v.linear_velocity = Vector3.ZERO
+	vehicles.erase(tag)
+	missions.leftovers.append(v)
+
+
+func is_talking() -> bool:
+	return missions.is_talking()
+
+
+## Retient le point de reprise : cette étape, et où (et dans quoi) elle est.
+func save_checkpoint() -> void:
+	var p := player()
+	checkpoint = {"step": step, "xform": Transform3D.IDENTITY, "tag": &""}
+	if p == null:
+		return
+	var body: Node3D = p.vehicle if p.vehicle else p
+	var forward := -body.global_basis.z
+	forward.y = 0.0
+	var yaw := atan2(-forward.x, -forward.z) if forward.length() > 0.01 else 0.0
+	checkpoint["xform"] = Transform3D(Basis(Vector3.UP, yaw), body.global_position + Vector3.UP * 0.2)
+	for tag: StringName in vehicles:
+		if in_vehicle(tag):
+			var v := vehicle(tag)
+			checkpoint["tag"] = tag
+			checkpoint["model"] = v.data
+			checkpoint["paint"] = v.paint
+
+
+## Repart du point de reprise : les voitures de mission sont refaites, elle
+## revient où elle était (au volant si elle conduisait).
+func restore_checkpoint() -> void:
+	clear_vehicles()
+	failed = false
+	fail_reason = ""
+	step = int(checkpoint.get("step", 0))
+	var xform: Transform3D = checkpoint.get("xform", Transform3D.IDENTITY)
+	var p := player()
+	if p:
+		p.respawn_at(xform)
+	var tag: StringName = checkpoint.get("tag", &"")
+	if tag != &"" and p:
+		var v := spawn_vehicle(tag, checkpoint["model"], checkpoint["paint"], xform.translated(Vector3.UP * 0.3))
+		p.enter_vehicle(v)
+
+
+## Retire les voitures de mission (sauf celle qu'elle conduit) et libère les
+## places réservées.
+func clear_vehicles() -> void:
+	var p := player()
+	for tag: StringName in vehicles:
+		var v := vehicle(tag)
+		if v == null:
+			continue
+		if p and p.vehicle == v:
+			v.remove_meta(&"mission")
+			continue
+		v.queue_free()
+	vehicles.clear()
+	var parked := missions.world.parked_cars if missions.world else null
+	for idx in reserved:
+		if parked:
+			parked.release(idx)
+	reserved.clear()

@@ -22,6 +22,8 @@ var _catalog := {}
 var _cars := {}
 ## Places dont la voiture a été volée : vides tant qu'on reste dans le coin.
 var _taken := {}
+## Places réservées (voitures de mission) : on n'y gare rien.
+var _reserved := {}
 var _grid := {}
 var _timer := 0.0
 
@@ -78,12 +80,30 @@ func _tick(budget: int) -> void:
 	for idx in near:
 		if _cars.size() >= MAX_CARS or budget <= 0:
 			break
-		if _cars.has(idx) or _taken.has(idx):
+		if _cars.has(idx) or _taken.has(idx) or _reserved.has(idx):
 			continue
 		if map.parking[idx].position.distance_to(center) < 5.0:
 			continue
 		_spawn(idx)
 		budget -= 1
+
+
+## Réserve une place (voiture de mission) : la voiture garée là, s'il y en a
+## une sans conducteur, s'en va.
+func reserve(idx: int) -> void:
+	_reserved[idx] = true
+	var v: Variant = _cars.get(idx)
+	if v != null and is_instance_valid(v) and (v as Vehicle).driver == null:
+		(v as Vehicle).queue_free()
+		_cars.erase(idx)
+
+
+func release(idx: int) -> void:
+	_reserved.erase(idx)
+
+
+func is_reserved(idx: int) -> bool:
+	return _reserved.has(idx)
 
 
 ## Places dans un rayon, de la plus proche à la plus lointaine.
