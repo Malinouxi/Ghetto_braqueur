@@ -14,13 +14,55 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
 | Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
-| J6 Toute l'île | à venir, après les retours sur le J5 |
+| J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
 Dernier commit : « J5 (6/6) : jobs de taxi et de livraison », puis la doc. 226 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur la liste « À tester (J5) » (surtout la
-difficulté des fusillades et les chronos), puis le découpage du J6 (section 10 du
-[`PLAN.md`](PLAN.md)), à faire valider par le joueur avant de commencer.
+**Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
+« À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
+n'a pas encore testé le J5.
+
+## J6 : avancement
+
+Découpage validé par le joueur le 8 décembre (« OK pour tout »). Un push et un APK par étape,
+enchaînés. Ses choix :
+
+- ordre : les engins d'abord (jouables partout), puis le tout-terrain ;
+- moto **arcade** : elle tient debout toute seule, penche dans les virages, ne tombe qu'aux
+  gros chocs (Marisol passe par-dessus le guidon) ;
+- des **activités** au J6 (liste d'export, sauts uniques, rallye) ; les donneurs annexes de
+  l'histoire (Mamie Paulette, le Caddie...) viendront plus tard ;
+- **pluie** : une averse de 3 à 5 minutes environ un jour sur trois, à forcer ou couper dans le
+  menu Debug ;
+- tout en procédural, sauf le **cargo** et le **yacht du parrain** (Blender), qui resserviront
+  dans l'histoire (actes 2 et 4).
+
+Constat de départ (captures du 8 décembre) : hors du ghetto et du centre-ville, les quartiers
+n'ont rien qui les distingue. Port sans quais ni grues, marina sans bateaux, aérodrome sans
+avions ni passants ni voitures, golf sans trous, volcan sans jungle (piste de terre sur des
+pentes couleur sable), Les Hauts sans piscines ni gardes. La moto existe mais en décor
+(`drivable = false`) ; `Vehicle.wetness` et `Surfaces.WET_PENALTY` existent mais rien ne fait
+pleuvoir.
+
+1. **Nouveaux engins** : moto pilotable (Rayo 250) et moto-cross, quad, buggy, voiturette de
+   golf, scooter ; chute au gros choc ; placés dans les tables des quartiers (scooters au
+   ghetto, buggies à la plage, quads dans la brousse, voiturettes au golf).
+2. **Tout-terrain** (volcan, jungle, brousse) : végétation, roche et cratère qui fume,
+   carrière boueuse, cascade, cabane cachée ; **sauts uniques** (tremplins cachés, prime,
+   compteur) ; **rallye** chronométré.
+3. **Port et aérodrome** : quais, grues, conteneurs (on grimpe dessus), cargo à quai, chariot
+   élévateur, dockers et vigiles ; avions garés, tour de contrôle, vigiles armés ; **liste
+   d'export** de Don Chatarra (trois véhicules précis par jour, à livrer au cargo).
+4. **Plage et marina** : postes de maîtres-nageurs, paillotes, promenade, policiers à quad ;
+   pontons, yachts et hors-bords amarrés (décor jusqu'au J7), capitainerie, *La Dolce Mafia*
+   au large.
+5. **Les Hauts, golf, Palmiers** : villas à piscine et portails, **sécurité privée**, alarmes
+   des sportives ; greens, drapeaux, bunkers, golfeurs ; pavillons et centre commercial.
+6. **Météo et cohérence** : averses et brouillard du matin (routes qui brillent, voitures qui
+   glissent, rues qui se vident) ; boutiques dans chaque quartier, mélange aux frontières ;
+   performances sur toute l'île et test de 30 minutes.
+
+Plus tard, comme prévu : voler et naviguer (J7), acte 2 (J7), bijouterie et banque (J8).
 
 ## J5 : avancement
 
