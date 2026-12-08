@@ -43,7 +43,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
-  `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N vu de près).
+  `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
+  vu de près).
   Galerie de personnages : `scripts/test/character_gallery.gd` (`--pose=`, `--style=`, `--walk`).
 
 ## CI et livraison
@@ -135,7 +136,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `CharacterVisual` + poses (`CharacterVisual.Pose`), look par quartier (`character_look.gd`).
 - Véhicules : physique à rayons maison (`vehicles/vehicle.gd`), surfaces dans `surfaces.gd`.
   Les voitures de la circulation roulent **sur rails** (cinématique, presque gratuit) et
-  repassent en physique au choc (`life/traffic_car.gd`). `VehicleData.drivable` (la moto est un
+  repassent en physique au choc (`life/traffic_car.gd`). Deux-roues (`VehicleData.two_wheels()`) :
+  la physique reste droite, seul `Vehicle.seat_parent()` (modèle, roues, pilote) penche ; un
+  conducteur peut avoir `thrown_off(vehicle, velocity, impact)` (éjecté au gros choc). `VehicleData.drivable` (la moto est un
   décor), `livery` (garde ses couleurs). Dépanneuse : `TowHitch` (enfant « Attelage »),
   `Generic6DOFJoint3D` en physique, remorque qui suit sur rails dans la circulation.
 - Poses : `CharacterVisual.Pose` = les `special_pose(id)` de `character.gdshader` ; les poses

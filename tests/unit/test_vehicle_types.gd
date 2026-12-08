@@ -1,6 +1,7 @@
 extends TestSuite
-## Camionnette, dépanneuse (qui remorque vraiment) et moto (décor) : modèles,
-## conduite, attelage en physique et sur rails, moto qui se couche.
+## Camionnette, dépanneuse (qui remorque vraiment) et moto : modèles,
+## conduite, attelage en physique et sur rails, moto qui se couche. La moto
+## pilotée et les engins du J6 : test_two_wheelers.gd.
 
 const SEDAN := "res://data/vehicles/sedanita.tres"
 const VAN := "res://data/vehicles/furgon.tres"
@@ -14,7 +15,7 @@ func test_catalog_has_the_new_vehicles() -> void:
 		styles[data.body_style] = data
 	for style: StringName in [&"van", &"tow", &"moto"]:
 		assert_true(styles.has(style), "véhicule %s au catalogue" % style)
-	assert_false((styles[&"moto"] as VehicleData).drivable, "la moto n'est qu'un décor")
+	assert_true((styles[&"moto"] as VehicleData).drivable, "la moto se pilote (J6)")
 	assert_true((styles[&"van"] as VehicleData).drivable, "la camionnette se conduit")
 	assert_true((styles[&"tow"] as VehicleData).livery, "la dépanneuse garde ses couleurs")
 	for style: StringName in [&"van", &"tow", &"moto", &"police"]:

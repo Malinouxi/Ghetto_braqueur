@@ -59,7 +59,7 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 	passenger.name = "Equipier"
 	passenger.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	passenger.visibility_range_end = 70.0
-	vehicle.add_child(passenger)
+	vehicle.seat_parent().add_child(passenger)
 	passenger.setup(units.cop_look() if units else new_look)
 	passenger.set_pose(CharacterVisual.Pose.DRIVE, true)
 	var seat := seat_position(vehicle.data, new_look.height)

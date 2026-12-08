@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Pulga Playera"
+wealth_tier = 3
+body_style = &"buggy"
+body_color = Color(1.0, 0.55, 0.1, 1)
+body_size = Vector3(1.5, 0.45, 3.2)
+ground_clearance = 0.25
+cabin_size = Vector3(1.2, 0.85, 1.2)
+cabin_offset_z = 0.35
+mass = 650.0
+center_of_mass_height = 0.42
+power_kw = 75.0
+max_drive_force = 6500.0
+top_speed_kmh = 150.0
+reverse_speed_kmh = 25.0
+drivetrain = 1
+gear_count = 4
+idle_rpm = 900.0
+redline_rpm = 6000.0
+cylinders = 4
+engine_brake = 700.0
+brake_force = 9000.0
+handbrake_force = 4000.0
+max_steer_deg = 36.0
+steer_rate = 3.4
+high_speed_steer = 0.4
+wheel_radius = 0.36
+wheel_width = 0.3
+wheelbase = 2.1
+track_width = 1.45
+suspension_rest = 0.35
+suspension_frequency = 1.6
+suspension_damping = 0.42
+anti_roll = 9000.0
+tire = 2
+grip = 1.25
+lateral_response = 0.55
+handbrake_grip = 0.28
+stability = 0.45
+air_control = 1.2
+downforce = 0.1

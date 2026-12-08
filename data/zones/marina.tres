@@ -32,7 +32,9 @@ vehicle_weights = {
 "mulo_4x4": 18,
 "sedanita": 18,
 "vendetta_turbo": 54,
-"rayo_250": 10
+"rayo_250": 10,
+"mosquito_50": 6,
+"pulga_playera": 5
 }
 vehicle_colors = PackedColorArray(1, 1, 1, 1, 0.1, 0.15, 0.4, 1, 0.85, 0.05, 0.05, 1, 1, 0.85, 0.1, 1)
 palm_chance = 0.6

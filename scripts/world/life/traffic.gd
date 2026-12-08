@@ -401,8 +401,11 @@ func turn_speed(car: TrafficCar) -> float:
 	return car.cruise if angle < 0.35 else lerpf(TURN_SPEED * 1.4, TURN_SPEED, clampf(angle / 1.6, 0.0, 1.0))
 
 
+## Vitesse de croisière : celle de la route, selon le caractère du conducteur,
+## sans dépasser ce que l'engin peut faire (voiturette de golf, scooter).
 func cruise_speed(car: TrafficCar) -> float:
-	return float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper
+	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper
+	return minf(road, car.vehicle.data.top_speed_kmh / 3.6 * 0.8)
 
 
 ## Peut-on s'engager dans le carrefour au bout de la voie ? Réserve le

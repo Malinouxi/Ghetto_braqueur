@@ -36,6 +36,15 @@ const TOW_CRADLE := 0.85
 const VAN_CAB := 1.2
 ## Moto : haut de la selle au-dessus du sol (le pilote est assis dessus).
 const MOTO_SEAT := 0.86
+## Hauts des selles et sièges des autres engins ouverts (au-dessus du sol).
+const CROSS_SEAT := 0.95
+const SCOOTER_SEAT := 0.8
+const QUAD_SEAT := 0.88
+const BUGGY_SEAT := 0.62
+const CART_SEAT := 0.72
+## Plastiques des engins de loisir.
+const CREAM := Color(0.93, 0.9, 0.82)
+const SEAT_RED := Color(0.55, 0.1, 0.08)
 
 
 ## Carrosserie complète en un seul maillage (trois surfaces : peinture, feux
@@ -83,8 +92,19 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 
 
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
-	if data.body_style == &"moto":
-		return _build_moto_mesh(data, paint)
+	match data.body_style:
+		&"moto":
+			return _build_moto_mesh(data, paint)
+		&"cross":
+			return _build_cross_mesh(data, paint)
+		&"scooter":
+			return _build_scooter_mesh(data, paint)
+		&"quad":
+			return _build_quad_mesh(data, paint)
+		&"buggy":
+			return _build_buggy_mesh(data, paint)
+		&"golfcart":
+			return _build_cart_mesh(data, paint)
 	var kit := MeshKit.new()
 	var lights := MeshKit.new()
 	var glass := MeshKit.new()
@@ -389,6 +409,305 @@ static func _build_moto_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	return glass.commit(glass_material(), mesh)
 
 
+## Selle d'un engin qu'on enfourche (deux-roues, quad), repère du véhicule :
+## (0, haut de la selle, position du bassin le long de l'engin).
+static func straddle_seat(data: VehicleData) -> Vector3:
+	var ground := rest_ground(data)
+	match data.body_style:
+		&"cross":
+			return Vector3(0.0, ground + CROSS_SEAT, 0.12)
+		&"scooter":
+			return Vector3(0.0, ground + SCOOTER_SEAT, 0.3)
+		&"quad":
+			return Vector3(0.0, ground + QUAD_SEAT, 0.2)
+	return Vector3(0.0, ground + MOTO_SEAT, 0.2)
+
+
+## Siège du conducteur d'un engin ouvert où l'on s'assoit (buggy, voiturette) :
+## (côté gauche, haut du siège, position du bassin).
+static func open_seat(data: VehicleData) -> Vector3:
+	var ground := rest_ground(data)
+	if data.body_style == &"golfcart":
+		return Vector3(-0.25, ground + CART_SEAT, 0.3)
+	return Vector3(-0.3, ground + BUGGY_SEAT, 0.25)
+
+
+## Moto-cross : haute sur pattes, garde-boue en bec, plaques à numéro, selle
+## longue et plate, échappement relevé. Les roues sont celles du véhicule.
+static func _build_cross_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var ground := rest_ground(data)
+	var r := data.wheel_radius
+	var axle_y := ground + r
+	var fz := -data.wheelbase * 0.5
+	var rz := data.wheelbase * 0.5
+	var seat := ground + CROSS_SEAT
+	var plate := Color(0.97, 0.95, 0.88)
+	# Moteur, cylindre à ailettes et carter.
+	kit.add_box(Vector3(0.26, 0.3, 0.38), _at(0, ground + 0.48, -0.04), TRIM)
+	for k in 3:
+		kit.add_box(Vector3(0.3, 0.03, 0.22), _at(0, ground + 0.66 + k * 0.05, -0.14), DARK)
+	# Cadre : de la colonne de direction à la selle et sous le moteur.
+	var steer_head := Vector3(0, seat + 0.1, fz + 0.36)
+	_beam(kit, Vector3(0, seat - 0.1, 0.12), steer_head, 0.06, DARK)
+	_beam(kit, Vector3(0, ground + 0.32, 0.12), Vector3(0, ground + 0.34, -0.26), 0.05, DARK)
+	_beam(kit, Vector3(0, ground + 0.34, -0.26), steer_head + Vector3(0, -0.1, 0.02), 0.05, DARK)
+	# Réservoir étroit et ouïes de radiateur (larges, aux couleurs de l'équipe).
+	kit.add_box(Vector3(0.24, 0.15, 0.36), _at(0, seat + 0.01, -0.22), paint)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.05, 0.24, 0.3), _at(side * 0.17, seat - 0.1, -0.28), paint)
+		kit.add_box(Vector3(0.01, 0.06, 0.22), _at(side * 0.2, seat - 0.06, -0.28), plate)
+	# Selle longue et plate, plaques latérales à numéro.
+	kit.add_box(Vector3(0.22, 0.08, 0.78), _at(0, seat - 0.03, 0.24), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.02, 0.18, 0.3), _at(side * 0.13, seat - 0.16, 0.46), plate)
+		kit.add_box(Vector3(0.025, 0.1, 0.05), _at(side * 0.13, seat - 0.16, 0.42), DARK)
+		kit.add_box(Vector3(0.025, 0.1, 0.05), _at(side * 0.13, seat - 0.16, 0.5), DARK)
+	# Garde-boue arrière relevé (et son petit feu), garde-boue avant en bec.
+	kit.add_box(Vector3(0.16, 0.03, 0.55), Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(0, seat - 0.02, 0.82)), paint)
+	lights.add_box(Vector3(0.08, 0.04, 0.02), _at(0, seat + 0.03, 1.08), TAILLIGHT)
+	var crown := steer_head + Vector3(0, 0.08, -0.04)
+	kit.add_box(Vector3(0.15, 0.03, 0.58), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, crown.y - 0.12, crown.z - 0.2)), paint)
+	# Bras oscillant et amortisseur central.
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.09, ground + 0.4, 0.12), Vector3(side * 0.09, axle_y, rz), 0.045, DARK)
+	_beam(kit, Vector3(0, axle_y + 0.16, rz - 0.4), Vector3(0, seat - 0.12, 0.2), 0.06, Color(0.9, 0.55, 0.1))
+	# Échappement : coude sous le moteur, puis remonte le long de la selle.
+	_beam(kit, Vector3(0.1, ground + 0.6, -0.22), Vector3(0.14, ground + 0.36, 0.0), 0.05, CHROME)
+	_beam(kit, Vector3(0.14, ground + 0.36, 0.0), Vector3(0.15, seat - 0.16, 0.45), 0.05, CHROME)
+	_beam(kit, Vector3(0.15, seat - 0.16, 0.45), Vector3(0.15, seat - 0.06, 0.85), 0.09, TRIM)
+	# Longue fourche dorée, té, guidon large et sa mousse.
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.08, axle_y, fz), crown + Vector3(side * 0.08, 0, 0), 0.045, Color(0.85, 0.65, 0.2))
+	kit.add_box(Vector3(0.22, 0.05, 0.08), _at(0, crown.y, crown.z), DARK)
+	var bar_y := crown.y + 0.12
+	kit.add_box(Vector3(0.78, 0.03, 0.03), _at(0, bar_y, crown.z + 0.06), DARK)
+	kit.add_box(Vector3(0.22, 0.06, 0.06), _at(0, bar_y + 0.03, crown.z + 0.06), paint)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.12, 0.045, 0.045), _at(side * 0.36, bar_y, crown.z + 0.06), DARK)
+	# Plaque à numéro devant le guidon (avec un petit phare).
+	kit.add_box(Vector3(0.24, 0.22, 0.02), Transform3D(Basis(Vector3.RIGHT, -0.25), Vector3(0, crown.y - 0.02, crown.z - 0.1)), plate)
+	kit.add_box(Vector3(0.05, 0.12, 0.025), _at(-0.04, crown.y, crown.z - 0.115), DARK)
+	kit.add_box(Vector3(0.05, 0.12, 0.025), _at(0.04, crown.y, crown.z - 0.115), DARK)
+	lights.add_box(Vector3(0.1, 0.05, 0.02), _at(0, crown.y - 0.11, crown.z - 0.13), HEADLIGHT)
+	# Repose-pieds.
+	kit.add_box(Vector3(0.46, 0.03, 0.06), _at(0, ground + 0.4, 0.12), DARK)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
+	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+
+
+## Scooter : plancher plat, tablier devant les jambes, carénage arrière
+## arrondi, selle biplace, top-case. Les petites roues sont celles du véhicule.
+static func _build_scooter_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var glass := MeshKit.new()
+	var ground := rest_ground(data)
+	var r := data.wheel_radius
+	var axle_y := ground + r
+	var fz := -data.wheelbase * 0.5
+	var rz := data.wheelbase * 0.5
+	var seat := ground + SCOOTER_SEAT
+	# Plancher (tapis noir) et tablier, plus étroit en haut.
+	kit.add_box(Vector3(0.36, 0.08, 0.6), _at(0, ground + 0.29, -0.02), paint)
+	kit.add_box(Vector3(0.32, 0.015, 0.52), _at(0, ground + 0.335, -0.02), DARK)
+	kit.add_box(Vector3(0.46, 0.46, 0.06), _at(0, ground + 0.5, fz + 0.36), paint)
+	kit.add_box(Vector3(0.36, 0.3, 0.06), _at(0, ground + 0.86, fz + 0.33), paint)
+	kit.add_box(Vector3(0.12, 0.3, 0.1), _at(0, ground + 0.5, fz + 0.31), paint)
+	# Garde-boue avant englobant et fourche courte.
+	kit.add_box(Vector3(0.16, 0.1, 0.38), _at(0, axle_y + r + 0.05, fz), paint)
+	_beam(kit, Vector3(0, axle_y, fz + 0.04), Vector3(0, ground + 1.0, fz + 0.28), 0.06, DARK)
+	# Carénage arrière (le moteur est caché dessous), en deux étages.
+	kit.add_box(Vector3(0.44, 0.3, 0.72), _at(0, ground + 0.47, rz - 0.22), paint)
+	kit.add_box(Vector3(0.36, 0.08, 0.66), _at(0, ground + 0.65, rz - 0.22), paint)
+	kit.add_box(Vector3(0.46, 0.03, 0.5), _at(0, ground + 0.4, rz - 0.2), CREAM)
+	# Selle biplace, porte-bagages et top-case.
+	kit.add_box(Vector3(0.3, 0.1, 0.66), _at(0, seat - 0.05, 0.3), DARK)
+	kit.add_box(Vector3(0.28, 0.03, 0.26), _at(0, seat - 0.02, rz + 0.08), CHROME)
+	kit.add_box(Vector3(0.34, 0.26, 0.3), _at(0, seat + 0.12, rz + 0.08), CREAM)
+	lights.add_box(Vector3(0.16, 0.05, 0.02), _at(0, ground + 0.58, rz + 0.15), TAILLIGHT)
+	# Guidon carené : phare rond devant, rétroviseurs ronds.
+	var head := Vector3(0, ground + 1.02, fz + 0.3)
+	kit.add_box(Vector3(0.3, 0.12, 0.18), _at(head.x, head.y, head.z), paint)
+	kit.add_box(Vector3(0.62, 0.03, 0.03), _at(0, head.y + 0.03, head.z + 0.06), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.1, 0.045, 0.045), _at(side * 0.28, head.y + 0.03, head.z + 0.06), DARK)
+		_beam(kit, Vector3(side * 0.22, head.y + 0.04, head.z + 0.06), Vector3(side * 0.27, head.y + 0.26, head.z + 0.04), 0.015, CHROME)
+		kit.add_cylinder(0.05, 0.05, 0.015, 8, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.27, head.y + 0.29, head.z + 0.04)), CHROME)
+	kit.add_cylinder(0.075, 0.075, 0.05, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, head.y + 0.01, head.z - 0.1)), CHROME)
+	lights.add_cylinder(0.06, 0.06, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, head.y + 0.01, head.z - 0.13)), HEADLIGHT)
+	glass.add_box(Vector3(0.26, 0.18, 0.015), Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, head.y + 0.16, head.z - 0.02)), GLASS)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.45))
+	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	return glass.commit(glass_material(), mesh)
+
+
+## Quad : châssis bas, ailes au-dessus des quatre roues, porte-bagages
+## tubulaires, selle et guidon de moto.
+static func _build_quad_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var ground := rest_ground(data)
+	var r := data.wheel_radius
+	var axle_y := ground + r
+	var fz := -data.wheelbase * 0.5
+	var rz := data.wheelbase * 0.5
+	var half := data.track_width * 0.5
+	var seat := ground + QUAD_SEAT
+	# Châssis et moteur.
+	kit.add_box(Vector3(0.38, 0.3, 1.1), _at(0, ground + 0.48, 0.0), TRIM)
+	for k in 3:
+		kit.add_box(Vector3(0.42, 0.03, 0.24), _at(0, ground + 0.5 + k * 0.06, -0.05), DARK)
+	# Ailes au-dessus des roues, reliées par les carénages avant et arrière.
+	for z: float in [fz, rz]:
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(data.wheel_width + 0.12, 0.05, r * 2.0 + 0.16), _at(side * half, axle_y + r + 0.07, z), paint)
+			kit.add_box(Vector3(0.05, 0.14, r * 2.0 + 0.1), _at(side * (half - data.wheel_width * 0.5 - 0.08), axle_y + r + 0.0, z), paint)
+	kit.add_box(Vector3(half * 2.0 - data.wheel_width - 0.1, 0.2, 0.5), _at(0, ground + 0.66, fz + 0.02), paint)
+	kit.add_box(Vector3(half * 2.0 - data.wheel_width - 0.1, 0.18, 0.5), _at(0, ground + 0.7, rz - 0.04), paint)
+	# Porte-bagages tubulaires devant et derrière.
+	for z: float in [fz - 0.02, rz + 0.02]:
+		for k in 3:
+			kit.add_box(Vector3(0.62, 0.025, 0.025), _at(0, ground + 0.83, z + (k - 1) * 0.16), DARK)
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.025, 0.025, 0.36), _at(side * 0.31, ground + 0.83, z), DARK)
+	# Pare-buffle.
+	kit.add_box(Vector3(0.6, 0.05, 0.05), _at(0, ground + 0.52, fz - 0.34), DARK)
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * 0.28, ground + 0.52, fz - 0.34), Vector3(side * 0.22, ground + 0.7, fz - 0.2), 0.04, DARK)
+	# Réservoir, selle, repose-pieds.
+	kit.add_box(Vector3(0.32, 0.16, 0.34), _at(0, seat - 0.06, -0.18), paint)
+	kit.add_box(Vector3(0.3, 0.1, 0.62), _at(0, seat - 0.05, 0.22), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.2, 0.03, 0.42), _at(side * 0.3, ground + 0.36, 0.04), DARK)
+	# Guidon et phares.
+	var col := Vector3(0, ground + 1.02, -0.4)
+	_beam(kit, Vector3(0, ground + 0.72, -0.32), col, 0.05, DARK)
+	kit.add_box(Vector3(0.72, 0.035, 0.035), _at(0, col.y, col.z), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.12, 0.05, 0.05), _at(side * 0.32, col.y, col.z), DARK)
+		lights.add_box(Vector3(0.14, 0.07, 0.03), _at(side * 0.14, ground + 0.7, fz - 0.24), HEADLIGHT)
+		lights.add_box(Vector3(0.1, 0.05, 0.02), _at(side * 0.2, ground + 0.72, rz + 0.22), TAILLIGHT)
+	# Échappement à droite, vers l'arrière.
+	_beam(kit, Vector3(0.18, ground + 0.5, 0.1), Vector3(0.24, ground + 0.62, rz + 0.1), 0.07, CHROME)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
+	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+
+
+## Buggy de plage : coque en fibre étroite, ailes évasées sur les gros pneus,
+## capot court, deux baquets, arceau, moteur à l'air à l'arrière.
+static func _build_buggy_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var ground := rest_ground(data)
+	var r := data.wheel_radius
+	var axle_y := ground + r
+	var fz := -data.wheelbase * 0.5
+	var rz := data.wheelbase * 0.5
+	var half := data.track_width * 0.5
+	var s := data.body_size
+	var bottom := data.ground_clearance
+	var seat := open_seat(data)
+	# Coque étroite entre les roues, nez arrondi.
+	var tub := Vector3(half * 2.0 - data.wheel_width - 0.14, 0.42, s.z - 0.9)
+	kit.add_box(tub, _at(0, bottom + tub.y * 0.5, 0.05), paint)
+	kit.add_box(Vector3(tub.x - 0.2, 0.3, 0.35), _at(0, bottom + 0.2, fz - 0.62), paint)
+	# Capot avant et ailes évasées au-dessus des roues.
+	kit.add_box(Vector3(tub.x, 0.1, 0.8), Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, bottom + 0.47, fz - 0.05)), paint)
+	for z: float in [fz, rz]:
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(data.wheel_width + 0.16, 0.06, r * 2.0 + 0.2), _at(side * half, axle_y + r + 0.08, z), paint)
+			kit.add_box(Vector3(0.06, 0.18, r * 2.0 + 0.1), _at(side * (tub.x * 0.5 + 0.02), axle_y + r - 0.04, z), paint)
+	# Intérieur : plancher sombre, deux baquets, volant.
+	kit.add_box(Vector3(tub.x - 0.1, 0.03, 1.4), _at(0, bottom + tub.y - 0.02, 0.1), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.42, 0.1, 0.45), _at(side * absf(seat.x), seat.y - 0.05, seat.z), SEAT_RED)
+		kit.add_box(Vector3(0.42, 0.55, 0.1), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(side * absf(seat.x), seat.y + 0.24, seat.z + 0.27)), SEAT_RED)
+	var wheel_at := Vector3(seat.x, seat.y + 0.36, seat.z - 0.5)
+	_beam(kit, wheel_at + Vector3(0, -0.3, -0.25), wheel_at, 0.04, DARK)
+	kit.add_cylinder(0.17, 0.17, 0.03, 12, Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.5), wheel_at), DARK)
+	# Arceau derrière les sièges et cadre de pare-brise (sans vitre).
+	var bar_z := seat.z + 0.42
+	var bar_top := ground + 1.62
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(side * (tub.x * 0.5 - 0.06), bottom + tub.y, bar_z), Vector3(side * 0.48, bar_top, bar_z + 0.05), 0.06, CHROME)
+		_beam(kit, Vector3(side * 0.46, bar_top - 0.02, bar_z + 0.05), Vector3(side * 0.4, bottom + tub.y, bar_z + 0.75), 0.05, CHROME)
+		_beam(kit, Vector3(side * (tub.x * 0.5 - 0.05), bottom + tub.y + 0.05, fz + 0.45), Vector3(side * (tub.x * 0.5 - 0.08), bottom + tub.y + 0.42, fz + 0.52), 0.035, CHROME)
+	kit.add_box(Vector3(1.0, 0.06, 0.06), _at(0, bar_top, bar_z + 0.05), CHROME)
+	kit.add_box(Vector3(tub.x - 0.12, 0.035, 0.035), _at(0, bottom + tub.y + 0.42, fz + 0.52), CHROME)
+	# Moteur à plat à l'arrière, ses pots chromés, roue de secours sur le capot.
+	kit.add_box(Vector3(0.7, 0.3, 0.45), _at(0, bottom + 0.4, rz + 0.25), TRIM)
+	for k in 4:
+		kit.add_box(Vector3(0.76, 0.025, 0.4), _at(0, bottom + 0.3 + k * 0.06, rz + 0.25), DARK)
+	for side: float in [-1.0, 1.0]:
+		kit.add_cylinder(0.05, 0.05, 0.4, 8, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.2, bottom + 0.22, rz + 0.55)), CHROME)
+	var spare := Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.45), Vector3(0, bottom + 0.72, fz - 0.05))
+	kit.add_cylinder(r * 0.8, r * 0.8, data.wheel_width * 0.8, 12, spare, TIRE)
+	# Phares ronds sur le capot, feux arrière.
+	for side: float in [-1.0, 1.0]:
+		kit.add_cylinder(0.09, 0.08, 0.1, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.34, bottom + 0.6, fz - 0.45)), CHROME)
+		lights.add_cylinder(0.07, 0.07, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.34, bottom + 0.6, fz - 0.51)), HEADLIGHT)
+		lights.add_box(Vector3(0.14, 0.08, 0.03), _at(side * (tub.x * 0.5 - 0.12), bottom + 0.32, s.z * 0.5 - 0.45), TAILLIGHT)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.4))
+	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+
+
+## Voiturette de golf : caisse basse, banquette, toit sur quatre montants,
+## sac de golf à l'arrière.
+static func _build_cart_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var glass := MeshKit.new()
+	var ground := rest_ground(data)
+	var s := data.body_size
+	var bottom := data.ground_clearance
+	var top := bottom + s.y
+	var fz := -data.wheelbase * 0.5
+	var seat := open_seat(data)
+	# Caisse découpée autour des roues (comme les voitures).
+	for part: Array in body_parts(data):
+		var box: AABB = part[0]
+		kit.add_box(box.size, _at(box.get_center().x, box.get_center().y, box.get_center().z), DARK if part[1] == &"sombre" else paint)
+	# Capot avant bombé, pare-chocs noirs.
+	kit.add_box(Vector3(s.x - 0.1, 0.22, 0.6), _at(0, top + 0.1, -s.z * 0.5 + 0.32), paint)
+	kit.add_box(Vector3(s.x - 0.3, 0.06, 0.5), _at(0, top + 0.24, -s.z * 0.5 + 0.34), paint)
+	for z: float in [-s.z * 0.5 - 0.04, s.z * 0.5 + 0.04]:
+		kit.add_box(Vector3(s.x * 0.96, 0.1, 0.1), _at(0, bottom + 0.1, z), DARK)
+	# Plancher, banquette et dossier.
+	kit.add_box(Vector3(s.x - 0.12, 0.02, 0.6), _at(0, top + 0.01, fz + 0.75), DARK)
+	kit.add_box(Vector3(s.x - 0.1, seat.y - top - 0.1, 0.55), _at(0, (seat.y - 0.1 + top) * 0.5, seat.z + 0.05), paint)
+	kit.add_box(Vector3(s.x - 0.12, 0.1, 0.55), _at(0, seat.y - 0.05, seat.z + 0.05), CREAM)
+	kit.add_box(Vector3(s.x - 0.12, 0.42, 0.1), Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, seat.y + 0.24, seat.z + 0.32)), CREAM)
+	# Colonne et volant.
+	var wheel_at := Vector3(seat.x, seat.y + 0.38, seat.z - 0.55)
+	_beam(kit, Vector3(seat.x * 0.6, top + 0.15, -s.z * 0.5 + 0.55), wheel_at, 0.04, DARK)
+	kit.add_cylinder(0.16, 0.16, 0.03, 12, Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.6), wheel_at), DARK)
+	# Toit sur quatre montants, pare-brise.
+	var roof := ground + 1.85
+	var post_front := -s.z * 0.5 + 0.55
+	var post_back := seat.z + 0.38
+	for side: float in [-1.0, 1.0]:
+		for z: float in [post_front, post_back]:
+			_beam(kit, Vector3(side * (s.x * 0.5 - 0.06), top, z), Vector3(side * (s.x * 0.5 - 0.06), roof, z + (0.05 if z == post_front else 0.0)), 0.04, CHROME)
+	kit.add_box(Vector3(s.x + 0.06, 0.06, post_back - post_front + 0.4), _at(0, roof + 0.03, (post_front + post_back) * 0.5), CREAM)
+	glass.add_box(Vector3(s.x - 0.14, 0.6, 0.02), Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(0, roof - 0.42, post_front + 0.02)), GLASS)
+	# Sac de golf (et ses clubs) sanglé à l'arrière.
+	var bag := Vector3(0.0, top + 0.42, s.z * 0.5 - 0.2)
+	kit.add_cylinder(0.14, 0.14, 0.85, 8, Transform3D(Basis(Vector3.RIGHT, -0.35), bag), Color(0.12, 0.3, 0.18))
+	for k in 4:
+		var tip := bag + Vector3((k - 1.5) * 0.06, 0.62, 0.18)
+		_beam(kit, bag + Vector3((k - 1.5) * 0.05, 0.3, 0.1), tip, 0.02, CHROME)
+		kit.add_box(Vector3(0.07, 0.06, 0.09), _at(tip.x, tip.y, tip.z), DARK)
+	# Phares et feux.
+	for side: float in [-1.0, 1.0]:
+		lights.add_box(Vector3(0.18, 0.08, 0.03), _at(side * (s.x * 0.5 - 0.2), top + 0.12, -s.z * 0.5 + 0.01), HEADLIGHT)
+		lights.add_box(Vector3(0.12, 0.06, 0.03), _at(side * (s.x * 0.5 - 0.15), top - 0.06, s.z * 0.5 + 0.01), TAILLIGHT)
+	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
+	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	return glass.commit(glass_material(), mesh)
+
+
 ## Poutre de section carrée `thick` de `a` à `b`.
 static func _beam(kit: MeshKit, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
 	var d := b - a
@@ -442,6 +761,12 @@ static func fender_top(data: VehicleData) -> float:
 ## Centre d'une roue qui remonte (suspension écrasée) : jamais à travers l'aile.
 static func max_wheel_center(data: VehicleData) -> float:
 	return fender_top(data) - 0.03 - data.wheel_radius
+
+
+## La caisse découpée de body_parts() sert-elle à ce modèle ? Oui pour les
+## voitures et la voiturette ; les deux-roues, le quad et le buggy ont la leur.
+static func uses_body_parts(data: VehicleData) -> bool:
+	return not data.is_open() or data.body_style == &"golfcart"
 
 
 ## La caisse en boîtes [AABB, genre] : pleine entre les roues et aux deux

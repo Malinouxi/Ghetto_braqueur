@@ -107,7 +107,7 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 	visual.name = "Chauffeur"
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visual.visibility_range_end = 70.0
-	vehicle.add_child(visual)
+	vehicle.seat_parent().add_child(visual)
 	visual.setup(look)
 	visual.set_pose(seated_pose(vehicle.data), true)
 	visual.position = seat_position(vehicle.data, look.height)
@@ -123,21 +123,29 @@ const SEATED_HEAD := 1.25
 ## Bas du bassin (pose RIDE du shader : bassin descendu de 0,3 m), pour une
 ## taille de 1.
 const RIDE_HIPS := 0.53
+## Bas du bassin au volant (pose DRIVE : bassin descendu de 0,5 m), pour une
+## taille de 1 : le haut du siège d'un engin ouvert est à cette hauteur.
+const SEATED_HIPS := 0.33
 
 
 ## Place du conducteur (à gauche, comme partout) : la tête juste sous le toit,
-## un peu en arrière du pare-brise. À moto : assis au milieu de la selle.
+## un peu en arrière du pare-brise. À califourchon (deux-roues, quad) : au
+## milieu de la selle. Engins ouverts : sur leur siège (VehicleModel).
 static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
-	if data.body_style == &"moto":
-		return Vector3(0.0, VehicleModel.rest_ground(data) + VehicleModel.MOTO_SEAT + 0.03 - RIDE_HIPS * height, 0.2)
+	if data.straddled():
+		var seat := VehicleModel.straddle_seat(data)
+		return Vector3(0.0, seat.y + 0.03 - RIDE_HIPS * height, seat.z)
+	if data.is_open():
+		var bench := VehicleModel.open_seat(data)
+		return Vector3(bench.x, bench.y - SEATED_HIPS * height, bench.z)
 	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
 	return Vector3(-data.track_width * 0.22, roof - 0.1 - SEATED_HEAD * height,
 			data.cabin_offset_z - data.cabin_size.z * 0.5 + 0.75)
 
 
-## Au volant, ou à califourchon sur une moto.
+## Au volant, ou à califourchon sur une moto ou un quad.
 static func seated_pose(data: VehicleData) -> CharacterVisual.Pose:
-	return CharacterVisual.Pose.RIDE if data.body_style == &"moto" else CharacterVisual.Pose.DRIVE
+	return CharacterVisual.Pose.RIDE if data.straddled() else CharacterVisual.Pose.DRIVE
 
 
 ## Peut-on le sortir de sa voiture (assez lent, encore au volant) ?
@@ -154,6 +162,13 @@ func carjacked(by: Node3D) -> void:
 	_leave_car(by.global_position, not threatened)
 	EventBus.crime_committed.emit(&"braquage_voiture", vehicle.global_position, 2, by)
 	EventBus.stimulus_emitted.emit(&"agression", vehicle.global_position, 18.0, by)
+
+
+## Gros choc à deux-roues : le pilote est projeté et s'enfuit (Vehicle.throw_rider).
+func thrown_off(_from: Vehicle, velocity: Vector3, _impact: float) -> void:
+	if mode == Mode.GONE:
+		return
+	_leave_car(vehicle.global_position - velocity, true)
 
 
 ## Distance horizontale de `p` à la carrosserie (m).

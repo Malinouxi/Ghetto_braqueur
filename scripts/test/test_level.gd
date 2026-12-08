@@ -31,6 +31,8 @@ func _ready() -> void:
 		_demo_drive.call_deferred(&"sport", false)
 	elif "--demo-sand" in args:
 		_demo_drive.call_deferred(&"offroad", true)
+	elif "--demo-moto" in args:
+		_demo_drive.call_deferred(&"moto", false)
 	elif "--demo-profiles" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--demo-profiles=")):
 		_demo_profiles.call_deferred()
 
@@ -229,7 +231,8 @@ func _park_vehicles() -> void:
 
 ## Démonstrations pour les captures d'écran automatiques :
 ## « -- --demo-drive » : l'héroïne vole la sportive et fait un dérapage ;
-## « -- --demo-sand » : elle traverse le sable en 4x4.
+## « -- --demo-sand » : elle traverse le sable en 4x4 ;
+## « -- --demo-moto » : elle prend la moto et vire à gauche (penchée).
 ## (Et « -- --demo-profiles », plus bas.)
 func _demo_drive(style: StringName, on_sand: bool) -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -247,7 +250,8 @@ func _demo_drive(style: StringName, on_sand: bool) -> void:
 		return
 	await get_tree().create_timer(2.0).timeout
 	Input.action_press(&"steer_left", 0.8)
-	Input.action_press(&"handbrake")
+	if style != &"moto":
+		Input.action_press(&"handbrake")
 
 
 ## « -- --demo-profiles » : les véhicules garés de profil, côte à côte, vus
@@ -269,7 +273,7 @@ func _demo_profiles() -> void:
 		v.reset_physics_interpolation()
 		x += length * 0.5 + 1.2
 		var driver := CharacterVisual.new()
-		v.add_child(driver)
+		v.seat_parent().add_child(driver)
 		driver.setup(CharacterLook.random(&"moyen", rng))
 		driver.set_pose(TrafficCar.seated_pose(v.data), true)
 		driver.position = TrafficCar.seat_position(v.data, driver.look.height)

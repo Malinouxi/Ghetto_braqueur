@@ -6,7 +6,6 @@
 script = ExtResource("1_data")
 display_name = "Rayo 250"
 wealth_tier = 0
-drivable = false
 body_style = &"moto"
 body_color = Color(0.75, 0.1, 0.08, 1)
 body_size = Vector3(0.5, 0.42, 1.95)
@@ -16,7 +15,7 @@ cabin_offset_z = 0.15
 mass = 200.0
 center_of_mass_height = 0.55
 power_kw = 25.0
-max_drive_force = 2600.0
+max_drive_force = 1150.0
 top_speed_kmh = 150.0
 reverse_speed_kmh = 8.0
 drivetrain = 1

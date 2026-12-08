@@ -45,6 +45,12 @@ const REVIVE_MESSAGES: Array[String] = [
 	"Ressuscitée aux urgences ! Les soins : %d $, et on t'a volé tes chaussettes.",
 	"Hôpital Santa Clara : recousue en vitesse pour %d $. Ne rigole pas trop fort.",
 ]
+const THROWN_MESSAGES: Array[String] = [
+	"Vol plané ! Le casque, c'était en option.",
+	"Par-dessus le guidon. Note artistique : 9,5.",
+	"Atterrissage en douceur… sur le bitume.",
+	"La moto va bien. Toi, moins.",
+]
 const ARREST_MESSAGES: Array[String] = [
 	"Une nuit au poste. Amende : %d $, et tes armes ont « disparu » de la fourrière.",
 	"Relâchée ! L'inspecteur a gardé tes armes et %d $ pour « les frais de dossier ».",
@@ -199,11 +205,11 @@ func enter_vehicle(target: Vehicle) -> void:
 	vehicle = target
 	target.set_driver(self)
 	model.visible = false
-	# Marisol au volant, visible à travers les vitres.
-	visual.reparent(target, false)
+	# Marisol au volant (visible à travers les vitres), ou en selle.
+	visual.reparent(target.seat_parent(), false)
 	visual.position = TrafficCar.seat_position(target.data, visual.look.height)
 	visual.rotation = Vector3.ZERO
-	visual.set_pose(CharacterVisual.Pose.DRIVE, true)
+	visual.set_pose(TrafficCar.seated_pose(target.data), true)
 	_collision.set_deferred(&"disabled", true)
 	velocity = Vector3.ZERO
 	camera_rig.set_target(target, true)
@@ -252,6 +258,29 @@ func _drive() -> void:
 			EventBus.workshop_opened.emit(workshop, vehicle)
 		else:
 			exit_vehicle()
+
+
+## Gros choc à deux-roues (Vehicle.throw_rider) : elle passe par-dessus le
+## guidon avec la vitesse `velocity` d'avant le choc, et se fait mal.
+func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
+	if vehicle != from:
+		return
+	exit_vehicle()
+	# Au-dessus de la selle (pas dans la moto), lancée vers l'avant.
+	var top := from.data.ground_clearance + from.data.body_size.y + from.data.cabin_size.y
+	global_position = from.global_position + Vector3.UP * (top + 0.3)
+	reset_physics_interpolation()
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	knock_down(flat * 0.7 + Vector3.UP * (2.5 + flat.length() * 0.15), 1.8 + flat.length() * 0.05)
+	_hit_cooldown = 1.5
+	hurt(thrown_damage(impact), "Chute de %s" % from.data.display_name)
+	if not _dead:
+		EventBus.toast_requested.emit(THROWN_MESSAGES[_rng.randi() % THROWN_MESSAGES.size()])
+
+
+## Blessure d'une chute de deux-roues : légère à 30 km/h, mortelle vers 110.
+static func thrown_damage(impact: float) -> float:
+	return clampf((impact - Vehicle.THROW_IMPACT) * 4.0 + 8.0, 8.0, 150.0)
 
 
 ## Dépanneuse : la voiture juste derrière s'accroche (ou se lâche) au bouton
@@ -369,7 +398,7 @@ func _update_nearby_vehicle() -> void:
 
 
 ## Libre, ou avec un conducteur qu'on peut sortir (voiture presque arrêtée).
-## Pas une moto (décor pour l'instant) ni une voiture en remorque.
+## Pas un véhicule de décor ni une voiture en remorque.
 func _can_take(v: Vehicle) -> bool:
 	if not v.data.drivable or v.towed_by != null or v.has_meta(&"mission_locked"):
 		return false

@@ -10,12 +10,13 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var display_name := "Véhicule"
 ## 0 = pauvre, 1 = moyen, 2 = riche, 3 = spécial (tout-terrain, service...).
 @export_range(0, 3) var wealth_tier := 1
-## Faux : décor seulement, l'héroïne ne peut pas le prendre (la moto, pour l'instant).
+## Faux : décor seulement, l'héroïne ne peut pas le prendre.
 @export var drivable := true
 
 @export_group("Carrosserie")
 ## Style du modèle : sedan, wagon, sport, offroad, police, van (camionnette),
-## tow (dépanneuse, qui remorque), moto.
+## tow (dépanneuse, qui remorque), taxi ; deux-roues : moto, cross
+## (moto-cross), scooter ; engins ouverts : quad, buggy, golfcart (voiturette).
 @export var body_style: StringName = &"sedan"
 @export var body_color := Color(0.8, 0.8, 0.8)
 ## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
@@ -84,3 +85,24 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var air_control := 1.0
 ## Appui aérodynamique (colle à la route à haute vitesse).
 @export var downforce := 0.5
+
+
+## Deux-roues : moto, moto-cross, scooter (penchés dans les virages, le
+## pilote passe par-dessus le guidon au gros choc).
+const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
+## Engins sans habitacle ni vitres : on voit (et on éjecte) le pilote.
+const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
+
+
+func two_wheels() -> bool:
+	return body_style in TWO_WHEELS
+
+
+## À califourchon (pose RIDE) : les deux-roues et le quad.
+func straddled() -> bool:
+	return two_wheels() or body_style == &"quad"
+
+
+## Sans carrosserie fermée ni vitres.
+func is_open() -> bool:
+	return body_style in OPEN_STYLES

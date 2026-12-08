@@ -44,9 +44,29 @@ pentes couleur sable), Les Hauts sans piscines ni gardes. La moto existe mais en
 (`drivable = false`) ; `Vehicle.wetness` et `Surfaces.WET_PENALTY` existent mais rien ne fait
 pleuvoir.
 
-1. **Nouveaux engins** : moto pilotable (Rayo 250) et moto-cross, quad, buggy, voiturette de
-   golf, scooter ; chute au gros choc ; placés dans les tables des quartiers (scooters au
-   ghetto, buggies à la plage, quads dans la brousse, voiturettes au golf).
+1. ✅ **Nouveaux engins**
+   - Rayo 250 pilotable ; Cabra 125 (moto-cross), Mosquito 50 (scooter), Toro 350 (quad,
+     4 roues motrices), Pulga Playera (buggy), Birdie Royal (voiturette, 30 km/h). Styles
+     `cross`, `scooter`, `quad`, `buggy`, `golfcart` ; `VehicleData.two_wheels()`,
+     `straddled()` (pose RIDE), `is_open()` (pas de vitres).
+   - Deux-roues arcade (`Vehicle`) : la physique reste droite (`_keep_upright`, forces des
+     pneus appliquées à hauteur du centre de gravité, `_force_lift`) ; seul le nœud
+     `Inclinaison` (`seat_parent()` : modèle, roues, pilote) penche, `lean_for()` =
+     atan(v·ω/g), 42° au plus, aussi sur rails. Braquage borné par l'adhérence
+     (`VehicleMath.grip_steer_limit`) : guidon à fond sans glisser.
+   - Gros choc (`THROW_IMPACT` 7,5 m/s, ou couché 0,35 s) : `throw_rider()` appelle
+     `thrown_off()` du pilote (`Player` : vol plané, blessure `thrown_damage()`, mortelle vers
+     110 km/h ; `TrafficCar` : passant projeté), la moto se couche (`knock_over()`). Monter sur
+     une moto couchée la relève.
+   - Modèles : `VehicleModel._build_cross_mesh`, `_scooter`, `_quad`, `_buggy`, `_cart` ;
+     selles `straddle_seat()`, sièges `open_seat()` ; `uses_body_parts()` (voiturette : caisse
+     découpée comme les voitures).
+   - Tables des quartiers : scooters (ghetto, centre, plage, marina, Palmiers), buggies
+     (plage, marina), quads et motos-cross (brousse, volcan), voiturettes (golf, Les Hauts,
+     aérodrome). Circulation : croisière bornée par la vitesse de l'engin
+     (`Traffic.cruise_speed`).
+   - Force motrice des deux-roues ramenée à l'adhérence (sinon fumée de patinage jusqu'à
+     55 km/h). Circuit d'essai : `--demo-moto`.
 2. **Tout-terrain** (volcan, jungle, brousse) : végétation, roche et cratère qui fume,
    carrière boueuse, cascade, cabane cachée ; **sauts uniques** (tremplins cachés, prime,
    compteur) ; **rallye** chronométré.
