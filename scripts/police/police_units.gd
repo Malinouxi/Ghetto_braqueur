@@ -64,6 +64,10 @@ const ROADBLOCK_AHEAD := Vector2(120.0, 190.0)
 const DESPAWN_ROADBLOCK := 230.0
 ## Le policier tombé ne compte plus après ce temps (s) : on le retire.
 const BODY_TIME := 40.0
+## Le quad de la police de la plage (J6) : il patrouille quand elle est à
+## moins de BEACH_RANGE m de sa boucle (le jour).
+const BEACH_QUAD := preload("res://data/vehicles/toro_policia.tres")
+const BEACH_RANGE := 230.0
 
 var map: IslandMap
 var traffic: Traffic
@@ -234,10 +238,11 @@ func _maintain_patrols() -> void:
 	var want_foot: int = zone.police_foot if zone else 0
 	var have := 0
 	for car in cars:
-		if car.task == PoliceCar.Task.PATROL and car.mode != TrafficCar.Mode.GONE:
+		if car.task == PoliceCar.Task.PATROL and car.mode != TrafficCar.Mode.GONE and not (car is BeachPatrol):
 			have += 1
 	if have < want_cars:
 		spawn_car(false)
+	_maintain_beach_patrol()
 	if pedestrians == null:
 		return
 	var walking := 0
@@ -267,6 +272,45 @@ func spawn_car(pursuit: bool, near := SPAWN_NEAR, far := SPAWN_FAR) -> PoliceCar
 	if pursuit:
 		car.start_pursuit()
 	return car
+
+
+## Le policier à quad de la plage : un seul, le jour, quand elle est près de
+## la plage ; il apparaît sur sa boucle, hors de vue.
+func _maintain_beach_patrol() -> BeachPatrol:
+	var loop: PackedVector2Array = map.beach.get("patrol", PackedVector2Array()) if map else PackedVector2Array()
+	if loop.size() < 2 or DayNight.night >= 0.6:
+		return null
+	for car in cars:
+		if car is BeachPatrol and car.mode != TrafficCar.Mode.GONE:
+			return null
+	var near := loop[BeachPatrol.nearest_index(loop, _heroine)]
+	if near.distance_to(Vector2(_heroine.x, _heroine.z)) > BEACH_RANGE:
+		return null
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	# Les points de la boucle à bonne distance, hors de vue : l'un d'eux au hasard.
+	var spots := PackedInt32Array()
+	for i in loop.size():
+		var p := loop[i]
+		var at := Vector3(p.x, map.height_at(p.x, p.y), p.y)
+		var d := at.distance_to(_heroine)
+		var next := loop[(i + 1) % loop.size()]
+		if d >= SPAWN_NEAR and d <= SPAWN_FAR and next.distance_squared_to(p) > 0.01 and not _in_view(camera, at):
+			spots.append(i)
+	if not spots.is_empty():
+		var i := spots[_rng.randi() % spots.size()]
+		var p := loop[i]
+		var at := Vector3(p.x, map.height_at(p.x, p.y), p.y)
+		var next := loop[(i + 1) % loop.size()]
+		var heading := Vector3(next.x - p.x, 0.0, next.y - p.y)
+		var car := BeachPatrol.new()
+		car.units = self
+		car.loop = loop
+		var xform := Transform3D(Basis.looking_at(heading.normalized(), Vector3.UP), at + Vector3.UP * 0.5)
+		traffic.add_free_car(car, BEACH_QUAD, cop_look(), xform)
+		car.join_loop(at)
+		_track(car)
+		return car
+	return null
 
 
 func _spawn_foot_patrol() -> void:

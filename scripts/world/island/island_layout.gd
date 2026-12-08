@@ -34,8 +34,10 @@ const COAST := [
 		Vector2(1150, -660), Vector2(1290, -400), Vector2(1340, -100), Vector2(1330, 200),
 		Vector2(1260, 400),
 		# Bassin de la marina (entrée à l'est, entre deux jetées).
-		Vector2(1200, 470), Vector2(1100, 440), Vector2(950, 430), Vector2(880, 480),
-		Vector2(880, 560), Vector2(950, 610), Vector2(1150, 620), Vector2(1210, 560),
+		# (Le mur ouest du bassin passe sous la dalle du quai, à 4 m du bord de
+		# l'esplanade, et dépasse ses deux bouts : la grille de 8 m reste à terre.)
+		Vector2(1200, 470), Vector2(1100, 440), Vector2(950, 430), Vector2(884, 474),
+		Vector2(884, 566), Vector2(950, 610), Vector2(1150, 620), Vector2(1210, 560),
 		Vector2(1260, 640), Vector2(1150, 760), Vector2(900, 850), Vector2(600, 900),
 		Vector2(300, 930), Vector2(-100, 940), Vector2(-500, 910), Vector2(-850, 830),
 		Vector2(-1050, 720), Vector2(-1200, 520), Vector2(-1260, 320),
@@ -106,6 +108,21 @@ const PORT_APRON := 54.0
 const PORT_LEVEL := 2.6
 ## Aérodrome : aire des avions au sud de la piste (x, z du coin nord-ouest, taille).
 const AIRFIELD_APRON := Rect2(-1095.0, -938.0, 115.0, 52.0)
+## Plage (J6) : promenade de bois le long du Boulevard du Front de Mer, côté
+## mer, à PROMENADE_OFFSET m de son axe (derrière les immeubles), de x =
+## PROMENADE_X.x à PROMENADE_X.y.
+const PROMENADE_ROAD := "Boulevard du Front de Mer"
+const PROMENADE_OFFSET := 57.0
+const PROMENADE_X := Vector2(-760.0, 690.0)
+## Marina (J6) : quai droit sur la rive ouest du bassin (bord à x =
+## MARINA_QUAY_X, de MARINA_QUAY_Z.x à .y), esplanade aplanie à MARINA_LEVEL
+## depuis MARINA_FROM_X ; les pontons partent du quai vers l'est. Le yacht du
+## parrain, La Dolce Mafia, mouille au large de l'entrée du bassin.
+const MARINA_QUAY_X := 880.0
+const MARINA_QUAY_Z := Vector2(482.0, 558.0)
+const MARINA_FROM_X := 842.0
+const MARINA_LEVEL := 3.0
+const MAFIA_YACHT_AT := Vector2(1420.0, 520.0)
 
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {
@@ -155,6 +172,8 @@ const NODES := {
 	&"j_w0": Vector2(-700, -560), &"j_w1": Vector2(-300, -720),
 	# Port (J6) : impasse le long du terre-plein du quai.
 	&"q_1": Vector2(-990, -150), &"q_2": Vector2(-990, -40),
+	# Marina (J6) : la rue qui descend de la corniche au quai des yachts.
+	&"mq_1": Vector2(846, 430), &"mq_2": Vector2(853, 474), &"mq_3": Vector2(853, 564),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -199,6 +218,8 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Piste de l'Aérodrome", "type": &"piste", "nodes": [&"aero_e", &"j_w1"]},
 	# Port (J6) : impasse nue le long du terre-plein (ni immeubles ni mobilier).
 	{"name": "Impasse du Cargo", "type": &"rue", "nodes": [&"port_m", &"q_1", &"q_2"], "bare": true},
+	# Marina (J6) : descente nue de la corniche au quai, le long de l'esplanade.
+	{"name": "Quai des Yachts", "type": &"rue", "nodes": [&"marina_n", &"mq_1", &"mq_2", &"mq_3"], "bare": true},
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).
@@ -218,6 +239,8 @@ const LANDMARKS: Array[Dictionary] = [
 	{"name": "QG des Requins", "at": Vector2(-720, 280), "heading": Vector2(1, 0)},
 	## Le quai du cargo (J6) : la liste d'export de Don Chatarra.
 	{"name": "Quai du cargo", "at": Vector2(-990, -110), "heading": Vector2(-1, 0)},
+	## Les pontons de la marina (J6), au bout du Quai des Yachts.
+	{"name": "Pontons", "at": Vector2(853, 520), "heading": Vector2(1, 0)},
 ]
 
 

@@ -16,7 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J6 (3/6) : port et aérodrome ». 268 tests, 0 échec.
+Dernier commit : « J6 (4/6) : plage et marina ». 282 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
 « À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
@@ -132,9 +132,42 @@ pleuvoir.
    - Le cargo est procédural en attendant le modèle Blender (le PC du joueur n'était pas
      branché) : à remplacer avant l'acte 2.
    - Captures : `--at="Quai du cargo"`, `--near=export`, `--near=conteneurs`.
-4. **Plage et marina** : postes de maîtres-nageurs, paillotes, promenade, policiers à quad ;
-   pontons, yachts et hors-bords amarrés (décor jusqu'au J7), capitainerie, *La Dolce Mafia*
-   au large.
+4. ✅ **Plage et marina**
+   - Génération : `Seaside` (`reserve()` après celle des `Docks`, `place()` après le port ;
+     tirages locaux au sel 103). Promenade en planches de 1,45 km le long de la Grande Plage
+     (l'axe du boulevard du front de mer décalé de 57 m côté mer, au-dessus du sable),
+     lampadaires côté mer, bancs, poubelles et palmiers côté ville.
+   - Plage : 6 postes de maîtres-nageurs (cabine, vigie, rampe, drapeau, bouée) face à la
+     mer, chacun avec son sauveteur (tenue rouge) ; 4 paillotes (Chez Pepito, El Mojito Loco,
+     Le Naufragé, Coco Bandido) : toit de paille, comptoir, bouteilles, tabourets et tables
+     basses, un barman et 7 clients assis.
+   - **Policier à quad** : `BeachPatrol` sur un Toro Policía (`toro_policia.tres`, gyrophare
+     sur un mât, coffre, bandes bleues). Un seul, le jour, quand elle est à moins de 230 m de
+     la plage ; il apparaît hors de vue et fait des allers-retours au bord de l'eau
+     (`beach["patrol"]` : à 3,5 m de l'eau à l'aller, 6 m au retour). Il poursuit comme une
+     voiture de police et retourne sur sa boucle ensuite. Les serviettes restent à 2,5 m de
+     son tracé (sinon il attendrait derrière une baigneuse). `VehicleData.is_police()` : ni
+     export, ni garage.
+   - **Marina** : rue « Quai des Yachts » (nue) qui descend jusqu'à l'esplanade (béton, à
+     3 m), lieu « Pontons ». Quai droit (le mur ouest du bassin passe maintenant sous la
+     dalle, à x 884 : un sommet de la grille tombait à l'eau et creusait l'esplanade), bittes,
+     défenses, lampadaires ; trois pontons de 96 m avec catways, passerelles et bornes
+     lumineuses ; 37 bateaux amarrés (13 voiliers, 13 vedettes, 4 hors-bords, 7 yachts aux
+     noms parodiques : Narco Polo, Évasion Fiscale...) ; capitainerie (vigie vitrée, drapeau) ;
+     8 places de parking ; 3 marins et 2 plaisanciers. Décor jusqu'au J7 (pas encore de
+     navigation).
+   - ***La Dolce Mafia*** au large (540 m à l'est des pontons) : 48 m, trois ponts allumés la
+     nuit, héliport, nom en lettres d'or. Procédural en attendant le modèle Blender (comme le
+     cargo).
+   - Correction générale : sous deux routes voisines, l'aplanissement du terrain faisait des
+     marches (la dernière route traitée l'emportait) ; à poids plein, la plus proche gagne
+     maintenant (`_flatten_segment`). Points de route recouverts par le terrain : 328 (pire
+     1,86 m) → 3 (pire 0,96 m).
+   - Mesures (`--bench=10`, PC de développement, très bruitées ce jour-là : ±1 ms sur la
+     physique pour une même version) : plage 294 appels de dessin, physique 4,5 ms ; pontons
+     235 et 3,7 ms ; planque 290 à 300 appels, physique sans rendu identique à l'étape 3
+     (3,5 à 4,7 ms pour les deux versions).
+   - Captures : `--at="Grande Plage"`, `--at=Pontons`, `--demo-profiles=14` (le quad).
 5. **Les Hauts, golf, Palmiers** : villas à piscine et portails, **sécurité privée**, alarmes
    des sportives ; greens, drapeaux, bunkers, golfeurs ; pavillons et centre commercial.
 6. **Météo et cohérence** : averses et brouillard du matin (routes qui brillent, voitures qui

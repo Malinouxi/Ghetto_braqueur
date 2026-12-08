@@ -13,6 +13,8 @@ static var _glass_material: ShaderMaterial
 static var _meshes := {}
 
 const DARK := Color(0.08, 0.08, 0.1)
+## Bande bleue de la police.
+const POLICE_BLUE := Color(0.15, 0.3, 0.75)
 const TRIM := Color(0.25, 0.25, 0.27)
 const GLASS := Color(0.12, 0.16, 0.22)
 const CHROME := Color(0.8, 0.8, 0.82)
@@ -40,6 +42,8 @@ const MOTO_SEAT := 0.86
 const CROSS_SEAT := 0.95
 const SCOOTER_SEAT := 0.8
 const QUAD_SEAT := 0.88
+## Haut du mât du gyrophare d'un quad de police (au-dessus du sol).
+const QUAD_MAST := 1.3
 const BUGGY_SEAT := 0.62
 const CART_SEAT := 0.72
 ## Plastiques des engins de loisir.
@@ -54,7 +58,7 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	var instance := MeshInstance3D.new()
 	instance.name = "Modele"
 	instance.mesh = body_mesh(data, paint)
-	if data.body_style == &"police":
+	if data.is_police():
 		instance.add_child(_light_bar(data))
 	elif data.body_style == &"tow":
 		instance.add_child(_tow_lift(data))
@@ -88,6 +92,9 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
 	bar.position = Vector3(0.0, roof + 0.11, data.cabin_offset_z - 0.1)
+	if data.body_style == &"quad":
+		# Le quad de la plage : en haut du mât, au-dessus du porte-bagages.
+		bar.position = Vector3(0.0, rest_ground(data) + QUAD_MAST + 0.06, data.wheelbase * 0.5 + 0.05)
 	return bar
 
 
@@ -159,7 +166,7 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			var doors := data.wheelbase - 2.0 * arch_half_length(data) - 0.1
 			for side: float in [-1.0, 1.0]:
 				kit.add_box(Vector3(0.03, s.y * 0.3, doors), _at(side * (s.x * 0.5 + 0.01), bottom + s.y * 0.15, 0.0), DARK)
-				kit.add_box(Vector3(0.03, 0.12, doors), _at(side * (s.x * 0.5 + 0.012), body_y + 0.08, 0.0), Color(0.15, 0.3, 0.75))
+				kit.add_box(Vector3(0.03, 0.12, doors), _at(side * (s.x * 0.5 + 0.012), body_y + 0.08, 0.0), POLICE_BLUE)
 			kit.add_box(Vector3(s.x * 0.7, 0.3, 0.12), _at(0, bottom + 0.2, -s.z * 0.5 - 0.16), DARK)
 			kit.add_box(Vector3(cabin.x * 0.8, 0.05, 0.3), _at(0, bottom + s.y + cabin.y + 0.025, cz - 0.1), DARK)
 		&"taxi":
@@ -591,6 +598,14 @@ static func _build_quad_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 		lights.add_box(Vector3(0.1, 0.05, 0.02), _at(side * 0.2, ground + 0.72, rz + 0.22), TAILLIGHT)
 	# Échappement à droite, vers l'arrière.
 	_beam(kit, Vector3(0.18, ground + 0.5, 0.1), Vector3(0.24, ground + 0.62, rz + 0.1), 0.07, CHROME)
+	if data.police:
+		# Quad de police : mât du gyrophare sur le porte-bagages, coffre noir
+		# et bandes bleues sur les ailes.
+		kit.add_box(Vector3(0.05, QUAD_MAST - 0.84, 0.05), _at(0, ground + (QUAD_MAST + 0.84) * 0.5, rz + 0.05), DARK)
+		kit.add_box(Vector3(0.5, 0.24, 0.32), _at(0, ground + 0.96, rz + 0.08), DARK)
+		for side: float in [-1.0, 1.0]:
+			for z: float in [fz, rz]:
+				kit.add_box(Vector3(data.wheel_width + 0.13, 0.02, 0.12), _at(side * half, axle_y + r + 0.1, z), POLICE_BLUE)
 	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
 	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
 

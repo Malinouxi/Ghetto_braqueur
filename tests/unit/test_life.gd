@@ -98,8 +98,9 @@ func test_scenario_points_sit_on_their_furniture() -> void:
 		props[cell] = list
 	var orphans := 0
 	for point in map.scenario_points:
-		if point.kind in Docks.WORK_POINTS:
-			# Dockers et mécanos : debout sur le quai (voir test_port).
+		if point.kind in Docks.WORK_POINTS or point.kind in Seaside.POINT_KINDS:
+			# Dockers et mécanos : debout sur le quai (voir test_port) ;
+			# sauveteurs, paillotes, marins (voir test_seaside).
 			continue
 		if point.shop >= 0:
 			# Client d'une boutique : au comptoir du stand ou dans la supérette.

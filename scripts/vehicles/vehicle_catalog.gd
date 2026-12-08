@@ -21,6 +21,8 @@ const PATHS: Array[String] = [
 	"res://data/vehicles/birdie_royal.tres",
 	# Voiture de police (J4) : jamais tirée au hasard dans les quartiers.
 	"res://data/vehicles/patrulla.tres",
+	# Quad de la police de la plage (J6), pas plus tiré au hasard.
+	"res://data/vehicles/toro_policia.tres",
 ]
 
 

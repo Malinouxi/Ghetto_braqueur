@@ -114,6 +114,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	StreetInfraBuilder.build(self)
 	WildsBuilder.build(self)
 	DocksBuilder.build(self)
+	SeasideBuilder.build(self)
 	_report(progress, 1.0)
 
 

@@ -77,7 +77,7 @@ static func pool() -> Array[String]:
 	if _pool.is_empty():
 		for path in VehicleCatalog.PATHS:
 			var data := load(path) as VehicleData
-			if data and data.drivable and data.body_style != &"police":
+			if data and data.drivable and not data.is_police():
 				_pool.append(path.get_file().get_basename())
 	return _pool
 
@@ -129,7 +129,7 @@ static func display_name(id: String) -> String:
 
 ## Pourquoi Don Chatarra n'en veut pas (vide : il la prend).
 static func refusal(v: Vehicle) -> String:
-	if v.data.body_style == &"police":
+	if v.data.is_police():
 		return "Don Chatarra : « Une voiture de police ? Même à Caracas, personne n'en veut. »"
 	if v.has_meta(&"mission"):
 		return "Don Chatarra : « Celle-là, c'est pour ton boulot. Pas pour mes cales. »"

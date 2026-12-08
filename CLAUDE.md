@@ -32,7 +32,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Captures : Xvfb + lavapipe, **les FPS affichés ne veulent rien dire**. Plusieurs captures
   peuvent tourner en parallèle (`( ... &)`). Regarder l'image avec l'outil Read.
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
-  `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
+  `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
+  « Pontons », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper)),
@@ -100,6 +101,20 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   elle est loin, morts remplacés), `ExportList` (`missions/export_list.gd` : trois modèles par
   jour tirés de `GameState.day`, livrés arrêtés sur l'emplacement « EXPORT » ;
   `flags["export_jour"|"export_faits"|"export_total"]`).
+- Plage et marina (J6) : `Seaside` (`reserve()` après celle des `Docks` : promenade = axe du
+  boulevard du front de mer décalé de `PROMENADE_OFFSET` côté mer, postes de maîtres-nageurs,
+  paillotes, boucle du quad et son couloir sans serviettes, esplanade de la marina ; `place()`
+  après le port : mobilier de la promenade, points `sauveteur`/`barman`/`paillote`/`marin`/
+  `plaisancier`, quai, pontons, bateaux, capitainerie, places, *La Dolce Mafia*) remplit
+  `IslandMap.beach` et `marina`. Tirages locaux au sel `Seaside.SALT` (103). Relief :
+  `marina_flatten` (esplanade à `MARINA_LEVEL`), `marina_road_flatten` (rampe du « Quai des
+  Yachts », rue nue), `straight_coast`, `in_marina_water`. `SeasideBuilder` construit (mêmes
+  parties que `DocksBuilder`, collisions `Mer_collisions_*`). Policier à quad : `BeachPatrol`
+  (`PoliceCar` en physique sans route, `road` = −1, seul sur sa selle) créé par
+  `PoliceUnits._maintain_beach_patrol` (le jour, elle à moins de `BEACH_RANGE` de la boucle)
+  via `Traffic.add_free_car` ; il parcourt `beach["patrol"]`, poursuit comme une voiture et y
+  revient (`end_pursuit`). Véhicules de police : `VehicleData.is_police()` (`police` ou style
+  `police`) : gyrophare, jamais à l'export ni au garage. Lieux « Grande Plage », « Pontons ».
 - Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
@@ -146,7 +161,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   recherche). Barème des délits : `Wanted.CRIMES`.
 - Police (`scripts/police/`) : `Police` (témoins, appels) crée `PoliceUnits` (voitures
   `PoliceCar` = `TrafficCar` avec une tâche PATROL/PURSUIT/PARKED/BLOCK, agents `Cop`, barrages,
-  vue, arrestation, « coincée en voiture »). Commissariat et hôpital : `world/services/`.
+  vue, arrestation, « coincée en voiture » ; `BeachPatrol` : le quad de la plage).
+  Commissariat et hôpital : `world/services/`.
   Sons synthétisés (sirène, alarme) : `police_sounds.gd`.
 - Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
   cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
@@ -182,22 +198,31 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
-    `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97` et `+101` pour le décor de
-    `WildsBuilder` et `DocksBuilder`) pour ne pas décaler le reste de l'île ;
+    `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
+    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sel 103 pour `Seaside`) pour ne
+    pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
     a, b, c)`, `spot_seed(passe, position)`) ; ajouter quelque chose ne change l'île qu'autour
     (le port : 13 immeubles). Garder ce principe dans toute nouvelle passe. Une route
     `"bare": true` (l'impasse du port) n'a ni immeubles, ni mobilier, ni boutique ;
   - grille d'occupation `OCC_CELL` 2 m (`OCC_ROAD`, `OCC_SOLID`, `OCC_FURNITURE`) ;
-  - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m.
+  - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m ;
+  - `coast_distance_at`, `surface_at`, `is_land` lisent le **sommet le plus proche** de la
+    grille de 8 m (en escalier, jusqu'à 4 m d'écart) : interpoler `map.coast` pour placer
+    quelque chose à une distance précise du rivage (`Seaside._coast`). Un sommet pile sur le
+    trait de côte peut tomber à l'eau : faire passer la côte d'un quai sous sa dalle ;
+  - aplanissement sous les routes (`_flatten_segment`) : à poids plein, la route la plus
+    proche l'emporte (sans ça, deux rues voisines faisaient des marches dans le terrain).
 - Orientations : bâtiment `yaw = atan2(-t.y, t.x)` (X local le long de la route, +Z local à
   droite) ; mobilier `atan2(out.x, out.y)` (−Z face à la route) ; un `Label3D` regarde +Z, le
   tourner de PI pour qu'il regarde −Z.
 - Performances (Poco F5) : `visibility_range_end` sur tout ce qui est petit, pas d'ombres pour
   les petits objets, maillages fusionnés par chunk. Repères (`--bench=10`, machine de dev) :
   environ 300 appels de dessin et 3,2 ms de physique au ghetto (planque), 500 et 5,3 ms au
-  centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)).
+  centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)), 295 et 4,5 ms à la
+  plage, 235 et 3,7 ms aux pontons (J6 (4/6), mesures bruitées : comparer à la version
+  précédente sur la même machine, au besoin sans rendu avec `--headless`).
 - Pas de nouveau `StandardMaterial3D` (ni de nouveau shader) créé en cours de partie : sa
   compilation fige le jeu (30 ms mesurées). Le préparer au chargement ou réutiliser un
   matériau existant (`MeshKit.vertex_color_material`, `CombatFx._glow_material`).

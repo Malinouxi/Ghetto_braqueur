@@ -290,6 +290,23 @@ func add_car(car: TrafficCar, data: VehicleData, look: CharacterLook, road: int,
 	return v
 
 
+## Un véhicule hors des routes (le quad de la police de la plage) : posé à
+## `xform`, en physique dès le départ, sans tronçon (`road` = -1). Son
+## conducteur le mène lui-même (BeachPatrol), jamais sur rails.
+func add_free_car(car: TrafficCar, data: VehicleData, look: CharacterLook, xform: Transform3D) -> Vehicle:
+	var v := Vehicle.create(data)
+	v.transform = xform
+	add_child(v)
+	car.setup(self, v, look)
+	car.road = -1
+	car.mode = TrafficCar.Mode.PHYSICS
+	car.speed = 0.0
+	v.set_on_rails(false)
+	v.reset_physics_interpolation()
+	_cars.append(car)
+	return v
+
+
 ## Retire une voiture (et son véhicule).
 func remove_car(car: TrafficCar) -> void:
 	_remove(car)

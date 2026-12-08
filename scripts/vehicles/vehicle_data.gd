@@ -21,6 +21,9 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var body_color := Color(0.8, 0.8, 0.8)
 ## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
 @export var livery := false
+## Engin de la police sans être une voiture de police (le quad de la plage) :
+## gyrophare, ni revendu ni repeint, ni demandé à l'export.
+@export var police := false
 ## Largeur, hauteur, longueur de la caisse (m).
 @export var body_size := Vector3(1.75, 0.62, 4.5)
 @export var ground_clearance := 0.3
@@ -92,6 +95,11 @@ enum Drivetrain { FWD, RWD, AWD }
 const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
 ## Engins sans habitacle ni vitres : on voit (et on éjecte) le pilote.
 const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
+
+
+## Un véhicule de la police (voiture de patrouille ou quad de la plage).
+func is_police() -> bool:
+	return police or body_style == &"police"
 
 
 func two_wheels() -> bool:

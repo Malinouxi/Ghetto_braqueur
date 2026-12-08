@@ -102,7 +102,7 @@ static func sales_today() -> int:
 
 ## Pourquoi Fredo ne l'achète pas (vide : il l'achète).
 static func sale_refusal(v: Vehicle) -> String:
-	if v.data.body_style == &"police":
+	if v.data.is_police():
 		return "Une voiture de police ? Tu veux qu'on finisse tous les deux à l'ombre ?"
 	if v.has_meta(&"mission"):
 		return "Celle-là, c'est la commande d'un client. On ne la vend pas deux fois."
@@ -112,7 +112,7 @@ static func sale_refusal(v: Vehicle) -> String:
 
 
 static func repaint_refusal(v: Vehicle) -> String:
-	if v.data.body_style == &"police":
+	if v.data.is_police():
 		return "Une voiture de police repeinte reste une voiture de police. Non."
 	if v.data.livery:
 		return "Repeindre une %s ? Tout le monde la reconnaîtrait quand même." % v.data.display_name

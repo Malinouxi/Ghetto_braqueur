@@ -86,6 +86,11 @@ var tint := PackedByteArray()
 var boxes: Array[Box] = []
 var port := {}
 var airfield := {}
+## Plage et marina (J6, voir Seaside) : promenade, postes de maîtres-nageurs,
+## paillotes, boucle des policiers à quad ; quai, pontons, bateaux amarrés,
+## capitainerie, La Dolce Mafia.
+var beach := {}
+var marina := {}
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.

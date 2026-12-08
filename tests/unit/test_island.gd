@@ -19,6 +19,7 @@ const LANDMARK_ZONES := {
 	"Aérodrome": &"aerodrome",
 	"QG des Requins": &"ghetto",
 	"Quai du cargo": &"port",
+	"Pontons": &"marina",
 	# Services publics (J4), placés près du centre-ville.
 	"Commissariat": &"centre",
 	"Hôpital": &"centre",

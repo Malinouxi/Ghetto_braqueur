@@ -109,6 +109,8 @@ func generate() -> IslandMap:
 	_init_occupancy()
 	var docks := Docks.new()
 	docks.reserve(self)
+	var seaside := Seaside.new()
+	seaside.reserve(self)
 	_place_shops()
 	_place_services()
 	_place_buildings()
@@ -135,6 +137,8 @@ func generate() -> IslandMap:
 	_lap("tout-terrain")
 	docks.place(self)
 	_lap("port")
+	seaside.place(self)
+	_lap("plage et marina")
 	return map
 
 
@@ -262,8 +266,9 @@ func _distance_field() -> void:
 					var t := clampf((dist[k] - (EXACT_COAST_CELLS - 2.0)) / 2.0, 0.0, 1.0)
 					meters = lerpf(exact, meters, t)
 			var signed := meters * (1.0 if _land[k] else -1.0)
-			# Le quai du port est droit : pas de bruit le long du terre-plein.
-			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0 * (1.0 - Docks.straight_coast(p))
+			# Les quais (port, marina) sont droits : pas de bruit le long.
+			var straight := maxf(Docks.straight_coast(p), Seaside.straight_coast(p))
+			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0 * (1.0 - straight)
 
 
 ## Segments de la côte rangés par cases de COAST_GRID mètres : chaque case
@@ -377,8 +382,9 @@ func _compute_heights() -> void:
 				h = lerpf(shore, _base[k] + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
 				h += quarry_height(p)
-				# Terre-plein du port : plat, au niveau du quai.
+				# Terre-plein du port, esplanade de la marina : plats, au niveau du quai.
 				h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(p))
+				h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_flatten(p))
 			else:
 				# Fonds marins : pente douce devant une plage, chute rapide de
 				# 5 m au pied d'une falaise ou d'un quai.
@@ -391,6 +397,8 @@ func _compute_heights() -> void:
 				# Au pied du quai, l'eau est profonde (le cargo y mouille).
 				if Docks.in_port_water(p):
 					h = minf(h, Docks.QUAY_DEPTH)
+				elif Seaside.in_marina_water(p):
+					h = minf(h, Seaside.MARINA_WATER_DEPTH)
 			map.heights[k] = h
 
 
@@ -514,8 +522,10 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	for i in n:
 		var t := road.distances[i] / maxf(dist, 0.001)
 		var h := maxf(hs[i] + lerpf(start_fix, end_fix, t), ROAD_MIN_HEIGHT)
-		# Au port, l'impasse est au niveau du terre-plein qu'elle longe.
+		# Au port, l'impasse est au niveau du terre-plein qu'elle longe ; à la
+		# marina, le Quai des Yachts à celui de l'esplanade.
 		h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(pts[i]))
+		h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_road_flatten(pts[i]))
 		road.points.append(Vector3(pts[i].x, h, pts[i].y))
 	for i in range(1, n):
 		var run := road.distances[i] - road.distances[i - 1]
@@ -589,26 +599,34 @@ func _flatten_under_roads() -> void:
 	var weight := PackedFloat32Array()
 	weight.resize(n)
 	weight.fill(0.0)
+	var best := PackedFloat32Array()
+	best.resize(n)
+	best.fill(INF)
 	for road in map.roads:
 		var pts := road.points
 		var stride := 4
 		var i := 0
 		while i < pts.size() - 1:
 			var k := mini(i + stride, pts.size() - 1)
-			_flatten_segment(pts[i], pts[k], road.half_width, target, weight)
+			_flatten_segment(pts[i], pts[k], road.half_width, target, weight, best)
 			i = k
 	for j in map.junctions:
-		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight)
+		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight, best)
 	for k in n:
 		if weight[k] > 0.0:
-			# Le terre-plein du port reste plat : l'impasse qui le longe n'y creuse pas.
-			if Docks.in_port_apron(map.vertex_position(k % map.width, k / map.width)):
+			# Le terre-plein du port et l'esplanade de la marina restent plats :
+			# les rues qui les longent n'y creusent pas.
+			var vp := map.vertex_position(k % map.width, k / map.width)
+			if Docks.in_port_apron(vp) or Seaside.in_marina_esplanade(vp):
 				continue
 			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
 
 
+## `best` : distance au tronçon retenu pour chaque sommet. Dans le cœur de
+## plusieurs tronçons, le plus proche l'emporte : le premier donnerait, au-delà
+## de son bout, la hauteur de ce bout (des marches sur une pente raide).
 func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
-		target: PackedFloat32Array, weight: PackedFloat32Array) -> void:
+		target: PackedFloat32Array, weight: PackedFloat32Array, best: PackedFloat32Array) -> void:
 	var reach := half_width + ROAD_CORE + ROAD_BLEND
 	var lo := Vector2(minf(a.x, b.x) - reach, minf(a.z, b.z) - reach)
 	var hi := Vector2(maxf(a.x, b.x) + reach, maxf(a.z, b.z) + reach)
@@ -628,9 +646,10 @@ func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
 				continue
 			var w := 1.0 - smoothstep(half_width + ROAD_CORE, reach, dist)
 			var k := j * map.width + i
-			if w > weight[k] + 0.001:
+			if w > weight[k] + 0.001 or (w >= 0.999 and dist < best[k]):
 				weight[k] = w
 				target[k] = lerpf(a.y, b.y, t) - ROAD_SINK
+				best[k] = dist
 
 
 # --- 5. Sols --------------------------------------------------------------------
@@ -663,7 +682,7 @@ func _compute_surfaces() -> void:
 			if i > 0 and j > 0 and i < w - 1 and j < map.depth - 1:
 				slope = maxf(absf(map.heights[k + 1] - map.heights[k - 1]),
 						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
-			if Docks.in_port_apron(p) or Docks.in_airfield_apron(p):
+			if Docks.in_port_apron(p) or Docks.in_airfield_apron(p) or Seaside.in_marina_esplanade(p, 2.0):
 				surface = Surfaces.Type.CONCRETE
 			elif zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
 				surface = Surfaces.Type.SAND

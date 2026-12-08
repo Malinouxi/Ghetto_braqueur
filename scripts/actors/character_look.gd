@@ -166,6 +166,27 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 			if rng.randf() < 0.5:
 				l.hat = &"casquette"
 				l.colors[Slot.HAT] = _pick(rng, WORK_TOPS)
+		&"sauveteur":
+			# Maîtres-nageurs : tout en rouge, lunettes de soleil.
+			l.top = &"debardeur" if female else _pick_name(rng, [&"nu", &"nu", &"debardeur"])
+			l.bottom = &"short"
+			l.colors[Slot.TOP] = Color(0.88, 0.1, 0.08)
+			l.colors[Slot.BOTTOM] = Color(0.88, 0.1, 0.08)
+			l.colors[Slot.SHOES] = l.colors[Slot.SKIN].darkened(0.1)
+			l.glasses = rng.randf() < 0.8
+			if rng.randf() < 0.4:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.95, 0.8, 0.1)
+		&"marin":
+			# Marins de la marina : blanc et bleu marine, casquette de capitaine.
+			l.top = _pick_name(rng, [&"tshirt", &"chemise", &"debardeur"])
+			l.bottom = _pick_name(rng, [&"short", &"pantalon"])
+			l.colors[Slot.TOP] = _pick(rng, [Color(0.95, 0.95, 0.93), Color(0.95, 0.95, 0.93), Color(0.1, 0.15, 0.35)])
+			l.colors[Slot.BOTTOM] = _pick(rng, [Color(0.1, 0.15, 0.35), Color(0.95, 0.95, 0.93)])
+			l.colors[Slot.SHOES] = Color(0.9, 0.9, 0.88)
+			if rng.randf() < 0.5:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.95, 0.95, 0.93)
 		&"affaires":
 			l.top = _pick_name(rng, [&"chemise", &"chemise", &"veste"])
 			l.bottom = &"jupe" if female and rng.randf() < 0.5 else &"pantalon"
