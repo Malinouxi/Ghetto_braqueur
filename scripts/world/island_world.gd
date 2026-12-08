@@ -41,6 +41,7 @@ var police: Police
 var breakables: Breakables
 var hideout: Hideout
 var missions: Missions
+var jobs: Jobs
 var workshop: Workshop
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
@@ -149,6 +150,10 @@ func _ready() -> void:
 	missions.name = "Missions"
 	missions.world = self
 	add_child(missions)
+	jobs = Jobs.new()
+	jobs.name = "Jobs"
+	jobs.missions = missions
+	add_child(jobs)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
@@ -249,6 +254,9 @@ func _apply_command_line() -> void:
 			# (« offre:fredo »).
 			var what := arg.trim_prefix("--mission=")
 			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
+		elif arg.begins_with("--job="):
+			# Captures : au volant d'un taxi (ou d'un fourgon), service lancé.
+			get_tree().create_timer(1.0).timeout.connect(_debug_job.bind(arg.trim_prefix("--job=")))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -293,6 +301,15 @@ func _debug_mission(what: String) -> void:
 	for data in missions.catalog:
 		if String(data.id) == what:
 			missions.start(data)
+
+
+func _debug_job(what: String) -> void:
+	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % ("taxi" if what == "taxi" else "furgon")))
+	var forward := -player.global_basis.z
+	v.transform = Transform3D(player.global_basis, player.global_position + forward * 4.0 + Vector3.UP * 0.5)
+	add_child(v)
+	player.enter_vehicle(v)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: jobs.press(v))
 
 
 func _debug_workshop() -> void:

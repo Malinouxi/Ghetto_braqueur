@@ -22,6 +22,9 @@ extends Resource
 @export var reward := 0
 ## Missions à avoir faites avant (identifiants).
 @export var requires: Array[StringName] = []
+## Job répétable (« taxi », « livraison ») : construit par Jobs, sans
+## progression de l'histoire. Vide : mission de l'histoire.
+@export var job: StringName
 ## Heures où le donneur la propose (début, fin ; fin < début : la nuit).
 @export var hours := Vector2(0.0, 24.0)
 

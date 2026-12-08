@@ -13,6 +13,10 @@ var step := 0
 var vehicles := {}
 ## Bandes de Requins (GangCrew), par nom.
 var crews := {}
+## Véhicules empruntés (le taxi des jobs) : à elle, jamais retirés.
+var adopted := {}
+## Décor de mission (un client qui attend...), retiré à la fin.
+var props: Array[Node] = []
 ## Variables des étapes (destinations calculées...).
 var vars := {}
 var fail_reason := ""
@@ -172,9 +176,26 @@ func save_checkpoint() -> void:
 			checkpoint["paint"] = v.paint
 
 
+## Le véhicule qu'elle conduit devient le véhicule de mission `tag` (sans
+## être à la mission : il reste à elle quand c'est fini).
+func adopt(tag: StringName, v: Vehicle) -> void:
+	vehicles[tag] = v
+	adopted[tag] = true
+	v.set_meta(&"mission", data.id)
+
+
+func add_prop(node: Node) -> void:
+	props.append(node)
+
+
 ## Repart du point de reprise : les voitures de mission sont refaites, elle
 ## revient où elle était (au volant si elle conduisait).
 func restore_checkpoint() -> void:
+	var kept := {}
+	for tag: StringName in adopted:
+		var v := vehicle(tag)
+		if v:
+			kept[tag] = v
 	clear_vehicles()
 	failed = false
 	fail_reason = ""
@@ -183,9 +204,19 @@ func restore_checkpoint() -> void:
 	var p := player()
 	if p:
 		p.respawn_at(xform)
+	for tag: StringName in kept:
+		adopt(tag, kept[tag])
 	var tag: StringName = checkpoint.get("tag", &"")
 	if tag != &"" and p:
-		var v := spawn_vehicle(tag, checkpoint["model"], checkpoint["paint"], xform.translated(Vector3.UP * 0.3))
+		var v: Vehicle = kept.get(tag)
+		if v:
+			# Son taxi revient avec elle (abîmé ou pas).
+			v.global_transform = xform.translated(Vector3.UP * 0.3)
+			v.linear_velocity = Vector3.ZERO
+			v.angular_velocity = Vector3.ZERO
+			v.forget_impacts()
+		else:
+			v = spawn_vehicle(tag, checkpoint["model"], checkpoint["paint"], xform.translated(Vector3.UP * 0.3))
 		p.enter_vehicle(v)
 
 
@@ -221,12 +252,16 @@ func clear_vehicles(keep_crews := false) -> void:
 		else:
 			c.queue_free()
 	crews.clear()
+	for node in props:
+		if is_instance_valid(node):
+			node.queue_free()
+	props.clear()
 	var p := player()
 	for tag: StringName in vehicles:
 		var v := vehicle(tag)
 		if v == null:
 			continue
-		if p and p.vehicle == v:
+		if adopted.has(tag) or (p and p.vehicle == v):
 			v.remove_meta(&"mission")
 			continue
 		v.queue_free()

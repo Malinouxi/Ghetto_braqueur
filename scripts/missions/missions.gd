@@ -111,10 +111,13 @@ func decline() -> void:
 	EventBus.toast_requested.emit("« Reviens quand tu veux, petite. »")
 
 
-func start(data: MissionData) -> void:
+## `borrowed` : ses véhicules prêtés à la mission, par nom (le taxi des jobs).
+func start(data: MissionData, borrowed := {}) -> void:
 	if run:
 		return
 	run = MissionRun.new(self, data)
+	for tag: StringName in borrowed:
+		run.adopt(tag, borrowed[tag])
 	_fail_pending = false
 	for g: MissionGiver in givers.values():
 		g.set_available(false)
@@ -201,7 +204,8 @@ func _complete() -> void:
 	_set_objective("")
 	say(data.outro)
 	GameState.add_money(data.reward)
-	GameState.flags[data.flag()] = true
+	if data.job == &"":
+		GameState.flags[data.flag()] = true
 	SaveGame.save(_hour())
 	EventBus.mission_passed.emit(data, data.reward)
 	_update_givers()

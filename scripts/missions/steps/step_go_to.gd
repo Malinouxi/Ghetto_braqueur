@@ -7,6 +7,8 @@ extends MissionStep
 ## `min_health` : trop abîmé en route, c'est raté. `time_limit` : chrono (s).
 
 @export var place := ""
+## Un point précis (jobs) à la place du lieu nommé ; INF : on prend `place`.
+@export var point := Vector3.INF
 @export var offset := Vector3.ZERO
 @export var radius := 4.0
 @export var vehicle: StringName
@@ -15,13 +17,19 @@ extends MissionStep
 @export var wanted_text := "Sème les flics avant d'y aller !"
 ## Le véhicule doit arriver en meilleur état que ça (0 : peu importe).
 @export var min_health := 0.0
+## Vitesse en dessous de laquelle on est « arrêtée » (km/h).
+const STOP_KMH := 8.0
+
 ## Temps pour y arriver (s, 0 : pas de chrono) ; compté depuis le début de l'étape.
 @export var time_limit := 0.0
 @export var late_text := "Trop tard !"
+## Il faut s'arrêter (presque) au point (déposer un client, un colis).
+@export var stop := false
+@export var stop_text := "Arrête-toi !"
 
 
 func begin(run: MissionRun) -> void:
-	run.vars["goto_%s" % run.step] = run.resolve(place) + offset
+	run.vars["goto_%s" % run.step] = (point if point != Vector3.INF else run.resolve(place)) + offset
 	run.vars["goto_start_%s" % run.step] = run.elapsed
 
 
@@ -49,6 +57,11 @@ func objective(run: MissionRun) -> String:
 
 
 func _objective(run: MissionRun) -> String:
+	if stop and vehicle != &"" and run.in_vehicle(vehicle):
+		var goal := target(run)
+		var at := run.actor_position()
+		if Vector2(at.x - goal.x, at.z - goal.z).length() < radius and run.vehicle(vehicle).get_speed_kmh() > STOP_KMH:
+			return stop_text
 	if no_wanted and GameState.wanted.stars > 0:
 		return wanted_text
 	if vehicle != &"" and not run.in_vehicle(vehicle):
@@ -72,6 +85,8 @@ func tick(run: MissionRun, _delta: float) -> Result:
 	if vehicle != &"" and not run.in_vehicle(vehicle):
 		return Result.RUNNING
 	if no_wanted and GameState.wanted.stars > 0:
+		return Result.RUNNING
+	if stop and vehicle != &"" and run.vehicle(vehicle).get_speed_kmh() > STOP_KMH:
 		return Result.RUNNING
 	return Result.DONE
 

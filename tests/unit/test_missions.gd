@@ -569,3 +569,125 @@ func test_fish_delivery_is_feasible() -> void:
 	var to: Vector3 = map.landmark(deliver.place)["position"]
 	var length := IslandMap.RoadGraph.length_of(map.graph.route(Vector2(from.x, from.z), Vector2(to.x, to.z)))
 	assert_between(length / deliver.time_limit, 5.0, 15.0, "%d m en %d s" % [length, deliver.time_limit])
+
+
+# --- Jobs : taxi et livraisons ---------------------------------------------------------
+
+func _jobs(missions: Missions) -> Jobs:
+	var jobs := Jobs.new()
+	jobs.missions = missions
+	add_node(jobs)
+	return jobs
+
+
+func _drive(path: String) -> Vehicle:
+	var v := Vehicle.create(load(path))
+	add_node(v)
+	v.global_position = _world.player.global_position + Vector3(3, 0.5, 0)
+	v.freeze = true
+	_world.player.enter_vehicle(v)
+	return v
+
+
+func test_job_vehicles() -> void:
+	var taxi: VehicleData = load("res://data/vehicles/taxi.tres")
+	assert_true(VehicleCatalog.PATHS.has(taxi.resource_path), "le taxi est au catalogue")
+	assert_true(taxi.livery, "il garde son jaune")
+	assert_true(VehicleCatalog.is_car(taxi), "une voiture (la dépanneuse peut l'emmener)")
+	for pair: Array in [["taxi", &"taxi"], ["furgon", &"livraison"], ["sedanita", &""], ["patrulla", &""]]:
+		var v := Vehicle.create(load("res://data/vehicles/%s.tres" % pair[0]))
+		assert_eq(Jobs.kind_for(v), pair[1], "%s : job %s" % pair)
+		v.free()
+	var centre: ZoneData = load("res://data/zones/centre.tres")
+	assert_true(centre.vehicle_weights.has("taxi"), "des taxis circulent au centre-ville")
+
+
+func test_job_levels_are_feasible() -> void:
+	var map := _map()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var from: Vector3 = map.landmark("Centre-ville")["position"]
+	for k: StringName in Jobs.KINDS:
+		var rewards: Array[int] = []
+		for lvl in [1, 4, 8]:
+			var data := Jobs.build(k, lvl, from, map, rng)
+			assert_true(data != null, "%s niveau %d construit" % [k, lvl])
+			assert_eq(data.job, k, "c'est un job")
+			rewards.append(data.reward)
+			var at := from
+			for step: Variant in data.steps:
+				var point: Vector3 = step.point
+				var clearance := map.road_clearance_at(point.x, point.z).x
+				assert_between(clearance, 0.3, IslandGenerator.SIDEWALK, "%s : au bord du trottoir" % k)
+				if step is StepGoTo:
+					var go := step as StepGoTo
+					var length := Jobs.route_length(map, at, point)
+					assert_true(go.stop, "il faut s'arrêter")
+					assert_between(length / go.time_limit, 4.0, Jobs.PACE.z, "%s niveau %d : %d m en %d s" % [k, lvl, length, go.time_limit])
+				at = point
+		assert_true(rewards[2] > rewards[0], "%s : mieux payé aux niveaux élevés (%s)" % [k, rewards])
+	assert_eq(Jobs.build(&"taxi", 1, from, null, rng), null, "sans carte : rien")
+
+
+func test_taxi_shift() -> void:
+	var missions := _missions()
+	var jobs := _jobs(missions)
+	var taxi := _drive("res://data/vehicles/taxi.tres")
+	assert_eq(jobs.button_text(taxi), "Faire le taxi", "le bouton apparaît au volant d'un taxi")
+	var money := GameState.money
+	jobs.press(taxi)
+	assert_true(missions.is_running(), "première course")
+	assert_eq(missions.run.data.job, &"taxi", "un job")
+	assert_eq(missions.run.vehicle(&"taxi"), taxi, "avec son taxi")
+	assert_eq(jobs.button_text(taxi), "Fin du service", "le bouton arrête le service")
+	assert_eq(missions.run.props.size(), 1, "un client attend")
+	var pickup := missions.run.current() as StepPickup
+	_place(pickup.point + Vector3(2, 0.3, 0))
+	await physics_frames(3)
+	assert_eq(missions.run.step, 1, "il est monté")
+	assert_true(missions._objective.contains(":"), "chrono (%s)" % missions._objective)
+	var drop := missions.run.current() as StepGoTo
+	_place(drop.point + Vector3(2, 0.3, 0))
+	taxi.speed = 12.0
+	assert_eq(drop.tick(missions.run, 0.0), MissionStep.Result.RUNNING, "pas déposé en roulant")
+	assert_eq(drop.objective(missions.run).get_slice("  ", 0), drop.stop_text, "consigne : s'arrêter")
+	taxi.speed = 0.0
+	await physics_frames(4)
+	assert_eq(missions.run, null, "course finie")
+	assert_true(GameState.money > money, "payée")
+	assert_eq(int(GameState.flags.get("record_taxi", 0)), 1, "record")
+	assert_false(GameState.flags.has("mission_job_taxi"), "pas de progression de l'histoire")
+	assert_true(is_instance_valid(taxi) and not taxi.is_queued_for_deletion(), "le taxi reste à elle")
+	assert_false(taxi.has_meta(&"mission"), "plus marqué « mission »")
+	jobs._next_timer = 0.01
+	await physics_frames(2)
+	assert_true(missions.is_running() and missions.run.data.title == "Course n°2", "la course suivante démarre")
+	jobs.press(taxi)
+	assert_eq(missions.run, null, "fin du service")
+	assert_eq(jobs.kind, &"", "plus de job")
+
+
+func test_failed_fare_keeps_the_taxi() -> void:
+	var missions := _missions()
+	var jobs := _jobs(missions)
+	var taxi := _drive("res://data/vehicles/taxi.tres")
+	jobs.press(taxi)
+	var pickup := missions.run.current() as StepPickup
+	_place(pickup.point + Vector3(2, 0.3, 0))
+	await physics_frames(3)
+	var failed: Array[String] = []
+	var on_fail := func(reason: String) -> void: failed.append(reason)
+	EventBus.mission_failed.connect(on_fail)
+	missions.run.elapsed += 1000.0
+	await physics_frames(2)
+	EventBus.mission_failed.disconnect(on_fail)
+	assert_eq(failed.size(), 1, "trop lente : ratée")
+	missions.retry()
+	await physics_frames(2)
+	assert_eq(missions.run.vehicle(&"taxi"), taxi, "le même taxi")
+	assert_eq(_world.player.vehicle, taxi, "elle est au volant")
+	assert_eq(missions.run.step, 0, "on reprend la course au début")
+	missions.abandon()
+	await physics_frames(1)
+	assert_eq(jobs.kind, &"", "abandon : fin du service")
+	assert_true(is_instance_valid(taxi) and not taxi.is_queued_for_deletion(), "le taxi reste")

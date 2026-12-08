@@ -142,6 +142,19 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 				kit.add_box(Vector3(0.03, 0.12, doors), _at(side * (s.x * 0.5 + 0.012), body_y + 0.08, 0.0), Color(0.15, 0.3, 0.75))
 			kit.add_box(Vector3(s.x * 0.7, 0.3, 0.12), _at(0, bottom + 0.2, -s.z * 0.5 - 0.16), DARK)
 			kit.add_box(Vector3(cabin.x * 0.8, 0.05, 0.3), _at(0, bottom + s.y + cabin.y + 0.025, cz - 0.1), DARK)
+		&"taxi":
+			# Jaune taxi : damier noir et blanc sur les portières, enseigne
+			# « TAXI » allumée sur le toit (la nuit).
+			var doors := data.wheelbase - 2.0 * arch_half_length(data) - 0.1
+			var squares := 8
+			for side: float in [-1.0, 1.0]:
+				for k in squares:
+					for row in 2:
+						var white := (k + row) % 2 == 0
+						kit.add_box(Vector3(0.03, 0.07, doors / squares), _at(side * (s.x * 0.5 + 0.012), body_y + 0.02 + row * 0.07, -doors * 0.5 + (k + 0.5) * doors / squares), Color(0.95, 0.95, 0.93) if white else DARK)
+			var roof := bottom + s.y + cabin.y
+			kit.add_box(Vector3(0.62, 0.04, 0.26), _at(0, roof + 0.02, cz), DARK)
+			lights.add_box(Vector3(0.56, 0.17, 0.2), _at(0, roof + 0.125, cz), Color(1.0, 0.92, 0.55))
 		&"offroad":
 			# Arceau et roue de secours.
 			kit.add_box(Vector3(cabin.x * 0.95, 0.06, cabin.z * 0.9), _at(0, bottom + s.y + cabin.y + 0.08, cz), DARK)

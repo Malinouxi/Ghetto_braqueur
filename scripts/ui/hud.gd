@@ -60,6 +60,8 @@ var _death_cause: Label
 var _death_tween: Tween
 var _weapon: Button
 var _weapon_text := ""
+## Jobs (taxi, livraisons) : au volant d'un taxi ou d'un fourgon.
+var _job: Button
 var _marker: Control
 var _marker_at := Vector2.ZERO
 var _marker_size := 0.0
@@ -275,6 +277,17 @@ func _build_weapon() -> void:
 	# Le doigt qui touche ce bouton ne tourne pas la caméra.
 	_weapon.add_to_group(TouchControls.BLOCKER_GROUP)
 	add_child(_weapon)
+	# Même place que l'arme (cachée au volant).
+	_job = _weapon.duplicate(0) as Button
+	_job.name = "Job"
+	_job.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_job.add_theme_font_size_override("font_size", 24)
+	_job.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
+	_job.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.2))
+	_job.visible = false
+	_job.pressed.connect(_on_job_pressed)
+	_job.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_job)
 	_marker = Control.new()
 	_marker.name = "Cible"
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -289,6 +302,21 @@ func _player() -> Player:
 		p = get_tree().get_first_node_in_group(&"player") as Player
 		_player_id = p.get_instance_id() if p else 0
 	return p
+
+
+func _on_job_pressed() -> void:
+	if Jobs.current:
+		Jobs.current.press(_vehicle)
+	_update_job()
+
+
+func _update_job() -> void:
+	var text := Jobs.current.button_text(_vehicle) if Jobs.current else ""
+	if _vehicle == null:
+		# À pied, l'arme est à cette place.
+		text = ""
+	_job.text = text
+	_job.visible = not text.is_empty()
 
 
 func _on_weapon_pressed() -> void:
@@ -406,6 +434,7 @@ func _process(delta: float) -> void:
 		_clock.visible = is_instance_valid(world) and world.day_night != null
 		if _clock.visible:
 			_clock.text = clock_text(GameState.day, world.day_night.hour)
+		_update_job()
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
 		_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]

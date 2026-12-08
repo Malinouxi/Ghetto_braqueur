@@ -39,6 +39,7 @@ const GIVERS := {
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
 	&"kevin": {"name": "Le Grand Kévin", "color": Color(0.35, 0.75, 1.0)},
+	&"client": {"name": "Client", "color": Color(0.85, 0.85, 0.8)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

@@ -38,7 +38,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--bench=<secondes>` (mesure jeu, physique,
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
@@ -95,6 +95,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
   (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
   Échec (mort, arrestation, voiture perdue ou épave) : `MissionHud` propose Réessayer / Abandonner.
+- Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
+  bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
+  (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté
+  (`MissionRun.adopt`, jamais retiré). `StepPickup` (client), `StepGoTo.point`/`stop`. Record :
+  `GameState.flags["record_<job>"]`.
 - Gangs (`scripts/gangs/`) : `GangCrew` (une bande créée par une étape : `StepEliminate`,
   `StepSteal.guards`, gardée par nom dans `MissionRun.crews`) place des `Gangster` sur les
   trottoirs (`free_spots`), les rend hostiles (approche, coup reçu, coup de feu proche), tire

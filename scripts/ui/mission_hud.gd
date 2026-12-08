@@ -217,8 +217,10 @@ func _on_dialogue_line(who: String, color: Color, text: String) -> void:
 	_line.text = text
 
 
-func _on_passed(_data: Resource, reward: int) -> void:
-	_show_banner("MISSION RÉUSSIE", "+%d $ · partie sauvegardée" % reward if reward > 0 else "Partie sauvegardée", GOLD, 3.5)
+func _on_passed(data: Resource, reward: int) -> void:
+	var mission := data as MissionData
+	var title := mission.title.to_upper() if mission and mission.job != &"" else "MISSION RÉUSSIE"
+	_show_banner(title, "+%d $ · partie sauvegardée" % reward if reward > 0 else "Partie sauvegardée", GOLD, 3.5)
 
 
 func _on_ended() -> void:

@@ -33,6 +33,7 @@ water_tank_chance = 0.2
 parking_chance = 0.3
 vehicle_weights = {
 "grosso_familia": 20,
+"taxi": 10,
 "sedanita": 45,
 "vendetta_turbo": 15,
 "furgon": 12,
