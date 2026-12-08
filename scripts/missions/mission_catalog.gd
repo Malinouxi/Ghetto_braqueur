@@ -7,6 +7,9 @@ extends RefCounted
 
 const PATHS: Array[String] = [
 	"res://data/missions/fredo_1.tres",
+	"res://data/missions/chucho_1.tres",
+	"res://data/missions/chatarra_1.tres",
+	"res://data/missions/fredo_2.tres",
 ]
 
 ## Donneurs : nom affiché, lieu (près duquel il se tient), position dans le
@@ -19,6 +22,10 @@ const GIVERS := {
 	&"chucho": {
 		"name": "Chucho", "place": "Planque (Ghetto)", "offset": Vector3(-2.6, 0.0, 0.4),
 		"color": Color(0.45, 0.9, 1.0),
+	},
+	&"chatarra": {
+		"name": "Don Chatarra", "place": "Casse du Ferrailleur", "offset": Vector3(-3.0, 0.0, 1.5),
+		"color": Color(0.75, 1.0, 0.45),
 	},
 }
 ## Couleur des répliques de l'héroïne.
@@ -77,4 +84,20 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.TOP] = Color(0.1, 0.78, 0.74)
 			l.colors[S.BOTTOM] = Color(0.95, 0.95, 0.9)
 			l.colors[S.SHOES] = Color(0.95, 0.95, 0.95)
+		&"chatarra":
+			# Le receleur de la casse : veste de cuir, panama, chaîne, ventre.
+			l.body = &"costaud"
+			l.top = &"veste"
+			l.hair = &"court"
+			l.hat = &"panama"
+			l.glasses = true
+			l.mustache = true
+			l.chain = true
+			l.height = 0.94
+			l.colors[S.SKIN] = Color(0.6, 0.42, 0.29)
+			l.colors[S.HAIR] = CharacterLook.GREY_HAIR
+			l.colors[S.TOP] = Color(0.32, 0.18, 0.1)
+			l.colors[S.BOTTOM] = Color(0.75, 0.68, 0.5)
+			l.colors[S.SHOES] = Color(0.4, 0.25, 0.14)
+			l.colors[S.HAT] = Color(0.92, 0.88, 0.72)
 	return l

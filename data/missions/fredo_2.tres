@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_repaint.gd" id="3_paint"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/mulo_4x4.tres" id="5_car"]
+
+[sub_resource type="Resource" id="steal"]
+script = ExtResource("2_steal")
+model = ExtResource("5_car")
+place = "Garage de Tío Fredo"
+distance = 140.0
+paint = Color(0.08, 0.52, 0.72, 1)
+tag = &"voiture"
+wanted_stars = 2
+text = "Vole la Mulo 4x4 bleu requin du Grand Kévin."
+lines = PackedStringArray("fredo|Elle est garée devant chez lui. Il a une alarme : un voisin qui appelle les flics pour un oui ou pour un non.")
+checkpoint = true
+
+[sub_resource type="Resource" id="paint"]
+script = ExtResource("3_paint")
+vehicle = &"voiture"
+text = "Fais-la repeindre : emplacement bleu de l'atelier, menu « Repeindre »."
+lines = PackedStringArray("marisol|Le voisin a appelé. Évidemment.", "fredo|Les flics cherchent une 4x4 bleu requin. Décroche-les de ton pare-chocs, monte sur l'emplacement bleu de l'atelier, et je te la repeins. Gratis, pour cette fois.")
+checkpoint = true
+
+[sub_resource type="Resource" id="park"]
+script = ExtResource("4_goto")
+place = "giver:fredo"
+radius = 5.0
+vehicle = &"voiture"
+leave_vehicle = true
+no_wanted = true
+text = "Gare la Mulo devant Tío Fredo."
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo_2"
+title = "Peinture fraîche"
+giver = &"fredo"
+act = 1
+pitch = "Le Grand Kévin, le chef des Requins du Bitume, a une Mulo 4x4 toute neuve. Un client la veut. Kévin aussi, mais Kévin ne l'a pas payée. Vole-la, et passe-la à la peinture avant que tout le ghetto la reconnaisse."
+intro = PackedStringArray("fredo|Les Requins du Bitume, c'est le gang du coin. Ils se croient dangereux parce qu'ils ont des blousons.", "marisol|Et ils sont dangereux ?", "fredo|Oui. Mais ils ont surtout des blousons.")
+outro = PackedStringArray("fredo|Rose bonbon ! Ou vert pomme. Enfin, une couleur que Kévin ne reconnaîtra pas.", "fredo|Il va être fou de rage. Tant mieux : quand il est fou, il paraît encore plus petit.")
+steps = [SubResource("steal"), SubResource("paint"), SubResource("park")]
+reward = 500
+requires = Array[StringName]([&"chatarra_1"])

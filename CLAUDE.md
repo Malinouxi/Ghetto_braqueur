@@ -88,7 +88,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   passer le temps, soigne et sauvegarde. Les tests écrivent dans `user://test_partie.json`.
 - Missions (`scripts/missions/`) : `MissionData` (`data/missions/*.tres`, listées dans
   `MissionCatalog.PATHS`, étapes en sous-ressources `MissionStep` : `StepGoTo`, `StepSteal`,
-  `StepLoseWanted`, `StepTalk`...), répliques « qui|texte ». `Missions` (enfant de l'île) place
+  `StepLoseWanted`, `StepTalk`, `StepGive` (arme, argent), `StepRob` (braquer une boutique,
+  `ShopSite.times_robbed`), `StepRepaint` (atelier)...), répliques « qui|texte ». Chrono :
+  `StepGoTo.time_limit`. Un donneur apparaît sur la carte dès qu'il a une mission pour elle. `Missions` (enfant de l'île) place
   les donneurs (`MissionCatalog.GIVERS`, `MissionGiver` : icône, halo, « Parler à... »), fait
   tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
   (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.

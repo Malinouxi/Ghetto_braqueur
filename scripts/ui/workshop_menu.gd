@@ -94,8 +94,9 @@ func _refresh() -> void:
 	var repair := Workshop.repair_price(vehicle)
 	_repair.text = "Réparer — %d $" % repair if repair > 0 else "Réparer — elle est comme neuve"
 	_repair.disabled = repair <= 0 or not GameState.can_afford(repair)
-	_repaint.text = "Repeindre — %d $%s" % [Workshop.REPAINT_PRICE, " (les flics perdent ta trace)" if GameState.wanted.stars > 0 else ""]
-	_repaint.disabled = not GameState.can_afford(Workshop.REPAINT_PRICE)
+	var paint := Workshop.repaint_price(vehicle)
+	_repaint.text = "Repeindre — %s%s" % ["%d $" % paint if paint > 0 else "offert", " (les flics perdent ta trace)" if GameState.wanted.stars > 0 else ""]
+	_repaint.disabled = not GameState.can_afford(paint)
 	_sell.text = "Revendre à Fredo — +%d $" % Workshop.sale_price(vehicle)
 
 

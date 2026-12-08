@@ -317,8 +317,11 @@ func _process(delta: float) -> void:
 func _update_givers() -> void:
 	var at := world.actor_position() if world and world.is_ready else Vector3.INF
 	for g: MissionGiver in givers.values():
-		g.set_available(run == null and available_for(g.id) != null)
-		if not g.discovered and at != Vector3.INF and at.distance_to(g.global_position) < DISCOVER_RANGE:
+		var has_mission := available_for(g.id) != null
+		g.set_available(run == null and has_mission)
+		# Repéré en passant près de lui, ou dès qu'il a une mission pour elle
+		# (son icône apparaît alors sur le radar et la carte).
+		if not g.discovered and (has_mission or (at != Vector3.INF and at.distance_to(g.global_position) < DISCOVER_RANGE)):
 			g.discovered = true
 			GameState.flags["giver_%s" % g.id] = true
 

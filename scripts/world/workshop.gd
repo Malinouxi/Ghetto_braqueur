@@ -121,6 +121,11 @@ static func repaint_refusal(v: Vehicle) -> String:
 	return ""
 
 
+## Prix de la peinture (offerte pour une voiture de mission : c'est pour Fredo).
+static func repaint_price(v: Vehicle) -> int:
+	return 0 if v.has_meta(&"mission") else REPAINT_PRICE
+
+
 ## Répare (vrai si payé).
 func repair(v: Vehicle) -> bool:
 	var price := repair_price(v)
@@ -133,7 +138,8 @@ func repair(v: Vehicle) -> bool:
 ## Repeint d'une autre couleur ; les flics qui ne la voient pas perdent sa
 ## trace. Renvoie le message de Fredo (vide : rien n'a été fait).
 func repaint(v: Vehicle) -> String:
-	if not repaint_refusal(v).is_empty() or not GameState.spend(REPAINT_PRICE):
+	var price := repaint_price(v)
+	if not repaint_refusal(v).is_empty() or (price > 0 and not GameState.spend(price)):
 		return ""
 	var color := v.paint
 	for attempt in 8:

@@ -55,6 +55,8 @@ var vendor: CharacterVisual
 var clerk: ShopClerk
 var counter: Marker3D
 var holdup := Holdup.new()
+## Braquages réussis (elle est repartie avec de l'argent).
+var times_robbed := 0
 ## Richesse du quartier (0 à 1) : la caisse est plus pleine chez les riches.
 var wealth := 0.5
 ## Vitrines (repère de la boutique) : elles éclatent sous les balles (Breakables).
@@ -336,6 +338,7 @@ func _robbed() -> void:
 	GameState.add_money(gain)
 	holdup.reset()
 	_finish()
+	_count_robbery(gain)
 	_call_time = CALL_DELAY
 	vendor.set_pose(CharacterVisual.Pose.PHONE)
 	_pose_time = CALL_DELAY + 1.0
@@ -349,6 +352,7 @@ func _ring_alarm() -> void:
 		GameState.add_money(gain)
 	holdup.reset()
 	_finish()
+	_count_robbery(gain)
 	GameState.wanted.report(&"braquage", global_position)
 	_alarm_time = ALARM_TIME
 	if _alarm == null:
@@ -369,6 +373,12 @@ func _ring_alarm() -> void:
 		_say("L'alarme ! Tu files avec %d $." % gain, true)
 	else:
 		_say("L'alarme ! Il a appuyé sur le bouton.", true)
+
+
+func _count_robbery(gain: int) -> void:
+	if gain > 0:
+		times_robbed += 1
+	EventBus.shop_robbed.emit(self, gain)
 
 
 func _finish() -> void:

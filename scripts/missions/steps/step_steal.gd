@@ -9,6 +9,8 @@ extends MissionStep
 @export var distance := 30.0
 @export var paint := Color(0, 0, 0, 0)
 @export var tag: StringName = &"voiture"
+## Étoiles en la prenant (une alarme, des témoins...) ; 0 : discret.
+@export var wanted_stars := 0
 
 
 func begin(run: MissionRun) -> void:
@@ -28,3 +30,8 @@ func tick(run: MissionRun, _delta: float) -> Result:
 		run.fail_reason = "La voiture a disparu."
 		return Result.FAILED
 	return Result.DONE if run.in_vehicle(tag) else Result.RUNNING
+
+
+func finish(run: MissionRun) -> void:
+	for i in wanted_stars:
+		GameState.wanted.add_star(run.actor_position())

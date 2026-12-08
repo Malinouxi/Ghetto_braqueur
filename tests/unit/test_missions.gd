@@ -1,6 +1,7 @@
 extends TestSuite
 ## Missions (J5) : catalogue, donneurs, déroulé d'une mission (vol, livraison,
-## police à semer), échec et reprise au point de reprise, abandon, répliques.
+## police à semer), échec et reprise au point de reprise, abandon, répliques ;
+## acte 1 (enchaînement, braquage guidé, livraison chronométrée, peinture).
 
 const IslandTests := preload("res://tests/unit/test_island.gd")
 
@@ -238,3 +239,170 @@ func test_mission_hours() -> void:
 	assert_false(data.is_unlocked(), "il faut la commande de Fredo d'abord")
 	GameState.flags["mission_fredo_1"] = true
 	assert_true(data.is_unlocked(), "débloquée")
+
+
+# --- Acte 1 -------------------------------------------------------------------------
+
+func _data(id: StringName) -> MissionData:
+	for data in MissionCatalog.load_all():
+		if data.id == id:
+			return data
+	return null
+
+
+func test_act1_chain() -> void:
+	var missions := _missions()
+	var order := [[&"fredo", &"fredo_1"], [&"chucho", &"chucho_1"], [&"chatarra", &"chatarra_1"], [&"fredo", &"fredo_2"]]
+	for i in order.size():
+		var giver: StringName = order[i][0]
+		var id: StringName = order[i][1]
+		missions._update_givers()
+		var offered := missions.available_for(giver)
+		assert_true(offered != null and offered.id == id, "%s propose %s" % [giver, id])
+		assert_true(missions.giver(giver).discovered, "%s : sur la carte dès qu'il a une mission" % giver)
+		for later in range(i + 1, order.size()):
+			var other := missions.available_for(order[later][0])
+			assert_true(other == null or other.id != order[later][1], "%s pas encore" % order[later][1])
+		GameState.flags["mission_%s" % id] = true
+	missions._update_givers()
+	assert_false(missions.giver(&"chatarra").available, "plus rien chez Don Chatarra")
+
+
+func test_chucho_lends_a_gun_and_sends_her_to_rob() -> void:
+	var missions := _missions()
+	var shops := Shops.new()
+	shops.map = _world.map
+	shops.process_mode = Node.PROCESS_MODE_DISABLED
+	add_node(shops)
+	_world.shops = shops
+	GameState.flags["mission_fredo_1"] = true
+	assert_false(GameState.arsenal.has(&"pistolet"), "pas d'arme au début")
+	missions.start(missions.available_for(&"chucho"))
+	assert_true(GameState.arsenal.has(&"pistolet"), "Chucho lui prête son pistolet")
+	assert_eq(GameState.arsenal.current, &"pistolet", "en main")
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "au braquage")
+	var step := missions.run.current() as StepRob
+	var site := step.site(missions.run)
+	assert_true(site != null and site.data.can_be_robbed(), "une boutique à braquer")
+	var hideout: Vector3 = _world.map.landmark("Planque (Ghetto)")["position"]
+	assert_true(site.global_position.distance_to(hideout) < 400.0, "dans le quartier (%d m)" % site.global_position.distance_to(hideout))
+	assert_true(_world.gps.has_target(), "le GPS y mène")
+	var money := GameState.money
+	site.holdup.start(120)
+	site.holdup.cash = 120
+	site._robbed()
+	await physics_frames(2)
+	assert_eq(GameState.money, money + 120, "elle garde la caisse")
+	assert_eq(missions.run.step, 2, "braquée : il faut semer la police")
+	await physics_frames(10)
+	assert_eq(missions.run.step, 2, "on attend que le caissier appelle")
+	GameState.wanted.add_star(Vector3.ZERO)
+	missions.run.elapsed += 10.0
+	await physics_frames(2)
+	assert_eq(missions.run.step, 2, "tant qu'il y a des étoiles")
+	GameState.wanted.clear(&"debug")
+	await physics_frames(2)
+	assert_eq(missions.run.step, 3, "retour chez Chucho")
+	_place(missions.giver(&"chucho").talk_spot())
+	await physics_frames(3)
+	assert_true(_data(&"chucho_1").is_done(), "le loyer est payé")
+
+
+func test_killing_the_clerk_fails_the_holdup() -> void:
+	var missions := _missions()
+	var shops := Shops.new()
+	shops.map = _world.map
+	shops.process_mode = Node.PROCESS_MODE_DISABLED
+	add_node(shops)
+	_world.shops = shops
+	GameState.flags["mission_fredo_1"] = true
+	missions.start(missions.available_for(&"chucho"))
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(2)
+	var step := missions.run.current() as StepRob
+	var site := step.site(missions.run)
+	var failed: Array[String] = []
+	var on_fail := func(reason: String) -> void: failed.append(reason)
+	EventBus.mission_failed.connect(on_fail)
+	site.clerk.alive = false
+	await physics_frames(3)
+	EventBus.mission_failed.disconnect(on_fail)
+	assert_eq(failed.size(), 1, "raté")
+	assert_true(failed[0].contains("caissier"), "la raison est donnée")
+	site.clerk.alive = true
+	GameState.arsenal.from_dict({})
+	missions.retry()
+	await physics_frames(2)
+	assert_true(missions.run.step <= 1, "on reprend au début du braquage")
+	assert_true(GameState.arsenal.has(&"pistolet"), "Chucho redonne le pistolet")
+
+
+func test_timed_delivery() -> void:
+	var missions := _missions()
+	GameState.flags["mission_fredo_1"] = true
+	GameState.flags["mission_chucho_1"] = true
+	var data := missions.available_for(&"chatarra")
+	missions.start(data)
+	var van := missions.run.vehicle(&"fourgon")
+	assert_true(van != null, "le fourgon est là")
+	van.freeze = true
+	var casse: Vector3 = _world.map.landmark("Casse du Ferrailleur")["position"]
+	assert_true(van.global_position.distance_to(casse) < 80.0, "près de la casse (%d m)" % van.global_position.distance_to(casse))
+	_world.player.enter_vehicle(van)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "en route")
+	var deliver := missions.run.current() as StepGoTo
+	assert_true(missions._objective.contains("2:"), "le chrono s'affiche (%s)" % missions._objective)
+	# Le chrono laisse le temps d'y aller sans voler : 15 m/s de moyenne.
+	var graph := _world.map.graph
+	var route := graph.route(Vector2(van.global_position.x, van.global_position.z), Vector2(deliver.target(missions.run).x, deliver.target(missions.run).z))
+	var length := IslandMap.RoadGraph.length_of(route)
+	assert_true(length / deliver.time_limit < 15.0, "faisable : %d m en %d s" % [length, deliver.time_limit])
+	assert_true(length / deliver.time_limit > 5.0, "mais il faut se dépêcher")
+	var failed: Array[String] = []
+	var on_fail := func(reason: String) -> void: failed.append(reason)
+	EventBus.mission_failed.connect(on_fail)
+	missions.run.elapsed += deliver.time_limit
+	await physics_frames(2)
+	EventBus.mission_failed.disconnect(on_fail)
+	assert_eq(failed.size(), 1, "trop tard : raté")
+	assert_true(failed[0].contains("tard"), "la raison est donnée")
+
+
+func test_repaint_at_the_workshop() -> void:
+	var missions := _missions()
+	for id in ["fredo_1", "chucho_1", "chatarra_1"]:
+		GameState.flags["mission_%s" % id] = true
+	var services := _world.map.services.filter(func(s: IslandMap.Service) -> bool: return s.kind == LandmarkModel.GARAGE)
+	var workshop := Workshop.new()
+	workshop.setup(services[0], _world.map)
+	add_node(workshop)
+	missions.start(missions.available_for(&"fredo"))
+	var car := missions.run.vehicle(&"voiture")
+	car.freeze = true
+	var garage: Vector3 = _world.map.landmark("Garage de Tío Fredo")["position"]
+	assert_between(car.global_position.distance_to(garage), 60.0, 260.0, "chez le Grand Kévin, pas devant le garage")
+	_world.player.enter_vehicle(car)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "volée")
+	assert_eq(GameState.wanted.stars, 2, "le voisin a appelé : deux étoiles")
+	assert_true(Vector2(_world.gps.target.x - workshop.bay.x, _world.gps.target.y - workshop.bay.z).length() < 1.0, "GPS vers l'emplacement de l'atelier")
+	GameState.wanted.seen = true
+	await physics_frames(2)
+	assert_true(missions._objective.contains("flics"), "consigne : les décrocher d'abord")
+	GameState.wanted.seen = false
+	var money := GameState.money
+	assert_eq(Workshop.repaint_price(car), 0, "offerte pour la commande")
+	assert_false(workshop.repaint(car).is_empty(), "repeinte")
+	assert_eq(GameState.money, money, "gratis")
+	assert_eq(GameState.wanted.stars, 0, "les flics perdent sa trace")
+	await physics_frames(2)
+	assert_eq(missions.run.step, 2, "repeinte : on la gare devant Fredo")
+	_place(missions.giver(&"fredo").talk_spot())
+	await physics_frames(3)
+	assert_true(_data(&"fredo_2").is_done(), "commande livrée")
+	assert_eq(_world.player.vehicle, null, "elle descend")
