@@ -67,7 +67,7 @@ pleuvoir.
      (`Traffic.cruise_speed`).
    - Force motrice des deux-roues ramenée à l'adhérence (sinon fumée de patinage jusqu'à
      55 km/h). Circuit d'essai : `--demo-moto`.
-2. ✅ **Tout-terrain** (volcan, jungle, brousse)
+2. ✅ **Tout-terrain** (volcan, jungle, brousse) (`ae07981`)
    - Génération : `Wilds` (`scripts/world/island/wilds.gd`, `L.SEED + 83`, dernière passe
      d'`IslandGenerator`). Lieux (`IslandMap.wild_spots`) : cratère (cuvette dans
      `volcano_height`), carrière (`quarry_height`, boue et gravier), cascade (falaise adossée
@@ -91,7 +91,7 @@ pleuvoir.
      (+100 $ par record battu).
    - Magot de la cabane : `Pickups.place_stash` (750 $, `flags["cabane_trouvee"]`).
    - Captures : `--near=saut`, `--near=cabane`, `--rallye[=véhicule]`.
-3. ✅ **Port et aérodrome**
+3. ✅ **Port et aérodrome** (`89422c7`)
    - Génération : `Docks` (`L.SEED + 89`). Le terre-plein du quai (x −1050 → −996,
      z −198 → −8) et l'aire des avions sont réservés avant les immeubles ; terre-plein aplani à
      2,6 m (`port_flatten`, impasse comprise), côte droite le long du quai (`straight_coast` :
