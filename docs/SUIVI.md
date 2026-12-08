@@ -132,7 +132,7 @@ pleuvoir.
    - Le cargo est procédural en attendant le modèle Blender (le PC du joueur n'était pas
      branché) : à remplacer avant l'acte 2.
    - Captures : `--at="Quai du cargo"`, `--near=export`, `--near=conteneurs`.
-4. ✅ **Plage et marina**
+4. ✅ **Plage et marina** (`2850187`)
    - Génération : `Seaside` (`reserve()` après celle des `Docks`, `place()` après le port ;
      tirages locaux au sel 103). Promenade en planches de 1,45 km le long de la Grande Plage
      (l'axe du boulevard du front de mer décalé de 57 m côté mer, au-dessus du sable),
