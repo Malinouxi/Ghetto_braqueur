@@ -183,6 +183,8 @@ const LANDMARKS: Array[Dictionary] = [
 	{"name": "Marina", "at": Vector2(816, 420), "heading": Vector2(0, 1)},
 	{"name": "Sommet du volcan", "at": Vector2(265, -630), "heading": Vector2(-1, 0)},
 	{"name": "Aérodrome", "at": Vector2(-1100, -960), "heading": Vector2(1, 0)},
+	## Le repaire des Requins du Bitume (acte 1), rue du ghetto.
+	{"name": "QG des Requins", "at": Vector2(-720, 280), "heading": Vector2(1, 0)},
 ]
 
 

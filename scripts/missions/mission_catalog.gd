@@ -10,6 +10,10 @@ const PATHS: Array[String] = [
 	"res://data/missions/chucho_1.tres",
 	"res://data/missions/chatarra_1.tres",
 	"res://data/missions/fredo_2.tres",
+	"res://data/missions/chucho_2.tres",
+	"res://data/missions/chatarra_2.tres",
+	"res://data/missions/morue_1.tres",
+	"res://data/missions/chucho_3.tres",
 ]
 
 ## Donneurs : nom affiché, lieu (près duquel il se tient), position dans le
@@ -27,6 +31,14 @@ const GIVERS := {
 		"name": "Don Chatarra", "place": "Casse du Ferrailleur", "offset": Vector3(-3.0, 0.0, 1.5),
 		"color": Color(0.75, 1.0, 0.45),
 	},
+	&"morue": {
+		"name": "Capitaine Morue", "place": "Port", "offset": Vector3(-3.5, 0.0, 1.0),
+		"color": Color(0.7, 0.8, 1.0),
+	},
+}
+## Ceux qui parlent sans donner de missions.
+const SPEAKERS := {
+	&"kevin": {"name": "Le Grand Kévin", "color": Color(0.35, 0.75, 1.0)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)
@@ -46,12 +58,16 @@ static func load_all() -> Array[MissionData]:
 static func speaker_name(who: StringName) -> String:
 	if who == &"marisol":
 		return "Marisol"
+	if SPEAKERS.has(who):
+		return SPEAKERS[who]["name"]
 	return GIVERS[who]["name"] if GIVERS.has(who) else String(who).capitalize()
 
 
 static func speaker_color(who: StringName) -> Color:
 	if who == &"marisol":
 		return MARISOL_COLOR
+	if SPEAKERS.has(who):
+		return SPEAKERS[who]["color"]
 	return GIVERS[who]["color"] if GIVERS.has(who) else Color(0.9, 0.9, 0.9)
 
 
@@ -100,4 +116,18 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.BOTTOM] = Color(0.75, 0.68, 0.5)
 			l.colors[S.SHOES] = Color(0.4, 0.25, 0.14)
 			l.colors[S.HAT] = Color(0.92, 0.88, 0.72)
+		&"morue":
+			# Le contrebandier : casquette de capitaine, marinière, barbe grise.
+			l.body = &"costaud"
+			l.top = &"tshirt"
+			l.hair = &"court"
+			l.hat = &"casquette"
+			l.mustache = true
+			l.height = 1.02
+			l.colors[S.SKIN] = Color(0.88, 0.66, 0.52)
+			l.colors[S.HAIR] = CharacterLook.GREY_HAIR
+			l.colors[S.TOP] = Color(0.92, 0.92, 0.95)
+			l.colors[S.BOTTOM] = Color(0.12, 0.16, 0.3)
+			l.colors[S.SHOES] = Color(0.1, 0.08, 0.07)
+			l.colors[S.HAT] = Color(0.1, 0.14, 0.3)
 	return l

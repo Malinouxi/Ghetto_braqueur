@@ -17,6 +17,7 @@ const LANDMARK_ZONES := {
 	"Marina": &"marina",
 	"Sommet du volcan": &"volcan",
 	"Aérodrome": &"aerodrome",
+	"QG des Requins": &"ghetto",
 	# Services publics (J4), placés près du centre-ville.
 	"Commissariat": &"centre",
 	"Hôpital": &"centre",

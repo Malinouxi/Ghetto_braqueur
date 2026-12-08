@@ -95,6 +95,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
   (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
   Échec (mort, arrestation, voiture perdue ou épave) : `MissionHud` propose Réessayer / Abandonner.
+- Gangs (`scripts/gangs/`) : `GangCrew` (une bande créée par une étape : `StepEliminate`,
+  `StepSteal.guards`, gardée par nom dans `MissionRun.crews`) place des `Gangster` sur les
+  trottoirs (`free_spots`), les rend hostiles (approche, coup reçu, coup de feu proche), tire
+  pour eux (`MAX_SHOOTERS` à la fois). Le chef = `boss_look()` (le Grand Kévin). Mission réussie :
+  `release()`, la bande disparaît quand elle est loin. Repaire : lieu « QG des Requins ».
 - État des voitures : `Vehicle.health` (1 = neuve), baisse aux chocs (`_check_impact` :
   variation de vitesse d'une image au-delà de `IMPACT_FROM`) et aux balles ; fumée sous
   `SMOKE_BELOW`, moteur affaibli puis épave (`engine_factor()`). Après une téléportation,

@@ -9,8 +9,8 @@
 [sub_resource type="Resource" id="steal"]
 script = ExtResource("2_steal")
 model = ExtResource("5_car")
-place = "Garage de Tío Fredo"
-distance = 140.0
+place = "QG des Requins"
+distance = 20.0
 paint = Color(0.08, 0.52, 0.72, 1)
 tag = &"voiture"
 wanted_stars = 2

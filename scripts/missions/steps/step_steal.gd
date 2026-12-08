@@ -11,12 +11,16 @@ extends MissionStep
 @export var tag: StringName = &"voiture"
 ## Étoiles en la prenant (une alarme, des témoins...) ; 0 : discret.
 @export var wanted_stars := 0
+## Requins qui la gardent (ils tirent quand elle approche) ; 0 : personne.
+@export var guards := 0
 
 
 func begin(run: MissionRun) -> void:
 	if run.vehicles.has(tag) and is_instance_valid(run.vehicles[tag]):
 		return
-	run.spawn_parked(tag, model, run.resolve(place), distance, paint)
+	var v := run.spawn_parked(tag, model, run.resolve(place), distance, paint)
+	if guards > 0:
+		run.spawn_crew(&"gardes_%s" % tag, v.global_position, guards, false, 3.5)
 
 
 func target(run: MissionRun) -> Vector3:

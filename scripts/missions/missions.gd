@@ -193,7 +193,7 @@ func _update_target() -> void:
 ## Mission réussie : répliques de fin, argent, progression, sauvegarde.
 func _complete() -> void:
 	var data := run.data
-	run.clear_vehicles()
+	run.clear_vehicles(true)
 	run = null
 	marker.visible = false
 	if world and world.gps:

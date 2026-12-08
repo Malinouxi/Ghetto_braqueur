@@ -252,7 +252,8 @@ func _data(id: StringName) -> MissionData:
 
 func test_act1_chain() -> void:
 	var missions := _missions()
-	var order := [[&"fredo", &"fredo_1"], [&"chucho", &"chucho_1"], [&"chatarra", &"chatarra_1"], [&"fredo", &"fredo_2"]]
+	var order := [[&"fredo", &"fredo_1"], [&"chucho", &"chucho_1"], [&"chatarra", &"chatarra_1"], [&"fredo", &"fredo_2"],
+		[&"chucho", &"chucho_2"], [&"chatarra", &"chatarra_2"], [&"morue", &"morue_1"], [&"chucho", &"chucho_3"]]
 	for i in order.size():
 		var giver: StringName = order[i][0]
 		var id: StringName = order[i][1]
@@ -406,3 +407,165 @@ func test_repaint_at_the_workshop() -> void:
 	await physics_frames(3)
 	assert_true(_data(&"fredo_2").is_done(), "commande livrée")
 	assert_eq(_world.player.vehicle, null, "elle descend")
+
+
+# --- Acte 1 : les Requins du Bitume ------------------------------------------------------
+
+func _kill_all(crew: GangCrew) -> void:
+	for g in crew.members:
+		if g.alive:
+			g.take_hit(1000.0, g.global_position + Vector3(0, 0, 3), Vector3(0, 0, -1), null)
+
+
+func test_gang_stands_on_sidewalks() -> void:
+	var missions := _missions()
+	var center: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	var crew := GangCrew.create(_world)
+	add_node(crew)
+	crew.spawn(center, 6, true)
+	assert_eq(crew.members.size(), 7, "six Requins et leur chef")
+	assert_eq(crew.alive_count(), 7, "tous debout")
+	assert_true(crew.boss() != null and crew.boss().visual.scale.y < 1.0 or crew.boss().health > Gangster.HEALTH, "le Grand Kévin est là")
+	for g in crew.members:
+		var clearance := _world.map.road_clearance_at(g.global_position.x, g.global_position.z).x
+		assert_between(clearance, 0.3, IslandGenerator.SIDEWALK, "sur le trottoir")
+		assert_true(g.global_position.distance_to(center) < 40.0, "près du QG")
+		assert_eq(g.state, Gangster.State.IDLE, "tranquilles tant qu'elle n'approche pas")
+	assert_true(missions != null, "monde prêt")
+
+
+func test_gang_fights_back() -> void:
+	_missions()
+	var center: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	var crew := GangCrew.create(_world)
+	add_node(crew)
+	crew.spawn(center, 3)
+	_place(center + Vector3(0, 0, 200))
+	await physics_frames(5)
+	assert_false(crew.hostile, "de loin : rien")
+	var first := crew.members[0]
+	first.take_hit(10.0, first.global_position + Vector3(0, 0, 5), Vector3(0, 0, -1), null)
+	assert_true(crew.hostile, "on touche l'un d'eux : toute la bande attaque")
+	for g in crew.members:
+		assert_true(g.state != Gangster.State.IDLE, "à l'attaque")
+	var health := GameState.health
+	for i in 40:
+		crew.fire(crew.members[1], _world.player.global_position)
+	assert_true(GameState.health < health, "ils tirent et touchent parfois")
+	_kill_all(crew)
+	assert_eq(crew.alive_count(), 0, "tous à terre")
+
+
+func test_only_a_few_shoot_at_once() -> void:
+	_missions()
+	var center: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	var crew := GangCrew.create(_world)
+	add_node(crew)
+	crew.spawn(center, 6, true)
+	var shooters := 0
+	for g in crew.members:
+		if not g.boss and crew.may_fire(g):
+			crew.fire(g, _world.player.global_position)
+			shooters += 1
+	assert_eq(shooters, GangCrew.MAX_SHOOTERS, "pas plus de %d tireurs à la fois" % GangCrew.MAX_SHOOTERS)
+	assert_true(crew.may_fire(crew.boss()), "le Grand Kévin tire quand il veut")
+	assert_true(crew.may_fire(crew.members[1]), "un tireur continue sa rafale")
+
+
+func test_gang_provoked_by_gunfire_nearby() -> void:
+	_missions()
+	var center: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	var crew := GangCrew.create(_world)
+	add_node(crew)
+	crew.spawn(center, 2)
+	EventBus.stimulus_emitted.emit(&"coup_de_feu", center + Vector3(100, 0, 0), 40.0, _world.player)
+	assert_false(crew.hostile, "un coup de feu loin : rien")
+	EventBus.stimulus_emitted.emit(&"coup_de_feu", center + Vector3(10, 0, 0), 40.0, _world.player)
+	assert_true(crew.hostile, "elle tire tout près : ils attaquent")
+
+
+func test_tow_truck_is_guarded() -> void:
+	var missions := _missions()
+	for id in ["fredo_1", "chucho_1", "chatarra_1", "fredo_2", "chucho_2"]:
+		GameState.flags["mission_%s" % id] = true
+	missions.start(missions.available_for(&"chatarra"))
+	var truck := missions.run.vehicle(&"grua")
+	assert_true(truck != null, "la dépanneuse est là")
+	truck.freeze = true
+	var qg: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	assert_true(truck.global_position.distance_to(qg) < 70.0, "devant le QG")
+	var guards := missions.run.crew(&"gardes_grua")
+	assert_true(guards != null and guards.members.size() == 4, "quatre gardes")
+	for g in guards.members:
+		assert_true(g.global_position.distance_to(truck.global_position) > 3.0, "pas dans la dépanneuse")
+	missions.abandon()
+	assert_true(guards.is_queued_for_deletion(), "mission abandonnée : les gardes s'en vont")
+
+
+func test_final_against_the_grand_kevin() -> void:
+	var missions := _missions()
+	for id in ["fredo_1", "chucho_1", "chatarra_1", "fredo_2", "chucho_2", "chatarra_2", "morue_1"]:
+		GameState.flags["mission_%s" % id] = true
+	var data := missions.available_for(&"chucho")
+	assert_eq(data.id, &"chucho_3", "la finale")
+	missions.start(data)
+	assert_true(GameState.arsenal.has(&"pm"), "une mitraillette de la part de Fredo")
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "au QG")
+	var crew := missions.run.crew(&"requins")
+	assert_true(crew != null and crew.boss() != null, "Kévin et sa bande")
+	assert_true(missions._objective.contains("Grand Kévin"), "consigne : %s" % missions._objective)
+	assert_true(missions.marker.visible, "flèche sur le Requin le plus proche")
+	var heard: Array[String] = []
+	var on_line := func(who: String, _c: Color, _t: String) -> void: heard.append(who)
+	EventBus.dialogue_line.connect(on_line)
+	crew.provoke()
+	await physics_frames(2)
+	while missions.is_talking():
+		missions.skip_line()
+	EventBus.dialogue_line.disconnect(on_line)
+	assert_true(heard.has("Le Grand Kévin"), "Kévin l'insulte")
+	_kill_all(crew)
+	await physics_frames(2)
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(3)
+	assert_eq(missions.run.step, 3, "fouillé : direction le port")
+	var morue := missions.giver(&"morue")
+	_place(morue.talk_spot())
+	await physics_frames(3)
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(3)
+	assert_true(data.is_done(), "acte 1 fini : Morue est payé")
+	assert_eq(GameState.money, GameState.START_MONEY + 3000, "il reste 3 000 $ de la fortune de Kévin")
+	# Le port est loin du QG : la bande est déjà partie.
+	assert_true(not is_instance_valid(crew) or crew.is_queued_for_deletion(), "les Requins disparaissent une fois loin")
+
+
+func test_released_crew_stays_until_she_leaves() -> void:
+	_missions()
+	var center: Vector3 = _world.map.landmark("QG des Requins")["position"]
+	var crew := GangCrew.create(_world)
+	add_node(crew)
+	crew.spawn(center, 2)
+	_place(center + Vector3(0, 0, 5))
+	crew.release()
+	await physics_frames(2)
+	assert_false(crew.is_queued_for_deletion(), "elle est là : les corps restent")
+	assert_false(crew.hostile, "une bande libérée ne provoque plus")
+	_place(center + Vector3(GangCrew.RELEASE_RANGE + 30.0, 0, 0))
+	await physics_frames(2)
+	assert_true(not is_instance_valid(crew) or crew.is_queued_for_deletion(), "elle s'éloigne : ils disparaissent")
+
+
+func test_fish_delivery_is_feasible() -> void:
+	var map := _map()
+	var data: MissionData = load("res://data/missions/morue_1.tres")
+	var deliver := data.steps[1] as StepGoTo
+	var from: Vector3 = map.landmark("Port")["position"]
+	var to: Vector3 = map.landmark(deliver.place)["position"]
+	var length := IslandMap.RoadGraph.length_of(map.graph.route(Vector2(from.x, from.z), Vector2(to.x, to.z)))
+	assert_between(length / deliver.time_limit, 5.0, 15.0, "%d m en %d s" % [length, deliver.time_limit])

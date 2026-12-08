@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/grua_paco.tres" id="4_tow"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("4_tow")
+place = "QG des Requins"
+distance = 10.0
+tag = &"grua"
+guards = 4
+text = "Reprends la dépanneuse de Don Chatarra au QG des Requins."
+lines = PackedStringArray("chatarra|Quatre gorilles autour, armés. Tu peux les descendre, ou juste sauter dedans et filer. Moi, je dis : les deux.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Casse du Ferrailleur"
+radius = 9.0
+vehicle = &"grua"
+leave_vehicle = true
+text = "Ramène la dépanneuse à la casse."
+lines = PackedStringArray("marisol|Elle tire à gauche, elle sent le gasoil et quelqu'un a mangé des sardines dedans. Elle est parfaite.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"chatarra_2"
+title = "Ferraille et plomb"
+giver = &"chatarra"
+act = 1
+pitch = "Ces voyous de Requins m'ont volé ma dépanneuse ! Ma Grúa, mon bébé. Elle est garée devant leur QG, avec quatre gorilles autour. Ramène-la à la casse : je paie bien, et je ne pose pas de questions sur les trous de balles."
+intro = PackedStringArray("chatarra|Trente ans que je l'ai. Elle a remorqué la moitié des voitures volées de l'île !", "marisol|Et l'autre moitié ?", "chatarra|C'est moi qui les ai volées. Avec elle.")
+outro = PackedStringArray("chatarra|Ma Grúa ! Pas une rayure de plus. Enfin, pas une que je remarque.", "chatarra|Les Requins vont vouloir ta peau. Et Capitaine Morue te cherche au port : il parle d'une facture.")
+steps = [SubResource("take"), SubResource("deliver")]
+reward = 600
+requires = Array[StringName]([&"chucho_2"])

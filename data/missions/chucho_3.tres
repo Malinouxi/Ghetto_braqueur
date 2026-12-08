@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="2_give"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_eliminate.gd" id="3_kill"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_talk.gd" id="4_talk"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="5_goto"]
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("2_give")
+weapon = &"pm"
+ammo = 120
+text = "Écoute Chucho."
+lines = PackedStringArray("chucho|Fredo t'envoie ça. Une mitraillette. Il dit de ne pas rayer la crosse, c'est un souvenir de son braquage de 1962.")
+checkpoint = true
+
+[sub_resource type="Resource" id="kill"]
+script = ExtResource("3_kill")
+place = "QG des Requins"
+count = 6
+boss = true
+aggro_range = 28.0
+text = "Élimine les Requins au QG"
+lines = PackedStringArray("marisol|Le QG des Requins. Kévin et toute sa bande. Parfait : on finit ça aujourd'hui.")
+provoke_lines = PackedStringArray("kevin|C'est elle, la petite mécano ? Je la croyais plus grande !", "marisol|C'est toi qui dis ça ?", "kevin|... DESCENDEZ-LA !")
+checkpoint = true
+
+[sub_resource type="Resource" id="loot"]
+script = ExtResource("4_talk")
+text = "Fouille le QG."
+lines = PackedStringArray("marisol|Huit mille dollars sous son matelas. Et des photos de lui sur un poney.", "marisol|Capitaine Morue va avoir son argent. Les photos, je les garde.")
+
+[sub_resource type="Resource" id="pay"]
+script = ExtResource("5_goto")
+place = "giver:morue"
+radius = 4.0
+no_wanted = true
+text = "Va payer Capitaine Morue au port."
+
+[sub_resource type="Resource" id="paid"]
+script = ExtResource("4_talk")
+text = "Paie Capitaine Morue."
+lines = PackedStringArray("morue|Cinq mille dollars ? Tout rond ? ... Ils sentent la gomina.", "marisol|Ils sont à Kévin. Kévin n'en a plus besoin. On est quittes.", "morue|Quittes. J'aurai peut-être du travail pour toi, la naufragée. Du vrai. Avec des bateaux.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_3"
+title = "Le Grand Kévin"
+giver = &"chucho"
+act = 1
+pitch = "Le Grand Kévin a juré de brûler la laverie. Et de te découper en rondelles, mais surtout la laverie. Il cache sa fortune au QG des Requins, et tu dois cinq mille dollars à Morue. Tu vois où je veux en venir ?"
+intro = PackedStringArray("chucho|Il a dit qu'il viendrait ce soir avec toute sa bande. J'ai déjà caché mes montres.", "marisol|On ne va pas l'attendre. On y va.", "chucho|« On » ? Tu veux dire toi, hein ?")
+outro = PackedStringArray("chucho|Le ghetto est à toi, cousine ! Enfin, à nous. Enfin, surtout à toi.", "marisol|Le monde est à moi. À crédit, mais à moi. Et le crédit, il est payé.")
+steps = [SubResource("give"), SubResource("kill"), SubResource("loot"), SubResource("pay"), SubResource("paid")]
+reward = 3000
+requires = Array[StringName]([&"morue_1"])

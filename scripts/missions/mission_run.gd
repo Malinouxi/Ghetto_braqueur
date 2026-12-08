@@ -11,6 +11,8 @@ var data: MissionData
 var step := 0
 ## Véhicules de mission, par nom (« voiture »...).
 var vehicles := {}
+## Bandes de Requins (GangCrew), par nom.
+var crews := {}
 ## Variables des étapes (destinations calculées...).
 var vars := {}
 var fail_reason := ""
@@ -187,9 +189,38 @@ func restore_checkpoint() -> void:
 		p.enter_vehicle(v)
 
 
+## Une bande de Requins autour de `center` (voir GangCrew.spawn).
+func spawn_crew(tag: StringName, center: Vector3, count: int, with_boss := false, clear := 0.0) -> GangCrew:
+	var old := crew(tag)
+	if old:
+		old.queue_free()
+	var c := GangCrew.create(world())
+	missions.add_child(c)
+	c.spawn(center, count, with_boss, clear)
+	crews[tag] = c
+	return c
+
+
+func crew(tag: StringName) -> GangCrew:
+	var c: Variant = crews.get(tag)
+	if c == null or not is_instance_valid(c) or (c as Node).is_queued_for_deletion():
+		return null
+	return c as GangCrew
+
+
 ## Retire les voitures de mission (sauf celle qu'elle conduit) et libère les
-## places réservées.
-func clear_vehicles() -> void:
+## places réservées. Les bandes partent aussi (`keep_crews` : elles restent
+## jusqu'à ce qu'elle s'éloigne, mission réussie).
+func clear_vehicles(keep_crews := false) -> void:
+	for tag: StringName in crews:
+		var c := crew(tag)
+		if c == null:
+			continue
+		if keep_crews:
+			c.release()
+		else:
+			c.queue_free()
+	crews.clear()
 	var p := player()
 	for tag: StringName in vehicles:
 		var v := vehicle(tag)
