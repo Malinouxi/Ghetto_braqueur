@@ -41,6 +41,9 @@ var _radar: Radar
 var _map_screen: MapScreen
 var _money: Label
 var _money_delta: Label
+## Jour et heure, au-dessus de l'argent.
+var _clock: Label
+var _clock_timer := 0.0
 var _money_tween: Tween
 var _shown_money := -1
 var _health_back: ColorRect
@@ -146,6 +149,15 @@ func _build_status() -> void:
 	_money.offset_top = 60
 	_money.offset_bottom = 108
 	add_child(_money)
+	_clock = _make_label(22, Color(0.85, 0.95, 1.0))
+	_clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# À gauche du bouton Debug.
+	_clock.offset_left = -480
+	_clock.offset_right = -130
+	_clock.offset_top = 18
+	_clock.offset_bottom = 48
+	add_child(_clock)
 	_money_delta = _make_label(26, MONEY_COLOR)
 	_money_delta.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_money_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -365,11 +377,22 @@ func _banner(title: String, line: String, color: Color) -> void:
 	_fade(_death_cause, null, 2.6)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_combat()
+	_clock_timer -= delta
+	if _clock_timer <= 0.0:
+		_clock_timer = 0.5
+		var world := IslandWorld.current
+		_clock.visible = is_instance_valid(world) and world.day_night != null
+		if _clock.visible:
+			_clock.text = clock_text(GameState.day, world.day_night.hour)
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
 		_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
+
+
+static func clock_text(day: int, hour: float) -> String:
+	return "Jour %d · %s" % [day, DayNight.format_hour(hour)]
 
 
 func _on_island_ready(_map: RefCounted) -> void:

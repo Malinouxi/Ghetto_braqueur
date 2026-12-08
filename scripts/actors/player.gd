@@ -283,7 +283,7 @@ func _find_exit_position(target: Vehicle) -> Vector3:
 
 
 ## Un braquage en cours d'abord (on crie), puis le comptoir de boutique (on y
-## est venue exprès), sinon un véhicule.
+## est venue exprès), la porte de la planque (dormir), sinon un véhicule.
 func _update_interaction() -> void:
 	var robbed := ShopSite.robbing
 	if robbed and robbed.counter.global_position.distance_to(global_position) < Holdup.LEAVE_RANGE:
@@ -299,6 +299,13 @@ func _update_interaction() -> void:
 		_set_hint(_nearby_shop.hint_text())
 		if Input.is_action_just_pressed(&"interact") and _nearby_shop.is_open():
 			open_shop(_nearby_shop)
+		return
+	var hideout := Hideout.current
+	if hideout and hideout.is_near(global_position):
+		_nearby_vehicle = null
+		_set_hint(Hideout.HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			hideout.sleep()
 		return
 	_update_nearby_vehicle()
 	if _nearby_vehicle and Input.is_action_just_pressed(&"interact"):

@@ -18,7 +18,7 @@ extends Node3D
 ## barbele), --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
-## après N images à 60 i/s).
+## après N images à 60 i/s), --new-game (ignore la sauvegarde).
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
@@ -38,6 +38,7 @@ var services: Services
 var pickups: Pickups
 var police: Police
 var breakables: Breakables
+var hideout: Hideout
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -80,6 +81,7 @@ func _ready() -> void:
 	day_night = DayNight.new()
 	day_night.name = "JourNuit"
 	add_child(day_night)
+	var resumed := _load_save()
 	parked_cars = ParkedCars.new()
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map
@@ -106,7 +108,8 @@ func _ready() -> void:
 	pickups.name = "Ramassage"
 	pickups.map = map
 	add_child(pickups)
-	pickups.place_weapon(&"batte", bat_spot())
+	if not GameState.arsenal.has(&"batte"):
+		pickups.place_weapon(&"batte", bat_spot())
 	police = Police.new()
 	police.name = "Police"
 	police.map = map
@@ -122,6 +125,13 @@ func _ready() -> void:
 	breakables.shops = shops
 	breakables.tracked = actor_position
 	add_child(breakables)
+	for svc in map.services:
+		if svc.kind == LandmarkModel.PLANQUE:
+			hideout = Hideout.new()
+			hideout.name = "Planque"
+			hideout.world = self
+			hideout.setup(svc)
+			add_child(hideout)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -137,6 +147,39 @@ func _ready() -> void:
 	EventBus.island_ready.emit(map)
 	_zone = null
 	_update_zone()
+	# Les premières images allouent les paramètres d'instance : on renvoie
+	# l'état des lumières un peu après (voir DayNight.refresh_lights).
+	get_tree().create_timer(1.0).timeout.connect(day_night.refresh_lights)
+	if resumed:
+		EventBus.toast_requested.emit("Partie reprise : jour %d, %d $ en poche. Chucho a fait du café (tiède)." % [GameState.day, GameState.money])
+
+
+## Au lancement du jeu (une seule fois) : relit la sauvegarde s'il y en a une,
+## sauf avec --new-game. Renvoie vrai si une partie a été reprise.
+func _load_save() -> bool:
+	if SaveGame.loaded_once:
+		return false
+	SaveGame.loaded_once = true
+	if Array(OS.get_cmdline_user_args()).has("--new-game"):
+		return false
+	var data := SaveGame.read()
+	if data.is_empty():
+		return false
+	day_night.set_hour(SaveGame.apply(data))
+	return true
+
+
+## Menu de debug : efface la sauvegarde et repart de zéro, devant la planque.
+func new_game() -> void:
+	SaveGame.erase()
+	GameState.new_game()
+	day_night.set_hour(17.0)
+	if player.vehicle:
+		player.exit_vehicle()
+	player.respawn()
+	if pickups.weapons().is_empty():
+		pickups.place_weapon(&"batte", bat_spot())
+	EventBus.toast_requested.emit("Nouvelle partie. Marisol débarque, avec une dette et 60 $.")
 
 
 ## Lance un calcul dans un autre fil et fait avancer la barre de chargement
@@ -228,12 +271,13 @@ func bat_spot() -> Vector3:
 	var basis := Basis(Vector3.UP, spawn["yaw"])
 	var forward := basis * Vector3.FORWARD
 	var right := basis * Vector3.RIGHT
-	for side: float in [1.0, -1.0]:
-		for i in 24:
-			var p := at + forward * 5.0 + right * side * (2.0 + i * 0.5)
-			var clearance := map.road_clearance_at(p.x, p.z).x
-			if clearance > 0.6 and clearance < 1.6:
-				return Vector3(p.x, map.ground_at(p.x, p.z), p.z)
+	for ahead: float in [5.0, 3.5, 2.0, 6.5]:
+		for side: float in [1.0, -1.0]:
+			for i in 24:
+				var p := at + forward * ahead + right * side * (2.0 + i * 0.5)
+				var clearance := map.road_clearance_at(p.x, p.z).x
+				if clearance > 0.6 and clearance < 1.6:
+					return Vector3(p.x, map.ground_at(p.x, p.z), p.z)
 	return at + forward * 4.0
 
 

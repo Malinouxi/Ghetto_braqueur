@@ -37,7 +37,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
-  `--casse[=rayon]` (tout casser autour d'elle), `--bench=<secondes>` (mesure jeu, physique,
+  `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
@@ -61,7 +61,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 ## Architecture
 
 - Autoloads : `EventBus` (signaux globaux), `GameState` (argent, vie, énergie, `arsenal`,
-  `wanted`), `InputRouter`, `Settings`, `DebugOverlay` (menu Debug, F1).
+  `wanted`, `day`, `flags` = progression sauvegardée), `InputRouter`, `Settings`, `DebugOverlay` (menu Debug, F1).
 - Scène principale `scenes/world/island.tscn` → `scripts/world/island_world.gd` : génère l'île
   (`island/island_generator.gd` → `IslandMap`, plan fixe dans `island_layout.gd`), la construit
   (`island/island_builder.gd`), puis crée la vie : `life/pedestrians.gd`, `life/traffic.gd`,
@@ -79,6 +79,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
   `Vehicle.shatter_glass`, `ShopSite.shatter`, uniform d'instance `shatter` de
   `glass.gdshader`. Cabine démolie : `Breakables.point_broken(idx)`.
+- Sauvegarde (`core/save_game.gd`) : un emplacement JSON `user://partie.json`, versionné
+  (`SaveGame.VERSION`, `migrate()` à compléter à chaque changement de format), écrit via un
+  fichier temporaire. Relue une fois au lancement (`IslandWorld._load_save`), on réapparaît
+  devant la planque. Planque = `Hideout` devant la porte du bâtiment `LandmarkModel.PLANQUE`
+  (laverie de Chucho, le lieu « Planque (Ghetto) » est déplacé devant sa porte) : dormir fait
+  passer le temps, soigne et sauvegarde. Les tests écrivent dans `user://test_partie.json`.
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les
@@ -154,5 +160,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   dans un seul corps, c'est quadratique (des secondes au chargement). Un corps par morceau.
 - `Generic6DOFJoint3D` (Jolt) : les repères sont pris quand `node_a`/`node_b` sont posés dans
   l'arbre ; limites linéaires verrouillées par défaut ; vider `node_a`/`node_b` détache.
+- Paramètre d'instance (`lights_on`...) posé pendant les premières images : Godot le perd
+  parfois (la planque restait éteinte la nuit) et ignore ensuite une valeur identique.
+  `DayNight.refresh_lights()` repasse par l'autre valeur, une seconde après le chargement.
 - En test (sans écran), le serveur de rendu est factice : `MultiMesh.get_instance_transform()`
   et `get_instance_custom_data()` ne relisent rien. Garder ses propres copies.

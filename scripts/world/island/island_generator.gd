@@ -1488,6 +1488,13 @@ func _place_landmarks() -> void:
 		})
 	# Les services publics : on y réapparaît (et on s'y téléporte).
 	for svc in map.services:
+		if svc.kind == LandmarkModel.PLANQUE:
+			# La planque : devant la porte du studio, face à la rue.
+			for l in map.landmarks:
+				if l["name"] == L.LANDMARKS[0]["name"]:
+					l["position"] = Vector3(svc.exit.x, map.height_at(svc.exit.x, svc.exit.z) + ROAD_SINK + 0.3, svc.exit.z)
+					l["yaw"] = svc.yaw
+			continue
 		if svc.name.is_empty():
 			continue
 		map.landmarks.append({

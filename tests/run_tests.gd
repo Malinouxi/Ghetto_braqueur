@@ -35,6 +35,9 @@ class ErrorCounter:
 
 
 func _ready() -> void:
+	# Les tests ne touchent pas à la vraie sauvegarde du joueur.
+	SaveGame.path = "user://test_partie.json"
+	SaveGame.loaded_once = true
 	_run.call_deferred()
 
 

@@ -22,6 +22,39 @@ func reset() -> void:
 	changed.emit()
 
 
+## Pour la sauvegarde : armes, arme en main, munitions.
+func to_dict() -> Dictionary:
+	var owned_names: Array[String] = []
+	for id in owned:
+		owned_names.append(String(id))
+	var clips := {}
+	var reserves := {}
+	for id: StringName in clip:
+		clips[String(id)] = int(clip[id])
+	for id: StringName in reserve:
+		reserves[String(id)] = int(reserve[id])
+	return {"owned": owned_names, "current": String(current), "clip": clips, "reserve": reserves}
+
+
+## Relit une sauvegarde (les armes inconnues du catalogue sont ignorées).
+func from_dict(data: Dictionary) -> void:
+	owned.assign([FISTS])
+	clip.clear()
+	reserve.clear()
+	for name: Variant in data.get("owned", []):
+		var id := StringName(str(name))
+		if id == FISTS or WeaponCatalog.find(id) == null or owned.has(id):
+			continue
+		owned.append(id)
+		clip[id] = int((data.get("clip", {}) as Dictionary).get(String(id), 0))
+		reserve[id] = int((data.get("reserve", {}) as Dictionary).get(String(id), 0))
+	owned.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return WeaponCatalog.order_of(a) < WeaponCatalog.order_of(b))
+	var held := StringName(str(data.get("current", FISTS)))
+	current = held if owned.has(held) else FISTS
+	changed.emit()
+
+
 func has(id: StringName) -> bool:
 	return owned.has(id)
 

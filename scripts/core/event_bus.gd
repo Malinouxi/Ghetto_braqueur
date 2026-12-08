@@ -62,6 +62,9 @@ signal shop_closed(ate: bool)
 signal player_hurt(amount: float, cause: String)
 ## L'héroïne est morte ; elle se réveille à la planque quelques secondes plus tard.
 signal player_died(cause: String)
+## La partie vient d'être sauvegardée (`ok` : l'écriture a réussi).
+signal game_saved(ok: bool)
+
 ## La police lui passe les menottes (elle ressort ensuite du commissariat).
 signal player_arrested
 

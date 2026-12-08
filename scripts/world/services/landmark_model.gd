@@ -19,6 +19,8 @@ const CASSE := &"casse"
 const DECHETTERIE := &"dechetterie"
 const ENTREPOT := &"entrepot"
 const HANGAR := &"hangar"
+## Planque (J5) : la laverie de Chucho, son studio à l'étage.
+const PLANQUE := &"planque"
 
 ## Emprise : largeur (le long de la rue), hauteur, profondeur (cour comprise).
 const SIZES := {
@@ -32,12 +34,14 @@ const SIZES := {
 	&"dechetterie": Vector3(36.0, 3.0, 30.0),
 	&"entrepot": Vector3(30.0, 10.0, 26.0),
 	&"hangar": Vector3(34.0, 12.0, 32.0),
+	&"planque": Vector3(12.0, 9.0, 12.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
 const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
+	&"planque": 2.5,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -88,7 +92,15 @@ static func facade_z(kind: StringName) -> float:
 
 ## Devant l'entrée, dans la cour : on y arrive en se téléportant.
 static func exit_local(kind: StringName) -> Vector3:
+	if kind == PLANQUE:
+		return door_local(kind) + Vector3(0.0, 0.0, -1.3)
 	return Vector3(5.5 if kind == MAIRIE else 0.0, 0.0, -size_of(kind).z * 0.5 + 2.5)
+
+
+## Porte de l'escalier du studio de Chucho (sur le trottoir, au pied de la
+## façade) : on y dort et on y sauvegarde.
+static func door_local(kind: StringName) -> Vector3:
+	return Vector3(size_of(kind).x * 0.5 - 1.6, 0.0, facade_z(kind) - 0.1)
 
 
 ## Matériau du grillage des clôtures (partagé).
@@ -148,6 +160,14 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["IMPORT · EXPORT", Vector3(-11.7, 2.8, fz - 0.2), 0.32, Color(1, 1, 1)],
 				["NO SE ACEPTAN PREGUNTAS", Vector3(-11.7, 2.25, fz - 0.2), 0.22, Color(1, 1, 1)],
 			]
+		PLANQUE:
+			var door := door_local(kind)
+			return [
+				["LAVANDERÍA BURBUJAS", Vector3(-1.2, 3.55, fz - 0.42), 0.48, Color(0.55, 0.95, 1.0)],
+				["SE LAVA TODO · HASTA EL DINERO", Vector3(-1.2, 0.35, fz - 0.08), 0.15, Color(1, 1, 1)],
+				["CHUCHO · 1er PISO", Vector3(door.x, 2.55, fz - 0.08), 0.13, Color(1.0, 0.9, 0.5)],
+				["NO MOLESTAR (DUERMO)", Vector3(door.x, 2.3, fz - 0.08), 0.09, Color(1.0, 0.9, 0.5)],
+			]
 		HANGAR:
 			return [
 				["HANGAR %d" % (variant + 1), Vector3(0.0, 9.7, fz - 0.1), 1.3, Color(0.15, 0.2, 0.35)],
@@ -186,6 +206,8 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_entrepot(parts, variant, rng)
 		HANGAR:
 			_build_hangar(parts)
+		PLANQUE:
+			_build_planque(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -437,6 +459,85 @@ static func _build_garage(parts: Dictionary, rng: RandomNumberGenerator) -> void
 	for side: float in [-1.0, 1.0]:
 		_solid(parts, Vector3(0.3, 1.2 - g, fz - front - 0.3), Vector3(side * (s.x * 0.5 - 0.15), (1.2 + g) * 0.5, (front + fz) * 0.5 - 0.15), CONCRETE)
 	_apron(parts, -6.6, 6.0, fz - 4.5, fz)
+
+
+# --- Planque : la laverie de Chucho --------------------------------------------------
+
+## Deux étages étroits : la laverie en bas (grande vitrine, rangée de machines
+## à laver éclairées la nuit), le studio de Chucho au-dessus (balcon, linge
+## qui sèche, climatiseur), une porte d'escalier à droite.
+static func _build_planque(parts: Dictionary) -> void:
+	var kind := PLANQUE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var pink := Color(0.96, 0.48, 0.62)
+	var mint := Color(0.55, 0.85, 0.75)
+	_block(parts, s.x, 7.6, depth, cz, pink)
+	_band(kit, s.x, depth, cz, 0.35, 0.7, Color(0.45, 0.3, 0.35))
+	_band(kit, s.x, depth, cz, 3.85, 0.25, mint)
+	# Vitrine de la laverie : machines à laver alignées derrière la vitre.
+	var x0 := -s.x * 0.5 + 0.6
+	var x1 := s.x * 0.5 - 3.0
+	var glass_w := x1 - x0
+	var mid := (x0 + x1) * 0.5
+	# (Les machines sont plaquées contre la façade, derrière la vitre, devant un
+	# fond éclairé : le bâtiment est plein.)
+	_box(kit, Vector3(glass_w + 0.3, 2.6, 0.06), Vector3(mid, 1.75, fz - 0.03), Color(0.2, 0.2, 0.24))
+	lights.add_box(Vector3(glass_w, 2.2, 0.04), Transform3D(Basis.IDENTITY, Vector3(mid, 1.75, fz - 0.07)), Color(0.3, 0.42, 0.44))
+	(parts["glass"] as MeshKit).add_box(Vector3(glass_w, 2.2, 0.03), Transform3D(Basis.IDENTITY, Vector3(mid, 1.75, fz - 0.3)), GLASS)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(0.14, 2.5, 0.32), Vector3(mid + side * (glass_w * 0.5 + 0.07), 1.75, fz - 0.16), Color(0.2, 0.2, 0.24))
+		_box(kit, Vector3(glass_w + 0.28, 0.14, 0.32), Vector3(mid, 1.75 + side * 1.17, fz - 0.16), Color(0.2, 0.2, 0.24))
+	var n := floori(glass_w / 0.85)
+	for i in n:
+		var x := x0 + 0.45 + i * 0.85
+		for row in 2:
+			var y := 1.12 + row * 0.92
+			_box(kit, Vector3(0.75, 0.82, 0.1), Vector3(x, y, fz - 0.12), Color(0.94, 0.95, 0.97) if row == 0 else Color(0.86, 0.87, 0.9))
+			kit.add_cylinder(0.24, 0.24, 0.04, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, y - 0.03, fz - 0.18)), Color(0.25, 0.45, 0.6))
+			kit.add_cylinder(0.17, 0.17, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, y - 0.03, fz - 0.2)), Color(0.55, 0.8, 0.95) if (i + row) % 3 else Color(0.95, 0.5, 0.7))
+	# Enseigne lumineuse en caisson, au-dessus de la vitrine.
+	_box(kit, Vector3(glass_w + 0.6, 0.8, 0.3), Vector3(mid, 3.55, fz - 0.22), Color(0.12, 0.22, 0.45))
+	lights.add_box(Vector3(glass_w + 0.4, 0.05, 0.06), Transform3D(Basis.IDENTITY, Vector3(mid, 3.12, fz - 0.37)), Color(0.5, 0.9, 1.0))
+	# Bulles de savon peintes sur la façade.
+	for b: Array in [[x0 + 0.3, 3.9, 0.22], [x0 + 0.75, 4.3, 0.14], [x1 - 0.2, 4.15, 0.18]]:
+		kit.add_cylinder(b[2], b[2], 0.03, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(b[0], b[1], fz - 0.02)), Color(0.75, 0.95, 1.0))
+	# Porte de l'escalier du studio, encadrée, avec une lampe au-dessus.
+	var door := door_local(kind)
+	_box(kit, Vector3(1.4, 2.45, 0.12), Vector3(door.x, 1.22, fz - 0.03), Color(0.95, 0.92, 0.85))
+	_box(kit, Vector3(1.1, 2.2, 0.08), Vector3(door.x, 1.1, fz - 0.08), Color(0.2, 0.42, 0.3))
+	_box(kit, Vector3(0.08, 0.08, 0.06), Vector3(door.x + 0.4, 1.05, fz - 0.14), YELLOW)
+	_box(kit, Vector3(0.9, 0.08, 0.5), Vector3(door.x, 2.6, fz - 0.25), Color(0.3, 0.3, 0.32))
+	lights.add_box(Vector3(0.22, 0.14, 0.14), Transform3D(Basis.IDENTITY, Vector3(door.x, 2.82, fz - 0.12)), Color(1.0, 0.85, 0.5))
+	# Paillasson « BIENVENIDO (O NO) », couleur seulement.
+	_box(kit, Vector3(1.0, 0.03, 0.6), Vector3(door.x, 0.015, fz - 0.4), Color(0.55, 0.35, 0.2))
+	# Étage : deux fenêtres, une porte-fenêtre sur un petit balcon.
+	_window_row(parts, -s.x * 0.5 + 1.6, s.x * 0.5 - 1.6, 4.7, 1.6, fz, 2.9, 1.3, 2, 1.0)
+	_box(kit, Vector3(1.3, 2.3, 0.06), Vector3(0, 5.35, fz - 0.03), Color(0.3, 0.2, 0.15))
+	lights.add_box(Vector3(1.0, 2.0, 0.04), Transform3D(Basis.IDENTITY, Vector3(0, 5.3, fz - 0.06)), WINDOW_LIT.darkened(0.2))
+	_solid(parts, Vector3(3.2, 0.15, 1.1), Vector3(0, 4.22, fz - 0.55), CONCRETE)
+	for i in 9:
+		_box(kit, Vector3(0.04, 0.9, 0.04), Vector3(-1.5 + i * 0.375, 4.75, fz - 1.07), IRON)
+	_box(kit, Vector3(3.2, 0.05, 0.05), Vector3(0, 5.2, fz - 1.07), IRON)
+	# Linge qui sèche sur un fil, entre le balcon et la fenêtre de gauche.
+	var line_y := 6.3
+	_box(kit, Vector3(4.6, 0.02, 0.02), Vector3(-2.2, line_y, fz - 0.9), DARK)
+	var clothes: Array[Color] = [Color(1.0, 0.85, 0.2), Color(0.95, 0.3, 0.5), Color(0.95, 0.95, 0.95), Color(0.3, 0.6, 0.95)]
+	for i in clothes.size():
+		var w := 0.45 if i % 2 == 0 else 0.6
+		_box(kit, Vector3(w, 0.55 + (i % 3) * 0.12, 0.03), Vector3(-4.1 + i * 0.95, line_y - 0.32, fz - 0.9), clothes[i])
+	# Climatiseur qui goutte, antenne et citerne sur le toit.
+	_box(kit, Vector3(0.75, 0.5, 0.55), Vector3(s.x * 0.5 - 1.6, 5.0, fz - 0.28), Color(0.85, 0.85, 0.8))
+	_box(kit, Vector3(0.55, 0.32, 0.02), Vector3(s.x * 0.5 - 1.6, 5.0, fz - 0.56), Color(0.4, 0.4, 0.42))
+	kit.add_cylinder(0.8, 0.8, 1.1, 10, Transform3D(Basis.IDENTITY, Vector3(-3.0, 8.15, cz + 1.5)), Color(0.15, 0.15, 0.17))
+	_shape(parts, Vector3(1.6, 1.1, 1.6), Vector3(-3.0, 8.15, cz + 1.5))
+	_box(kit, Vector3(0.06, 1.6, 0.06), Vector3(3.5, 8.4, cz), IRON)
+	_box(kit, Vector3(1.4, 0.05, 0.05), Vector3(3.5, 9.1, cz), IRON)
 
 
 # --- Casse du Ferrailleur -----------------------------------------------------------

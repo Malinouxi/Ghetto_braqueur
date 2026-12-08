@@ -227,6 +227,9 @@ const SERVICES: Array[Dictionary] = [
 	# Les hangars bordent la piste d'envol (`roads` : genres de routes permis).
 	{"kind": &"hangar", "name": "Hangars", "near": "Aérodrome", "distance": 170.0, "roads": [&"piste_avion"]},
 	{"kind": &"hangar", "name": "", "near": "Aérodrome", "distance": 260.0, "roads": [&"piste_avion"]},
+	# La planque (J5) : la laverie de Chucho, au bout de la rue. Sans nom : le
+	# lieu « Planque (Ghetto) » est déplacé devant sa porte.
+	{"kind": &"planque", "name": "", "near": "Planque (Ghetto)", "distance": 12.0},
 ]
 
 ## Polygones de la côte, convertis.

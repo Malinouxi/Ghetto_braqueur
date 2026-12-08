@@ -82,7 +82,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if time_scale <= 0.0:
 		return
-	hour = fmod(hour + delta * time_scale * 24.0 / (day_minutes * 60.0), 24.0)
+	var next := hour + delta * time_scale * 24.0 / (day_minutes * 60.0)
+	if next >= 24.0:
+		GameState.day += 1
+	hour = fmod(next, 24.0)
 	_apply()
 
 
@@ -127,6 +130,19 @@ func _apply() -> void:
 	if lights != _street_lights and is_inside_tree():
 		_street_lights = lights
 		get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 if lights else 0.0)
+
+
+## Renvoie l'état des lumières à tout le groupe (une seconde après la
+## construction de l'île). Contournement : Godot perd parfois la valeur d'un
+## paramètre d'instance posée pendant les premières images (la planque restait
+## éteinte la nuit), et ignore ensuite une nouvelle valeur identique. On passe
+## donc par l'autre valeur avant de remettre la bonne.
+func refresh_lights() -> void:
+	if not is_inside_tree():
+		return
+	var on := 1.0 if _street_lights else 0.0
+	get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 - on)
+	get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", on)
 
 
 static func _keyframe(at_hour: float) -> Array:

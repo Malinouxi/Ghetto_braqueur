@@ -2,7 +2,7 @@ extends Node
 ## État de la partie en cours : argent, vie de l'héroïne, effets en cours,
 ## armes et munitions, avis de recherche.
 ##
-## Pour l'instant minimal ; la sauvegarde versionnée viendra au jalon J5.
+## Sauvegarde : SaveGame (versionnée, JSON dans user://).
 
 signal money_changed(amount: int)
 ## La vie change (0 à MAX_HEALTH). `delta` < 0 : blessure.
@@ -32,6 +32,11 @@ var energy := 0.0
 var arsenal := Arsenal.new()
 ## Étoiles et zone de recherche de la police.
 var wanted := Wanted.new()
+## Jour de la partie (1 au début), avancé à minuit par DayNight.
+var day := 1
+## Progression (missions faites, lieux découverts...) : clé → valeur simple
+## (texte, nombre, booléen), sauvegardée telle quelle.
+var flags := {}
 
 
 ## Repart de zéro (début de partie, tests).
@@ -39,6 +44,8 @@ func new_game() -> void:
 	money = START_MONEY
 	health = MAX_HEALTH
 	energy = 0.0
+	day = 1
+	flags.clear()
 	arsenal.reset()
 	wanted.clear(&"debug")
 	health_changed.emit(health, 0.0)

@@ -225,6 +225,13 @@ func _build_menu() -> void:
 		_spawn_patrol)
 	_add_item(grid, func() -> String: return "Boutique : %s" % _next_shop_name(),
 		_go_to_next_shop)
+	_add_item(grid, func() -> String: return "Nouvelle partie (efface la sauvegarde)",
+		func() -> void:
+			var world := _island()
+			if world:
+				_menu.visible = false
+				get_tree().paused = false
+				world.new_game())
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
 
