@@ -256,8 +256,10 @@ func _traffic() -> Traffic:
 
 ## Une voiture posée sur une voie du centre-ville (gestionnaire à l'arrêt). Une
 ## vraie voiture : pas une moto (décor, on ne la vole pas) ni une dépanneuse.
+## Tirage fixe : une voiture au hasard pouvait tomber juste avant un feu rouge.
 func _one_car(traffic: Traffic) -> TrafficCar:
 	traffic.process_mode = Node.PROCESS_MODE_DISABLED
+	traffic._rng.seed = 20261208
 	var center: Vector3 = _map().landmark("Centre-ville")["position"]
 	traffic._player_pos = center
 	for attempt in 40:
