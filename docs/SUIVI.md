@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 7 décembre 2026
+## État au 8 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -12,14 +12,95 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
 | J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
-| Ville dense (graphismes, densité, véhicules, casse) | ✅ terminé, à tester sur le téléphone (liste plus bas) |
-| J5 Missions et économie | à venir, après les retours sur « Ville dense » |
+| Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
+| J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
+| J6 Toute l'île | à venir, après les retours sur le J5 |
 
-Dernier commit : « Ville dense (5/5) : destructibilité », puis la doc. 185 tests, 0 échec.
+Dernier commit : « J5 (6/6) : jobs de taxi et de livraison », puis la doc. 226 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur la liste « À tester (Ville dense) », puis
-le J5 (missions et économie, section 10 du [`PLAN.md`](PLAN.md)), une fois son découpage
-validé par le joueur.
+**Par quoi reprendre** : les retours du joueur sur la liste « À tester (J5) » (surtout la
+difficulté des fusillades et les chronos), puis le découpage du J6 (section 10 du
+[`PLAN.md`](PLAN.md)), à faire valider par le joueur avant de commencer.
+
+## J5 : avancement
+
+Découpage validé par le joueur (un push et un APK par étape, enchaînés). Ses choix : échec =
+« Réessayer au point de reprise » ; sauvegarde = automatique après chaque mission + la planque,
+un seul emplacement.
+
+1. ✅ **Planque et sauvegarde** (`abc6b44`)
+   - `SaveGame` (`user://partie.json`, version 1, écriture via un fichier temporaire) :
+     jour, heure, argent, vie, armes, `GameState.flags`. Relue une fois au lancement
+     (`--new-game` l'ignore), « Nouvelle partie » dans le menu Debug.
+   - `Hideout` devant la laverie Burbujas (`LandmarkModel.PLANQUE`) : dormir = fondu, matin,
+     soin, sauvegarde. `DayNight` compte les jours ; horloge dans le HUD.
+   - Piège : paramètre d'instance `lights_on` perdu au chargement (`DayNight.refresh_lights`).
+2. ✅ **Moteur de missions** (`ff538da`)
+   - `MissionData` (`data/missions/*.tres`) + étapes `MissionStep` ; `Missions` (donneurs,
+     dialogues, GPS, repère, réussite, échec, reprise) ; `MissionHud` (consigne, dialogues,
+     proposition, échec).
+3. ✅ **Garage de Tío Fredo** (`0ed68e1`)
+   - `Vehicle.health` (chocs, balles), fumée, `engine_factor`, épave. `Workshop` +
+     `WorkshopMenu` : réparer, repeindre (efface les étoiles si la police ne la voit pas),
+     revendre (3 par jour).
+4. ✅ **Acte 1, première partie** (`bc0cefd`)
+   - Missions `fredo_1`, `chucho_1`, `chatarra_1`, `fredo_2`. Étapes `StepGive`, `StepRob`
+     (`ShopSite.times_robbed`), `StepRepaint`, chrono `StepGoTo.time_limit`,
+     `StepLoseWanted.wait`, `StepSteal.wanted_stars`. Nouveau donneur : Don Chatarra.
+5. ✅ **Acte 1, les Requins du Bitume** (`77c7ddc`)
+   - `GangCrew` + `Gangster` (`scripts/gangs/`, sur le modèle de `Cop`), `StepEliminate`,
+     `StepSteal.guards`. Lieu « QG des Requins » (-720, 280). Missions `chucho_2`,
+     `chatarra_2`, `morue_1`, `chucho_3` (finale). Donneur : Capitaine Morue (port).
+   - Équilibrage : `GangCrew.MAX_SHOOTERS` = 3 tireurs à la fois, 7 points par balle ;
+     Kévin 3,2 fois plus solide.
+6. ✅ **Jobs** (`2ca4b68`)
+   - `taxi.tres` (`body_style` `taxi`, enseigne lumineuse), `Jobs` (niveaux construits à la
+     volée), `StepPickup`, `StepGoTo.point`/`stop`, `MissionRun.adopt` (le taxi reste à elle).
+
+Mesures (PC de développement) : la bande de la finale coûte moins de 2 ms par image (une
+image à 6,5 ms au déclenchement). Taxi au centre-ville : 458 appels de dessin.
+
+## À tester sur le téléphone (J5)
+
+Sauvegarde et planque :
+
+1. Lancer le jeu : départ devant la planque (laverie Burbujas, de nuit les machines sont
+   éclairées). Horloge « Jour 1 · ... » en haut à droite.
+2. « Dormir (et sauvegarder) » devant la porte : fondu, réveil, vie pleine, « Partie
+   sauvegardée ». Refusé avec des étoiles.
+3. Fermer complètement le jeu et le relancer : « Partie reprise », même argent, mêmes armes,
+   même jour.
+
+Missions (dans l'ordre) :
+
+4. Tío Fredo devant le garage (icône « ! », aussi sur le radar et la carte), « Parler »,
+   « Commande spéciale » : voler la Vendetta rouge, la ramener sans étoiles et pas trop
+   abîmée.
+5. Rater exprès (se faire arrêter, ou détruire la voiture) puis « Réessayer » : on repart
+   au point de reprise, au volant.
+6. « Fin de mois » (Chucho) : il prête son pistolet, braquer la supérette, semer la police,
+   revenir. Les explications du braquage sont-elles claires ?
+7. « Tombées du camion » (Don Chatarra, casse près du port) : le chrono de 2 min 30 est-il
+   trop serré, ou trop large ?
+8. « Peinture fraîche » (Fredo) : la 4x4 au QG des Requins, deux étoiles, la faire repeindre
+   à l'atelier (offert).
+9. « Racket à la laverie » (Chucho) : trois Requins au bout de la rue.
+10. « Ferraille et plomb » (Don Chatarra) : la dépanneuse gardée par quatre Requins.
+11. « Poisson pas frais » (Capitaine Morue, au port) : livraison en 3 min.
+12. Finale « Le Grand Kévin » (Chucho) : la mitraillette, sept ennemis dont Kévin. Trop dur ?
+    Trop facile ? FPS pendant la fusillade ?
+13. Combien de temps pour tout l'acte 1 (objectif : environ une heure) ?
+
+Garage et jobs :
+
+14. Jauge d'état au-dessus du compteur ; foncer dans des murs : fumée, moteur qui faiblit,
+    épave.
+15. Atelier (emplacement bleu devant le garage, s'arrêter, bouton « Atelier de Tío Fredo ») :
+    réparer, repeindre avec des étoiles quand la police ne te voit pas, revendre une voiture
+    volée (3 par jour).
+16. Trouver un taxi jaune (centre-ville surtout), « Faire le taxi » : prendre le client, le
+    déposer à temps, enchaîner quelques courses, « Fin du service ».
+17. Au volant d'un fourgon : « Livraisons express ».
 
 ## Ville dense : avancement
 
@@ -78,31 +159,9 @@ vole). Une étape = un push et un APK.
 Mesures (`--bench=10`, PC de développement) : ghetto 344 appels de dessin, physique 2,3 ms ;
 centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
 
-## À tester sur le téléphone (Ville dense)
+## Retours du joueur sur « Ville dense »
 
-1. FPS au ghetto et au centre-ville (menu Debug), en marchant et en voiture.
-2. Temps de chargement de l'île (il y a beaucoup plus de bâtiments).
-3. Se promener : rangées d'immeubles, ruelles, toits, balcons, escaliers de secours. Ça fait
-   plus « ville » ? Trop chargé ou pas assez ?
-4. Les nouveaux lieux (GPS) : mairie, église San Judas, pompiers, poste, école, garage de Tío
-   Fredo, casse du Ferrailleur, déchetterie, entrepôts, hangars de l'aérodrome.
-5. Braquer une station-service Gas Flamingo.
-6. Feux tricolores au centre-ville : les voitures s'arrêtent au rouge, repartent au vert ; la
-   police en sirène passe quand même. Au ghetto : orange clignotant.
-7. Lignes électriques, panneaux publicitaires (de nuit aussi), parkings, terrains grillagés.
-8. Dépanneuse (Grúa Paco, au port par exemple) : reculer jusqu'à une voiture garée,
-   « Remorquer » (ou T), rouler, tourner, « Lâcher ». Une dépanneuse de la circulation qui
-   emmène une voiture.
-9. Camionnette Furgón Bravo à conduire ; motos garées et dans la circulation (percutées, elles
-   tombent).
-10. Foncer dans un lampadaire et dans un feu (plus de 20 km/h) ; au pas, on s'arrête dessus.
-    Feu plié : orange clignotant au carrefour.
-11. Foncer dans une cabine (plus de 32 km/h), puis commettre un délit à côté : le témoin
-    court-il vers une autre cabine ?
-12. Rouler sur une bouche d'incendie : geyser, et garer une voiture dessus.
-13. Tirer dans une vitrine du décor, dans celle d'une supérette, dans les vitres d'une voiture ;
-    foncer dans une vitrine.
-14. S'éloigner (plus de 200 m) puis revenir : tout est réparé.
+« Tout va bien dans le jeu » : la liste de tests de « Ville dense » est validée.
 
 ## Retours du joueur sur le J3 (Poco F5)
 

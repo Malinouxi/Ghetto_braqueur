@@ -20,31 +20,53 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : « Ville dense » (graphismes, densité, véhicules, casse)
+## Dernier jalon : J5 « Missions et économie » (acte 1 jouable)
 
-Une passe sur le décor et la vie des rues, entre le J4 et le J5 :
+- **Planque et sauvegarde** : le studio de Marisol au-dessus de la laverie de Chucho. « Dormir »
+  passe au matin, soigne et sauvegarde ; sauvegarde automatique après chaque mission réussie.
+- **Missions** : donneurs avec une icône « ! » (radar, carte), « Parler », consigne en haut,
+  dialogues, GPS et repère jaune ; échec : « Réessayer » au dernier point de reprise.
+- **Acte 1, huit missions** : Tío Fredo, Chucho, Don Chatarra le ferrailleur et Capitaine
+  Morue ; vol sur commande, braquage guidé, livraisons chronométrées, guerre contre les
+  **Requins du Bitume** et finale contre **le Grand Kévin**, dette de Morue payée.
+- **Garage de Tío Fredo** : les voitures s'abîment (fumée, moteur qui faiblit, épave) ;
+  à l'atelier, réparer, repeindre (la police perd ta trace si elle ne te voit pas) et
+  revendre les voitures volées.
+- **Jobs** : taxi (taxis jaunes) et livraisons express en fourgon, niveaux qui s'enchaînent.
 
-- **Une ville plus dense** : des immeubles derrière ceux de la rue, des ruelles, des pâtés de
-  maisons pleins (environ 2 650 bâtiments au lieu de 1 000), avec toits-terrasses, tuiles ou
-  tôle, climatiseurs, réservoirs d'eau, antennes, balcons et escaliers de secours.
-- **Bâtiments publics et industriels** : mairie et église San Judas (modélisées dans Blender),
-  caserne des pompiers, poste, école, garage de Tío Fredo, casse du Ferrailleur, déchetterie,
-  entrepôts du port, hangars de l'aérodrome, deux stations-service **Gas Flamingo**
-  (braquables).
-- **Infrastructures** : 31 carrefours à **feux tricolores** respectés par la circulation,
-  passages piétons, lignes électriques, panneaux publicitaires, parkings, terrains vagues
-  grillagés et jardins à murets.
-- **Véhicules** : camionnette **Furgón Bravo**, dépanneuse **Grúa Paco** qui remorque pour de
-  vrai, motos **Rayo 250** (décor pour l'instant).
-- **La casse** : lampadaires et feux pliés, cabines renversées, bouches d'incendie en geyser,
-  vitrines et vitres qui éclatent.
+Jalon précédent, « Ville dense » (ville plus dense, bâtiments publics, feux tricolores,
+dépanneuse, casse) : validé sur le téléphone. Prochain jalon : **J6, toute l'île** (voir
+[`docs/SUIVI.md`](docs/SUIVI.md)).
 
-Prochain jalon : **J5, missions et économie** (voir [`docs/SUIVI.md`](docs/SUIVI.md)).
-
-## Ce qu'il y a dans la version actuelle (jalon « Ville dense »)
+## Ce qu'il y a dans la version actuelle (jalon J5)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
-en poche.
+en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
+
+- **Planque** : devant la laverie Burbujas, « Dormir (et sauvegarder) » : fondu au noir,
+  réveil le matin (ou 6 h plus tard), vie pleine. Impossible avec la police aux trousses. Une
+  seule sauvegarde, aussi écrite après chaque mission réussie. Horloge « Jour N · HH h MM »
+  en haut à droite.
+- **Missions de l'acte 1** (dans l'ordre) : « Commande spéciale » et « Peinture fraîche »
+  (Tío Fredo, au garage), « Fin de mois », « Racket à la laverie » et « Le Grand Kévin »
+  (Chucho, devant la planque), « Tombées du camion » et « Ferraille et plomb » (Don Chatarra,
+  à la casse près du port), « Poisson pas frais » (Capitaine Morue, au port). Un donneur qui a
+  une mission affiche un « ! » (aussi sur le radar et la carte) ; « Parler » ouvre la
+  proposition. Mort, arrestation, voiture perdue ou trop abîmée, chrono dépassé : « Réessayer »
+  ou « Abandonner ».
+- **Requins du Bitume** : le gang du ghetto, en blouson bleu requin, au « QG des Requins » (sur
+  la carte). Ils attaquent quand on approche, qu'on tire près d'eux ou qu'on touche l'un des
+  leurs, trois tireurs à la fois au plus.
+- **État des voitures** : jauge au-dessus du compteur ; chocs et balles l'abîment, le capot
+  fume, le moteur faiblit puis lâche (épave).
+- **Atelier de Tío Fredo** : s'arrêter en voiture sur l'emplacement bleu devant le garage, puis
+  « Atelier de Tío Fredo » : réparer (selon les dégâts), repeindre (120 $, les flics perdent ta
+  trace s'ils ne te voient pas), revendre une voiture volée (3 par jour, selon la gamme et
+  l'état ; pas les voitures de police).
+- **Jobs** : au volant d'un taxi jaune, « Faire le taxi » (prendre un client au bord du
+  trottoir, s'arrêter, le déposer avant la fin du chrono) ; au volant d'un fourgon,
+  « Livraisons express » (1 à 3 colis par tournée). Les niveaux s'enchaînent, plus loin et plus
+  vite ; « Fin du service » pour arrêter.
 
 - **Armes** : une **batte** gratuite posée devant la planque ; pistolet « El Chulo » (80 $),
   pistolet-mitrailleur « Tchac-Tchac » (250 $) et fusil à pompe « Bonne Nuit » (350 $), plus
@@ -119,9 +141,9 @@ en poche.
 - **Cycle jour/nuit** (une journée = 24 min), **radar** (touche pour ouvrir la carte),
   **carte** plein écran (glisser, pincer, toucher pour poser une destination) et **GPS** qui
   trace l'itinéraire par la route.
-- Menu **Debug** : téléportation, heure, vitesse du temps, +100 $, soigner, toutes les armes,
-  étoiles +1 ou effacer, faire venir une patrouille, aller au comptoir de la boutique suivante,
-  circuit d'essai du J1.
+- Menu **Debug** : nouvelle partie (efface la sauvegarde), téléportation, heure, vitesse du
+  temps, +100 $, soigner, toutes les armes, étoiles +1 ou effacer, faire venir une patrouille,
+  aller au comptoir de la boutique suivante, circuit d'essai du J1.
 
 ## Jalon J1 : la conduite (toujours disponible dans le circuit d'essai)
 
