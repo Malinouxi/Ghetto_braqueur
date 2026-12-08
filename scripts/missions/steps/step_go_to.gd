@@ -5,6 +5,7 @@ extends MissionStep
 ## véhicule de mission de ce nom, et il y est laissé (`leave_vehicle`).
 ## `no_wanted` : on ne valide pas avec des étoiles (« Sème les flics ! »).
 ## `min_health` : trop abîmé en route, c'est raté. `time_limit` : chrono (s).
+## `shared_clock` : un seul chrono pour une suite d'étapes (le rallye).
 
 @export var place := ""
 ## Un point précis (jobs) à la place du lieu nommé ; INF : on prend `place`.
@@ -23,6 +24,11 @@ const STOP_KMH := 8.0
 ## Temps pour y arriver (s, 0 : pas de chrono) ; compté depuis le début de l'étape.
 @export var time_limit := 0.0
 @export var late_text := "Trop tard !"
+## Chrono commun (rallye) : il part à la première étape qui l'a et compte
+## pour toutes les suivantes ; `time_limit` est alors la limite de toute la
+## course, et l'objectif montre le temps écoulé. À la fin de l'étape, le
+## temps est noté dans les métadonnées de la mission (`clock`).
+@export var shared_clock := false
 ## Il faut s'arrêter (presque) au point (déposer un client, un colis).
 @export var stop := false
 @export var stop_text := "Arrête-toi !"
@@ -31,13 +37,40 @@ const STOP_KMH := 8.0
 func begin(run: MissionRun) -> void:
 	run.vars["goto_%s" % run.step] = (point if point != Vector3.INF else run.resolve(place)) + offset
 	run.vars["goto_start_%s" % run.step] = run.elapsed
+	if shared_clock and _starts_clock(run):
+		run.vars["clock_start"] = run.elapsed
+
+
+## Première étape au chrono commun (on y repart aussi après « Réessayer »).
+func _starts_clock(run: MissionRun) -> bool:
+	for i in mini(run.step, run.data.steps.size()):
+		var other := run.data.steps[i] as StepGoTo
+		if other and other.shared_clock:
+			return false
+	return true
+
+
+## Secondes depuis le départ du chrono de l'étape (ou du chrono commun).
+func clock(run: MissionRun) -> float:
+	var key := "clock_start" if shared_clock else "goto_start_%s" % run.step
+	return run.elapsed - float(run.vars.get(key, run.elapsed))
 
 
 ## Secondes qui restent au chrono (INF : pas de chrono).
 func time_left(run: MissionRun) -> float:
 	if time_limit <= 0.0:
 		return INF
-	return time_limit - (run.elapsed - float(run.vars.get("goto_start_%s" % run.step, run.elapsed)))
+	return time_limit - clock(run)
+
+
+## « 1:05 » (ou « 1:05.3 » avec les dixièmes).
+static func clock_text(seconds: float, tenths := false) -> String:
+	var t := maxf(seconds, 0.0)
+	if tenths:
+		var d := floori(t * 10.0)
+		return "%d:%02d.%d" % [d / 600, (d / 10) % 60, d % 10]
+	var secs := floori(t)
+	return "%d:%02d" % [secs / 60, secs % 60]
 
 
 func target(run: MissionRun) -> Vector3:
@@ -49,6 +82,8 @@ func target_radius(_run: MissionRun) -> float:
 
 
 func objective(run: MissionRun) -> String:
+	if shared_clock:
+		return "%s  %s" % [_objective(run), clock_text(clock(run))]
 	var left := time_left(run)
 	if left != INF:
 		var secs := ceili(maxf(left, 0.0))
@@ -92,5 +127,7 @@ func tick(run: MissionRun, _delta: float) -> Result:
 
 
 func finish(run: MissionRun) -> void:
+	if shared_clock:
+		run.data.set_meta(&"clock", clock(run))
 	if leave_vehicle and vehicle != &"":
 		run.drop_vehicle(vehicle)

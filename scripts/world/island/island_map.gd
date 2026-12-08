@@ -72,6 +72,15 @@ var cables: Array[Cable] = []
 var billboards: Array[Billboard] = []
 var lots: Array[ParkingLot] = []
 var fences: Array[Fence] = []
+## Tout-terrain (J6, Wilds) : végétation, rochers, tremplins des sauts uniques,
+## lieux (WILD_* : position, cap) et portes du rallye.
+var plants: Array[Plant] = []
+var rocks: Array[Rock] = []
+var jumps: Array[Jump] = []
+var wild_spots := {}
+var rally_gates: Array[RallyGate] = []
+## Variation du sol par sommet (0 à 255 : herbe sèche, mousse...), tirée d'un bruit.
+var tint := PackedByteArray()
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -229,6 +238,63 @@ class Fence:
 	var b := Vector3.ZERO
 	var height := 2.2
 	var color := Color(0.85, 0.82, 0.74)
+
+
+## Plante hors des villes (Wilds) : arbre, buisson, fougère, arbuste, herbes.
+class Plant:
+	extends RefCounted
+	var kind: StringName
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	var scale := 1.0
+
+
+## Rocher (boule low-poly enfoncée dans le sol, collision convexe).
+class Rock:
+	extends RefCounted
+	## Centre de la sphère (sous le sol d'une partie du rayon).
+	var position := Vector3.ZERO
+	var radius := 1.0
+	var yaw := 0.0
+	## Aplatissement (hauteur / rayon).
+	var squash := 0.7
+
+
+## Tremplin d'un saut unique : un plan incliné en bois posé sur le terrain.
+## Repère : milieu du bord haut (la lèvre) ; on y monte dans le sens `forward`.
+class Jump:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var forward := Vector3.FORWARD
+	var length := 7.0
+	var width := 3.6
+	var height := 1.5
+	## Altitude du terrain sous les quatre coins : arrière gauche, arrière
+	## droit, avant gauche, avant droit (le plan incliné suit le relief).
+	var ground := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var zone_index := 0
+
+	func right() -> Vector3:
+		return Vector3(-forward.z, 0.0, forward.x)
+
+	## Les six coins du coin de bois : [arrière gauche, arrière droit (au sol),
+	## avant gauche, avant droit (au sol), lèvre gauche, lèvre droite].
+	func corners() -> PackedVector3Array:
+		var r := right() * width * 0.5
+		var back := position - forward * length
+		return PackedVector3Array([
+			Vector3(back.x - r.x, ground[0], back.z - r.z), Vector3(back.x + r.x, ground[1], back.z + r.z),
+			Vector3(position.x - r.x, ground[2], position.z - r.z), Vector3(position.x + r.x, ground[3], position.z + r.z),
+			Vector3(position.x - r.x, ground[2] + height, position.z - r.z),
+			Vector3(position.x + r.x, ground[3] + height, position.z + r.z)])
+
+
+## Porte du rallye : au milieu de la piste, `along` = sens de la course.
+class RallyGate:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var along := Vector3.FORWARD
+	var half_width := 3.0
 
 
 ## Place qu'un PNJ peut occuper : il s'y tient (pieds à `position`, regard

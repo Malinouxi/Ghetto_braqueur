@@ -15,7 +15,8 @@ extends Node3D
 ## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
-## barbele), --watch-traffic[=style] (fige la circulation au bout de 4 s et
+## barbele, saut (un tremplin), cabane), --rallye[=véhicule] (course lancée),
+## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
 ## après N images à 60 i/s), --new-game (ignore la sauvegarde),
@@ -42,6 +43,8 @@ var breakables: Breakables
 var hideout: Hideout
 var missions: Missions
 var jobs: Jobs
+var rally: Rally
+var stunt_jumps: StuntJumps
 var workshop: Workshop
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
@@ -114,6 +117,10 @@ func _ready() -> void:
 	add_child(pickups)
 	if not GameState.arsenal.has(&"batte"):
 		pickups.place_weapon(&"batte", bat_spot())
+	var cabin: Dictionary = map.wild_spots.get(Wilds.CABIN, {})
+	if cabin.has("stash"):
+		pickups.place_stash(Wilds.STASH_FLAG, cabin["stash"] + Vector3.UP * 0.95, Wilds.STASH_MONEY,
+				"Le magot de l'ermite : %d $ en billets de 1979. Il n'en aura plus besoin." % Wilds.STASH_MONEY)
 	police = Police.new()
 	police.name = "Police"
 	police.map = map
@@ -154,6 +161,15 @@ func _ready() -> void:
 	jobs.name = "Jobs"
 	jobs.missions = missions
 	add_child(jobs)
+	rally = Rally.new()
+	rally.name = "Rallye"
+	rally.missions = missions
+	rally.map = map
+	add_child(rally)
+	stunt_jumps = StuntJumps.new()
+	stunt_jumps.name = "SautsUniques"
+	stunt_jumps.map = map
+	add_child(stunt_jumps)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
@@ -257,6 +273,11 @@ func _apply_command_line() -> void:
 		elif arg.begins_with("--job="):
 			# Captures : au volant d'un taxi (ou d'un fourgon), service lancé.
 			get_tree().create_timer(1.0).timeout.connect(_debug_job.bind(arg.trim_prefix("--job=")))
+		elif arg.begins_with("--rallye"):
+			# Captures : au départ du rallye, dans un véhicule (cabra_125...), course lancée.
+			var model := arg.trim_prefix("--rallye").trim_prefix("=")
+			at = Wilds.LANDMARK_NAMES[Wilds.RALLY]
+			get_tree().create_timer(1.0).timeout.connect(_debug_rally.bind(model if model != "" else "mulo_4x4"))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -310,6 +331,15 @@ func _debug_job(what: String) -> void:
 	add_child(v)
 	player.enter_vehicle(v)
 	get_tree().create_timer(0.5).timeout.connect(func() -> void: jobs.press(v))
+
+
+func _debug_rally(model: String) -> void:
+	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % model))
+	var forward := -player.global_basis.z
+	v.transform = Transform3D(player.global_basis, player.global_position + forward * 3.0 + Vector3.UP * 0.5)
+	add_child(v)
+	player.enter_vehicle(v)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: rally.press(v))
 
 
 func _debug_workshop() -> void:
@@ -406,6 +436,12 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"pub":
 		for bb in map.billboards:
 			spots.append([bb.position, bb.yaw])
+	elif kind == &"saut":
+		for j in map.jumps:
+			spots.append([j.position - j.forward * j.length, atan2(j.forward.x, j.forward.z)])
+	elif kind == &"cabane" and map.wild_spots.has(Wilds.CABIN):
+		var cabin: Dictionary = map.wild_spots[Wilds.CABIN]
+		spots.append([cabin["position"], cabin["yaw"]])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:

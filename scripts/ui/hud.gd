@@ -305,13 +305,18 @@ func _player() -> Player:
 
 
 func _on_job_pressed() -> void:
-	if Jobs.current:
+	if Jobs.current and not Jobs.current.button_text(_vehicle).is_empty():
 		Jobs.current.press(_vehicle)
+	elif Rally.current:
+		Rally.current.press(_vehicle)
 	_update_job()
 
 
+## Bouton du job (taxi, livraisons) ou, à défaut, du rallye.
 func _update_job() -> void:
 	var text := Jobs.current.button_text(_vehicle) if Jobs.current else ""
+	if text.is_empty() and Rally.current:
+		text = Rally.current.button_text(_vehicle)
 	if _vehicle == null:
 		# À pied, l'arme est à cette place.
 		text = ""

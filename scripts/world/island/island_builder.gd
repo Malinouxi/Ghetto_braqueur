@@ -43,6 +43,14 @@ const SAND_COLOR := Color(0.93, 0.84, 0.62)
 const DIRT_COLOR := Color(0.55, 0.42, 0.28)
 const MUD_COLOR := Color(0.3, 0.22, 0.15)
 const ROCK_COLOR := Color(0.38, 0.35, 0.34)
+## Volcan (J6) : jungle au pied, broussailles plus haut, roche noire au sommet,
+## cendre dans le cratère. Brousse : plaques d'herbe sèche (IslandMap.tint).
+const JUNGLE_COLOR := Color(0.08, 0.21, 0.06)
+const SCRUB_COLOR := Color(0.3, 0.32, 0.14)
+const LAVA_ROCK_COLOR := Color(0.08, 0.07, 0.07)
+const ASH_COLOR := Color(0.18, 0.17, 0.16)
+const DRY_GRASS_COLOR := Color(0.6, 0.54, 0.28)
+const VOLCANIC_DIRT_COLOR := Color(0.27, 0.19, 0.13)
 
 ## Styles de chaussée : marquage du shader et couleurs.
 const ROAD_STYLES := {
@@ -102,6 +110,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	_build_palms()
 	_build_props()
 	StreetInfraBuilder.build(self)
+	WildsBuilder.build(self)
 	_report(progress, 1.0)
 
 
@@ -264,16 +273,34 @@ func _ground_color(k: int, h: float) -> Color:
 		return SAND_COLOR.darkened(clampf(-h / 25.0, 0.0, 0.6))
 	var zone := map.zones[zid - 1]
 	var color := zone.ground_color
+	var tint := float(map.tint[k]) / 255.0 if map.tint.size() > k else 0.5
+	if zone.id == &"volcan":
+		color = _volcano_color(k, h, tint)
+	elif zone.id == &"campagne":
+		color = color.lerp(DRY_GRASS_COLOR, smoothstep(0.55, 0.8, tint) * 0.6)
 	match map.surfaces[k] as Surfaces.Type:
 		Surfaces.Type.SAND:
 			color = SAND_COLOR
 		Surfaces.Type.DIRT:
-			color = DIRT_COLOR
+			color = VOLCANIC_DIRT_COLOR if zone.id == &"volcan" else DIRT_COLOR
 		Surfaces.Type.MUD:
 			color = MUD_COLOR
 		Surfaces.Type.GRAVEL:
-			color = ROCK_COLOR
+			if zone.id != &"volcan":
+				color = ROCK_COLOR
 	return Color(color.r * jitter, color.g * jitter, color.b * jitter)
+
+
+## Herbe du volcan selon l'altitude (bandes fondues l'une dans l'autre) ;
+## gravier = roche noire, ou cendre dans le cratère.
+func _volcano_color(k: int, h: float, tint: float) -> Color:
+	if map.surfaces[k] == Surfaces.Type.GRAVEL:
+		var p := Vector2(float(k % map.width) * map.cell + map.origin.x, float(k / map.width) * map.cell + map.origin.y)
+		var inside := p.distance_to(L.VOLCANO_CENTER) < L.CRATER_RADIUS * 1.08
+		return ASH_COLOR if inside else LAVA_ROCK_COLOR.lerp(ROCK_COLOR, tint * 0.6)
+	var jungle := JUNGLE_COLOR.lerp(JUNGLE_COLOR.lightened(0.15), tint)
+	var color := jungle.lerp(SCRUB_COLOR, smoothstep(IslandGenerator.JUNGLE_UP_TO - 8.0, IslandGenerator.JUNGLE_UP_TO + 8.0, h))
+	return color.lerp(LAVA_ROCK_COLOR, smoothstep(IslandGenerator.VOLCANIC_ROCK_FROM - 10.0, IslandGenerator.VOLCANIC_ROCK_FROM + 6.0, h))
 
 
 # --- Routes ----------------------------------------------------------------------

@@ -7,6 +7,8 @@ extends Node3D
 ##
 ## Aussi des armes posées par terre (la batte près de la planque) : elles
 ## restent là tant que l'héroïne ne les a pas (et reviennent si elle les perd).
+## Et des magots cachés (la cabane de l'ermite) : une seule fois par partie,
+## marqués dans GameState.flags.
 
 const MAX_PICKUPS := 12
 const LIFETIME := 90.0
@@ -18,6 +20,7 @@ var map: IslandMap
 
 var _items: Array[Dictionary] = []
 var _weapons: Array[Dictionary] = []
+var _stashes: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _sound: AudioStreamPlayer
 
@@ -86,8 +89,29 @@ func weapons() -> Array[Dictionary]:
 	return _weapons
 
 
+## Pose un magot caché en `at` (la liasse flotte à cette hauteur) : `amount` $
+## et le message `message` la première fois ; ensuite GameState.flags[flag] le
+## garde trouvé, même après un rechargement.
+func place_stash(flag: String, at: Vector3, amount: int, message: String) -> void:
+	var node := MeshInstance3D.new()
+	node.name = "Magot_%s" % flag
+	node.mesh = mesh()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 60.0
+	node.scale = Vector3.ONE * 1.6
+	add_child(node)
+	node.set_instance_shader_parameter(&"lights_on", 0.35)
+	node.global_position = at
+	_stashes.append({"node": node, "flag": flag, "base": at, "amount": amount, "message": message})
+
+
+## Magots posés (tests) : [{"node", "flag", "base", "amount", "message"}].
+func stashes() -> Array[Dictionary]:
+	return _stashes
+
+
 func _physics_process(delta: float) -> void:
-	if _items.is_empty() and _weapons.is_empty():
+	if _items.is_empty() and _weapons.is_empty() and _stashes.is_empty():
 		return
 	var player := get_tree().get_first_node_in_group(&"player") as Player
 	var collector := Vector3.INF
@@ -96,6 +120,7 @@ func _physics_process(delta: float) -> void:
 		collector = player.vehicle.global_position if player.vehicle else player.global_position
 		radius = CAR_RADIUS if player.vehicle else FOOT_RADIUS
 	_update_weapons(delta, player)
+	_update_stashes(delta, collector, radius)
 	var i := _items.size() - 1
 	while i >= 0:
 		var item := _items[i]
@@ -134,6 +159,23 @@ func _update_weapons(delta: float, player: Player) -> void:
 			_sound.pitch_scale = 0.8
 			_sound.play()
 			EventBus.toast_requested.emit("Tu prends : %s." % (data.display_name if data else String(id)))
+
+
+func _update_stashes(delta: float, collector: Vector3, radius: float) -> void:
+	for stash in _stashes:
+		var node: MeshInstance3D = stash["node"]
+		node.visible = not GameState.flags.get(stash["flag"], false)
+		if not node.visible:
+			continue
+		node.rotation.y += delta * 1.5
+		var base: Vector3 = stash["base"]
+		var flat := Vector2(collector.x - base.x, collector.z - base.z)
+		if flat.length() < radius + 0.3 and absf(collector.y - base.y) < 2.5:
+			GameState.flags[stash["flag"]] = true
+			GameState.add_money(int(stash["amount"]))
+			_sound.pitch_scale = 0.75
+			_sound.play()
+			EventBus.toast_requested.emit(stash["message"])
 
 
 func _remove(i: int) -> void:

@@ -16,7 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J5 (6/6) : jobs de taxi et de livraison », puis la doc. 226 tests, 0 échec.
+Dernier commit : « J6 (2/6) : tout-terrain, sauts uniques et rallye ». 256 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
 « À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
@@ -44,7 +44,7 @@ pentes couleur sable), Les Hauts sans piscines ni gardes. La moto existe mais en
 (`drivable = false`) ; `Vehicle.wetness` et `Surfaces.WET_PENALTY` existent mais rien ne fait
 pleuvoir.
 
-1. ✅ **Nouveaux engins**
+1. ✅ **Nouveaux engins** (`30f27cd`)
    - Rayo 250 pilotable ; Cabra 125 (moto-cross), Mosquito 50 (scooter), Toro 350 (quad,
      4 roues motrices), Pulga Playera (buggy), Birdie Royal (voiturette, 30 km/h). Styles
      `cross`, `scooter`, `quad`, `buggy`, `golfcart` ; `VehicleData.two_wheels()`,
@@ -67,9 +67,30 @@ pleuvoir.
      (`Traffic.cruise_speed`).
    - Force motrice des deux-roues ramenée à l'adhérence (sinon fumée de patinage jusqu'à
      55 km/h). Circuit d'essai : `--demo-moto`.
-2. **Tout-terrain** (volcan, jungle, brousse) : végétation, roche et cratère qui fume,
-   carrière boueuse, cascade, cabane cachée ; **sauts uniques** (tremplins cachés, prime,
-   compteur) ; **rallye** chronométré.
+2. ✅ **Tout-terrain** (volcan, jungle, brousse)
+   - Génération : `Wilds` (`scripts/world/island/wilds.gd`, `L.SEED + 83`, dernière passe
+     d'`IslandGenerator`). Lieux (`IslandMap.wild_spots`) : cratère (cuvette dans
+     `volcano_height`), carrière (`quarry_height`, boue et gravier), cascade (falaise adossée
+     à la pente, bassin), cabane de l'ermite (magot dans la caisse) ; lieux nommés
+     « Carrière », « Cascade », « Rallye du Volcan ». Sols du volcan par altitude
+     (jungle sous 75 m, broussailles, roche au-dessus de 112 m), plaques sèches dans la
+     brousse (`IslandMap.tint`).
+   - Végétation : `IslandMap.plants` (arbre, buisson, fougère, arbuste, herbes, acacia :
+     environ 4 400) et `rocks` ; tirages toujours faits, réservés sur la grille d'occupation.
+   - Construction : `WildsBuilder` (MultiMesh par type et par morceau, troncs et rochers
+     solides, panache de fumée en particules préparées au chargement,
+     `shaders/smoke.gdshader` et `shaders/waterfall.gdshader` assombris la nuit, lave dans le
+     groupe `STREET_LIGHTS`). 28 ms au chargement.
+   - **Sauts uniques** : 10 tremplins (`IslandMap.jumps`) à 7 m du bord des routes, piste
+     d'atterrissage dégagée. `StuntJumps` : armé sur le tremplin au-dessus de 10 m/s, réussi
+     avec 0,8 s en l'air, 15 m et sur ses roues ; 150 $ la première fois, ralenti, compteur
+     (`flags["saut_<n>"]`).
+   - **Rallye du Volcan** : 15 portes le long des pistes (`L.RALLY_ROUTE`), `Rally` (bouton du
+     HUD au départ, n'importe quel véhicule), `StepGoTo.shared_clock` (un chrono pour toute la
+     course), record dans `flags["record_rallye"]` ; 300 $ la première fois, puis 100 $
+     (+100 $ par record battu).
+   - Magot de la cabane : `Pickups.place_stash` (750 $, `flags["cabane_trouvee"]`).
+   - Captures : `--near=saut`, `--near=cabane`, `--rallye[=véhicule]`.
 3. **Port et aérodrome** : quais, grues, conteneurs (on grimpe dessus), cargo à quai, chariot
    élévateur, dockers et vigiles ; avions garés, tour de contrôle, vigiles armés ; **liste
    d'export** de Don Chatarra (trois véhicules précis par jour, à livrer au cargo).
@@ -121,6 +142,10 @@ un seul emplacement.
 
 Mesures (PC de développement) : la bande de la finale coûte moins de 2 ms par image (une
 image à 6,5 ms au déclenchement). Taxi au centre-ville : 458 appels de dessin.
+
+Mesures du J6 (`--bench=10`, PC de développement) : cascade (jungle dense) 234 appels de
+dessin, 264k triangles, physique 2,9 ms ; départ du rallye 144 appels ; carrière 164 ; ghetto
+289.
 
 ## À tester sur le téléphone (J5)
 
@@ -236,8 +261,15 @@ centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
 
 ## Bugs connus
 
-Aucun bug connu. Les deux bugs remontés après le J3 (braquer une voiture de la circulation,
-roues cachées par la carrosserie) sont corrigés et validés par le joueur.
+- **CI : tests bloqués** (une fois, pendant le J6) : l'étape « Tests unitaires » a tourné
+  jusqu'au délai de GitHub sans rien afficher ; pas reproduit en local (20 passages). Depuis,
+  `tools/test.sh` a un chien de garde (`TEST_TIMEOUT`, 300 s) : il fait planter Godot (SIGSEGV)
+  pour que le journal donne la pile GDScript, et l'étape a un `timeout-minutes: 8`. Si ça
+  recommence, lire la pile dans le journal de la CI. Corrigé au passage : un test de fusillade
+  qui ratait de temps en temps (tireur caché par un mur).
+
+Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues cachées par
+la carrosserie) sont corrigés et validés par le joueur.
 
 À surveiller pendant les tests du J4 : l'équilibrage (durée d'un braquage, nombre de policiers,
 précision de leurs tirs, montant des amendes) et le comportement des voitures de police dans

@@ -32,6 +32,10 @@ const LANDMARK_ZONES := {
 	"Déchetterie": &"ghetto",
 	"Entrepôts": &"port",
 	"Hangars": &"aerodrome",
+	# Tout-terrain (J6), au bord de la piste la plus proche.
+	"Carrière": &"campagne",
+	"Cascade": &"volcan",
+	"Rallye du Volcan": &"volcan",
 }
 ## Pente maximale tolérée par type de route.
 const MAX_GRADE := {

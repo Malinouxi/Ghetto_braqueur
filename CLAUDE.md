@@ -23,7 +23,7 @@ surfaces `MeshKit` (couleurs des matériaux passées en linéaire avec `srgb_to_
 ```bash
 tools/godot.sh --version                       # télécharge Godot la première fois si besoin
 tools/test.sh                                  # tous les tests (doit finir par « 0 échec(s) »)
-tools/test.sh --only=test_shops                # un seul fichier de tests
+tools/test.sh --only=test_shops                # un seul fichier de tests (--only=a,b : plusieurs)
 tools/godot.sh --headless --path . --import    # après l'ajout d'un class_name
 tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville --hour=21.5
 ```
@@ -34,11 +34,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
-  `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`),
+  `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
+  (un tremplin), `cabane`),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--bench=<secondes>` (mesure jeu, physique,
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`.
@@ -55,6 +56,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Vérifier la CI avec `gh api` (REST seulement) :
   `gh api "repos/Malinouxi/Ghetto_braqueur/actions/runs?head_sha=$(git rev-parse HEAD)"`.
 - `ci/debug.keystore` est une clé de debug **volontairement publique** (mot de passe « android »).
+- `tools/test.sh` a un chien de garde : bloqués plus de `TEST_TIMEOUT` s (300), les tests sont
+  arrêtés par SIGSEGV et le journal donne la pile GDScript (code de sortie 124).
 - Commits en français, par étapes d'un jalon : « J4 (1/3) : ... », avec une liste à puces de ce
   qui change pour le joueur. En fin de jalon : README (« Ce qu'il y a dans la version
   actuelle »), tableau des jalons du PLAN, `docs/SUIVI.md`, puis une liste numérotée de points à
@@ -76,6 +79,15 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   statique par morceau d'île (`IslandBuilder.chunk_body`), formes ajoutées au serveur
   physique. Feux tricolores : `life/traffic_signals.gd` (cycle commun, lampes animées par
   `traffic_light.gdshader`), respectés par `Traffic.red_light`.
+- Tout-terrain (J6) : `Wilds` (génération, dernière passe, `L.SEED + 83`) remplit
+  `IslandMap.wild_spots` (cratère, carrière, cascade, cabane, départ du rallye), `plants`,
+  `rocks`, `jumps` (tremplins) et `rally_gates` ; `WildsBuilder` les construit (MultiMesh par
+  type et par morceau, troncs et rochers solides, fumée en `GPUParticles3D` préparées au
+  chargement avec `shaders/smoke.gdshader`). Relief : `volcano_height` (cuvette du cratère),
+  `quarry_height`. Sols du volcan par altitude (`JUNGLE_UP_TO`, `VOLCANIC_ROCK_FROM`).
+  En jeu : `StuntJumps` (sauts uniques, `flags["saut_<n>"]`), `Rally` (`missions/rally.gd`,
+  bouton du HUD au départ, `StepGoTo.shared_clock`, `flags["record_rallye"]`), magot de la
+  cabane (`Pickups.place_stash`, `flags["cabane_trouvee"]`).
 - Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
@@ -158,7 +170,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
-    `+67`, `+71`, `+73`, `+79` déjà pris) pour ne pas décaler le reste de l'île ;
+    `+67`, `+71`, `+73`, `+79`, `+83` déjà pris) pour ne pas décaler le reste de l'île ;
   - grille d'occupation `OCC_CELL` 2 m (`OCC_ROAD`, `OCC_SOLID`, `OCC_FURNITURE`) ;
   - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m.
 - Orientations : bâtiment `yaw = atan2(-t.y, t.x)` (X local le long de la route, +Z local à

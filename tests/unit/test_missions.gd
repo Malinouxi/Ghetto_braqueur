@@ -448,9 +448,22 @@ func test_gang_fights_back() -> void:
 	assert_true(crew.hostile, "on touche l'un d'eux : toute la bande attaque")
 	for g in crew.members:
 		assert_true(g.state != Gangster.State.IDLE, "à l'attaque")
+	# Tout près du tireur, d'un côté où rien ne gêne. (À 200 m, un immeuble
+	# pouvait être entre eux selon les places tirées : test capricieux.)
+	var shooter := crew.members[1]
+	var placed := false
+	for k in 8:
+		var a := TAU * k / 8.0
+		var at := shooter.global_position + Vector3(cos(a), 0.0, sin(a)) * 3.0
+		at.y = _world.map.ground_at(at.x, at.z)
+		if crew._clear_shot(shooter.muzzle(), at + Vector3.UP * 1.25):
+			_place(at)
+			placed = true
+			break
+	assert_true(placed, "une place à découvert près du tireur")
 	var health := GameState.health
 	for i in 40:
-		crew.fire(crew.members[1], _world.player.global_position)
+		crew.fire(shooter, _world.player.global_position)
 	assert_true(GameState.health < health, "ils tirent et touchent parfois")
 	_kill_all(crew)
 	assert_eq(crew.alive_count(), 0, "tous à terre")

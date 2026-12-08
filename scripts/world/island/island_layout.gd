@@ -80,6 +80,23 @@ const VOLCANO_HEIGHT := 160.0
 const CRATER_RADIUS := 70.0
 const CRATER_DEPTH := 30.0
 
+## Tout-terrain (J6), habillé par Wilds. La carrière : une cuvette boueuse
+## dans la brousse, à l'écart de la Piste de la Brousse.
+const QUARRY_CENTER := Vector2(-620, -680)
+const QUARRY_RADIUS := 50.0
+const QUARRY_DEPTH := 7.0
+## La cascade, sur le flanc est du volcan (visible de la Piste de la Jungle),
+## et la cabane cachée de l'ermite, dans la jungle près d'une crique au nord-est.
+const WATERFALL_AT := Vector2(520, -690)
+const CABIN_AT := Vector2(650, -950)
+## Rallye du Volcan : tronçons de piste parcourus dans l'ordre (de, vers).
+## Départ au pied de la Piste du Volcan, montée jusqu'au carrefour de la
+## jungle, descente dans la jungle, arrivée par la Piste des Hauts.
+const RALLY_ROUTE := [[&"m_n2", &"v_1"], [&"v_1", &"v_2"], [&"v_2", &"v_3"], [&"v_3", &"j_1"], [&"j_1", &"m_n4"]]
+## Le départ est à cette distance du début du premier tronçon, l'arrivée à
+## celle-ci de la fin du dernier (m).
+const RALLY_TRIM := Vector2(140.0, 60.0)
+
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {
 	&"avenue": {"half_width": 6.5, "surface": Surfaces.Type.ASPHALT, "smooth": 120.0, "lines": 2, "buildings": true},

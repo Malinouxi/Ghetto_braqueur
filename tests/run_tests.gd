@@ -48,14 +48,15 @@ func _run() -> void:
 	var failed := 0
 	var files := Array(DirAccess.get_files_at(TEST_DIR))
 	files.sort()
-	var only := ""
+	# --only=test_shops : un fichier ; --only=test_missions,test_police : plusieurs.
+	var only := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
-			only = arg.trim_prefix("--only=")
+			only = arg.trim_prefix("--only=").split(",", false)
 	for file: String in files:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue
-		if not only.is_empty() and not file.begins_with(only):
+		if not only.is_empty() and not Array(only).any(func(prefix: String) -> bool: return file.begins_with(prefix)):
 			continue
 		print("• ", file)
 		var before := errors.count

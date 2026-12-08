@@ -47,6 +47,10 @@ const CURB_OFFSET := 0.25
 const BENCH_OFFSET := 2.75
 const ZONE_BLUR_RADIUS := 6
 const ZONE_BLUR_PASSES := 3
+## Volcan : la jungle monte jusqu'à cette altitude (m), la roche volcanique
+## commence à celle-ci ; entre les deux, broussailles et terre.
+const JUNGLE_UP_TO := 75.0
+const VOLCANIC_ROCK_FROM := 112.0
 
 var map := IslandMap.new()
 ## Durée de chaque étape (ms), pour suivre les performances.
@@ -125,6 +129,8 @@ func generate() -> IslandMap:
 	_build_graph()
 	_place_landmarks()
 	_lap("graphe")
+	Wilds.new().place(self)
+	_lap("tout-terrain")
 	return map
 
 
@@ -353,6 +359,7 @@ func _compute_heights() -> void:
 				var shore := SHORE_HEIGHT * clampf(d / SHORE_RAMP, 0.0, 1.0)
 				h = lerpf(shore, _base[k] + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
+				h += quarry_height(p)
 			else:
 				# Fonds marins : pente douce devant une plage, chute rapide de
 				# 5 m au pied d'une falaise ou d'un quai.
@@ -369,9 +376,21 @@ static func volcano_height(p: Vector2) -> float:
 	var r := p.distance_to(L.VOLCANO_CENTER)
 	if r >= L.VOLCANO_RADIUS:
 		return 0.0
-	var h := L.VOLCANO_HEIGHT * pow(1.0 - r / L.VOLCANO_RADIUS, 1.4)
-	h -= L.CRATER_DEPTH * smoothstep(L.CRATER_RADIUS * 1.6, L.CRATER_RADIUS * 0.6, r)
-	return h
+	var cone := L.VOLCANO_HEIGHT * pow(1.0 - r / L.VOLCANO_RADIUS, 1.4)
+	# Cratère : une cuvette sous le bord (CRATER_RADIUS), qui rejoint le cône
+	# en arête vive. Hors du cratère, la cuvette prolongée passe au-dessus du
+	# cône : le plus bas des deux donne les deux.
+	var rim := L.VOLCANO_HEIGHT * pow(1.0 - L.CRATER_RADIUS / L.VOLCANO_RADIUS, 1.4)
+	var bowl := rim - L.CRATER_DEPTH * (1.0 - pow(r / L.CRATER_RADIUS, 2.0))
+	return minf(cone, bowl)
+
+
+## La carrière : une cuvette au fond plat, aux bords en pente roulable.
+static func quarry_height(p: Vector2) -> float:
+	var r := p.distance_to(L.QUARRY_CENTER)
+	if r >= L.QUARRY_RADIUS:
+		return 0.0
+	return -L.QUARRY_DEPTH * smoothstep(L.QUARRY_RADIUS, L.QUARRY_RADIUS * 0.55, r)
 
 
 ## Altitude du terrain lissée sur un petit disque (pour les routes).
@@ -590,10 +609,20 @@ func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
 
 func _compute_surfaces() -> void:
 	var w := map.width
+	# Variation du sol (herbe sèche, mousse) : un bruit à part, qui ne change
+	# rien au reste.
+	var tint := FastNoiseLite.new()
+	tint.seed = L.SEED + 83
+	tint.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	tint.frequency = 1.0 / 90.0
+	tint.fractal_octaves = 2
+	map.tint.resize(map.width * map.depth)
 	for j in map.depth:
 		for i in w:
 			var k := j * w + i
 			var zid := map.zone_ids[k]
+			var q := map.vertex_position(i, j)
+			map.tint[k] = clampi(int((tint.get_noise_2d(q.x, q.y) * 0.5 + 0.5) * 255.0), 0, 255)
 			if zid == IslandMap.SEA:
 				map.surfaces[k] = Surfaces.Type.SAND
 				continue
@@ -608,11 +637,20 @@ func _compute_surfaces() -> void:
 						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
 			if zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
 				surface = Surfaces.Type.SAND
+			elif p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.8:
+				# La carrière : boue au fond, gravier sur les bords.
+				surface = Surfaces.Type.MUD if p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.6 or n > 0.2 \
+						else Surfaces.Type.GRAVEL
 			elif zone.id == &"volcan":
-				if h > 120.0 or (slope > 0.45 and n < -0.2):
+				# Jungle en bas (herbe du quartier), broussailles et terre à mi-pente,
+				# roche volcanique en haut, cendres dans le cratère.
+				if p.distance_to(L.VOLCANO_CENTER) < L.CRATER_RADIUS * 1.08 or h > VOLCANIC_ROCK_FROM \
+						or (slope > 0.45 and n < -0.2):
 					surface = Surfaces.Type.GRAVEL
 				elif n > 0.45 and slope < 0.15:
 					surface = Surfaces.Type.MUD
+				elif h > JUNGLE_UP_TO and n > 0.05:
+					surface = Surfaces.Type.DIRT
 			elif zone.id == &"ghetto" or zone.id == &"campagne":
 				if n > 0.4:
 					surface = Surfaces.Type.DIRT
