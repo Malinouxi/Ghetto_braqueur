@@ -73,6 +73,9 @@ func _run(builder: IslandBuilder) -> void:
 			_build_boat(boat)
 		_build_office(map.marina["office"])
 		_build_mafia(map.marina["mafia"])
+		for ladder: Dictionary in map.ladders:
+			if ladder.get("site") == &"marina" or ladder.get("site") == &"mafia":
+				DocksBuilder.ladder_mesh(_kit(ladder["position"], "small"), ladder, STEEL)
 	for prefix: String in _bodies:
 		for chunk: Vector2i in _bodies[prefix]:
 			(_bodies[prefix][chunk] as StaticBody3D).set_meta(&"shapes", _shapes)
@@ -510,7 +513,7 @@ func _build_mafia(yacht: Dictionary) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, yacht["yaw"]), at)
 	var kit := _kit(at, "big")
 	var glow := _kit(at, "glow")
-	var deck := 3.2
+	var deck := Seaside.MAFIA_DECK
 	var half := length * 0.5
 	var stations := [[-half, w * 0.05, w * 0.02, deck * 0.9], [-half + 12.0, w * 0.9, w * 0.5, -1.8], [half, w, w * 0.8, -1.6]]
 	var hull_points := PackedVector3Array()

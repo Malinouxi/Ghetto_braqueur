@@ -123,6 +123,27 @@ const BULLET_DAMAGE := 0.025
 var _last_velocity := Vector3.ZERO
 var _impact_cooldown := 0.0
 var _smoke: CPUParticles3D
+## Mer (J7) : une voiture tombée à l'eau flotte (poussée FLOAT_START fois son
+## poids, tout immergée : à moitié dans l'eau) puis prend l'eau en SINK_TIME s
+## (FLOAT_END) et coule. L'eau freine (WATER_DRAG à plat, WATER_DRAG_UP en
+## hauteur : elle ne plonge pas loin).
+## Moteur sous l'eau FLOOD_TIME s : épave. L'habitacle sous l'eau : le
+## conducteur sort à la nage (`bail_out`, s'il sait nager).
+const FLOAT_START := 2.0
+const FLOAT_END := 0.35
+const SINK_TIME := 10.0
+const WATER_DRAG := 1.2
+const WATER_DRAG_UP := 3.0
+const FLOOD_TIME := 1.5
+const BAIL_TIME := 0.6
+## Coulée au-delà du fond de l'île : on ne la calcule plus.
+const SUNK_LIMIT := -35.0
+## Part immergée (0 à 1), secondes à l'eau, moteur et habitacle sous l'eau.
+var submerged := 0.0
+static var _gravity_value: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _water_time := 0.0
+var _flood_time := 0.0
+var _cabin_time := 0.0
 
 
 ## État d'une roue.
@@ -348,6 +369,7 @@ func _physics_process(delta: float) -> void:
 	_apply_anti_roll(up, xform)
 	_apply_tire_forces(delta, xform, com)
 	_apply_aero(up)
+	_update_water(delta, xform)
 	_apply_assists(delta, xform, up)
 	if _lean_pivot:
 		_update_lean(delta, forward, up)
@@ -541,6 +563,65 @@ func _update_smoke() -> void:
 	var dark := health < WEAK_BELOW
 	_smoke.color = Color(0.12, 0.12, 0.12) if dark else Color(0.85, 0.85, 0.85)
 	_smoke.amount = 22 if dark else 12
+
+
+## À l'eau (J7) : poussée et traînée à chaque coin du bas de caisse (l'avant,
+## avec le moteur, flotte moins : elle pique du nez), puis elle coule.
+func _update_water(delta: float, xform: Transform3D) -> void:
+	var p := xform.origin
+	if not Sea.active() or p.y > Sea.MAX_HEIGHT + 0.5 or Sea.floor_at(p.x, p.z) > Sea.MAX_HEIGHT:
+		if submerged > 0.0:
+			_leave_water()
+		return
+	if p.y < SUNK_LIMIT:
+		freeze = true
+		return
+	var half := data.body_size * 0.5
+	var tall := data.body_size.y + data.cabin_size.y * 0.6
+	var buoy := lerpf(FLOAT_START, FLOAT_END, clampf(_water_time / SINK_TIME, 0.0, 1.0))
+	var weight := mass * _gravity_value
+	var com := xform * center_of_mass
+	var wet := 0.0
+	for c in 4:
+		var local := Vector3(half.x * (0.8 if c & 1 else -0.8), data.ground_clearance, half.z * (0.8 if c & 2 else -0.8))
+		var point := xform * local
+		var depth := clampf((Sea.height_at(point.x, point.z) - point.y) / tall, 0.0, 1.0)
+		if depth <= 0.0:
+			continue
+		wet += depth * 0.25
+		var lift := weight * buoy * depth * 0.25 * (0.85 if local.z < 0.0 else 1.0)
+		var flow := linear_velocity + angular_velocity.cross(point - com)
+		var drag := Vector3(flow.x * WATER_DRAG, flow.y * WATER_DRAG_UP, flow.z * WATER_DRAG)
+		apply_force(Vector3.UP * lift - drag * (mass * depth * 0.25), point - p)
+	if wet > 0.0 and submerged <= 0.0:
+		var fall := -linear_velocity.y + linear_velocity.length() * 0.3
+		if fall > 3.0:
+			Sea.splash(p, clampf(fall / 4.0, 1.0, 3.0))
+	submerged = wet
+	if wet <= 0.0:
+		_leave_water()
+		return
+	angular_damp = 0.3 + 2.5 * wet
+	if wet > 0.25:
+		_water_time += delta
+	# Moteur (à l'avant, à mi-hauteur) noyé : épave.
+	var engine := xform * Vector3(0.0, data.ground_clearance + half.y, -half.z * 0.6)
+	_flood_time = _flood_time + delta if engine.y < Sea.height_at(engine.x, engine.z) else 0.0
+	if _flood_time > FLOOD_TIME and health > 0.0:
+		damage(health)
+	# Habitacle sous l'eau : le conducteur sort par la fenêtre.
+	var cabin := xform * Vector3(0.0, data.ground_clearance + data.body_size.y + data.cabin_size.y * 0.4, 0.0)
+	_cabin_time = _cabin_time + delta if cabin.y < Sea.height_at(cabin.x, cabin.z) else 0.0
+	if _cabin_time > BAIL_TIME and driver != null and driver.has_method(&"bail_out"):
+		driver.call(&"bail_out", self)
+
+
+func _leave_water() -> void:
+	submerged = 0.0
+	_water_time = 0.0
+	_flood_time = 0.0
+	_cabin_time = 0.0
+	angular_damp = 0.3
 
 
 ## Moto couchée (elle ne se relève pas toute seule).

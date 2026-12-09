@@ -37,7 +37,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
-  `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse)),
+  `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
+  (dans l'eau, au pied d'une échelle de quai)),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -154,6 +155,25 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   circulation plus lente et moins dense (`caution()`), passants plus rares et pressés
   (`hurry()`, `Pedestrians.RAIN_SHY_POINTS`, `_shelter`), vue des témoins et de la police
   × `sight()`.
+- Mer (J7) : `Sea` (nœud « Mer », `Sea.create(map, heights)` dans `IslandBuilder._build_water`) :
+  houle = somme de sinusoïdes verticales (`Sea.WAVES` : trois houles, un clapot), calculée
+  pareil par `height_at(x, z)` (physique) et par `water.gdshader` (paramètres de
+  `shader_waves()`, phases `shader_phases(Sea.time)`, horloge qui avance avec la physique).
+  Calme au bord, houle au large : `swell_at` (texture R8, un octet par sommet de la grille,
+  tirée de `map.coast`). Maillage qui suit la caméra (`build_grid_mesh` : mailles de 1,6 m qui
+  grossissent, chaque vague effacée avant que les mailles soient trop grandes pour elle,
+  anneau plat jusqu'à `FAR`). `floor_at` (terrain, plus profond dans les bassins au pied des
+  quais : `map.basins`, la grille de 8 m y fait une pente), `depth_at`, `current_at` (courant
+  au-delà de la grille + `CURRENT_MARGIN`), `splash()` (gerbe : matériau des fumées de roues,
+  « plouf » synthétisé). Statiques remises à zéro par `reset()` (sortie, `cleanup()` des
+  tests). Nage : `Player` (`is_swimming`, `is_diving`, `is_climbing` ; `SWIM_DEPTH`,
+  `STAND_DEPTH` ; plongée au bouton Saut ; `find_ledge`/`hoist` sur un bord bas ; échelles
+  `map.ladders` (port, marina, poupe de *La Dolce Mafia*) : `Sea.ladder_near`,
+  `climb_ladder`, dessinées par `DocksBuilder.ladder_mesh`). Ni arrestation à la nage ni sur
+  l'échelle ; policiers et gangsters attendent au bord (`Cop.WADE_DEPTH`). Caméra jamais
+  sous l'eau (`CameraRig._pitch_above_water`). Voitures : `Vehicle._update_water` (poussée et
+  traînée aux coins du bas de caisse, de `FLOAT_START` à `FLOAT_END` en `SINK_TIME`, moteur
+  noyé = épave, le conducteur sort par `bail_out`), `Vehicle.submerged`.
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
@@ -302,5 +322,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Paramètre d'instance (`lights_on`...) posé pendant les premières images : Godot le perd
   parfois (la planque restait éteinte la nuit) et ignore ensuite une valeur identique.
   `DayNight.refresh_lights()` repasse par l'autre valeur, une seconde après le chargement.
+- Dans un test, un corps statique déplacé juste après son entrée dans la scène est encore vu
+  à l'origine par la physique pendant la première image : lui donner sa position avant
+  `add_node`.
 - En test (sans écran), le serveur de rendu est factice : `MultiMesh.get_instance_transform()`
   et `get_instance_custom_data()` ne relisent rien. Garder ses propres copies.

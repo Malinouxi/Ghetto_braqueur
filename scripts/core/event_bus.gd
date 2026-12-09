@@ -85,5 +85,7 @@ signal game_saved(ok: bool)
 
 ## La police lui passe les menottes (elle ressort ensuite du commissariat).
 signal player_arrested
+## L'héroïne entre dans l'eau (elle nage) ou en sort (J7).
+signal player_swimming(swimming: bool)
 
 @warning_ignore_restore("unused_signal")

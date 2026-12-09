@@ -93,13 +93,33 @@ func _process(delta: float) -> void:
 
 	pitch = clampf(pitch, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 	yaw = wrapf(yaw, -PI, PI)
-	rotation = Vector3(pitch, yaw, 0.0)
 
 	if _target:
 		var goal := _target.get_global_transform_interpolated().origin + Vector3.UP * _current_height()
 		global_position = global_position.lerp(goal, 1.0 - exp(-follow_sharpness * delta))
+	rotation = Vector3(_pitch_above_water(), yaw, 0.0)
 	if not _vehicle_mode:
 		camera.fov = lerpf(camera.fov, base_fov, 1.0 - exp(-2.0 * delta))
+
+
+## Jamais sous l'eau (J7) : au-dessus de la mer, le pivot reste hors de l'eau
+## et la caméra ne descend pas sous la surface (on baisse seulement l'angle
+## affiché : celui choisi par le joueur revient à la sortie de l'eau).
+func _pitch_above_water() -> float:
+	if not Sea.active():
+		return pitch
+	var pivot := global_position
+	var pivot_min := Sea.height_at(pivot.x, pivot.z) + 0.35
+	if pivot.y < pivot_min and Sea.floor_at(pivot.x, pivot.z) < pivot_min:
+		pivot.y = pivot_min
+		global_position = pivot
+	var arm := spring_arm.spring_length
+	var cam := pivot + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.0, 0.0, arm)
+	var surface := Sea.height_at(cam.x, cam.z)
+	if Sea.floor_at(cam.x, cam.z) > surface + 0.5:
+		return pitch
+	var highest := asin(clampf((pivot.y - surface - 0.45) / arm, -1.0, 1.0))
+	return maxf(minf(pitch, highest), deg_to_rad(min_pitch_deg))
 
 
 func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:

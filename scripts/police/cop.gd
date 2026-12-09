@@ -29,6 +29,8 @@ const SHOOT_INTERVAL := Vector2(0.75, 1.35)
 ## Il tire quelques balles, puis se rapproche un peu (pas de tir sans fin).
 const BURST := 4
 const GUN := &"pistolet"
+## Il n'entre pas dans l'eau plus profonde que ça (m) : il attend au bord.
+const WADE_DEPTH := 0.8
 
 var units: PoliceUnits
 var visual: CharacterVisual
@@ -374,9 +376,13 @@ func _move_to(p: Vector3, speed: float, delta: float, avoid: bool, stop := 0.15)
 			_steer_cd = 0.25
 			_run_dir = _free_direction(pos, direction, minf(d, 3.0))
 		direction = _run_dir
-	pos += direction * step_len
+	var next := pos + direction * step_len
 	_heading = lerp_angle(_heading, atan2(-direction.x, -direction.z), 1.0 - exp(-12.0 * delta))
-	_place(pos)
+	# Pas dans l'eau profonde (J7) : il attend au bord (elle nage, lui non).
+	if Sea.active() and units and units.surface_height(next) < Sea.height_at(next.x, next.z) - WADE_DEPTH:
+		rotation = Vector3(0.0, _heading, 0.0)
+		return false
+	_place(next)
 	return d - step_len <= stop
 
 

@@ -310,9 +310,13 @@ func _move_to(p: Vector3, speed: float, delta: float, avoid: bool, stop := 0.15)
 			_steer_cd = 0.25
 			_run_dir = _free_direction(pos, direction, minf(d, 3.0))
 		direction = _run_dir
-	pos += direction * step_len
+	var next := pos + direction * step_len
 	_heading = lerp_angle(_heading, atan2(-direction.x, -direction.z), 1.0 - exp(-12.0 * delta))
-	_place(pos)
+	# Pas dans l'eau profonde (J7) : il attend au bord.
+	if Sea.active() and crew and crew.surface_height(next) < Sea.height_at(next.x, next.z) - Cop.WADE_DEPTH:
+		rotation = Vector3(0.0, _heading, 0.0)
+		return false
+	_place(next)
 	return d - step_len <= stop
 
 

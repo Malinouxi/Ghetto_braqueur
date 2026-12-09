@@ -70,6 +70,10 @@ const HULL_STRIPES := [Color(0.1, 0.2, 0.5), Color(0.75, 0.1, 0.1), Color(0.05, 
 const MAFIA_LENGTH := 48.0
 const MAFIA_BEAM := 9.0
 const MAFIA_NAME := "LA DOLCE MAFIA"
+## Hauteur du pont de La Dolce Mafia au-dessus de l'eau.
+const MAFIA_DECK := 3.2
+## Échelles du quai de la marina (z), entre les défenses et les pontons.
+const LADDERS_Z := [507.0, 537.0]
 ## Capitainerie, au nord de l'esplanade, entre la rue et le quai.
 const OFFICE_AT := Vector2(869.0, 477.0)
 const OFFICE_SIZE := Vector3(11.0, 6.0, 8.0)
@@ -575,6 +579,15 @@ func _place_marina() -> void:
 	marina["office"] = {"position": Vector3(OFFICE_AT.x, level, OFFICE_AT.y), "yaw": 0.0, "size": OFFICE_SIZE}
 	marina["mafia"] = {"position": Vector3(L.MAFIA_YACHT_AT.x, 0.0, L.MAFIA_YACHT_AT.y), "yaw": -PI * 0.62,
 			"length": MAFIA_LENGTH, "beam": MAFIA_BEAM, "name": MAFIA_NAME}
+	map.basins.append({"rect": Rect2(edge, z_range.x - 4.0, quay_x + 14.0 - edge, z_range.y - z_range.x + 8.0),
+			"depth": MARINA_WATER_DEPTH})
+	# Échelles pour sortir de l'eau (J7) : sur le quai entre deux pontons, et
+	# à la poupe du yacht (côté tribord).
+	for lz: float in LADDERS_Z:
+		map.ladders.append({"position": Vector3(edge, level + 0.05, lz), "out": Vector3.RIGHT, "bottom": -1.8, "site": &"marina"})
+	var yacht := Transform3D(Basis(Vector3.UP, marina["mafia"]["yaw"]), marina["mafia"]["position"])
+	map.ladders.append({"position": yacht * Vector3(MAFIA_BEAM * 0.25, MAFIA_DECK, MAFIA_LENGTH * 0.5),
+			"out": yacht.basis * Vector3.BACK, "bottom": -1.5, "site": &"mafia"})
 	_place_marina_parking(level, zid)
 	# Marins au pied des passerelles et devant la capitainerie, plaisanciers qui discutent.
 	var talk := CharacterVisual.Pose.TALK

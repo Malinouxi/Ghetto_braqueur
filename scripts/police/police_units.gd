@@ -171,7 +171,8 @@ func heroine_in_vehicle() -> bool:
 
 ## Peut-on l'arrêter (à pied, debout ou à terre, pas morte) ?
 func _heroine_catchable() -> bool:
-	return _player != null and _player.vehicle == null and not _player.is_dead() and not _player.is_arrested()
+	return _player != null and _player.vehicle == null and not _player.is_dead() and not _player.is_arrested() \
+			and not _player.is_swimming() and not _player.is_climbing()
 
 
 ## Coincée en voiture : presque arrêtée, une voiture de police collée à elle.

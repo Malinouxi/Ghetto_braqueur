@@ -102,6 +102,14 @@ var gardens: Array[Garden] = []
 var villas: Array[Dictionary] = []
 ## Pavillons des Palmiers (Villas) : boîte aux lettres, flamants en plastique.
 var pavilions: Array[Dictionary] = []
+## Échelles pour sortir de la mer (J7) : quais du port et de la marina, poupe
+## de La Dolce Mafia. {"position" : haut, au bord ; "out" : vers l'eau ;
+## "bottom" : altitude du pied}.
+var ladders: Array[Dictionary] = []
+## Bassins au pied des quais (J7) : {"rect" : Rect2 (x, z), "depth" : fond}.
+## La grille de 8 m du terrain y fait une pente là où il y a un mur : la nage
+## et la flottaison y lisent ce fond-là (Sea.floor_at).
+var basins: Array[Dictionary] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.

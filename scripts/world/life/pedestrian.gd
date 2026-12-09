@@ -707,7 +707,8 @@ func _side_vector() -> Vector3:
 
 func _place(p: Vector3, on_water := false) -> void:
 	if on_water:
-		p.y = 0.0
+		# Sur la houle (J7).
+		p.y = Sea.height_at(p.x, p.z)
 	elif point >= 0 and manager.map.scenario_points[point].indoor:
 		# Dans la supérette : sur son plancher.
 		p.y = manager.map.scenario_points[point].position.y

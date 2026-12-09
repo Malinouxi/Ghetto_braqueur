@@ -10,6 +10,10 @@ extends CharacterBody3D
 ##
 ## Le saut pardonne : on peut sauter un court instant après avoir quitté le sol
 ## (« coyote time ») et un appui juste avant l'atterrissage est mémorisé.
+##
+## En mer (J7), elle nage à la surface (Sea.height_at), plonge un instant
+## (bouton Saut), se hisse sur un bord bas (ponton, bateau) ou remonte par
+## une échelle (bouton Action). Au bord de la carte, le courant la ramène.
 
 ## Distance maximale à la carrosserie pour monter dans un véhicule.
 const ENTER_DISTANCE := 2.0
@@ -31,6 +35,36 @@ const SHOUT_HINT := "Crier : « Le fric, vite ! »"
 @export var push_force := 2.5
 ## En dessous de cette altitude, on réapparaît.
 @export var fall_limit := -40.0
+
+## Nage (J7) : au-delà de SWIM_DEPTH m d'eau, elle nage ; elle reprend pied
+## sous STAND_DEPTH. Son origine (les pieds, debout) reste SWIM_RISE m
+## au-dessus de la surface : à plat, son corps est alors à fleur d'eau.
+const SWIM_DEPTH := 1.35
+const STAND_DEPTH := 1.15
+const SWIM_RISE := 0.05
+const SWIM_SPEED := 2.6
+const SWIM_SPRINT := 4.0
+const SWIM_ACCEL := 5.0
+## Plongée : profondeur, durée, pause avant la suivante.
+const DIVE_DEPTH := 2.4
+const DIVE_TIME := 2.2
+const DIVE_COOLDOWN := 0.8
+## Se hisser : un bord à moins de HOIST_HEIGHT m au-dessus de l'eau, juste
+## devant elle (HOIST_REACH m).
+const HOIST_HEIGHT := 1.7
+const HOIST_REACH := 0.9
+## Échelles : on s'y accroche à LADDER_REACH m ; on grimpe à CLIMB_SPEED m/s.
+const LADDER_REACH := 1.8
+const CLIMB_SPEED := 1.8
+const SINK_LINES: Array[String] = [
+	"Glou glou… Marisol sort par la fenêtre. L'assurance ne couvre pas la plongée.",
+	"La voiture boit la tasse. Toi, tu sais nager.",
+	"Plouf ! Une épave de plus pour les poissons.",
+]
+const CURRENT_LINES: Array[String] = [
+	"Le courant te ramène vers l'île. Cuba, ce sera pour une autre fois.",
+	"Trop loin ! Le courant te renvoie à Puerto Ghetto.",
+]
 
 ## Vitesse (m/s) d'une voiture à partir de laquelle elle renverse l'héroïne.
 const HIT_SPEED := 3.0
@@ -84,6 +118,14 @@ var _left_vehicle: Vehicle = null
 var _left_time := 0.0
 var _eat_time := 0.0
 var _rng := RandomNumberGenerator.new()
+## En mer : elle nage (et plonge tant que `_dive_time` > 0).
+var _swimming := false
+var _dive_time := 0.0
+var _dive_cooldown := 0.0
+var _current_warned := false
+## Chemin d'une montée (échelle, bord) : points, distance parcourue.
+var _climb := PackedVector3Array()
+var _climb_done := 0.0
 
 @onready var model: Node3D = $Model
 ## Marisol, animée par le shader des personnages.
@@ -125,6 +167,15 @@ func _physics_process(delta: float) -> void:
 	if _down_time > 0.0 or _dead:
 		combat.idle()
 		_step_down(delta)
+		return
+	if not _climb.is_empty():
+		combat.idle()
+		_step_climb(delta)
+		return
+	_update_swimming()
+	if _swimming:
+		combat.idle()
+		_step_swim(delta)
 		return
 
 	var on_floor := is_on_floor()
@@ -186,6 +237,10 @@ func respawn_at(xform: Transform3D) -> void:
 	_down_time = 0.0
 	_fall_speed = 0.0
 	_eat_time = 0.0
+	_set_swimming_off()
+	if not _climb.is_empty():
+		_climb = PackedVector3Array()
+		_collision.set_deferred(&"disabled", false)
 	visual.set_pose(CharacterVisual.Pose.NONE, true)
 	visual.blend_speed = 7.0
 	place(xform)
@@ -294,6 +349,22 @@ func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
 	hurt(thrown_damage(impact), "Chute de %s" % from.data.display_name)
 	if not _dead:
 		EventBus.toast_requested.emit(THROWN_MESSAGES[_rng.randi() % THROWN_MESSAGES.size()])
+
+
+## Le véhicule coule (Vehicle._update_water) : elle sort par la fenêtre et
+## remonte à la nage, côté conducteur.
+func bail_out(from: Vehicle) -> void:
+	if vehicle != from:
+		return
+	exit_vehicle()
+	var at := from.global_position - from.global_basis.x * (from.data.body_size.x * 0.5 + 0.9)
+	at.y = Sea.height_at(at.x, at.z) + SWIM_RISE
+	global_position = at
+	reset_physics_interpolation()
+	velocity = Vector3.ZERO
+	model.rotation.y = from.global_rotation.y
+	_start_swimming()
+	EventBus.toast_requested.emit(SINK_LINES[_rng.randi() % SINK_LINES.size()])
 
 
 ## Blessure d'une chute de deux-roues : légère à 30 km/h, mortelle vers 110.
@@ -455,6 +526,218 @@ func _animate(delta: float, on_floor: bool) -> void:
 	visual.animate(delta, speed)
 
 
+# --- Nage (J7) ----------------------------------------------------------------------
+
+func is_swimming() -> bool:
+	return _swimming
+
+
+## Sous l'eau (plongée) : on ne la voit plus.
+func is_diving() -> bool:
+	return _swimming and _dive_time > 0.0
+
+
+## En train de monter une échelle ou de se hisser.
+func is_climbing() -> bool:
+	return not _climb.is_empty()
+
+
+## Elle nage dès qu'il y a assez d'eau sous elle et qu'elle y est entrée
+## (pas sur un ponton) ; elle reprend pied là où elle a pied.
+func _update_swimming() -> void:
+	if not Sea.active():
+		if _swimming:
+			_stop_swimming()
+		return
+	var p := global_position
+	if not _swimming and p.y > Sea.MAX_HEIGHT:
+		return
+	var surface := Sea.height_at(p.x, p.z)
+	var depth := surface - Sea.floor_at(p.x, p.z)
+	if _swimming:
+		if depth < STAND_DEPTH or p.y > surface + 0.5:
+			_stop_swimming()
+	elif depth > SWIM_DEPTH and p.y < surface - 0.1 and (not is_on_floor() or p.y < surface - 0.5):
+		_start_swimming()
+
+
+func _start_swimming() -> void:
+	_swimming = true
+	_dive_time = 0.0
+	_dive_cooldown = 0.0
+	_eat_time = 0.0
+	if velocity.y < -3.0:
+		Sea.splash(global_position, clampf(-velocity.y / 6.0, 0.6, 2.0))
+	velocity.y *= 0.3
+	# Pas de blessure en tombant dans l'eau, même de haut.
+	_fall_speed = 0.0
+	_nearby_vehicle = null
+	_nearby_shop = null
+	_set_hint("")
+	visual.set_pose(CharacterVisual.Pose.SWIM)
+	visual.blend_speed = 6.0
+	EventBus.player_swimming.emit(true)
+
+
+func _stop_swimming() -> void:
+	_set_swimming_off()
+	visual.set_pose(CharacterVisual.Pose.NONE)
+	visual.blend_speed = 5.0
+	_set_hint("")
+
+
+## Plus dans l'eau (sortie, échelle, réapparition) : le HUD le sait.
+func _set_swimming_off() -> void:
+	_dive_time = 0.0
+	_current_warned = false
+	if _swimming:
+		_swimming = false
+		EventBus.player_swimming.emit(false)
+
+
+func _step_swim(delta: float) -> void:
+	var p := global_position
+	var surface := Sea.height_at(p.x, p.z)
+	var bottom := Sea.floor_at(p.x, p.z)
+	# Plongée : un instant sous l'eau, puis elle remonte.
+	_dive_cooldown = maxf(_dive_cooldown - delta, 0.0)
+	if _dive_time > 0.0:
+		_dive_time -= delta
+		if _dive_time <= 0.0:
+			_dive_time = 0.0
+			_dive_cooldown = DIVE_COOLDOWN
+	elif Input.is_action_just_pressed(&"jump") and _dive_cooldown <= 0.0:
+		_dive_time = DIVE_TIME
+		Sea.splash(p, 0.5)
+	var target_y := surface + SWIM_RISE
+	if _dive_time > 0.0:
+		target_y = maxf(surface - DIVE_DEPTH, bottom + 0.3)
+	velocity.y = lerpf(velocity.y, clampf((target_y - p.y) * 4.0, -3.0, 3.0), 1.0 - exp(-6.0 * delta))
+
+	var input := InputRouter.get_move_vector()
+	var max_speed := SWIM_SPRINT if Input.is_action_pressed(&"sprint") else SWIM_SPEED
+	var wish := camera_rig.get_yaw_basis() * Vector3(input.x, 0.0, input.y) * max_speed
+	var drift := Sea.current_at(p.x, p.z)
+	if drift.length_squared() > 0.25 and not _current_warned:
+		_current_warned = true
+		EventBus.toast_requested.emit(CURRENT_LINES[_rng.randi() % CURRENT_LINES.size()])
+	elif drift == Vector3.ZERO:
+		_current_warned = false
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z).move_toward(wish + drift, SWIM_ACCEL * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	move_and_slide()
+	# Elle regarde là où elle nage (pas là où le courant l'emporte).
+	if wish.length_squared() > 0.05:
+		model.rotation.y = lerp_angle(model.rotation.y, atan2(-wish.x, -wish.z), 1.0 - exp(-6.0 * delta))
+	visual.set_pose(CharacterVisual.Pose.SWIM)
+	visual.blend_speed = 6.0
+	visual.animate(delta, maxf(wish.length() * 0.5, 0.6))
+	_check_vehicle_hits()
+	if not is_down():
+		_update_swim_interaction()
+
+
+## Échelle à portée, sinon bord bas devant elle : bouton Action.
+func _update_swim_interaction() -> void:
+	if _dive_time > 0.0:
+		_set_hint("")
+		return
+	var ladder := Sea.ladder_near(global_position, LADDER_REACH)
+	if not ladder.is_empty():
+		_set_hint("Monter à l'échelle")
+		if Input.is_action_just_pressed(&"interact"):
+			climb_ladder(ladder)
+		return
+	var ledge := find_ledge()
+	if ledge != Vector3.INF:
+		_set_hint("Se hisser")
+		if Input.is_action_just_pressed(&"interact"):
+			hoist(ledge)
+		return
+	_set_hint("")
+
+
+## Un bord où se hisser juste devant elle (ponton, bateau, rocher bas), libre
+## au-dessus ; Vector3.INF s'il n'y en a pas. Pas le sable : on y marche.
+func find_ledge() -> Vector3:
+	var p := global_position
+	var surface := Sea.height_at(p.x, p.z)
+	var ahead := p + facing() * HOIST_REACH
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(Vector3(ahead.x, surface + HOIST_HEIGHT + 0.4, ahead.z),
+			Vector3(ahead.x, surface - 0.4, ahead.z), 1)
+	query.exclude = [get_rid()]
+	var hit := space.intersect_ray(query)
+	if hit.is_empty() or hit["collider"] is IslandBuilder.TerrainBody or (hit["normal"] as Vector3).y < 0.7:
+		return Vector3.INF
+	var top: Vector3 = hit["position"]
+	if top.y - surface > HOIST_HEIGHT:
+		return Vector3.INF
+	var shape := PhysicsShapeQueryParameters3D.new()
+	shape.shape = _collision.shape
+	shape.collision_mask = collision_mask
+	shape.exclude = [get_rid()]
+	shape.transform = Transform3D(Basis.IDENTITY, top + _collision.position + Vector3.UP * 0.08)
+	if not space.intersect_shape(shape, 1).is_empty():
+		return Vector3.INF
+	return top
+
+
+## Se hisse sur le bord `top` : elle monte au-dessus, puis avance dessus.
+func hoist(top: Vector3) -> void:
+	var p := global_position
+	_start_climb(PackedVector3Array([p, Vector3(p.x, top.y + 0.15, p.z), top + Vector3.UP * 0.05]), top - p)
+
+
+## Monte l'échelle `ladder` (Sea.ladder_near) : elle s'y accroche, grimpe,
+## puis passe le bord.
+func climb_ladder(ladder: Dictionary) -> void:
+	var top: Vector3 = ladder["position"]
+	var out: Vector3 = ladder["out"]
+	var p := global_position
+	var foot := top + out * 0.45
+	foot.y = p.y
+	_start_climb(PackedVector3Array([p, foot, Vector3(foot.x, top.y + 0.15, foot.z), top - out * 0.9 + Vector3.UP * 0.05]), -out)
+
+
+func _start_climb(path: PackedVector3Array, toward: Vector3) -> void:
+	_set_swimming_off()
+	_climb = path
+	_climb_done = 0.0
+	velocity = Vector3.ZERO
+	toward.y = 0.0
+	if toward.length_squared() > 0.001:
+		model.rotation.y = atan2(-toward.x, -toward.z)
+	_collision.set_deferred(&"disabled", true)
+	_set_hint("")
+	visual.set_pose(CharacterVisual.Pose.HANDS_UP)
+	visual.blend_speed = 10.0
+
+
+func _step_climb(delta: float) -> void:
+	_climb_done += CLIMB_SPEED * delta
+	var left := _climb_done
+	var at := _climb[_climb.size() - 1]
+	var finished := true
+	for i in range(1, _climb.size()):
+		var length := _climb[i - 1].distance_to(_climb[i])
+		if left <= length:
+			at = _climb[i - 1].lerp(_climb[i], left / maxf(length, 0.001))
+			finished = false
+			break
+		left -= length
+	global_position = at
+	velocity = Vector3.ZERO
+	visual.animate(delta, 1.2)
+	if finished:
+		_climb = PackedVector3Array()
+		_collision.set_deferred(&"disabled", false)
+		visual.set_pose(CharacterVisual.Pose.NONE)
+		visual.blend_speed = 6.0
+		_fall_speed = 0.0
+
+
 # --- Blessures -------------------------------------------------------------------
 
 ## Blesse l'héroïne ; à zéro, elle meurt (et se réveille à l'hôpital).
@@ -492,7 +775,8 @@ func is_arrested() -> bool:
 ## La police lui passe les menottes : mains en l'air quelques secondes, puis
 ## sortie du commissariat (amende, armes confisquées).
 func arrest() -> void:
-	if _dead or _arrest_time > 0.0:
+	# Pas dans l'eau ni sur l'échelle : les menottes attendront le quai.
+	if _dead or _arrest_time > 0.0 or _swimming or not _climb.is_empty():
 		return
 	if vehicle:
 		exit_vehicle()
@@ -548,7 +832,20 @@ func _die(cause: String) -> void:
 ## à l'hôpital si elle est morte).
 func _step_down(delta: float) -> void:
 	var on_floor := is_on_floor()
-	if on_floor:
+	var p := global_position
+	if Sea.active() and Sea.depth_at(p.x, p.z) > SWIM_DEPTH and p.y < Sea.height_at(p.x, p.z) + 0.2:
+		# À l'eau : elle flotte (sur le dos), l'élan s'amortit vite.
+		var float_y := Sea.height_at(p.x, p.z) - 0.1
+		velocity.y = lerpf(velocity.y, clampf((float_y - p.y) * 3.0, -3.0, 3.0), 1.0 - exp(-5.0 * delta))
+		var drift := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 6.0 * delta)
+		velocity.x = drift.x
+		velocity.z = drift.z
+		_fall_speed = 0.0
+		if not _swimming:
+			_swimming = true
+			EventBus.player_swimming.emit(true)
+		on_floor = true
+	elif on_floor:
 		var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 14.0 * delta)
 		velocity.x = flat.x
 		velocity.z = flat.z

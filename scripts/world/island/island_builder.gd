@@ -13,7 +13,6 @@ extends RefCounted
 
 const L := preload("res://scripts/world/island/island_layout.gd")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
-const WATER_SHADER := preload("res://shaders/water.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BUILDING_SHADER := preload("res://shaders/building.gdshader")
 
@@ -163,22 +162,9 @@ func _build_height_texture() -> void:
 	height_texture = ImageTexture.create_from_image(image)
 
 
+## La mer (J7) : houle, maillage qui suit la caméra (voir Sea).
 func _build_water() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(12000, 12000)
-	var material := ShaderMaterial.new()
-	material.shader = WATER_SHADER
-	material.set_shader_parameter(&"height_map", height_texture)
-	material.set_shader_parameter(&"map_origin", map.origin)
-	material.set_shader_parameter(&"map_size", map.size_meters())
-	plane.material = material
-	var water := MeshInstance3D.new()
-	water.name = "Mer"
-	water.mesh = plane
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var center := map.origin + map.size_meters() * 0.5
-	water.position = Vector3(center.x, 0.0, center.y)
-	root.add_child(water)
+	root.add_child(Sea.create(map, height_texture))
 
 
 # --- Terrain ---------------------------------------------------------------------

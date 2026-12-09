@@ -17,7 +17,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « Correction : Marisol ne marche plus de travers ». 314 tests, 0 échec.
+Dernier commit : « J7 (1/6) : la mer et la nage ». 327 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
 listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
@@ -43,10 +43,38 @@ Marisol ne sait pas nager (`IslandWorld._check_water` la ramène sur la terre fe
 »), les bateaux de la marina et les avions de l'aérodrome sont du décor, l'Îlot des
 Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
 
-1. **La mer et la nage** : vraie houle (calculée pareil pour l'image et la physique), Marisol
-   nage, plonge un instant, remonte par les échelles des quais et des pontons ; une voiture
-   tombée à l'eau flotte un moment puis coule ; un courant ramène vers l'île au bord de la
-   carte.
+1. ✅ **La mer et la nage** (`COMMIT_J7_1`)
+   - Houle : `Sea` (`scripts/world/sea.gd`), somme de quatre sinusoïdes verticales (houles de
+     64, 41 et 26 m, clapot de 11 m), calculée par `Sea.height_at` pour la physique et par
+     `water.gdshader` pour l'image avec les mêmes paramètres (test qui refait le calcul du
+     shader). Calme au bord (12 % de la houle, la moitié du clapot), pleine houle à 350 m du
+     rivage : crêtes jusqu'à 1,5 m au-dessus du niveau moyen au large, moins de 30 cm près de
+     la plage, bassins du port et de la marina calmes. Maillage qui suit la caméra : 131 × 131 sommets, mailles de
+     1,6 m sous elle qui grossissent jusqu'à 500 m, anneau plat jusqu'à 3 km ; chaque vague
+     s'efface avant que les mailles soient trop grandes pour elle. Écume sur les crêtes du
+     large.
+   - Nage : au-delà de 1,35 m d'eau, Marisol nage le crawl à fleur d'eau (2,6 m/s, 4 en
+     sprint), plonge 2,2 s au bouton Saut (« Plonger » à l'écran), se hisse sur un bord bas
+     (ponton, bateau : « Hisser ») et remonte par les échelles (« Monter ») : quatre au port
+     (pas le long du cargo, collé au quai), deux sur le quai de la marina, une à la poupe de
+     *La Dolce Mafia*. Elle a pied sous 1,15 m. Plus de « Plouf ! » : elle ne se fait plus mal
+     en tombant dans l'eau, même de haut. Gerbe d'eau et « plouf » synthétisé.
+   - Courant : à 150 m au-delà de la grille de l'île, il monte jusqu'à 5 m/s vers l'île (plus
+     fort qu'elle à la nage) ; un message le dit une fois.
+   - Voitures à l'eau : elles flottent à moitié immergées, piquent du nez (le moteur), prennent
+     l'eau en 10 s et coulent ; moteur noyé en 1,5 s (épave : une mission échoue) ; quand
+     l'habitacle passe sous l'eau, Marisol sort par la fenêtre et remonte à la nage.
+   - Police et gangs : pas d'arrestation à la nage ni sur l'échelle ; policiers et gangsters
+     attendent au bord (ils n'entrent pas dans plus de 80 cm d'eau). Passants qui nagent sur
+     la houle. Caméra jamais sous l'eau.
+   - Fond au pied des quais : la grille de 8 m du terrain y fait une pente (50 cm d'eau au pied
+     du quai de la marina) ; la nage lit le vrai fond des bassins (`map.basins`).
+   - Test instable des billets ramassés : trouvé (voir « Bugs connus »).
+   - Mesures (`--bench=10`, machine de dev, avant → après sur la même machine) : appels de
+     dessin 299 → 311 à la Grande Plage, 243 → 245 aux Pontons, 304 → 298 au port, 513 → 508
+     au centre-ville ; environ 35 000 triangles de plus (la grille de la mer) ; physique
+     inchangée (7,0 → 6,9 ms à la plage, 5,3 → 5,3 au port, 6,8 → 6,5 au centre-ville).
+   - Captures : `--near=echelle[,distance]` (dans l'eau, au pied de l'échelle la plus proche).
 2. **Bateaux** : flottaison, hélice, gouvernail, sauts sur les vagues ; jet-ski (figures),
    hors-bord « cigarette », bateau de pêche, vedette ; voler ceux de la marina ; location de
    jet-skis à la plage ; quelques bateaux au large ; l'Îlot accessible (crique, phare, magot).
@@ -533,9 +561,10 @@ centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
   jamais libéré (test `test_engine_generator_outlives_the_cars`). Sur le téléphone, ça pouvait
   couper le son, voire figer le jeu, après être descendue d'une voiture qui disparaît ensuite.
 - **Test des billets ramassés** (`test_run_over_passer_by_drops_cash`) : raté une fois sur six
-  suites complètes pendant le J6 (3/6) (billets pas ramassés), jamais seul. Le test vérifie
-  maintenant ses conditions (c'est bien l'héroïne du test qui ramasse, le jeu n'est pas en
-  pause) : si ça recommence, le message dira laquelle manque.
+  suites complètes pendant le J6 (3/6) (billets pas ramassés), jamais seul. **Trouvé au J7
+  (1/6)** : les billets tombent au hasard jusqu'à 0,8 m du passant (en x et en z), le test
+  posait l'héroïne à un point fixe à côté ; dans le pire coin, elle était à 1,49 m, hors de
+  portée (1,3 m). Le jeu n'avait rien : le test la pose maintenant sur les billets.
 
 Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues cachées par
 la carrosserie) sont corrigés et validés par le joueur.

@@ -6,8 +6,8 @@ extends Node3D
 ## que l'écran de chargement s'affiche ; la construction des nœuds se fait
 ## ensuite par morceaux, en rendant la main à chaque étape.
 ##
-## Ici aussi : téléportation (menu de debug), quartier courant (bannière),
-## et retour sur la terre ferme quand on tombe à l'eau.
+## Ici aussi : téléportation (menu de debug) et quartier courant (bannière).
+## La mer (houle, nage, courant du bord) : voir Sea et Player.
 ##
 ## Arguments de ligne de commande (après « -- ») pour les captures :
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
@@ -17,7 +17,8 @@ extends Node3D
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
 ## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
 ## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
-## piscine), pavillon (des flamants sur la pelouse)), --rallye[=véhicule] (course lancée),
+## piscine), pavillon (des flamants sur la pelouse), echelle (dans l'eau, au
+## pied d'une échelle de quai)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -28,8 +29,6 @@ extends Node3D
 ## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant).
 
 const SPAWN := "Planque (Ghetto)"
-## Sous cette altitude, en mer, on se noie (m).
-const DROWN_DEPTH := -1.2
 ## Véhicules demandés au menu de debug gardés en même temps.
 const MAX_SPAWNED := 4
 ## Test d'endurance (--endurance=minutes) : secondes passées à chaque lieu.
@@ -67,9 +66,6 @@ var _loading: CanvasLayer
 var _progress: ProgressBar
 var _zone: ZoneData
 var _zone_timer := 0.0
-var _safe_timer := 0.0
-var _safe_transform := Transform3D.IDENTITY
-var _drown_timer := 0.0
 ## --walk=x,y : joystick tenu (captures).
 var _debug_walk := Vector2.ZERO
 var _spawned: Array[Vehicle] = []
@@ -441,18 +437,14 @@ func _place(xform: Transform3D, refresh := true) -> void:
 		player.camera_rig.snap()
 	else:
 		player.place(xform)
-	_safe_transform = xform
-	_drown_timer = 0.0
 	if refresh:
 		_refresh_life()
 
 
 ## Réveil à l'hôpital, sortie du commissariat : la vie se recrée autour d'elle.
-func _on_player_spawned(who: Node3D) -> void:
+func _on_player_spawned(_who: Node3D) -> void:
 	if not is_ready:
 		return
-	_safe_transform = who.global_transform
-	_drown_timer = 0.0
 	_refresh_life()
 
 
@@ -506,6 +498,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 				var garden := map.gardens[pavilion["garden"]]
 				var out := garden.frame(map.buildings[garden.building]).basis.z
 				spots.append([garden.gate, atan2(-out.x, -out.z)])
+	elif kind == &"echelle":
+		# Dans l'eau, au pied d'une échelle (J7).
+		for ladder: Dictionary in map.ladders:
+			var out: Vector3 = ladder["out"]
+			spots.append([(ladder["position"] as Vector3) + out * 0.45, atan2(-out.x, -out.z) - 0.5])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:
@@ -526,6 +523,8 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var front := Basis(Vector3.UP, best_yaw + 0.5) * Vector3.FORWARD
 	var at := best_pos + front * distance
 	at.y = map.height_at(at.x, at.z)
+	if kind == &"echelle":
+		at.y = Sea.height_at(at.x, at.z) + Player.SWIM_RISE
 	var look := best_pos + Vector3.UP * (2.0 if kind == &"vitrine" else 0.0) - at
 	look.y = 0.0
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
@@ -596,7 +595,6 @@ func _physics_process(delta: float) -> void:
 	if _zone_timer <= 0.0:
 		_zone_timer = 0.25
 		_update_zone()
-	_check_water(delta)
 
 
 func actor_position() -> Vector3:
@@ -748,28 +746,6 @@ func _update_zone() -> void:
 
 ## Retient la dernière position sûre sur la terre ferme ; ramène l'héroïne si
 ## elle tombe à l'eau (la nage et les bateaux viendront plus tard).
-func _check_water(delta: float) -> void:
-	var body := actor()
-	var p := body.global_position
-	_safe_timer -= delta
-	if _safe_timer <= 0.0:
-		_safe_timer = 1.0
-		var on_land := map.coast_distance_at(p.x, p.z) > 6.0 and p.y > 0.8
-		var still := player.vehicle == null or player.vehicle.get_speed_kmh() < 80.0
-		if on_land and still and (player.vehicle != null or player.is_on_floor()):
-			var forward := -body.global_basis.z if player.vehicle else player.facing()
-			_safe_transform = Transform3D(Basis(Vector3.UP, atan2(-forward.x, -forward.z)), p + Vector3.UP * 0.3)
-	if p.y < DROWN_DEPTH and map.coast_distance_at(p.x, p.z) < 0.0:
-		_drown_timer += delta
-		if _drown_timer > 1.0:
-			if player.vehicle:
-				player.exit_vehicle()
-			_place(_safe_transform)
-			EventBus.toast_requested.emit("Plouf ! Marisol ne sait pas encore nager.")
-	else:
-		_drown_timer = 0.0
-
-
 # --- Écran de chargement -----------------------------------------------------------
 
 func _show_loading() -> void:

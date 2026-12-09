@@ -67,6 +67,9 @@ func _run(builder: IslandBuilder) -> void:
 		_build_export(map.port["export"], map.port["board"])
 		if map.port.has("booth"):
 			_build_booth()
+		for ladder: Dictionary in map.ladders:
+			if ladder.get("site") == &"port":
+				ladder_mesh(_kit(ladder["position"], "small"), ladder, STEEL.lightened(0.2))
 	if not map.airfield.is_empty():
 		for plane: Dictionary in map.airfield["planes"]:
 			if plane["kind"] == &"bimoteur":
@@ -136,6 +139,26 @@ func _collide_convex(points: PackedVector3Array, at: Vector3, surface := Surface
 	shape.points = local
 	_shapes.append(shape)
 	PhysicsServer3D.body_add_shape(_body(at, surface).get_rid(), shape.get_rid(), Transform3D(Basis.IDENTITY, at))
+
+
+## Échelle de quai (J7) : deux montants contre le mur, des barreaux tous les
+## 30 cm du pied au bord, et deux mains courantes qui dépassent du quai.
+static func ladder_mesh(kit: MeshKit, ladder: Dictionary, color: Color) -> void:
+	var top: Vector3 = ladder["position"]
+	var out: Vector3 = ladder["out"]
+	var bottom: float = ladder["bottom"]
+	var side := Vector3.UP.cross(out).normalized()
+	var face := top + out * 0.12
+	for s: float in [-0.24, 0.24]:
+		var rail := face + side * s
+		beam(kit, Vector3(rail.x, bottom, rail.z), Vector3(rail.x, top.y + 0.85, rail.z), 0.05, color)
+		# La main courante repart vers le quai pour qu'on s'y tienne en passant le bord.
+		beam(kit, Vector3(rail.x, top.y + 0.85, rail.z), rail - out * 0.5 + Vector3.UP * 0.85, 0.05, color)
+		beam(kit, rail - out * 0.5 + Vector3.UP * 0.85, rail - out * 0.5, 0.05, color)
+	var y := bottom + 0.2
+	while y < top.y - 0.1:
+		beam(kit, face - side * 0.24 + Vector3.UP * (y - top.y), face + side * 0.24 + Vector3.UP * (y - top.y), 0.04, color)
+		y += 0.3
 
 
 ## Poutre de section carrée `thick` de `a` à `c`.

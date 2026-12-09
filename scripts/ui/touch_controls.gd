@@ -67,6 +67,8 @@ var armed := false
 ## Vrai au volant d'une dépanneuse, et quand elle remorque.
 var tow_truck := false
 var towing := false
+## Vrai à la nage (J7) : « Plonger » au lieu de « Saut ».
+var swimming := false
 
 var _buttons: Array[Dictionary] = []
 var _joystick_enabled := true
@@ -124,6 +126,7 @@ func _ready() -> void:
 	EventBus.vehicle_exited.connect(_on_vehicle_exited)
 	EventBus.tow_changed.connect(_on_tow_changed)
 	EventBus.interaction_hint_changed.connect(_on_hint)
+	EventBus.player_swimming.connect(_on_swimming)
 	GameState.arsenal.changed.connect(_on_arsenal_changed)
 	armed = GameState.arsenal.weapon().is_gun()
 	_refresh()
@@ -163,9 +166,16 @@ func _on_tow_changed(truck: Node3D, now_towing: bool) -> void:
 
 func _on_hint(text: String) -> void:
 	_interact_label = "Action"
-	for verb: String in ["Voler", "Braquer", "Acheter", "Crier"]:
+	for verb: String in ["Voler", "Braquer", "Acheter", "Crier", "Monter"]:
 		if text.begins_with(verb):
 			_interact_label = verb
+	if text.begins_with("Se hisser"):
+		_interact_label = "Hisser"
+	queue_redraw()
+
+
+func _on_swimming(now: bool) -> void:
+	swimming = now
 	queue_redraw()
 
 
@@ -345,6 +355,8 @@ func _draw() -> void:
 			label = _interact_label
 		elif b["action"] == &"attack" and armed:
 			label = "Tirer"
+		elif b["action"] == &"jump" and swimming:
+			label = "Plonger"
 		elif b["action"] == &"tow" and towing:
 			label = "Lâcher"
 		var font_size := int(radius * (0.4 if label.length() <= 6 else 0.28))

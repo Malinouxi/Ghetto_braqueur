@@ -43,6 +43,8 @@ const EXPORT_SIZE := Vector2(7.0, 10.0)
 const BOLLARD_STEP := 15.0
 ## Guérite des vigiles, entre le parc et l'impasse (distance au bord, z).
 const BOOTH_AT := Vector2(53.0, -144.0)
+## Échelles du quai : n-ième intervalle entre deux défenses (tous les 12 m).
+const LADDERS := [0, 10, 12, 14]
 ## Fond de l'eau au pied du quai (m).
 const QUAY_DEPTH := -8.0
 ## Aérodrome : balises tous les 50 m de chaque côté de la piste.
@@ -165,6 +167,14 @@ func _place_port() -> void:
 		bollards.append(_v3(quay_point(0.7, z), level))
 		z += BOLLARD_STEP
 	port["bollards"] = bollards
+	# Échelles pour sortir de l'eau (J7), entre deux défenses, pas le long du
+	# cargo (il touche presque le quai).
+	for n: int in LADDERS:
+		var lz: float = L.PORT_QUAY_Z.x + 12.0 + 12.0 * n
+		map.ladders.append({"position": Vector3(L.PORT_QUAY_X - 0.8, level + 0.05, lz), "out": Vector3.LEFT,
+				"bottom": -1.8, "site": &"port"})
+	map.basins.append({"rect": Rect2(L.PORT_QUAY_X - 30.0, L.PORT_QUAY_Z.x - 10.0, 29.2, L.PORT_QUAY_Z.y - L.PORT_QUAY_Z.x + 20.0),
+			"depth": QUAY_DEPTH})
 	_place_yard(level)
 	# Chariot élévateur entre deux rangées, une palette sur la fourche.
 	port["forklift"] = {"position": _v3(quay_point(YARD_U.x - 2.0, -58.0), level), "yaw": PI * 0.5}
