@@ -22,18 +22,23 @@ extends Node3D
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
 ## après N images à 60 i/s), --new-game (ignore la sauvegarde),
-## --mission=<id> (lance une mission) ou --mission=offre:<donneur>.
+## --mission=<id> (lance une mission) ou --mission=offre:<donneur>,
+## --weather=pluie|brouillard|beau (météo forcée tout de suite),
+## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute).
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
 const DROWN_DEPTH := -1.2
 ## Véhicules demandés au menu de debug gardés en même temps.
 const MAX_SPAWNED := 4
+## Test d'endurance (--endurance=minutes) : secondes passées à chaque lieu.
+const ENDURANCE_STOP := 40.0
 
 static var current: IslandWorld
 
 var map: IslandMap
 var day_night: DayNight
+var weather: Weather
 var parked_cars: ParkedCars
 var pedestrians: Pedestrians
 var traffic: Traffic
@@ -94,6 +99,9 @@ func _ready() -> void:
 	day_night.name = "JourNuit"
 	add_child(day_night)
 	var resumed := _load_save()
+	weather = Weather.new()
+	weather.name = "Meteo"
+	add_child(weather)
 	parked_cars = ParkedCars.new()
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map
@@ -195,6 +203,10 @@ func _ready() -> void:
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
 	_apply_command_line()
+	# La pluie se prépare sous l'écran de chargement (shaders compilés).
+	weather.warm_up()
+	for i in 3:
+		await get_tree().process_frame
 	_loading.queue_free()
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	is_ready = true
@@ -266,6 +278,10 @@ func _apply_command_line() -> void:
 			at = arg.trim_prefix("--at=")
 		elif arg.begins_with("--hour="):
 			day_night.set_hour(arg.trim_prefix("--hour=").to_float())
+		elif arg.begins_with("--weather="):
+			# Captures : pluie, brouillard ou beau temps tout de suite.
+			var modes := {"pluie": Weather.Mode.RAIN, "brouillard": Weather.Mode.FOG, "beau": Weather.Mode.DRY}
+			weather.force(modes.get(arg.trim_prefix("--weather="), Weather.Mode.AUTO), true)
 		elif arg.begins_with("--yaw="):
 			yaw_override = deg_to_rad(arg.trim_prefix("--yaw=").to_float())
 		elif arg.begins_with("--overview="):
@@ -286,6 +302,8 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
 		elif arg.begins_with("--bench="):
 			_bench(arg.trim_prefix("--bench=").to_float())
+		elif arg.begins_with("--endurance="):
+			_endurance(arg.trim_prefix("--endurance=").to_float())
 		elif arg.begins_with("--mission="):
 			# Captures : lance une mission (« fredo_1 ») ou montre sa proposition
 			# (« offre:fredo »).
@@ -601,6 +619,89 @@ func _bench(seconds: float) -> void:
 	print("Mesure : jeu %.2f ms (pire %.1f), physique %.2f ms (pire %.1f), %d appels de dessin, %dk triangles, %d images" % [
 			sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames), int(triangles / frames / 1000.0), frames])
 	get_tree().quit()
+
+
+## Test d'endurance (J6) : tour de l'île pendant `minutes` minutes réelles.
+## Un lieu toutes les ENDURANCE_STOP secondes, la météo change tous les quatre
+## lieux, le temps va dix fois plus vite, une voiture une étape sur trois (on
+## monte dedans, on en descend à l'étape suivante). Une ligne par minute
+## (images, physique, objets, nœuds, mémoire, monde), puis le bilan : ce qui
+## grossit sans arrêt est une fuite.
+func _endurance(minutes: float) -> void:
+	await get_tree().create_timer(3.0).timeout
+	day_night.time_scale = 10.0
+	var names: Array[String] = []
+	for l: Dictionary in map.landmarks:
+		names.append(l["name"])
+	var start := Time.get_ticks_msec()
+	var next_stop := 0.0
+	var next_report := 60.0
+	var stop := 0
+	var frames := 0
+	var sums := Vector2.ZERO
+	var worst := Vector2.ZERO
+	var draws := 0.0
+	var first := {}
+	var last := {}
+	var peak := {}
+	while true:
+		var t := (Time.get_ticks_msec() - start) / 1000.0
+		if t >= minutes * 60.0:
+			break
+		if t >= next_stop:
+			next_stop += ENDURANCE_STOP
+			if player.vehicle:
+				player.exit_vehicle()
+			teleport(names[stop % names.size()])
+			if stop % 4 == 3:
+				weather.next_mode()
+			if stop % 3 == 1:
+				_spawn_vehicle(stop)
+				var v: Vehicle = _spawned.back() if not _spawned.is_empty() else null
+				if is_instance_valid(v) and v.data.drivable:
+					player.enter_vehicle(v)
+			stop += 1
+		await get_tree().process_frame
+		var ms := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		sums += ms
+		worst = worst.max(ms)
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		frames += 1
+		if t < next_report:
+			continue
+		next_report += 60.0
+		var snap := {
+			"objets": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+			"nœuds": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			"orphelins": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+			"ressources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+			"Mo": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		}
+		if first.is_empty():
+			first = snap
+		last = snap
+		for k: String in snap:
+			peak[k] = maxf(peak.get(k, 0.0), snap[k])
+		print("Endurance %2d min · %s · jour %d %s · %s · jeu %.1f ms (pire %.0f) · physique %.1f ms (pire %.0f) · %d appels · %d objets · %d nœuds (%d orphelins) · %d ressources · %.0f Mo · %d passants · %d voitures" % [
+				roundi(t / 60.0), names[(stop - 1) % names.size()], GameState.day, DayNight.format_hour(day_night.hour),
+				Weather.MODE_NAMES[Weather.mode], sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames),
+				snap["objets"], snap["nœuds"], snap["orphelins"], snap["ressources"], snap["Mo"],
+				pedestrians.active().size(), traffic.car_count()])
+		frames = 0
+		sums = Vector2.ZERO
+		worst = Vector2.ZERO
+		draws = 0.0
+	if not first.is_empty():
+		var parts: PackedStringArray = []
+		for k: String in first:
+			parts.append("%s %s → %s (max %s)" % [k, _num(first[k]), _num(last[k]), _num(peak[k])])
+		print("Endurance : bilan après %d lieux : %s" % [stop, ", ".join(parts)])
+	get_tree().quit()
+
+
+static func _num(v: Variant) -> String:
+	return "%.0f" % float(v)
 
 
 ## Vue aérienne pour vérifier l'île : caméra fixe, sans brouillard, et tout

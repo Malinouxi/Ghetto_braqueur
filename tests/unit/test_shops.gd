@@ -52,8 +52,29 @@ func test_shops_are_placed_near_their_landmarks() -> void:
 			near_home = true
 	assert_true(near_home, "une supérette près de la planque")
 	var stations := map.shops.filter(func(s: IslandMap.Shop) -> bool: return s.kind == ShopModel.STATION)
-	assert_eq(stations.size(), 2, "deux stations-service")
+	assert_eq(stations.size(), 3, "trois stations-service (dont celle du volcan)")
 	assert_true(ShopData.find(&"flamingo").can_be_robbed(), "on braque la station-service")
+
+
+## J6 : une boutique dans chaque quartier où l'on vit (pas l'îlot ni la
+## campagne), et celles qui ont un quartier imposé y sont.
+func test_every_district_has_a_shop() -> void:
+	var map := _map()
+	var with_shop := {}
+	for i in map.shops.size():
+		var zone := map.zones[map.shops[i].zone_index - 1]
+		with_shop[zone.id] = true
+		var spec: Dictionary = L.SHOPS[i]
+		if spec.has("zone"):
+			assert_eq(zone.id, spec["zone"], "%s dans son quartier" % spec["id"])
+	for zone in map.zones:
+		if zone.id in [&"campagne", &"ilot"]:
+			continue
+		assert_true(with_shop.has(zone.id), "une boutique : %s" % zone.id)
+	for id: StringName in [&"morue", &"caviar", &"dix_neuf", &"piste", &"volcan"]:
+		var data := ShopData.find(id)
+		assert_true(data.can_be_robbed(), "%s se braque" % id)
+		assert_false(data.items.is_empty(), "%s vend quelque chose" % id)
 
 
 func test_shops_stay_off_roads_and_buildings() -> void:

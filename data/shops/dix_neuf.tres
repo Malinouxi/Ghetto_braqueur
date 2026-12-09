@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Citronnade glacée"
+price = 4
+heal = 10.0
+energy_s = 30.0
+quip = "Plus de sucre que de citron. Comme le club."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Hot-dog du caddie"
+price = 6
+heal = 25.0
+energy_s = 0.0
+quip = "Le caddie l'a fait lui-même. Avec ses mains."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Club sandwich"
+price = 9
+heal = 40.0
+energy_s = 0.0
+quip = "Réservé aux membres. Pour vous, exceptionnellement."
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Le 19e Trou"
+sign_text = "LE 19e TROU"
+sign_color = Color(0.45, 1, 0.45, 1)
+color = Color(0.25, 0.55, 0.3, 1)
+hours = Vector2(8, 19)
+greeting = "« Citronnade, hot-dog, et on ne parle pas de son swing. »"
+robbery_cash = Vector2i(80, 150)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

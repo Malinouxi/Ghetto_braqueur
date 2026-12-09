@@ -199,6 +199,11 @@ func _build_menu() -> void:
 			if world:
 				var scales := DayNight.TIME_SCALES
 				world.day_night.time_scale = scales[(scales.find(world.day_night.time_scale) + 1) % scales.size()])
+	_add_item(grid, func() -> String: return "Météo : %s" % _weather_label(),
+		func() -> void:
+			var world := _island()
+			if world:
+				world.weather.next_mode())
 	_add_item(grid, func() -> String: return "Aller au circuit d'essai" if _island() else "Aller sur l'île",
 		func() -> void:
 			_menu.visible = false
@@ -321,6 +326,11 @@ func _teleport_next() -> void:
 func _hour_label() -> String:
 	var world := _island()
 	return DayNight.format_hour(world.day_night.hour) if world else "-"
+
+
+func _weather_label() -> String:
+	var world := _island()
+	return Weather.describe(GameState.day, world.day_night.hour) if world else "-"
 
 
 func _time_scale_label() -> String:

@@ -21,6 +21,11 @@ const KEYS := [
 	[24.0, Color(0.01, 0.015, 0.05), Color(0.05, 0.05, 0.13), Color(1, 1, 1), 0.0, 0.25],
 ]
 const TIME_SCALES: Array[float] = [1.0, 10.0, 0.0]
+## Brouillard : début, fin (m) et opacité au loin, par beau temps, sous la
+## pluie et dans le brouillard du matin.
+const FOG_CLEAR := Vector3(350.0, 1500.0, 0.01)
+const FOG_RAIN := Vector3(25.0, 420.0, 0.55)
+const FOG_THICK := Vector3(4.0, 140.0, 0.92)
 
 static var night := 0.0
 ## Heure courante (0 à 24), lisible partout (boutiques, passants) ; midi sans cycle.
@@ -55,8 +60,9 @@ func _ready() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
-	_env.fog_depth_begin = 350.0
-	_env.fog_depth_end = 1500.0
+	_env.fog_depth_begin = FOG_CLEAR.x
+	_env.fog_depth_end = FOG_CLEAR.y
+	_env.fog_density = FOG_CLEAR.z
 	_env.fog_depth_curve = 1.4
 	_env.fog_sky_affect = 0.0
 	var world_env := WorldEnvironment.new()
@@ -80,12 +86,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if time_scale <= 0.0:
-		return
-	var next := hour + delta * time_scale * 24.0 / (day_minutes * 60.0)
-	if next >= 24.0:
-		GameState.day += 1
-	hour = fmod(next, 24.0)
+	# Temps figé : on applique quand même (la météo continue de changer).
+	if time_scale > 0.0:
+		var next := hour + delta * time_scale * 24.0 / (day_minutes * 60.0)
+		if next >= 24.0:
+			GameState.day += 1
+		hour = fmod(next, 24.0)
 	_apply()
 
 
@@ -105,17 +111,27 @@ static func sun_direction(at_hour: float) -> Vector3:
 func _apply() -> void:
 	clock = hour
 	var k := _keyframe(hour)
-	_sky.sky_top_color = k[1]
-	_sky.sky_horizon_color = k[2]
-	_sky.ground_horizon_color = k[2]
-	_sky.ground_bottom_color = (k[2] as Color).darkened(0.6)
-	_env.fog_light_color = k[2]
+	# Météo : ciel couvert (gris de même luminosité), soleil voilé, brouillard
+	# rapproché (Weather).
+	var grey := maxf(Weather.rain, Weather.fog * 0.85)
+	var top := overcast(k[1], grey)
+	var horizon := overcast(k[2], grey)
+	_sky.sky_top_color = top
+	_sky.sky_horizon_color = horizon
+	_sky.ground_horizon_color = horizon
+	_sky.ground_bottom_color = horizon.darkened(0.6)
+	_env.fog_light_color = horizon
+	var fog_range := fog_distances(Weather.rain, Weather.fog)
+	_env.fog_depth_begin = fog_range.x
+	_env.fog_depth_end = fog_range.y
+	_env.fog_density = fog_range.z
+	_env.fog_sky_affect = maxf(Weather.fog, Weather.rain * 0.6)
 	# Ambiance : couleur du ciel adoucie vers le gris, sinon tout vire au bleu.
-	_env.ambient_light_color = (k[1] as Color).lerp(k[2], 0.5).lerp(Color(0.75, 0.75, 0.75), 0.35)
-	_env.ambient_light_energy = k[5]
+	_env.ambient_light_color = top.lerp(horizon, 0.5).lerp(Color(0.75, 0.75, 0.75), 0.35)
+	_env.ambient_light_energy = k[5] * (1.0 - 0.12 * Weather.rain)
 	var to_sun := sun_direction(hour)
 	night = 1.0 - smoothstep(-0.12, 0.1, to_sun.y)
-	var energy: float = k[4]
+	var energy: float = k[4] * (1.0 - 0.75 * Weather.rain) * (1.0 - 0.55 * Weather.fog)
 	_sun.visible = energy > 0.01 and to_sun.y > -0.05
 	_sun.light_color = k[3]
 	_sun.light_energy = energy
@@ -143,6 +159,21 @@ func refresh_lights() -> void:
 	var on := 1.0 if _street_lights else 0.0
 	get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 - on)
 	get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", on)
+
+
+## Couleur du ciel par temps couvert : vers un gris de même luminosité.
+static func overcast(c: Color, amount: float) -> Color:
+	var l := c.get_luminance() * 0.92
+	return c.lerp(Color(l, l, l * 1.06), clampf(amount, 0.0, 1.0) * 0.85)
+
+
+## Brouillard (début, fin, opacité au loin) : léger voile par beau temps,
+## rapproché sous la pluie, épais dans le brouillard du matin.
+static func fog_distances(rain: float, fog: float) -> Vector3:
+	var begin := lerpf(FOG_CLEAR.x, FOG_RAIN.x, rain)
+	var end := lerpf(FOG_CLEAR.y, FOG_RAIN.y, rain)
+	var density := lerpf(FOG_CLEAR.z, FOG_RAIN.z, rain)
+	return Vector3(lerpf(begin, FOG_THICK.x, fog), lerpf(end, FOG_THICK.y, fog), lerpf(density, FOG_THICK.z, fog))
 
 
 static func _keyframe(at_hour: float) -> Array:

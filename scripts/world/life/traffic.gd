@@ -15,6 +15,8 @@ extends Node3D
 ## de l'heure ; les modèles, de la richesse (comme les voitures garées).
 
 const MAX_CARS := 14
+## Part des voitures gardée sous une averse (Weather.rain = 1).
+const RAIN_TRAFFIC := 0.8
 const SPAWN_NEAR := 70.0
 const SPAWN_FAR := 165.0
 const DESPAWN := 200.0
@@ -172,8 +174,8 @@ func _wanted_cars() -> int:
 	for idx in _grid_near(_player_pos, SPAWN_FAR):
 		if _sample_pos[idx].distance_to(_player_pos) <= SPAWN_FAR:
 			total += _sample_weight[idx]
-	# La nuit, moins de monde sur les routes.
-	return roundi(total * lerpf(1.0, 0.45, DayNight.night))
+	# La nuit, moins de monde sur les routes ; un peu moins sous la pluie.
+	return roundi(total * lerpf(1.0, 0.45, DayNight.night) * lerpf(1.0, RAIN_TRAFFIC, Weather.rain))
 
 
 func _spawn(camera: Camera3D, near: float) -> bool:
@@ -191,7 +193,8 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		var road := _sample_road[idx]
 		if not _track_free(road, _sample_s[idx], 18.0):
 			continue
-		var zone := map.zone_at(p.x, p.z)
+		# Près d'une frontière, la voiture vient peut-être du quartier d'à côté.
+		var zone := map.mixed_zone_at(p.x, p.z, _rng)
 		if zone == null or zone.vehicle_weights.is_empty():
 			continue
 		var model := zone.pick_vehicle(_rng)
@@ -421,7 +424,8 @@ func turn_speed(car: TrafficCar) -> float:
 ## Vitesse de croisière : celle de la route, selon le caractère du conducteur,
 ## sans dépasser ce que l'engin peut faire (voiturette de golf, scooter).
 func cruise_speed(car: TrafficCar) -> float:
-	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper
+	# Route mouillée : on lève le pied (Weather.caution).
+	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper * Weather.caution()
 	return minf(road, car.vehicle.data.top_speed_kmh / 3.6 * 0.8)
 
 

@@ -31,6 +31,10 @@ const SAMPLE_STEP := 10.0
 const GRID := 40.0
 const VISIBILITY := 140.0
 const MAX_BLOOD := 16
+## Au-delà de cette pluie, on se met à l'abri (Pedestrians._shelter) ; ceux
+## qui bronzaient se lèvent au bout de quelques secondes (min, max).
+const RAIN_LEAVE := 0.3
+const RAIN_STAND_UP := Vector2(1.0, 6.0)
 ## Vitesse (m/s) à partir de laquelle une voiture renverse au lieu de bousculer.
 const HIT_SPEED := 2.5
 const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35,
@@ -48,6 +52,11 @@ const POINT_STYLES := {&"serviette": &"plage", &"docker": &"docker", &"mecano": 
 		&"transat": &"plage", &"piscine": &"riche"}
 ## Points où l'on ne vient que s'il fait beau (bronzer).
 const SUN_POINTS: Array[StringName] = [&"serviette", &"transat"]
+## Points en plein air que la pluie vide (Weather) : bancs, golf, bord de la
+## piscine, stands. Le reste (abri de bus, cabine, quais, comptoirs) tient bon.
+const RAIN_SHY_POINTS: Array[StringName] = [&"banc", &"golfeur", &"piscine", &"stand", &"paillote", &"plaisancier"]
+## Part des promeneurs gardée sous une averse (Weather.rain = 1).
+const RAIN_WALKERS := 0.35
 const BLOOD_SHADER := preload("res://shaders/blood.gdshader")
 ## Ce que dit un passant racketté (affiché à l'écran).
 const RACKET_LINES: Array[String] = [
@@ -167,10 +176,12 @@ func _tick(budget: int, hide_from_camera: bool) -> void:
 	for idx: int in _point_rolled.keys():
 		if map.scenario_points[idx].position.distance_to(_player_pos) > DESPAWN:
 			_point_rolled.erase(idx)
+	var camera := get_viewport().get_camera_3d() if hide_from_camera else null
+	if Weather.rain > RAIN_LEAVE:
+		_shelter(get_viewport().get_camera_3d())
 	var counts := {&"trottoir": 0, &"plage": 0, &"nage": 0, &"point": 0, &"fuite": 0}
 	for ped in _active:
 		counts[_kind[ped]] += 1
-	var camera := get_viewport().get_camera_3d() if hide_from_camera else null
 	# Gens déjà installés (bancs, serviettes...).
 	budget = _roll_points(budget, camera)
 	if budget <= 0 or _active.size() >= MAX_ACTIVE:
@@ -201,6 +212,7 @@ func _wanted_walkers() -> Vector2i:
 	beach *= _sun_factor()
 	if plage_zone == null:
 		beach *= 0.5
+	walkers *= lerpf(1.0, RAIN_WALKERS, Weather.rain)
 	return Vector2i(roundi(walkers), roundi(beach))
 
 
@@ -210,9 +222,14 @@ func _time_factor(zone: ZoneData) -> float:
 	return lerpf(1.0, zone.night_life, DayNight.night)
 
 
-## Monde à la plage : de 9 h à 18 h surtout.
+## Monde à la plage : de 9 h à 18 h surtout, et pas sous la pluie.
 func _sun_factor() -> float:
-	return clampf(1.0 - DayNight.night * 1.5, 0.0, 1.0)
+	return clampf(1.0 - DayNight.night * 1.5, 0.0, 1.0) * clampf(1.0 - Weather.rain * 1.5, 0.0, 1.0)
+
+
+## Chance de s'installer à un point : la pluie vide ceux en plein air.
+static func rain_factor(kind: StringName) -> float:
+	return clampf(1.0 - Weather.rain * 1.2, 0.0, 1.0) if RAIN_SHY_POINTS.has(kind) else 1.0
 
 
 func _zone_of(p: Vector3) -> ZoneData:
@@ -239,8 +256,10 @@ func _spawn_walker(camera: Camera3D) -> bool:
 	var zone := _zone_of(p)
 	if zone == null or _rng.randf() > _time_factor(zone):
 		return false
-	var ped := _take(zone, &"trottoir")
-	ped.reset(_look_for(zone), p, 0.0)
+	# Près d'une frontière, il vient peut-être du quartier d'à côté.
+	var origin := map.mixed_zone_at(p.x, p.z, _rng)
+	var ped := _take(origin, &"trottoir")
+	ped.reset(_look_for(origin), p, 0.0)
 	ped.start_walking(_sample_road[idx], _sample_side[idx], _sample_s[idx], 1.0 if _rng.randf() < 0.5 else -1.0)
 	return true
 
@@ -271,6 +290,36 @@ func _spawn_swimmer(camera: Camera3D) -> void:
 	ped.start_swimming(p)
 
 
+## Il pleut : on plie la serviette, on quitte le banc, et ceux qui étaient à
+## la plage (ou des promeneurs en trop) rentrent dès qu'on ne les voit plus.
+func _shelter(camera: Camera3D) -> void:
+	var walkers := 0
+	for ped in _active:
+		if _kind[ped] == &"trottoir":
+			walkers += 1
+	var keep := _wanted_walkers().x
+	for ped in _active.duplicate():
+		if not ped.alive or ped.is_calling():
+			continue
+		var kind: StringName = _kind[ped]
+		if ped.state == Pedestrian.State.USE and ped.point >= 0:
+			var pk := map.scenario_points[ped.point].kind
+			if (SUN_POINTS.has(pk) or RAIN_SHY_POINTS.has(pk)) and ped.timer > RAIN_STAND_UP.y:
+				ped.timer = _rng.randf_range(RAIN_STAND_UP.x, RAIN_STAND_UP.y)
+			continue
+		var gone := kind == &"plage" or kind == &"nage"
+		if kind == &"trottoir" and walkers > keep + 2 and ped.state == Pedestrian.State.WALK:
+			gone = true
+		if not gone:
+			continue
+		var seen := camera != null and camera.is_position_in_frustum(ped.global_position + Vector3.UP)
+		if seen and ped.global_position.distance_to(_player_pos) < HIDDEN_SPAWN:
+			continue
+		if kind == &"trottoir":
+			walkers -= 1
+		_despawn(ped)
+
+
 ## Tire au sort une fois chaque banc / serviette / cabine proche : occupé ou non.
 func _roll_points(budget: int, camera: Camera3D) -> int:
 	for idx in _grid_near(_point_grid, _player_pos, SPAWN_FAR):
@@ -284,7 +333,7 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		_point_rolled[idx] = true
 		var zone := map.zones[point.zone_index - 1]
 		var chance: float = CHANCE.get(point.kind, 0.0)
-		chance *= _sun_factor() if SUN_POINTS.has(point.kind) else _time_factor(zone)
+		chance *= (_sun_factor() if SUN_POINTS.has(point.kind) else _time_factor(zone)) * rain_factor(point.kind)
 		if _rng.randf() >= chance:
 			continue
 		var style: StringName = POINT_STYLES.get(point.kind, &"")
@@ -442,7 +491,7 @@ func try_scenario(ped: Pedestrian) -> bool:
 			continue
 		if not _point_open(idx):
 			continue
-		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6:
+		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6 * rain_factor(point.kind):
 			_point_user[idx] = ped
 			ped.point = idx
 			ped.target = point.position

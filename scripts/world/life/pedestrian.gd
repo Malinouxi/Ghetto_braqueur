@@ -487,7 +487,7 @@ func _step_walk(delta: float) -> void:
 		_think = randf_range(1.5, 3.0)
 		if manager.try_scenario(self):
 			return
-		if randf() < 0.04:
+		if randf() < 0.04 * (1.0 - Weather.rain):
 			state = State.IDLE
 			timer = randf_range(3.0, 8.0)
 			var poses := [CharacterVisual.Pose.PHONE, CharacterVisual.Pose.TALK, CharacterVisual.Pose.NONE]
@@ -495,7 +495,7 @@ func _step_walk(delta: float) -> void:
 			return
 	var avoid := manager.avoid_player(self)
 	if avoid == 0.0:
-		s += dir * walk_speed * delta
+		s += dir * walk_speed * Weather.hurry() * delta
 	_offset += _side_vector() * avoid * delta * 1.5
 	var limits := manager.sidewalk_range(road)
 	if s >= limits.y or s <= limits.x:

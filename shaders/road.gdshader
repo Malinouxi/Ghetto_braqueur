@@ -12,6 +12,8 @@ uniform vec3 line_color : source_color = vec3(0.92, 0.92, 0.88);
 uniform vec3 center_color : source_color = vec3(0.95, 0.75, 0.15);
 // 0 : piste (ornières), 1 : ligne médiane pointillée, 2 : avenue (double ligne + voies).
 uniform int lines = 1;
+// Routes mouillées (Weather, J6) : 0 = sec, 1 = trempé.
+global uniform float wetness;
 
 varying vec3 world_pos;
 
@@ -67,8 +69,14 @@ void fragment() {
 			}
 		}
 	}
+	// Pluie : chaussée sombre et brillante (elle reflète le ciel), flaques
+	// dans les creux ; les pistes de terre deviennent de la gadoue, moins lisse.
+	float w = clamp(wetness, 0.0, 1.0);
+	float puddle = smoothstep(0.6, 0.68, value_noise(world_pos.xz * 0.21 + vec2(17.0, 3.0))) * w;
+	float gloss = lines == 0 ? 0.45 : 1.0;
+	col *= mix(1.0, 0.7, w) * (1.0 - 0.12 * puddle);
 	ALBEDO = col;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = mix(0.9, mix(0.3, 0.05, puddle) / gloss, w * gloss);
 }
 
 #include "res://shaders/include/lighting.gdshaderinc"

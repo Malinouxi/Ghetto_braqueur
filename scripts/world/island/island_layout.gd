@@ -261,6 +261,13 @@ const SHOPS: Array[Dictionary] = [
 	# Stations-service (Ville dense), braquables comme les supérettes.
 	{"id": &"flamingo", "kind": &"station", "near": "Quartier des Palmiers", "distance": 170.0},
 	{"id": &"flamingo", "kind": &"station", "near": "Port", "distance": 260.0},
+	# Une boutique dans chaque quartier (J6), à la fin : les autres ne bougent
+	# pas. `zone` : le quartier où elle doit être (pas chez le voisin).
+	{"id": &"morue", "kind": &"stand", "near": "Port", "distance": 40.0, "zone": &"port"},
+	{"id": &"caviar", "kind": &"superette", "near": "Les Hauts", "distance": 70.0, "zone": &"riche"},
+	{"id": &"dix_neuf", "kind": &"stand", "near": "Golf", "distance": 80.0, "zone": &"golf"},
+	{"id": &"piste", "kind": &"stand", "near": "Aérodrome", "distance": 310.0, "zone": &"aerodrome"},
+	{"id": &"volcan", "kind": &"station", "near": "Sommet du volcan", "distance": 450.0, "zone": &"volcan"},
 ]
 
 ## Services publics (J4), placés comme les boutiques près d'un lieu nommé :

@@ -12,6 +12,8 @@ extends RefCounted
 
 ## Index de quartier réservé à la mer.
 const SEA := 0
+## Rayon du mélange des quartiers à leurs frontières (mixed_zone_at), en m.
+const MIX_RADIUS := 90.0
 ## Cases de l'index des chaussées (m) et marge autour de chaque segment.
 const ROAD_CELL := 16.0
 const ROAD_MARGIN := 3.0
@@ -648,6 +650,21 @@ func zone_index_at(x: float, z: float) -> int:
 func zone_at(x: float, z: float) -> ZoneData:
 	var id := zone_index_at(x, z)
 	return zones[id - 1] if id > 0 else null
+
+
+## D'où vient quelqu'un qu'on croise ici (J6) : près d'une frontière, une
+## partie des passants et des voitures vient du quartier voisin. On prend le
+## quartier d'un point tiré au hasard à moins de MIX_RADIUS m : à la frontière,
+## une personne sur deux environ vient d'à côté, plus du tout à MIX_RADIUS m.
+## En mer, ou si le voisin n'a ni passants ni voitures, c'est le quartier d'ici.
+func mixed_zone_at(x: float, z: float, rng: RandomNumberGenerator) -> ZoneData:
+	var here := zone_at(x, z)
+	var angle := rng.randf() * TAU
+	var r := sqrt(rng.randf()) * MIX_RADIUS
+	var other := zone_at(x + cos(angle) * r, z + sin(angle) * r)
+	if here == null or other == null or other.pedestrian_styles.is_empty() or other.vehicle_weights.is_empty():
+		return here
+	return other
 
 
 func surface_at(x: float, z: float) -> Surfaces.Type:

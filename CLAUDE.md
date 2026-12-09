@@ -44,7 +44,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
-  `--touch` (commandes tactiles sur PC), `--no-shadows`.
+  `--touch` (commandes tactiles sur PC), `--no-shadows`, `--weather=pluie|brouillard|beau`
+  (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
+  ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, une ligne par minute :
+  temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
   `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
   vu de près).
@@ -136,6 +139,24 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   parking (`map.lots`), ses places et ses clients (points `galerie`) viennent en dernier
   (`IslandGenerator._place_mall`, sel 127) pour ne pas renuméroter les places de l'île (chaque
   place garde sa voiture : graine = numéro de place).
+- Météo (J6) : `Weather` (nœud « Meteo » de l'île, créé après la sauvegarde ; état en statiques
+  lues comme `DayNight.night` : `Weather.rain`, `wet`, `fog`, `mode`, remis à zéro par
+  `reset()` à la sortie et dans `cleanup()` des tests). Prévision par jour `forecast(day)`
+  (sel 131, jour 1 toujours beau) : averse de 3 à 5 h de jeu un jour sur trois, brouillard du
+  matin trois fois sur dix ; menu Debug : auto, pluie, brouillard, beau temps forcés. Gouttes
+  = `GPUParticles3D` qui suivent la caméra (`shaders/rain.gdshader`, préparées sous l'écran
+  de chargement par `warm_up()`), bruit de pluie synthétisé. Globale de shader `wetness`
+  (`project.godot`) : routes sombres et luisantes avec flaques (`road.gdshader`), dessus
+  des surfaces plus sombres (`vertex_color*.gdshader`), reflets des lampadaires
+  (`light_pool.gdshader`). `DayNight._apply` : ciel couvert, brouillard (`fog_distances`),
+  soleil voilé. En jeu : adhérence (`Vehicle`, `Weather.wet`), phares (`gloomy()`),
+  circulation plus lente et moins dense (`caution()`), passants plus rares et pressés
+  (`hurry()`, `Pedestrians.RAIN_SHY_POINTS`, `_shelter`), vue des témoins et de la police
+  × `sight()`.
+- Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
+  quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
+  `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
+  quartier d'un passant ou d'une voiture de la circulation : mélange aux frontières.
 - Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
@@ -221,7 +242,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside`, 109
-    `GolfCourse`, 113 `Villas`, 127 centre commercial) pour ne
+    `GolfCourse`, 113 `Villas`, 127 centre commercial, 131 météo) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
@@ -243,8 +264,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   les petits objets, maillages fusionnés par chunk. Repères (`--bench=10`, machine de dev) :
   environ 300 appels de dessin et 3,2 ms de physique au ghetto (planque), 500 et 5,3 ms au
   centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)), 295 et 4,5 ms à la
-  plage, 235 et 3,7 ms aux pontons (J6 (4/6), mesures bruitées : comparer à la version
-  précédente sur la même machine, au besoin sans rendu avec `--headless`).
+  plage, 235 et 3,7 ms aux pontons (J6 (4/6)) ; fin du J6 : 293 appels à la planque, 535 au
+  centre-ville, 300 au port, 389 à la plage, 382 dans Les Hauts, 196 au sommet du volcan.
+  Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
+  précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
+  Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.
 - Pas de nouveau `StandardMaterial3D` (ni de nouveau shader) créé en cours de partie : sa
   compilation fige le jeu (30 ms mesurées). Le préparer au chargement ou réutiliser un
   matériau existant (`MeshKit.vertex_color_material`, `CombatFx._glow_material`).

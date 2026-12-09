@@ -583,7 +583,7 @@ func _update_sight() -> void:
 		if car.mode == TrafficCar.Mode.GONE or car.crew <= 0:
 			continue
 		var eye := car.vehicle.global_position + Vector3.UP * 1.4
-		if eye.distance_to(target) < CAR_SIGHT and _sees(eye, target):
+		if eye.distance_to(target) < CAR_SIGHT * Weather.sight() and _sees(eye, target):
 			car.sees = true
 			any = true
 			# Une patrouille qui la voit se lance (si on la recherche).
@@ -594,7 +594,7 @@ func _update_sight() -> void:
 		if not cop.is_target_valid():
 			continue
 		var eye := cop.global_position + Vector3.UP * 1.6
-		if eye.distance_to(target) < COP_SIGHT and _sees(eye, target):
+		if eye.distance_to(target) < COP_SIGHT * Weather.sight() and _sees(eye, target):
 			cop.sees = true
 			any = true
 	if any:

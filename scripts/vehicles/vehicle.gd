@@ -362,7 +362,7 @@ func _physics_process(delta: float) -> void:
 ## fait clignoter). Une vraie lumière seulement pour l'héroïne (une par
 ## voiture coûterait trop cher sur téléphone).
 func _update_headlights() -> void:
-	var on := (driver != null and DayNight.night > HEADLIGHTS_NIGHT) or flashing
+	var on := (driver != null and (DayNight.night > HEADLIGHTS_NIGHT or Weather.gloomy())) or flashing
 	if on and _headlights == null and is_player_driven():
 		_headlights = SpotLight3D.new()
 		_headlights.name = "Phares"
@@ -675,7 +675,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 			lateral *= data.handbrake_grip
 		var f_lat := -v_lat * mass_share / delta * lateral
 
-		var mu := Surfaces.grip(w.surface, data.tire, wetness) * data.grip
+		var mu := Surfaces.grip(w.surface, data.tire, maxf(wetness, Weather.wet)) * data.grip
 		var max_force := mu * w.load
 		if input_handbrake and not w.front:
 			max_force *= data.handbrake_grip + 0.4

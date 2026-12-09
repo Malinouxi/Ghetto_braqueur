@@ -20,25 +20,31 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : J5 « Missions et économie » (acte 1 jouable)
+## Dernier jalon : J6 « Toute l'île »
 
-- **Planque et sauvegarde** : le studio de Marisol au-dessus de la laverie de Chucho. « Dormir »
-  passe au matin, soigne et sauvegarde ; sauvegarde automatique après chaque mission réussie.
-- **Missions** : donneurs avec une icône « ! » (radar, carte), « Parler », consigne en haut,
-  dialogues, GPS et repère jaune ; échec : « Réessayer » au dernier point de reprise.
-- **Acte 1, huit missions** : Tío Fredo, Chucho, Don Chatarra le ferrailleur et Capitaine
-  Morue ; vol sur commande, braquage guidé, livraisons chronométrées, guerre contre les
-  **Requins du Bitume** et finale contre **le Grand Kévin**, dette de Morue payée.
-- **Garage de Tío Fredo** : les voitures s'abîment (fumée, moteur qui faiblit, épave) ;
-  à l'atelier, réparer, repeindre (la police perd ta trace si elle ne te voit pas) et
-  revendre les voitures volées.
-- **Jobs** : taxi (taxis jaunes) et livraisons express en fourgon, niveaux qui s'enchaînent.
+- **Nouveaux engins** : moto Rayo 250 pilotable (elle penche dans les virages, Marisol passe
+  par-dessus le guidon aux gros chocs), moto-cross, scooter, quad, buggy de plage et
+  voiturette de golf, dans la circulation et garés selon le quartier.
+- **Tout-terrain** : jungle et broussailles sur le volcan, cratère qui fume, carrière boueuse,
+  cascade, cabane cachée avec un magot ; 10 **sauts uniques** et le **Rallye du Volcan**
+  (15 portes, chrono, record).
+- **Port et aérodrome** : quai, grues, conteneurs où grimper, cargo *Santa Chatarra*, dockers
+  et vigiles armés ; avions garés et tour de contrôle. **Liste d'export** de Don Chatarra :
+  trois modèles par jour à livrer sur le quai.
+- **Plage et marina** : promenade en planches, postes de maîtres-nageurs, paillotes, policier
+  à quad ; pontons, 37 bateaux amarrés, capitainerie, et *La Dolce Mafia* au large.
+- **Les Hauts, golf, Palmiers** : villas à piscine et portail gardées par la sécurité privée,
+  alarme des sportives, golf de six trous et son club-house, pavillons aux flamants roses,
+  centre commercial **Plaza Las Palmeras**.
+- **Météo** : une averse de quelques minutes environ un jour sur trois (routes qui brillent,
+  voitures qui glissent, rues qui se vident) et du brouillard certains matins ; une boutique
+  dans chaque quartier, et des passants et des voitures qui se mélangent aux frontières.
 
-Jalon précédent, « Ville dense » (ville plus dense, bâtiments publics, feux tricolores,
-dépanneuse, casse) : validé sur le téléphone. Prochain jalon : **J6, toute l'île** (voir
-[`docs/SUIVI.md`](docs/SUIVI.md)).
+Jalon précédent, J5 « Missions et économie » (planque et sauvegarde, acte 1 en huit missions,
+garage de Tío Fredo, taxi et livraisons) : à tester sur le téléphone. Prochain jalon : **J7,
+mer et air** (voir [`docs/SUIVI.md`](docs/SUIVI.md)).
 
-## Ce qu'il y a dans la version actuelle (jalon J5)
+## Ce qu'il y a dans la version actuelle (jalon J6)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -67,6 +73,53 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   trottoir, s'arrêter, le déposer avant la fin du chrono) ; au volant d'un fourgon,
   « Livraisons express » (1 à 3 colis par tournée). Les niveaux s'enchaînent, plus loin et plus
   vite ; « Fin du service » pour arrêter.
+
+- **Deux-roues et petits engins** : moto **Rayo 250** (elle tient debout toute seule, penche
+  dans les virages ; à un gros choc ou couchée, Marisol passe par-dessus le guidon et se fait
+  mal, mortellement vers 110 km/h ; monter sur une moto couchée la relève), moto-cross
+  **Cabra 125**, scooter **Mosquito 50**, quad **Toro 350** (quatre roues motrices), buggy
+  **Pulga Playera** et voiturette de golf **Birdie Royal** (30 km/h). Scooters en ville,
+  buggies à la plage et à la marina, quads et motos-cross dans la brousse et sur le volcan,
+  voiturettes au golf et dans Les Hauts.
+- **Tout-terrain** : le volcan a sa jungle en bas, ses broussailles, sa roche au sommet et
+  son **cratère qui fume** (lave allumée la nuit) ; **carrière** boueuse, **cascade** et son
+  bassin, brousse sèche avec ses acacias. Une **cabane d'ermite** cachée garde un magot
+  (750 $). **Sauts uniques** : 10 tremplins au bord des routes (150 $ la première fois,
+  ralenti, compteur). **Rallye du Volcan** : au départ (lieu du GPS), le bouton lance la
+  course, 15 portes, n'importe quel véhicule ; 300 $ la première fois, 100 $ ensuite, plus
+  100 $ par record battu.
+- **Port** : quai, deux grues, conteneurs empilés (un escalier de caisses permet de monter
+  tout en haut), cargo *Santa Chatarra* à quai (on monte sur le pont par la passerelle),
+  chariot élévateur, dockers. **Vigiles** armés au port et à l'aérodrome : arme à la main
+  près d'eux, coup de feu ou délit à côté, ils tirent.
+- **Liste d'export** de Don Chatarra (panneau sur le quai) : trois modèles par jour ; s'arrêter
+  avec l'un d'eux sur l'emplacement « EXPORT » rapporte la moitié de sa valeur (selon l'état),
+  plus 500 $ pour les trois. Un message prévient quand on monte dans un modèle de la liste.
+- **Aérodrome** : avionnettes et bimoteur « Air Ghetto » garés, tour de contrôle allumée la
+  nuit, manche à air, balises, mécanos.
+- **Grande Plage** : promenade en planches de 1,4 km (lampadaires, bancs, palmiers), six
+  postes de maîtres-nageurs avec leur sauveteur, quatre paillotes (Chez Pepito, El Mojito
+  Loco...) avec barman et clients. Un **policier à quad** patrouille au bord de l'eau le jour
+  et poursuit comme une voiture de police.
+- **Marina** : esplanade, trois pontons, 37 bateaux amarrés (voiliers, vedettes, yachts aux
+  noms parodiques : Narco Polo, Évasion Fiscale...), capitainerie, marins et plaisanciers ;
+  *La Dolce Mafia*, le yacht du parrain, mouille au large. Pas encore de navigation (J7).
+- **Les Hauts** : villas derrière un portail en fer forgé, piscines, transats et gens qui
+  bronzent ; un vigile de la **sécurité privée** devant une villa sur trois (« PROPIEDAD
+  PRIVADA · RESPUESTA ARMADA »). Monter dans une **Vendetta Turbo** garée déclenche son
+  alarme (sirène, feux qui clignotent) : les passants l'entendent et appellent la police.
+- **Golf du Flamant Rose** : six trous (fairways, greens, drapeaux roses, bunkers), golfeurs,
+  club-house rose et ses voiturettes.
+- **Quartier des Palmiers** : pavillons avec boîte aux lettres et flamants roses en plastique
+  sur la pelouse ; centre commercial **Plaza Las Palmeras** (Videoclub Betamax, Modas Lola,
+  Arcade 2000...), son parking et ses clients.
+- **Météo** : environ un jour sur trois, une **averse** de 3 à 5 minutes (jamais le premier
+  jour) : gouttes et bruit de pluie, ciel gris, routes sombres et luisantes avec des flaques
+  qui reflètent les lampadaires, voitures qui glissent et freinent plus long, phares
+  allumés, circulation plus prudente, rues, plages et bancs qui se vident, passants pressés,
+  témoins et policiers qui voient moins loin ; les routes sèchent ensuite peu à peu. Certains
+  matins, un **brouillard** épais qui se lève dans la matinée. Un message annonce l'averse et
+  le brouillard.
 
 - **Armes** : une **batte** gratuite posée devant la planque ; pistolet « El Chulo » (80 $),
   pistolet-mitrailleur « Tchac-Tchac » (250 $) et fusil à pompe « Bonne Nuit » (350 $), plus
@@ -101,8 +154,9 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Circulation** : les voitures roulent à droite, s'arrêtent aux carrefours et aux **feux
   rouges** (sauf les sirènes et ceux qui fuient une fusillade), klaxonnent quand ça bloque.
   Percutées, elles valsent pour de vrai puis reprennent leur route. On voit les conducteurs
-  (et Marisol) au volant. On y croise des camionnettes, des motos et des dépanneuses qui
-  emmènent une voiture accrochée.
+  (et Marisol) au volant. On y croise des camionnettes, des motos, des scooters et des
+  dépanneuses qui emmènent une voiture accrochée. Près d'une frontière, passants et voitures
+  viennent aussi du quartier voisin.
 - **Dépanneuse** : au volant de la Grúa Paco, reculer jusqu'à une voiture garée puis
   **Remorquer** (touche T) : la voiture est soulevée et suit, elle tangue et se met en travers
   dans les virages ; **Lâcher** pour la reposer.
@@ -114,9 +168,12 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   vitres des voitures sous les balles. Tout est réparé quand on s'éloigne.
 - **Braquer une voiture** : devant une voiture arrêtée, le bouton devient **Braquer** et le
   conducteur est jeté dehors.
-- **Boutiques** : la supérette **SUPER 24** (près de la planque, au centre-ville et dans le
-  Quartier des Palmiers), avec ses rayons et son caissier, et des stands de nourriture (Tacos
-  Loco, Frita Cubana, Coco Loco à la plage, Hot Dog Paradiso à la marina), fermés la nuit.
+- **Boutiques**, au moins une par quartier (sauf la brousse et l'îlot) : la supérette
+  **SUPER 24** (près de la planque, au centre-ville et dans le Quartier des Palmiers) et
+  **Caviar & Co** dans Les Hauts, avec leurs rayons et leur caissier ; des stands de nourriture
+  (Tacos Loco, Frita Cubana, Coco Loco à la plage, Hot Dog Paradiso à la marina, Beignets de
+  Morue au port, Le 19e Trou au golf, Snack de la Piste à l'aérodrome), fermés la nuit ; les
+  stations-service Gas Flamingo et **Gasolina El Volcán** sur la route du volcan.
   Icônes sur le radar et la carte. Au comptoir, le bouton devient **Acheter** : la nourriture
   soigne, le café fait sprinter plus vite, et Marisol mange en sortant.
 - **Argent et vie** (en haut à droite et sous le radar) : renversée, blessée en tombant de
@@ -130,20 +187,23 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   populaires, panneaux publicitaires des années 80 le long des grands axes, parkings.
 - **Lieux** : mairie et sa place, église San Judas, caserne des pompiers, poste, école, garage
   de Tío Fredo, casse du Ferrailleur, déchetterie, entrepôts du port, hangars de
-  l'aérodrome, stations-service Gas Flamingo (braquables comme les supérettes). Tous dans le
+  l'aérodrome, stations-service (braquables comme les supérettes), quai du cargo, pontons,
+  club-house du golf, Plaza Las Palmeras, carrière, cascade, départ du rallye. Tous dans le
   GPS et sur la carte.
 - **L'île entière** (environ 2,7 × 2,1 km plus un îlot), toujours la même : 12 quartiers
   (Ghetto, Centre-ville et ses tours, Quartier des Palmiers, Les Hauts, Grande Plage, Port,
   Marina, Golf, Aérodrome, Volcan et jungle, la Brousse, l'Îlot des Contrebandiers), environ
   2 650 bâtiments (immeubles sur rue, rangées derrière, ruelles), 29 km de routes.
 - **Voitures garées selon la richesse du quartier** : épaves et breaks au ghetto, berlines au
-  Quartier des Palmiers, sportives rouges dans Les Hauts. Toutes se volent.
+  Quartier des Palmiers, sportives rouges dans Les Hauts, voiturettes au golf, quads dans la
+  brousse. Toutes se volent.
 - **Cycle jour/nuit** (une journée = 24 min), **radar** (touche pour ouvrir la carte),
   **carte** plein écran (glisser, pincer, toucher pour poser une destination) et **GPS** qui
   trace l'itinéraire par la route.
 - Menu **Debug** : nouvelle partie (efface la sauvegarde), téléportation, heure, vitesse du
   temps, +100 $, soigner, toutes les armes, étoiles +1 ou effacer, faire venir une patrouille,
-  aller au comptoir de la boutique suivante, circuit d'essai du J1.
+  aller au comptoir de la boutique suivante, **météo** (auto, pluie, brouillard ou beau temps
+  forcés), circuit d'essai du J1.
 
 ## Jalon J1 : la conduite (toujours disponible dans le circuit d'essai)
 
@@ -217,6 +277,10 @@ godot --path . -- --overview=-150,1500,700,0,-32 --hour=11 --screenshot=/chemin/
 # Devant un objet (mobilier, vitrine...), tout casser autour, mesurer les performances
 godot --path . -- --at=Centre-ville --near=feu,12 --casse=25 --screenshot=/chemin/casse.png
 godot --path . -- --at=Centre-ville --bench=10
+
+# Météo forcée ; test d'endurance de 30 minutes (tour de l'île, une ligne de mesures par minute)
+godot --path . -- --at="Grande Plage" --weather=pluie --hour=17 --screenshot=/chemin/averse.png
+godot --headless --path . -- --new-game --endurance=30
 ```
 
 Sur PC : clic pour contrôler la caméra, ZQSD pour bouger, Espace pour sauter, Maj pour

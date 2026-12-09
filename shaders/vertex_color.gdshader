@@ -5,12 +5,16 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform float roughness = 0.8;
+// Pluie (Weather, J6) : ce qui regarde le ciel est mouillé (trottoirs, toits, capots).
+global uniform float wetness;
 uniform float emission_energy = 0.0;
 instance uniform float lights_on = 0.0;
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = roughness;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float wet = clamp(wetness, 0.0, 1.0) * smoothstep(0.55, 0.9, up);
+	ALBEDO = COLOR.rgb * (1.0 - 0.3 * wet);
+	ROUGHNESS = mix(roughness, 0.22, wet);
 	EMISSION = COLOR.rgb * emission_energy * lights_on;
 }
 

@@ -14,13 +14,15 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
 | Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
-| J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
+| J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J6 (5/6) : plus de blocage du son moteur ». 300 tests, 0 échec.
+Dernier commit : « J6 (6/6) : météo et cohérence » (fin du J6). 313 tests, 0 échec.
 
-**Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
-« À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
-n'a pas encore testé le J5.
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester (J5) » (surtout la
+difficulté des fusillades et les chronos) et « À tester (J6) » (moto, météo, FPS sur toute
+l'île, partie de 30 minutes) : il n'a encore testé ni l'un ni l'autre. Ensuite, le J7 (mer et
+air), à découper avec lui ; avant l'acte 2, remplacer le cargo et *La Dolce Mafia*
+(procéduraux) par les modèles Blender, quand son PC sera branché.
 
 ## J6 : avancement
 
@@ -202,11 +204,121 @@ pleuvoir.
      appels de dessin (parcours, club-house, golfeurs), physique 3,0 → 3,3 ms ; Les Hauts 338 →
      353 et 3,0 → 3,7 ms (pire image isolée) ; Palmiers 386 → 392, physique 4,1 → 3,6 ms
      (bruit). Génération de l'île : +25 ms (villas).
-6. **Météo et cohérence** : averses et brouillard du matin (routes qui brillent, voitures qui
-   glissent, rues qui se vident) ; boutiques dans chaque quartier, mélange aux frontières ;
-   performances sur toute l'île et test de 30 minutes.
+6. ✅ **Météo et cohérence**
+   - **Météo** (`Weather`, nœud « Meteo » de l'île, sel 131) : prévision tirée du jour
+     (`forecast(day)`, toujours dans le même ordre, jour 1 toujours beau). Une averse un jour
+     sur trois (107 jours sur 300), de 3 à 5 h de jeu (3 à 5 minutes), qui commence entre 7 h et
+     21 h, montée et descente en 20 minutes de jeu ; une averse du soir déborde sur le lendemain.
+     Brouillard du matin trois fois sur dix : de 3 h 30, épais de 5 h à 7 h, levé entre 8 h 30
+     et 10 h. Les routes mouillent en 36 minutes de jeu et sèchent en 2 h 30. Menu Debug
+     « Météo » : auto, pluie forcée, brouillard forcé, beau temps forcé (avec la prévision du
+     jour) ; capture `--weather=pluie|brouillard|beau`. Un message annonce l'averse et le
+     brouillard (pas au chargement).
+   - Rendu : 2 000 gouttes (`GPUParticles3D`, `shaders/rain.gdshader` : traits verticaux
+     tournés vers la caméra, plus sombres la nuit, effacés de près et de loin) dans une boîte
+     de 44 × 44 m qui suit la caméra (en avance sur la voiture), préparées sous l'écran de
+     chargement ; bruit de pluie synthétisé (bruit filtré en boucle de 2 s, fondu). Globale
+     de shader `wetness` : routes plus sombres, luisantes (reflet du ciel), flaques plus
+     lisses, pistes de terre moins brillantes ; dessus des toits, trottoirs et voitures plus
+     sombres et brillants ; reflet des lampadaires sur la route mouillée la nuit. Ciel
+     couvert, brouillard en profondeur (25 à 420 m sous la pluie, 4 à 140 m dans le
+     brouillard épais), soleil voilé.
+   - Jeu : adhérence des pneus sur route mouillée (Sedanita, de 90 à 0 km/h : 26 m au sec,
+     36 m mouillé), phares allumés par temps gris même le jour, circulation 20 % plus lente
+     (`caution()`) et moins dense, passants moins nombreux (35 %) et plus pressés ; plages,
+     transats, bancs, golf, piscines, stands et paillotes se vident (`RAIN_SHY_POINTS`,
+     `_shelter` : ceux qui sont hors de vue s'en vont). Témoins et police voient moins loin
+     (× 0,8 sous la pluie, × 0,55 dans le brouillard), mais entendent pareil.
+   - **Une boutique par quartier** (sauf la brousse et l'îlot) : Beignets de Morue (port),
+     Caviar & Co (supérette des Hauts), Le 19e Trou (golf), Snack de la Piste (aérodrome),
+     station Gasolina El Volcán. Clé `zone` dans `L.SHOPS` (le quartier exigé) ; ajoutées
+     en fin de liste, les autres boutiques n'ont pas bougé.
+   - **Mélange aux frontières** : `IslandMap.mixed_zone_at` tire le quartier d'un passant ou
+     d'une voiture de la circulation dans un disque de 90 m (un point à la frontière du
+     ghetto et du centre-ville : 20 à 60 % du voisin ; en plein centre : jamais).
+   - Outil : `--endurance=<minutes>` (temps × 10, tour de l'île toutes les 40 s, météo et
+     véhicules qui changent, une ligne de mesures par minute, bilan).
+   - Mesures de toute l'île (`--bench=10`, PC de développement, avant → après l'étape) :
+     appels de dessin planque 298 → 293, centre-ville 517 → 535, port 307 → 300, Grande Plage
+     371 → 389, pontons 311 → 327, Les Hauts 353 → 382 (Caviar & Co), golf 311 → 336 (Le
+     19e Trou), Palmiers 402 → 399, aérodrome 246 → 247, sommet du volcan 196 → 196. Physique
+     et temps de jeu identiques, à la précision près (sans rendu, onze mesures au
+     centre-ville : physique de 5 à 12 ms d'une mesure à l'autre pour une même version, jeu
+     2,1 à 2,5 ms). La pluie ne coûte rien de visible : centre-ville 509 appels sous la pluie,
+     514 au sec (moins de passants et de voitures pour 2 000 gouttes).
+   - **Test d'endurance de 30 minutes** (`--endurance=30`, sans rendu, temps × 10, soit
+     13 jours de jeu, 45 lieux, toutes les météos, véhicules pris et laissés) : aucune erreur,
+     aucun nœud orphelin, ressources stables (251). Objets 33 600 → 34 600 et mémoire 281 →
+     299 Mo, de moins en moins vite (+10 Mo les 10 premières minutes, +4 Mo les 10
+     dernières) : c'est la réserve de passants qui se remplit (gardés pour resservir, 44 au
+     plus) ; pas de fuite trouvée. À confirmer sur le téléphone (point 19 plus bas).
+   - Météo : les gouttes ne sont plus renvoyées au serveur de rendu à chaque image par beau
+     temps (seulement quand elles apparaissent ou disparaissent).
 
 Plus tard, comme prévu : voler et naviguer (J7), acte 2 (J7), bijouterie et banque (J8).
+
+## À tester sur le téléphone (J6)
+
+Après la liste du J5 (ou en même temps). Menu Debug : « Téléporter » emmène aux lieux,
+« Véhicule » fait apparaître chaque engin devant soi, « Météo » force la pluie ou le
+brouillard, « Stats » affiche les FPS.
+
+Engins :
+
+1. Moto **Rayo 250** (garée en ville, ou « Véhicule » dans le menu Debug) : elle tient debout,
+   penche dans les virages. Agréable au joystick ? À l'inclinaison ? Un gros choc (un mur à
+   60 km/h) envoie Marisol par-dessus le guidon ; monter sur la moto couchée la relève.
+2. Scooter, moto-cross, quad, buggy, voiturette de golf : chacun a-t-il son caractère ? Le quad
+   et la moto-cross dans la boue de la carrière ?
+
+Tout-terrain :
+
+3. « Téléporter : Rallye du Volcan », bouton du rallye : 15 portes, chrono. Trop long ? Trop
+   dur ? Portes faciles à voir ?
+4. Un saut unique (dix tremplins de terre au bord des routes de l'île) : ralenti, 150 $.
+5. Volcan : jungle, cratère qui fume, carrière, cascade (« Téléporter : Cascade ») ; FPS dans
+   la jungle dense ? Trouver la cabane de l'ermite et son magot.
+
+Port, aérodrome :
+
+6. « Quai du cargo » : monter sur les conteneurs par l'escalier de caisses, sur le cargo par la
+   passerelle. Sortir une arme près des vigiles : ils tirent ?
+7. Liste d'export (panneau sur le quai) : livrer un des modèles du jour sur l'emplacement
+   « EXPORT ».
+8. Aérodrome : avions, tour de contrôle, mécanos, Snack de la Piste.
+
+Plage, marina :
+
+9. « Grande Plage » le jour : promenade, maîtres-nageurs, paillotes, policier à quad. Un délit
+   sous ses yeux : il poursuit sur le sable ?
+10. « Pontons » : bateaux, capitainerie, *La Dolce Mafia* au large ; FPS ?
+
+Les Hauts, golf, Palmiers :
+
+11. Les Hauts : villas, piscines, vigiles devant certains portails ; voler une Vendetta Turbo
+    garée : alarme, une étoile.
+12. Golf : trous, golfeurs, club-house, voiturettes ; Palmiers : flamants roses, Plaza Las
+    Palmeras et ses clients.
+
+Météo et cohérence :
+
+13. « Météo : pluie forcée » : gouttes, bruit de pluie, ciel gris, routes luisantes et flaques ;
+    la nuit, reflets des lampadaires. Joli ? Les FPS tiennent-ils (surtout au centre-ville) ?
+14. Sous la pluie : la voiture glisse-t-elle et freine-t-elle plus long sans être pénible ?
+    Les rues et la plage se vident-elles ?
+15. « Météo : brouillard forcé » : trop épais, pas assez ?
+16. Retour en « auto » : la pluie s'arrête, les routes sèchent peu à peu. En jouant, une
+    averse environ un jour sur trois (message à l'écran) : trop souvent, pas assez ?
+17. Nouvelles boutiques : Beignets de Morue (port), Caviar & Co (Les Hauts), Le 19e Trou
+    (golf), Snack de la Piste (aérodrome), Gasolina El Volcán (route du volcan) : acheter,
+    braquer. « Boutique » dans le menu Debug y emmène.
+18. Aux frontières (ghetto et centre-ville, par exemple), passants et voitures des deux
+    quartiers mélangés : naturel ?
+
+Endurance :
+
+19. Une partie de 30 minutes en traversant toute l'île : FPS au début et à la fin, téléphone
+    qui chauffe, saccades, plantage ? Noter les endroits où les FPS passent sous 50.
 
 ## J5 : avancement
 

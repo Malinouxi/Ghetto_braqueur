@@ -836,6 +836,9 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 	var zid := map.zone_index_at(origin.x, origin.y)
 	if zid == IslandMap.SEA:
 		return false
+	# Boutique d'un quartier précis (J6) : pas chez le voisin.
+	if spec.has("zone") and map.zones[zid - 1].id != spec["zone"]:
+		return false
 	# Repère de la boutique : -Z local vers la rue.
 	var yaw := atan2(out.x, out.y)
 	var basis := Basis(Vector3.UP, yaw)

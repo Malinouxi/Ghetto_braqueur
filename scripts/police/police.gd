@@ -139,7 +139,8 @@ func _on_crime(kind: StringName, at: Vector3, severity: int, offender: Node) -> 
 	if pedestrians == null:
 		return
 	var heard := HEARD.has(kind)
-	var reach := HEAR_RANGE if heard else SEE_RANGE
+	# Pluie, brouillard : on voit moins loin (Weather.sight), on entend pareil.
+	var reach := HEAR_RANGE if heard else SEE_RANGE * Weather.sight()
 	var candidates: Array[Pedestrian] = []
 	for ped in pedestrians.active():
 		if not ped.can_witness() or ped.global_position.distance_to(at) > reach:
