@@ -204,7 +204,7 @@ pleuvoir.
      appels de dessin (parcours, club-house, golfeurs), physique 3,0 → 3,3 ms ; Les Hauts 338 →
      353 et 3,0 → 3,7 ms (pire image isolée) ; Palmiers 386 → 392, physique 4,1 → 3,6 ms
      (bruit). Génération de l'île : +25 ms (villas).
-6. ✅ **Météo et cohérence**
+6. ✅ **Météo et cohérence** (`6f6bbfc`)
    - **Météo** (`Weather`, nœud « Meteo » de l'île, sel 131) : prévision tirée du jour
      (`forecast(day)`, toujours dans le même ordre, jour 1 toujours beau). Une averse un jour
      sur trois (107 jours sur 300), de 3 à 5 h de jeu (3 à 5 minutes), qui commence entre 7 h et
