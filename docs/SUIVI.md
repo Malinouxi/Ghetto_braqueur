@@ -43,7 +43,7 @@ Marisol ne sait pas nager (`IslandWorld._check_water` la ramène sur la terre fe
 »), les bateaux de la marina et les avions de l'aérodrome sont du décor, l'Îlot des
 Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
 
-1. ✅ **La mer et la nage** (`COMMIT_J7_1`)
+1. ✅ **La mer et la nage** (`89905d8`)
    - Houle : `Sea` (`scripts/world/sea.gd`), somme de quatre sinusoïdes verticales (houles de
      64, 41 et 26 m, clapot de 11 m), calculée par `Sea.height_at` pour la physique et par
      `water.gdshader` pour l'image avec les mêmes paramètres (test qui refait le calcul du
