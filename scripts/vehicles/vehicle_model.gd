@@ -58,7 +58,7 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	var instance := MeshInstance3D.new()
 	instance.name = "Modele"
 	instance.mesh = body_mesh(data, paint)
-	if data.is_police():
+	if data.is_police() and not data.is_aircraft():
 		instance.add_child(_light_bar(data))
 	elif data.body_style == &"tow":
 		instance.add_child(_tow_lift(data))
@@ -92,7 +92,9 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
 	bar.position = Vector3(0.0, roof + 0.11, data.cabin_offset_z - 0.1)
-	if data.body_style == &"quad":
+	if data.is_boat():
+		bar.position = BoatModel.light_bar_position(data)
+	elif data.body_style == &"quad":
 		# Le quad de la plage : en haut du mât, au-dessus du porte-bagages.
 		bar.position = Vector3(0.0, rest_ground(data) + QUAD_MAST + 0.06, data.wheelbase * 0.5 + 0.05)
 	return bar

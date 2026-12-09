@@ -20,6 +20,14 @@ extends Node3D
 ## - Coincée en voiture (presque arrêtée, une voiture de police tout près) :
 ##   l'équipage descend, un policier ouvre sa portière et la sort de là
 ##   (PULL_TIME), sauf si elle redémarre à temps.
+## - En mer (J7) : recherchée à bord d'un bateau ou à la nage au large, des
+##   garde-côtes (CoastGuard, SEA_UNITS selon les étoiles) arrivent du large.
+## - Dans les airs (J7) : à partir de HELI_STARS, un hélicoptère (PoliceHeli)
+##   tourne au-dessus d'elle, la voit de loin, tire ; abattu, c'est un policier
+##   tué (et un répit de HELI_COOLDOWN s).
+## - Cinq étoiles (J7) : le port et l'aérodrome sont bouclés (barrages sur
+##   leurs routes, SEALS), loin d'elle et hors de vue.
+## - Sous l'eau (plongée), personne ne la voit ni ne la touche.
 
 ## Voitures en poursuite selon les étoiles.
 const UNITS := [0, 2, 3, 4, 5, 6]
@@ -68,6 +76,39 @@ const BODY_TIME := 40.0
 ## moins de BEACH_RANGE m de sa boucle (le jour).
 const BEACH_QUAD := preload("res://data/vehicles/toro_policia.tres")
 const BEACH_RANGE := 230.0
+## Garde-côtes (J7) : vedettes selon les étoiles quand elle est en mer ; mises
+## à l'eau à cette distance d'elle (m), dans assez d'eau, hors de vue ; une de
+## plus toutes les SEA_REINFORCE s ; retirées loin d'elle.
+const SEA_UNITS := [0, 1, 1, 2, 2, 3]
+const SEA_SPAWN := Vector2(150.0, 230.0)
+const SEA_SPAWN_DEPTH := 3.6
+const SEA_REINFORCE := 8.0
+const DESPAWN_SEA := 420.0
+## En mer à la nage : au moins cette profondeur sous elle (m).
+const AT_SEA_DEPTH := 2.5
+## Hélicoptère (J7) : à partir de HELI_STARS, il arrive de HELI_SPAWN m, à
+## HELI_SPAWN_ALT m au-dessus du sol ; abattu, le suivant attend HELI_COOLDOWN s.
+const HELI_STARS := 4
+const HELI_SPAWN := 380.0
+const HELI_SPAWN_ALT := 70.0
+const HELI_SPAWN_SPEED := 30.0
+const HELI_COOLDOWN := 45.0
+const DESPAWN_HELI := 600.0
+## Une vedette ou un hélicoptère témoin d'un délit (m).
+const WITNESS_SEA := 70.0
+const WITNESS_AIR := 110.0
+## Cinq étoiles (J7) : barrages sur ces routes ([nom, nœud du plan d'où l'on
+## compte, position le long du tronçon (fraction), voitures]) : l'entrée de
+## l'impasse du port, le chemin de l'aérodrome et la piste, à l'est des
+## avionnettes (pour décoller, il faut partir vers l'ouest ou se faufiler).
+## Posés quand elle est entre SEAL_NEAR et SEAL_RANGE m (hors de vue), retirés
+## sous cinq étoiles (hors de vue) ou au-delà de DESPAWN_SEAL m.
+const SEAL_STARS := 5
+const SEALS := [["Impasse du Cargo", &"port_m", 0.15, 2], ["Chemin de l'Aérodrome", &"aero_s", 0.5, 2],
+		["Piste d'envol", &"rw_w", 0.47, 3]]
+const SEAL_NEAR := 80.0
+const SEAL_RANGE := 700.0
+const DESPAWN_SEAL := 820.0
 
 var map: IslandMap
 var traffic: Traffic
@@ -77,8 +118,15 @@ var tracked: Callable
 
 var cars: Array[PoliceCar] = []
 var cops: Array[Cop] = []
-## Barrages : {"cars": [PoliceCar], "at": Vector3}.
+## Barrages : {"cars": [PoliceCar], "at": Vector3, "site": nom de la route
+## bouclée à cinq étoiles, ou ""}.
 var roadblocks: Array[Dictionary] = []
+## Garde-côtes en mer (J7).
+var coast_guards: Array[CoastGuard] = []
+## L'hélicoptère de la police (J7), ou null.
+var heli: PoliceHeli
+## Hélicoptères abattus (épaves), retirés loin d'elle.
+var heli_wrecks: Array[Helicopter] = []
 
 var _player: Player
 var _heroine := Vector3.ZERO
@@ -100,6 +148,8 @@ var _pinned := 0.0
 var _toast_cd := 0.0
 var _dead_time := {}
 var _was_wanted := false
+var _sea_timer := 0.0
+var _heli_cd := 0.0
 
 
 func _ready() -> void:
@@ -112,6 +162,10 @@ func _ready() -> void:
 	add_child(_fx)
 	EventBus.player_arrested.connect(_on_arrested)
 	GameState.wanted.cleared.connect(_on_cleared)
+	# Préparés au chargement : les sons synthétisés (sirène, rotor...) et le
+	# pinceau du projecteur de l'hélicoptère.
+	PoliceSounds.prepare()
+	PoliceHeli.beam_mesh()
 
 
 func _physics_process(delta: float) -> void:
@@ -127,6 +181,9 @@ func _physics_process(delta: float) -> void:
 	if _tick <= 0.0:
 		_tick = TICK
 		_maintain_patrols()
+		_maintain_sea()
+		_maintain_air()
+		_update_seals()
 		_despawn_far()
 	if wanted.is_wanted():
 		_dispatch(delta)
@@ -223,8 +280,31 @@ static func distance_to_car(v: Vehicle, p: Vector3) -> float:
 
 
 ## Où l'on vise : la poitrine, ou le haut de la voiture.
-func _heroine_chest() -> Vector3:
+func heroine_chest() -> Vector3:
 	return _heroine + Vector3.UP * (1.1 if heroine_in_vehicle() else 1.25)
+
+
+## En mer (J7) : à bord d'un bateau à flot, ou à la nage en eau profonde.
+func heroine_at_sea() -> bool:
+	if _player == null or not Sea.active():
+		return false
+	var boat := _player.vehicle as Boat
+	if boat:
+		return boat.afloat()
+	return _player.vehicle == null and _player.is_swimming() and Sea.depth_at(_heroine.x, _heroine.z) > AT_SEA_DEPTH
+
+
+## Sous l'eau (J7) : personne ne la voit, aucune balle ne la touche.
+func heroine_hidden() -> bool:
+	return _player != null and _player.is_diving()
+
+
+## Hauteur du sol ou de la mer sous `p` (l'hélicoptère se règle dessus).
+func ground_height(p: Vector3) -> float:
+	var h := map.height_at(p.x, p.z) if map else 0.0
+	if Sea.active():
+		h = maxf(h, Sea.height_at(p.x, p.z))
+	return h
 
 
 # --- Les patrouilles ----------------------------------------------------------------
@@ -314,6 +394,108 @@ func _maintain_beach_patrol() -> BeachPatrol:
 		_track(car)
 		return car
 	return null
+
+
+# --- En mer et dans les airs (J7) -----------------------------------------------------
+
+## Recherchée en mer : des vedettes selon les étoiles (une de plus toutes les
+## SEA_REINFORCE s). L'épave d'une vedette : un policier tué (si c'est elle).
+func _maintain_sea() -> void:
+	_sea_timer -= TICK
+	var wanted := GameState.wanted
+	var active := 0
+	for guard: CoastGuard in coast_guards.duplicate():
+		if not is_instance_valid(guard) or not is_instance_valid(guard.boat):
+			coast_guards.erase(guard)
+			continue
+		if guard.boat.is_wrecked() and not guard.downed:
+			guard.downed = true
+			_downed(guard.boat.global_position, "La vedette des garde-côtes coule !")
+		if guard.is_active():
+			active += 1
+	var want: int = SEA_UNITS[wanted.stars] if wanted.is_wanted() and heroine_at_sea() else 0
+	if active < want and _sea_timer <= 0.0:
+		_sea_timer = SEA_REINFORCE
+		if spawn_coast_guard():
+			_toast("Les garde-côtes arrivent !")
+
+
+## Une vedette mise à l'eau hors de vue, entre SEA_SPAWN.x et .y m d'elle,
+## dans assez d'eau, cap sur elle. Renvoie le garde-côtes (ou null).
+func spawn_coast_guard() -> CoastGuard:
+	if not Sea.active():
+		return null
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var spot := Vector3.INF
+	for attempt in 32:
+		var angle := _rng.randf() * TAU
+		var p := _heroine + Vector3(sin(angle), 0.0, cos(angle)) * _rng.randf_range(SEA_SPAWN.x, SEA_SPAWN.y)
+		if Sea.depth_at(p.x, p.z) < SEA_SPAWN_DEPTH:
+			continue
+		p.y = Sea.height_at(p.x, p.z)
+		# Hors de vue d'abord ; à défaut (tout est en vue), tant pis.
+		if attempt < 24 and _in_view(camera, p):
+			continue
+		spot = p
+		break
+	if spot == Vector3.INF:
+		return null
+	var to := Vector3(_heroine.x - spot.x, 0.0, _heroine.z - spot.z)
+	var facing := to.normalized() if to.length_squared() > 0.01 else Vector3.FORWARD
+	var guard := CoastGuard.new()
+	add_child(guard)
+	guard.setup(self, Transform3D(Basis.looking_at(facing, Vector3.UP), spot))
+	coast_guards.append(guard)
+	return guard
+
+
+## À partir de HELI_STARS : un hélicoptère (sauf juste après en avoir perdu
+## un) ; il s'en va sous HELI_STARS. Abattu : un policier tué.
+func _maintain_air() -> void:
+	_heli_cd -= TICK
+	var wanted := GameState.wanted
+	if is_instance_valid(heli) and heli.heli.is_wrecked() and not heli.downed:
+		heli.downed = true
+		_heli_cd = HELI_COOLDOWN
+		_downed(heli.heli.global_position, "L'hélicoptère de la police s'écrase !")
+		heli_wrecks.append(heli.heli)
+		heli = null
+	if is_instance_valid(heli):
+		heli.leaving = heli.leaving or wanted.stars < HELI_STARS
+		return
+	heli = null
+	if wanted.stars >= HELI_STARS and _heli_cd <= 0.0 and spawn_heli():
+		_toast("Un hélicoptère de la police ! Cache-toi sous un toit, ou plonge.", true)
+
+
+## L'hélicoptère arrive de HELI_SPAWN m (d'où on ne regarde pas), à
+## HELI_SPAWN_ALT m au-dessus du sol, lancé vers elle. Renvoie le PoliceHeli.
+func spawn_heli() -> PoliceHeli:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var start := _rng.randf() * TAU
+	var dir := Vector3(sin(start), 0.0, cos(start))
+	for i in 8:
+		var a := start + TAU * float(i) / 8.0
+		var d := Vector3(sin(a), 0.0, cos(a))
+		var view := camera.global_basis * Vector3.FORWARD if camera else Vector3.ZERO
+		# Derrière la caméra de préférence.
+		if Vector3(view.x, 0.0, view.z).normalized().dot(d) < 0.0:
+			dir = d
+			break
+	var at := _heroine + dir * HELI_SPAWN
+	at.y = ground_height(at) + HELI_SPAWN_ALT
+	var police := PoliceHeli.new()
+	police.setup(self, Transform3D(Basis.looking_at(-dir, Vector3.UP), at), HELI_SPAWN_SPEED)
+	heli = police
+	return police
+
+
+## Une vedette ou l'hélicoptère abattu : un policier tué, si c'est elle (elle
+## est recherchée, et pas trop loin).
+func _downed(at: Vector3, message: String) -> void:
+	if _player and GameState.wanted.is_wanted() and at.distance_to(_heroine) < 200.0:
+		EventBus.crime_committed.emit(&"policier_tue", at, 3, _player)
+	_toast(message, true)
 
 
 func _spawn_foot_patrol() -> void:
@@ -487,40 +669,65 @@ func _remove_cop(cop: Cop) -> void:
 ## Une balle de policier vers l'héroïne : touchée ou non selon la distance,
 ## sa vitesse et si elle est en voiture.
 func cop_fire(cop: Cop, target: Vector3) -> void:
-	var muzzle := cop.muzzle()
-	var chest := _heroine_chest() if target.distance_to(_heroine) < 0.5 else target + Vector3.UP * 1.25
+	var chest := heroine_chest() if target.distance_to(_heroine) < 0.5 else target + Vector3.UP * 1.25
+	fire_at(cop.muzzle(), chest, cop, Cop.SHOOT_RANGE)
+
+
+## Une balle de la police tirée de `muzzle` vers elle (`chest`) par `source`
+## (un policier, une vedette, l'hélicoptère : J7), de portée `reach` m, la
+## précision × `accuracy` ; `own` (son véhicule) n'arrête pas la balle. Sous
+## l'eau, elle n'est jamais touchée.
+func fire_at(muzzle: Vector3, chest: Vector3, source: Node, reach: float, accuracy := 1.0, own: CollisionObject3D = null) -> void:
 	var d := muzzle.distance_to(chest)
-	var chance := lerpf(ACCURACY.x, ACCURACY.y, clampf(d / Cop.SHOOT_RANGE, 0.0, 1.0))
+	var chance := lerpf(ACCURACY.x, ACCURACY.y, clampf(d / reach, 0.0, 1.0)) * accuracy
 	chance *= 1.0 - clampf(_heroine_vel.length() / 16.0, 0.0, 0.5)
 	if heroine_in_vehicle():
 		chance *= 0.45
 	chance += 0.04 * maxi(GameState.wanted.stars - 2, 0)
 	var weapon := WeaponCatalog.find(Cop.GUN)
-	var hit := _rng.randf() < chance and _clear_shot(muzzle, chest)
+	var hit := _rng.randf() < chance and not heroine_hidden() and _clear_shot(muzzle, chest, own)
 	var dir := (chest - muzzle).normalized()
 	var stop := chest
 	if hit and _player:
 		_player.hurt(SHOT_DAMAGE, "Abattue par la police")
 		_fx.impact(chest, -dir, true)
 	else:
-		# Raté : la balle part à côté et finit dans le décor.
+		# Raté : la balle part à côté et finit dans le décor (ou dans l'eau).
 		dir = Combat.spread(dir, 4.0, _rng)
 		_shot_ray.from = muzzle
 		_shot_ray.to = muzzle + dir * (d + 25.0)
-		_shot_ray.exclude = []
+		_shot_ray.exclude = [own.get_rid()] if own else []
 		var wall := get_world_3d().direct_space_state.intersect_ray(_shot_ray)
 		stop = wall["position"] if not wall.is_empty() else _shot_ray.to
 		if not wall.is_empty():
 			_fx.impact(stop, wall["normal"], false)
+		elif Sea.active() and stop.y < Sea.height_at(stop.x, stop.z):
+			stop = _water_hit(muzzle, stop)
 	_fx.muzzle_flash(muzzle, dir, 0.8)
 	_fx.tracer(muzzle, stop)
 	_fx.play(weapon.sound if weapon else &"pistolet", muzzle, -2.0)
 	# Les passants et les conducteurs autour prennent peur.
-	EventBus.stimulus_emitted.emit(&"coup_de_feu", muzzle, 40.0, cop)
+	EventBus.stimulus_emitted.emit(&"coup_de_feu", muzzle, 40.0, source)
 
 
-## Pas de mur (ni de voiture, sauf la sienne) entre le canon et elle ?
-func _clear_shot(from: Vector3, to: Vector3) -> bool:
+## Une balle ratée qui finit sous la surface : elle s'arrête sur l'eau (le
+## point de passage, à 0,5 m près).
+static func _water_hit(from: Vector3, to: Vector3) -> Vector3:
+	var lo := 0.0
+	var hi := 1.0
+	for i in 8:
+		var mid := (lo + hi) * 0.5
+		var p := from.lerp(to, mid)
+		if p.y < Sea.height_at(p.x, p.z):
+			hi = mid
+		else:
+			lo = mid
+	return from.lerp(to, hi)
+
+
+## Pas de mur (ni de voiture, sauf la sienne et celle du tireur) entre le
+## canon et elle ?
+func _clear_shot(from: Vector3, to: Vector3, own: CollisionObject3D = null) -> bool:
 	_shot_ray.from = from
 	_shot_ray.to = to
 	var exclude: Array[RID] = []
@@ -528,6 +735,8 @@ func _clear_shot(from: Vector3, to: Vector3) -> bool:
 		exclude.append(_player.get_rid())
 		if _player.vehicle:
 			exclude.append(_player.vehicle.get_rid())
+	if own:
+		exclude.append(own.get_rid())
 	_shot_ray.exclude = exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(_shot_ray)
 	return hit.is_empty()
@@ -579,11 +788,22 @@ func _check_vehicle_hits() -> void:
 
 func _update_sight() -> void:
 	var wanted := GameState.wanted
-	var target := _heroine_chest()
+	var target := heroine_chest()
 	var any := false
+	# Sous l'eau, personne ne la voit.
+	var hidden := heroine_hidden()
+	for guard in coast_guards:
+		if is_instance_valid(guard):
+			guard.sees = not hidden and guard.is_active() and guard.eye().distance_to(target) < CoastGuard.SIGHT * Weather.sight() \
+					and _sees(guard.eye(), target, guard.boat)
+			any = any or guard.sees
+	if is_instance_valid(heli):
+		heli.sees = not hidden and heli.is_active() and heli.eye().distance_to(target) < PoliceHeli.SIGHT * Weather.sight() \
+				and _sees(heli.eye(), target, heli.heli)
+		any = any or heli.sees
 	for car in cars:
 		car.sees = false
-		if car.mode == TrafficCar.Mode.GONE or car.crew <= 0:
+		if car.mode == TrafficCar.Mode.GONE or car.crew <= 0 or hidden:
 			continue
 		var eye := car.vehicle.global_position + Vector3.UP * 1.4
 		if eye.distance_to(target) < CAR_SIGHT * Weather.sight() and _sees(eye, target):
@@ -594,7 +814,7 @@ func _update_sight() -> void:
 				car.start_pursuit()
 	for cop in cops:
 		cop.sees = false
-		if not cop.is_target_valid():
+		if not cop.is_target_valid() or hidden:
 			continue
 		var eye := cop.global_position + Vector3.UP * 1.6
 		if eye.distance_to(target) < COP_SIGHT * Weather.sight() and _sees(eye, target):
@@ -604,9 +824,12 @@ func _update_sight() -> void:
 		_seen_time = SEEN_GRACE
 
 
-func _sees(eye: Vector3, target: Vector3) -> bool:
+## Rien entre `eye` et `target` (le décor ; `own`, le véhicule de celui qui
+## regarde, ne cache rien).
+func _sees(eye: Vector3, target: Vector3, own: CollisionObject3D = null) -> bool:
 	_ray.from = eye
 	_ray.to = target
+	_ray.exclude = [own.get_rid()] if own else []
 	return get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
 
 
@@ -646,6 +869,13 @@ func witnessed(at: Vector3) -> bool:
 		var eye := cop.global_position + Vector3.UP * 1.6
 		if eye.distance_to(target) < WITNESS_RANGE and _sees(eye, target):
 			return true
+	for guard in coast_guards:
+		if is_instance_valid(guard) and guard.is_active() and guard.eye().distance_to(target) < WITNESS_SEA \
+				and _sees(guard.eye(), target, guard.boat):
+			return true
+	if is_instance_valid(heli) and heli.is_active() and heli.eye().distance_to(target) < WITNESS_AIR \
+			and _sees(heli.eye(), target, heli.heli):
+		return true
 	return false
 
 
@@ -696,12 +926,18 @@ func _on_arrested() -> void:
 		audio.play()
 
 
-## Plus d'avis de recherche : les voitures rentrent dans le rang.
+## Plus d'avis de recherche : les voitures rentrent dans le rang, les
+## vedettes et l'hélicoptère s'en vont.
 func _on_cleared(_reason: StringName) -> void:
 	_arrest = 0.0
 	for car in cars:
 		if car.mode != TrafficCar.Mode.GONE and car.task == PoliceCar.Task.PURSUIT:
 			car.end_pursuit()
+	for guard in coast_guards:
+		if is_instance_valid(guard):
+			guard.leaving = true
+	if is_instance_valid(heli):
+		heli.leaving = true
 
 
 # --- Les barrages ------------------------------------------------------------------------
@@ -710,7 +946,11 @@ func _update_roadblocks(delta: float) -> void:
 	var wanted := GameState.wanted
 	_roadblock_timer -= delta
 	var limit := 2 if wanted.stars >= 5 else 1
-	if wanted.stars < ROADBLOCK_STARS or _roadblock_timer > 0.0 or roadblocks.size() >= limit:
+	var placed := 0
+	for block in roadblocks:
+		if String(block.get("site", "")).is_empty():
+			placed += 1
+	if wanted.stars < ROADBLOCK_STARS or _roadblock_timer > 0.0 or placed >= limit:
 		return
 	if not heroine_in_vehicle() or _heroine_vel.length() < 8.0:
 		return
@@ -738,8 +978,16 @@ func place_roadblock(heading: Vector3) -> bool:
 			break
 	if spot.is_empty():
 		return false
-	var road: int = spot[0]
-	var at_s: float = spot[1]
+	build_roadblock(spot[0], spot[1], _heroine)
+	_toast("Barrage de police devant !", true)
+	return true
+
+
+## Un barrage sur le tronçon `road` en `at_s` : `count` voitures en travers
+## (deux : au milieu ; plus : réparties sur toute la largeur), un policier en
+## faction derrière chacune (du côté opposé à `facing`) ; `site` : la route
+## bouclée à cinq étoiles. Renvoie le barrage (ajouté à `roadblocks`).
+func build_roadblock(road: int, at_s: float, facing: Vector3, count := 2, site := "") -> Dictionary:
 	var pose: Array = IslandBuilder.road_point(map.roads[road], at_s)
 	var center: Vector3 = pose[0]
 	var along: Vector3 = pose[1]
@@ -747,25 +995,30 @@ func place_roadblock(heading: Vector3) -> bool:
 	along = along.normalized()
 	var across := Vector3(-along.z, 0.0, along.x)
 	# Côté d'où elle arrive : les policiers se postent de l'autre côté.
-	var toward_her := (_heroine - center).dot(along)
+	var toward_her := (facing - center).dot(along)
 	var behind := -along if toward_her > 0.0 else along
-	var block := {"cars": [], "at": center}
+	var block := {"cars": [], "at": center, "site": site}
 	var width := map.roads[road].half_width
-	for side: float in [-1.0, 1.0]:
+	var spread := minf(width * 0.5, 2.6) if count <= 2 else width * 0.7
+	for i in count:
+		var side := lerpf(-1.0, 1.0, float(i) / float(count - 1)) if count > 1 else 0.0
 		var car := PoliceCar.new()
 		car.units = self
 		traffic.add_car(car, Services.PATROL_CAR, cop_look(), road, at_s, 1)
 		_track(car)
 		car.park(true)
-		var p := center + across * side * minf(width * 0.5, 2.6) + Vector3.UP * 0.5
-		var yaw := atan2(-across.x, -across.z) + side * 0.35
+		var offset := across * side * spread
+		var p := center + offset + Vector3.UP * 0.5
+		p.y = map.height_at(p.x, p.z) + 0.5
+		var yaw := atan2(-across.x, -across.z) + signf(side) * 0.35
 		car.vehicle.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 		car.vehicle.linear_velocity = Vector3.ZERO
 		car.vehicle.angular_velocity = Vector3.ZERO
+		car.vehicle.forget_impacts()
 		car.vehicle.reset_physics_interpolation()
 		(block["cars"] as Array).append(car)
 		# Un policier en faction derrière chaque voiture.
-		var guard_at := center + across * side * minf(width * 0.5, 2.6) + behind * 3.2
+		var guard_at := center + offset + behind * 3.2
 		guard_at.y = surface_height(guard_at)
 		car.crew = 1
 		var cop := _new_cop(guard_at, atan2(-(-behind).x, -(-behind).z))
@@ -776,11 +1029,54 @@ func place_roadblock(heading: Vector3) -> bool:
 	for other: TrafficCar in traffic.cars().duplicate():
 		if other is PoliceCar or other.mode == TrafficCar.Mode.GONE:
 			continue
-		if other.vehicle.global_position.distance_to(center) < 12.0 and not other.vehicle.is_player_driven():
+		if other.vehicle.global_position.distance_to(center) < 12.0 + spread and not other.vehicle.is_player_driven():
 			traffic.remove_car(other)
 	roadblocks.append(block)
-	_toast("Barrage de police devant !", true)
-	return true
+	return block
+
+
+## Cinq étoiles (J7) : les routes de SEALS sont barrées, chacune quand elle
+## est entre SEAL_NEAR et SEAL_RANGE m du barrage et qu'on ne le voit pas.
+func _update_seals() -> void:
+	if map == null or traffic == null or GameState.wanted.stars < SEAL_STARS:
+		return
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var placed := false
+	for seal: Array in SEALS:
+		var site: String = seal[0]
+		if not sealed(site).is_empty():
+			continue
+		var spot := seal_spot(map, seal)
+		if spot.is_empty():
+			continue
+		var at: Vector3 = IslandBuilder.road_point(map.roads[spot[0]], spot[1])[0]
+		var d := at.distance_to(_heroine)
+		if d < SEAL_NEAR or d > SEAL_RANGE or _in_view(camera, at):
+			continue
+		build_roadblock(spot[0], spot[1], _heroine, int(seal[3]), site)
+		placed = true
+	if placed:
+		_toast("Cinq étoiles : le port et l'aérodrome sont bouclés !", true)
+
+
+## [tronçon, position] d'un barrage de SEALS, ou [] (route absente).
+static func seal_spot(island: IslandMap, seal: Array) -> Array:
+	var node: StringName = seal[1]
+	for i in island.roads.size():
+		var road := island.roads[i]
+		if road.name != seal[0] or (road.from_node != node and road.to_node != node):
+			continue
+		var f: float = seal[2]
+		return [i, road.length() * (f if road.from_node == node else 1.0 - f)]
+	return []
+
+
+## Le barrage de la route bouclée `site`, ou {}.
+func sealed(site: String) -> Dictionary:
+	for block in roadblocks:
+		if block.get("site", "") == site:
+			return block
+	return {}
 
 
 # --- Ménage ------------------------------------------------------------------------------
@@ -817,12 +1113,21 @@ func _despawn_far() -> void:
 	for block: Dictionary in roadblocks.duplicate():
 		var at: Vector3 = block["at"]
 		var d := at.distance_to(_heroine)
-		if d > DESPAWN_ROADBLOCK or (not GameState.wanted.is_wanted() and d > 90.0 and not _in_view(camera, at)):
+		var gone := d > DESPAWN_ROADBLOCK or (not GameState.wanted.is_wanted() and d > 90.0 and not _in_view(camera, at))
+		if not String(block.get("site", "")).is_empty():
+			# Route bouclée : tant qu'elle a cinq étoiles et n'est pas trop loin.
+			gone = d > DESPAWN_SEAL or (GameState.wanted.stars < SEAL_STARS and d > 90.0 and not _in_view(camera, at))
+		if gone:
 			for car: PoliceCar in (block["cars"] as Array).duplicate():
 				_remove_car(car)
 			roadblocks.erase(block)
+	# Les voitures et les policiers d'un barrage partent avec lui.
+	var posted := {}
+	for block in roadblocks:
+		for car: PoliceCar in block["cars"]:
+			posted[car] = true
 	for car: PoliceCar in cars.duplicate():
-		if car.vehicle.is_player_driven():
+		if car.vehicle.is_player_driven() or posted.has(car):
 			continue
 		var d := car.vehicle.global_position.distance_to(_heroine)
 		var far := DESPAWN_CAR
@@ -833,8 +1138,31 @@ func _despawn_far() -> void:
 	for cop: Cop in cops.duplicate():
 		var d := cop.global_position.distance_to(_heroine)
 		var dead_long := not cop.alive and float(_dead_time.get(cop, 0.0)) > BODY_TIME
+		if cop.alive and cop.car and posted.has(cop.car):
+			continue
 		if (d > DESPAWN_COP or dead_long) and not _in_view(camera, cop.global_position):
 			_remove_cop(cop)
+	for guard: CoastGuard in coast_guards.duplicate():
+		if not is_instance_valid(guard):
+			coast_guards.erase(guard)
+			continue
+		var at := guard.boat.global_position if is_instance_valid(guard.boat) else guard.global_position
+		var d := at.distance_to(_heroine)
+		var far := DESPAWN_SEA if guard.is_active() else DESPAWN_SEA * 0.5
+		if d > far and not _in_view(camera, at):
+			coast_guards.erase(guard)
+			guard.queue_free()
+	if is_instance_valid(heli):
+		var at := heli.heli.global_position
+		if at.distance_to(_heroine) > DESPAWN_HELI and not _in_view(camera, at):
+			heli.heli.queue_free()
+			heli = null
+	for wreck: Helicopter in heli_wrecks.duplicate():
+		if not is_instance_valid(wreck):
+			heli_wrecks.erase(wreck)
+		elif wreck.global_position.distance_to(_heroine) > DESPAWN_HELI * 0.4 and not _in_view(camera, wreck.global_position):
+			heli_wrecks.erase(wreck)
+			wreck.queue_free()
 
 
 func _remove_car(car: PoliceCar) -> void:
@@ -866,6 +1194,19 @@ func debug_text() -> String:
 				PoliceCar.Task.keys()[nearest.task].to_lower(), ", la voit" if nearest.sees else ""]
 	if heroine_in_vehicle() and _pinned > 0.0:
 		text += " · coincée %.1f s" % _pinned
+	var boats := 0
+	for guard in coast_guards:
+		if is_instance_valid(guard) and guard.is_active():
+			boats += 1
+	if boats > 0 or is_instance_valid(heli):
+		text += "\nGarde-côtes %d%s · hélico %s" % [boats, " (en mer)" if heroine_at_sea() else "",
+				("abattu" if heli.heli.is_wrecked() else ("la voit" if heli.sees else "la cherche")) if is_instance_valid(heli) else "non"]
+	var sites := 0
+	for block in roadblocks:
+		if not String(block.get("site", "")).is_empty():
+			sites += 1
+	if sites > 0:
+		text += " · %d route(s) bouclée(s)" % sites
 	return text
 
 
@@ -878,6 +1219,11 @@ func blips() -> Array:
 	for cop in cops:
 		if cop.alive:
 			out.append([cop.global_position, false])
+	for guard in coast_guards:
+		if is_instance_valid(guard) and guard.is_active():
+			out.append([guard.boat.global_position, true])
+	if is_instance_valid(heli) and heli.is_active():
+		out.append([heli.heli.global_position, true])
 	return out
 
 

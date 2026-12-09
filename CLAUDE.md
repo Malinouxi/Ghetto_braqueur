@@ -34,8 +34,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
   « Pontons », « Les Hauts », « Îlot des Contrebandiers »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
-  `--map`, `--overview=x,z,hauteur,cap,inclinaison` (caméra fixe, tout affiché à toute distance :
-  ses appels de dessin ne veulent rien dire), `--near=<type>[,distance]` (type de mobilier comme
+  `--map`, `--overview=x,z,hauteur,cap,inclinaison[,délai]` (caméra fixe, tout affiché à toute
+  distance : ses appels de dessin ne veulent rien dire ; avec un délai, elle ne prend la main
+  qu'après), `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement), `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
@@ -312,7 +313,21 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `PoliceCar` = `TrafficCar` avec une tâche PATROL/PURSUIT/PARKED/BLOCK, agents `Cop`, barrages,
   vue, arrestation, « coincée en voiture » ; `BeachPatrol` : le quad de la plage).
   Commissariat et hôpital : `world/services/`.
-  Sons synthétisés (sirène, alarme) : `police_sounds.gd`.
+  Sons synthétisés (sirène, alarme, rotor) : `police_sounds.gd`, tous préparés au chargement
+  par `PoliceSounds.prepare()` (la sirène coûte 25 ms à synthétiser).
+- Police en mer et dans les airs (J7) : `CoastGuard` (vedette `vedette_policia`, pilote et
+  tireur : `SEA_UNITS` selon les étoiles quand `PoliceUnits.heroine_at_sea()`, apparition au
+  large hors de vue, sonde du fond `clear_heading`/`deepest_heading`, attente au rivage,
+  éperonnage à `RAM_STARS`) ; `PoliceHeli` (enfant de son `Helicopter` `halcon_policia`,
+  pilote et cible du combat : orbite, montée devant les obstacles, projecteur la nuit avec
+  le pinceau `beam_mesh()` du phare, rafales ; `take_hit` abîme l'hélicoptère ; abattu →
+  `heli_wrecks`, répit `HELI_COOLDOWN`). Tirs de la police : `PoliceUnits.fire_at(bouche,
+  cible, source, portée, précision, corps à ignorer)` (jamais quand elle plonge :
+  `heroine_hidden()` ; balle perdue arrêtée par l'eau). Combat : cible `is_airborne()`
+  (optionnel) = visée sans limite verticale, portée × `AIR_REACH`, coque tolérée `AIR_HULL`.
+  Cinq étoiles : `SEALS` (barrages de `build_roadblock(..., site)` au port et à
+  l'aérodrome, hors de vue, jamais à moins de `SEAL_NEAR`), hors du compte des barrages
+  ordinaires.
 - Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
   cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
 - Boutiques (`scripts/world/shops/`) : `ShopSite` (une par boutique, comptoir, vendeur
@@ -377,7 +392,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   J7 (3/6) : 299 à la planque, 504 au centre-ville, 305 au port, 323 à la plage, 307 dans
   Les Hauts ; en hélicoptère au-dessus du centre (toute l'île visible) 454 à 40 m, 334 à
   120 m, 308 à 250 m ; J7 (4/6) : 280 à l'aérodrome (268 avant, avec les avionnettes en
-  décor), 295 en avion à 120 m au-dessus du centre.
+  décor), 295 en avion à 120 m au-dessus du centre ; J7 (5/6) : en bateau de nuit à la plage,
+  80 appels et 2,3 ms de physique au calme, 108 à 116 et 4,2 à 5,6 ms à quatre étoiles (deux
+  vedettes et l'hélicoptère).
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

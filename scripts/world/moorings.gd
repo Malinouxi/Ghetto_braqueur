@@ -116,6 +116,9 @@ func _build_groups() -> void:
 		instance.multimesh = mm
 		instance.visibility_range_end = VIS_RANGE
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Les copies sont reposées sur la houle à chaque image (_process) : pas
+		# d'interpolation physique (avertissement de Godot sinon).
+		instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(instance)
 		_groups[g]["mesh"] = instance
 		for slot in list.size():

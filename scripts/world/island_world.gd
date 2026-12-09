@@ -12,7 +12,8 @@ extends Node3D
 ## Arguments de ligne de commande (après « -- ») pour les captures :
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
-## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
+## --overview=x,z,hauteur,cap,inclinaison[,délai] (vue aérienne fixe, tout
+## affiché ; avec un délai en secondes, elle ne prend la main qu'ensuite),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
 ## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
@@ -34,7 +35,9 @@ extends Node3D
 ## --heli=<fichier>[,altitude] (aux commandes d'un hélicoptère de
 ## data/aircraft, devant elle, en vol stationnaire à tant de mètres du sol),
 ## --avion=<fichier>[,altitude] (aux commandes d'un avion de data/aircraft :
-## au bout de la piste, prêt à décoller, ou en vol à tant de mètres du sol).
+## au bout de la piste, prêt à décoller, ou en vol à tant de mètres du sol),
+## --etoiles=N (recherchée à N étoiles, deux secondes après le chargement :
+## garde-côtes, hélicoptère de police, routes bouclées).
 
 const SPAWN := "Planque (Ghetto)"
 ## Véhicules demandés au menu de debug gardés en même temps.
@@ -361,6 +364,12 @@ func _apply_command_line() -> void:
 		elif arg.begins_with("--avion="):
 			# Captures et mesures : aux commandes d'un avion, sur la piste ou en vol.
 			get_tree().create_timer(1.0).timeout.connect(_debug_plane.bind(arg.trim_prefix("--avion=")))
+		elif arg.begins_with("--etoiles="):
+			# Captures : recherchée tout de suite (après les --boat, --heli...).
+			var stars := clampi(arg.trim_prefix("--etoiles=").to_int(), 0, 5)
+			get_tree().create_timer(2.0).timeout.connect(func() -> void:
+				while GameState.wanted.stars < stars:
+					GameState.wanted.add_star(actor_position()))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -795,7 +804,12 @@ static func _num(v: Variant) -> String:
 ## est affiché quelle que soit la distance (sauf les palmiers).
 func _overview(v: PackedFloat64Array) -> void:
 	if v.size() < 5:
-		push_warning("--overview=x,z,hauteur,cap,inclinaison")
+		push_warning("--overview=x,z,hauteur,cap,inclinaison[,délai]")
+		return
+	if v.size() > 5 and v[5] > 0.0:
+		# Plus tard : ce qui n'apparaît que hors de vue (barrages...) a eu le temps.
+		var now := v.slice(0, 5)
+		get_tree().create_timer(v[5]).timeout.connect(_overview.bind(now))
 		return
 	var cam := Camera3D.new()
 	cam.name = "VueAerienne"

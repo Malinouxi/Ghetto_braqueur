@@ -17,7 +17,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J7 (4/6) : avion léger ». 384 tests, 0 échec.
+Dernier commit : « J7 (5/6) : police en mer et dans les airs ». 396 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
 listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
@@ -179,9 +179,46 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      `--near=avion`.
    - À surveiller : pendant les tests, Jolt écrit parfois « job system exceeded the maximum
      number of jobs » (il attend, rien n'échoue ; pas à chaque fois, jamais vu en jeu).
-5. **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à
-   4 étoiles (projecteur la nuit, tireur), port et aérodrome bouclés à 5 étoiles ; plonger
-   pour semer.
+5. ✅ **Police en mer et dans les airs** (`HASH5`)
+   - Garde-côtes (`CoastGuard`) : recherchée en mer (en bateau, ou à la nage là où elle n'a
+     plus pied), la police met à l'eau des vedettes « Vedette de la Policía » (blanches,
+     bande bleue, gyrophare sur l'arceau, 115 km/h) : une à une et deux étoiles, deux à
+     trois et quatre, trois à cinq, une de plus toutes les 8 s au besoin. Elles arrivent du
+     large, hors de vue, à 150-230 m, la rejoignent et la serrent à 12 m ; à partir de trois
+     étoiles, elles l'éperonnent. Un tireur debout à l'arrière fait feu à partir de deux
+     étoiles (70 m). Elles sondent le fond devant elles (jusqu'à 65 m) et contournent les
+     hauts-fonds ; bloquées, marche arrière. Elle à terre : la vedette attend au plus près du
+     rivage ; recherche finie, elle repart au large. On ne peut pas la voler. Coulée (balles,
+     chocs) : un policier tué de plus.
+   - Hélicoptère de police (`PoliceHeli`, « Halcón de la Policía », blanc à bande bleue) : à
+     quatre étoiles, il arrive de loin et tourne au-dessus d'elle (32 m plus haut, cercle de
+     28 m ; 10 m au-dessus d'elle si elle vole), monte devant ce qui dépasse. Il la voit de
+     haut et de loin (170 m ; pas sous un toit) : tant qu'il la voit, la zone de recherche
+     la suit. La nuit, un projecteur (vraie lumière et pinceau) la suit. Son tireur, à la
+     porte, lâche des rafales de cinq coups (110 m). À pied, elle peut l'abattre (une
+     vingtaine de balles de pistolet ; la visée vise vers le haut et plus loin, les tirs
+     passent la carlingue) : il tombe en épave, policier tué, et il n'en revient un que 45 s
+     plus tard. Sous quatre étoiles, ou recherche finie, il s'en va.
+   - Cinq étoiles : le port et l'aérodrome bouclés. Trois barrages de police (entrée de
+     l'impasse du Cargo, chemin de l'Aérodrome, piste d'envol : deux, deux et trois
+     voitures, un policier par voiture), posés hors de sa vue et jamais à moins de 80 m
+     d'elle ; ils restent tant qu'elle a cinq étoiles, puis partent quand elle est loin ou ne
+     les voit pas. Ils ne comptent pas dans les barrages ordinaires.
+   - Plonger pour semer : sous l'eau (bouton « Plonger »), personne ne la voit ni ne la
+     touche ; les balles qui la ratent s'arrêtent à la surface.
+   - Témoins en mer et dans les airs : les garde-côtes voient ses délits à 70 m, l'hélicoptère
+     à 110 m.
+   - Sirène, alarmes et bruit du rotor préparés au chargement : la première vedette causait
+     un à-coup de 28 ms (sirène synthétisée à la première utilisation) ; pire image de
+     physique 36 → 11-14 ms. Avertissement de Godot sur les bateaux amarrés en MultiMesh
+     (interpolation physique) corrigé.
+   - Mesures (`--bench=10`, machine de dev, en bateau de nuit à la Grande Plage) : mer
+     calme, physique 2,3-2,4 ms, 80 appels de dessin ; à quatre étoiles (deux vedettes et
+     l'hélicoptère) : physique 4,2-5,6 ms (pire 11-14), 108-116 appels de dessin ; une vedette
+     coûte environ 1 ms à son apparition, l'hélicoptère 3 ms.
+   - Captures : `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement),
+     `--overview=x,z,hauteur,cap,inclinaison,délai` (la caméra fixe ne prend la main qu'après
+     ce délai : les barrages se posent hors de sa vue).
 6. **Activités et fin du jalon** : course de hors-bords autour de l'île, course d'avions à
    travers des anneaux, sauts en jet-ski ; performances (mer, vue aérienne), test de
    30 minutes, docs, liste « À tester (J7) ».

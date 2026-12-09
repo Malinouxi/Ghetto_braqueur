@@ -17,7 +17,8 @@ extends Node
 ## Les cibles sont les nœuds du groupe TARGET_GROUP. Elles fournissent :
 ## is_target_valid(), can_take_hit(), aim_point(), hit_capsule() -> [a, b, rayon],
 ## take_hit(dégâts, d'où, direction, arme) -> tué ?, is_threat(),
-## et facultativement aimed_at(d'où, par qui).
+## et facultativement aimed_at(d'où, par qui) et is_airborne() (en l'air,
+## l'hélicoptère de la police : visé plus haut et plus loin, AIR_REACH).
 
 const TARGET_GROUP := &"cible"
 ## Corps à corps : elle se tourne vers une victime à moins de ça (m).
@@ -45,6 +46,10 @@ const NOISE_EVERY := 0.4
 ## Intervalle minimal entre deux crimes du même genre (s).
 const CRIME_EVERY := 3.0
 const MENACE_EVERY := 6.0
+## Vers le ciel (une cible en l'air), rien n'arrête la balle : la portée de
+## l'arme × ça ; la coque de la cible ne cache pas la cible (AIR_HULL m).
+const AIR_REACH := 1.8
+const AIR_HULL := 3.0
 
 var player: Player
 var arsenal: Arsenal
@@ -243,10 +248,10 @@ func _on_tap(pos: Vector2) -> void:
 		if t == null or not _can_aim_at(t):
 			continue
 		var p: Vector3 = t.call(&"aim_point")
-		if camera.is_position_behind(p) or p.distance_to(_chest()) > _range(weapon()) * 1.2:
+		if camera.is_position_behind(p) or p.distance_to(_chest()) > _reach_for(t, weapon()) * 1.2:
 			continue
 		var d := camera.unproject_position(p).distance_to(pos)
-		if d < best_d and _line_of_sight(p):
+		if d < best_d and _line_of_sight(p, _hull(t)):
 			best_d = d
 			best = t
 	if best:
@@ -292,7 +297,7 @@ func _update_target(delta: float, w: WeaponData) -> void:
 	t = target()
 	if t and _locked > 0.0:
 		var p: Vector3 = t.call(&"aim_point")
-		if p.distance_to(_chest()) > _range(w) * 1.2 or not _line_of_sight(p):
+		if p.distance_to(_chest()) > _reach_for(t, w) * 1.2 or not _line_of_sight(p, _hull(t)):
 			_set_target(null)
 			_locked = 0.0
 		return
@@ -310,7 +315,8 @@ func _best_target(w: WeaponData, current: Node3D) -> Node3D:
 		if t == null or not _can_aim_at(t):
 			continue
 		var p: Vector3 = t.call(&"aim_point")
-		var score := target_score(eye, forward, p, range_m)
+		var air := not w.melee and is_airborne(t)
+		var score := target_score(eye, forward, p, range_m * (AIR_REACH if air else 1.0), air)
 		if is_inf(score):
 			continue
 		if t == current:
@@ -321,14 +327,15 @@ func _best_target(w: WeaponData, current: Node3D) -> Node3D:
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	# Les murs : on ne teste que les meilleures.
 	for i in mini(options.size(), 4):
-		if _line_of_sight(options[i][2]):
+		if _line_of_sight(options[i][2], _hull(options[i][1])):
 			return options[i][1]
 	return null
 
 
 ## Note d'une cible possible (plus petit = mieux, INF = hors de question) :
-## proche et bien en face du regard `forward` (horizontal, normé).
-static func target_score(eye: Vector3, forward: Vector3, point: Vector3, range_m: float) -> float:
+## proche et bien en face du regard `forward` (horizontal, normé) ; `steep` :
+## une cible en l'air, aussi haut qu'elle soit.
+static func target_score(eye: Vector3, forward: Vector3, point: Vector3, range_m: float, steep := false) -> float:
 	var to := point - eye
 	var d := to.length()
 	if d > range_m or d < 0.05:
@@ -337,20 +344,36 @@ static func target_score(eye: Vector3, forward: Vector3, point: Vector3, range_m
 	var dot := forward.dot(flat.normalized()) if flat.length_squared() > 0.0001 else 1.0
 	if dot < AUTO_CONE and not (d < CLOSE_RANGE and dot > -0.3):
 		return INF
-	if absf(to.y) > maxf(4.0, flat.length() * 0.8):
+	if not steep and absf(to.y) > maxf(4.0, flat.length() * 0.8):
 		return INF
 	return d / range_m + (1.0 - dot) * 1.2
 
 
-## Rien (décor, véhicule) entre la poitrine de l'héroïne et `point`.
-func _line_of_sight(point: Vector3) -> bool:
+## Rien (décor, véhicule) entre la poitrine de l'héroïne et `point` (à
+## `hull` m près : la coque de la cible elle-même).
+func _line_of_sight(point: Vector3, hull := 0.0) -> bool:
 	_ray.from = _chest()
 	_ray.to = point
-	return player.get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(_ray)
+	return hit.is_empty() or (hull > 0.0 and (hit["position"] as Vector3).distance_to(point) < hull)
 
 
 func _can_aim_at(t: Node3D) -> bool:
 	return t.is_visible_in_tree() and bool(t.call(&"is_target_valid"))
+
+
+## Une cible en l'air (is_airborne) ?
+static func is_airborne(t: Node3D) -> bool:
+	return t.has_method(&"is_airborne") and bool(t.call(&"is_airborne"))
+
+
+## Portée de l'arme `w` sur la cible `t` (plus loin vers le ciel).
+func _reach_for(t: Node3D, w: WeaponData) -> float:
+	return _range(w) * (AIR_REACH if not w.melee and is_airborne(t) else 1.0)
+
+
+func _hull(t: Node3D) -> float:
+	return AIR_HULL if is_airborne(t) else 0.0
 
 
 func _set_target(t: Node3D) -> void:
@@ -402,7 +425,8 @@ func _start_reload(w: WeaponData) -> void:
 ## Une balle (ou un plomb) : décor d'abord, puis la personne la plus proche
 ## sur la ligne avant le mur.
 func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
-	var end := eye + dir * w.reach
+	# Vers le ciel, la balle porte plus loin (rien devant).
+	var end := eye + dir * w.reach * (AIR_REACH if dir.y > 0.35 else 1.0)
 	_ray.from = eye
 	_ray.to = end
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(_ray)

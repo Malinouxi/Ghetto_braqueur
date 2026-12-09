@@ -33,6 +33,7 @@ const BOAT_PATHS: Array[String] = [
 	"res://data/boats/cigarro_veloz.tres",
 	"res://data/boats/pescadora.tres",
 	"res://data/boats/bling_bling_32.tres",
+	"res://data/boats/vedette_policia.tres",
 ]
 
 
@@ -59,6 +60,7 @@ const AIR_PATHS: Array[String] = [
 	"res://data/aircraft/gaviota.tres",
 	"res://data/aircraft/tucan.tres",
 	"res://data/aircraft/pelicano.tres",
+	"res://data/aircraft/halcon_policia.tres",
 ]
 
 

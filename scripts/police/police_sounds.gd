@@ -5,11 +5,19 @@ extends RefCounted
 ## police a perdu sa trace : deux notes qui descendent), « sirene » (la sirène
 ## des voitures en poursuite, en boucle), « menottes » (arrestation),
 ## « alarme » (la sonnerie d'un magasin braqué, en boucle), « alarme_auto »
-## (l'alarme d'une sportive volée, en boucle).
+## (l'alarme d'une sportive volée, en boucle), « rotor » (l'hélicoptère de la
+## police, en boucle : J7).
 
 const RATE := 22050
 
 static var _cache := {}
+
+
+## Tous les sons, synthétisés d'un coup au chargement (PoliceUnits) : la
+## sirène seule prend 25 ms, la première poursuite figeait le jeu.
+static func prepare() -> void:
+	for id: StringName in [&"etoile", &"semee", &"sirene", &"menottes", &"alarme", &"alarme_auto", &"rotor"]:
+		get_sound(id)
 
 
 static func get_sound(id: StringName) -> AudioStreamWAV:
@@ -32,6 +40,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _bell()
 		&"alarme_auto":
 			return _car_alarm()
+		&"rotor":
+			return _rotor()
 	return _notes([440.0], 0.1)
 
 
@@ -131,6 +141,28 @@ static func _notes(freqs: Array, note: float) -> AudioStreamWAV:
 		var env := smoothstep(0.0, 0.01, t) * exp(-t * 9.0)
 		samples[i] = (sin(TAU * f * t) * 0.8 + sin(TAU * f * 2.0 * t) * 0.15) * env * 0.5
 	return _wav(samples)
+
+
+## L'hélicoptère de la police (J7), en boucle : RotorSynth à plein régime,
+## une seconde pile (treize passages de pales, la boucle retombe juste), après
+## une demi-seconde de mise en route (filtres établis). Préparé au chargement
+## (PoliceUnits) : la synthèse prend quelques dizaines de millisecondes.
+static func _rotor() -> AudioStreamWAV:
+	var synth := RotorSynth.new(float(RATE), 4, 900.0, 7)
+	synth.spin = 1.0
+	synth.throttle = 0.4
+	var buffer := PackedVector2Array()
+	synth.render(int(RATE * 0.5), buffer)
+	synth.render(RATE, buffer)
+	var samples := PackedFloat32Array()
+	samples.resize(RATE)
+	for i in RATE:
+		samples[i] = buffer[i].x * 0.9
+	var wav := _wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = RATE
+	return wav
 
 
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:

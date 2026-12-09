@@ -23,11 +23,25 @@ const PORT_LIGHT := Color(0.95, 0.1, 0.08)
 const STARBOARD_LIGHT := Color(0.1, 0.85, 0.2)
 ## Hauteur de la flottaison dessinée (un peu au-dessus de 0 : la houle).
 const WATERLINE := 0.06
+## Vedette de la police (J7) : arceau au-dessus du cockpit (z, hauteur au-dessus
+## du pont), gyrophare dessus.
+const ARCH_Z := 1.6
+const ARCH_HEIGHT := 1.3
 
 
 ## Hauteur du pont au-dessus de la flottaison.
 static func deck(data: VehicleData) -> float:
 	return data.ground_clearance + data.body_size.y
+
+
+## Gyrophare de la vedette de la police : sur son arceau.
+static func light_bar_position(data: VehicleData) -> Vector3:
+	return Vector3(0.0, deck(data) + ARCH_HEIGHT + 0.12, ARCH_Z)
+
+
+## Le tireur de la vedette de la police, debout dans le cockpit (ses pieds).
+static func gunner_spot(data: VehicleData) -> Vector3:
+	return Vector3(0.45, deck(data) - 0.4, 1.2)
 
 
 ## Selle du jet-ski ou siège du pilote (dessus du coussin).
@@ -170,7 +184,13 @@ static func _cigarette(kit: MeshKit, lights: MeshKit, glass: MeshKit, data: Vehi
 	var d := deck(data)
 	_hull(kit, [[-l, 0.04, 0.1, d - 0.35, d + 0.08], [-l * 0.55, hb * 0.4, hb * 0.86, gc + 0.12, d + 0.03],
 			[0.0, hb * 0.68, hb, gc, d], [l, hb * 0.68, hb * 0.96, gc, d - 0.05]],
-			paint, DARK, paint, WHITE)
+			paint, DARK, paint, data.accent_color if data.is_police() else WHITE)
+	if data.is_police():
+		# Vedette de la police : arceau (le gyrophare est posé dessus).
+		var top := d + ARCH_HEIGHT
+		for side: float in [-1.0, 1.0]:
+			_beam(kit, Vector3(side * hb * 0.8, d - 0.05, ARCH_Z + 0.3), Vector3(side * hb * 0.8, top, ARCH_Z), 0.07, STEEL)
+		kit.add_box(Vector3(hb * 1.6 + 0.14, 0.1, 0.3), _at(0, top, ARCH_Z), data.accent_color)
 	# Bandes de course sur le pont avant.
 	for k in 2:
 		var x := (k - 0.5) * 0.5
