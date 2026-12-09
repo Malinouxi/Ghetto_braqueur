@@ -27,6 +27,10 @@ extends Node3D
 @export var heli_distance := 13.0
 @export var heli_height := 3.4
 @export var heli_pitch_deg := -16.0
+## Avion : encore plus loin derrière, regard moins plongeant (on voit l'horizon).
+@export var plane_distance := 16.0
+@export var plane_height := 4.0
+@export var plane_pitch_deg := -9.0
 ## Vue en hélicoptère (m) : toute l'île et la mer autour (quartiers simplifiés
 ## de loin : FarDistricts). À pied et en voiture, celle de la scène.
 const HELI_FAR := 6000.0
@@ -39,7 +43,12 @@ var pitch := deg_to_rad(-15.0)
 
 var _target: Node3D
 var _vehicle_mode := false
+## Hélicoptère ou avion (Aircraft) : vue lointaine ; distance, hauteur et
+## angle de l'un ou de l'autre.
 var _heli_mode := false
+var _air_distance := 0.0
+var _air_height := 0.0
+var _air_pitch := 0.0
 var _idle_time := 0.0
 var _ground_far := 0.0
 
@@ -70,7 +79,11 @@ func snap() -> void:
 func set_target(node: Node3D, vehicle_mode: bool) -> void:
 	_target = node
 	_vehicle_mode = vehicle_mode
-	_heli_mode = vehicle_mode and node is Helicopter
+	_heli_mode = vehicle_mode and node is Aircraft
+	var plane := node is Airplane
+	_air_distance = plane_distance if plane else heli_distance
+	_air_height = plane_height if plane else heli_height
+	_air_pitch = plane_pitch_deg if plane else heli_pitch_deg
 	if _ground_far > 0.0:
 		camera.far = HELI_FAR if _heli_mode else _ground_far
 	spring_arm.clear_excluded_objects()
@@ -78,13 +91,13 @@ func set_target(node: Node3D, vehicle_mode: bool) -> void:
 		spring_arm.add_excluded_object((node as CollisionObject3D).get_rid())
 	spring_arm.spring_length = distance
 	if vehicle_mode:
-		spring_arm.spring_length = heli_distance if _heli_mode else vehicle_distance
+		spring_arm.spring_length = _air_distance if _heli_mode else vehicle_distance
 	_idle_time = recenter_delay
 
 
 func _current_height() -> float:
 	if _heli_mode:
-		return heli_height
+		return _air_height
 	return vehicle_height if _vehicle_mode else height
 
 
@@ -150,6 +163,6 @@ func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
 		var heading := atan2(-forward.x, -forward.z)
 		var t := 1.0 - exp(-3.0 * delta)
 		yaw = lerp_angle(yaw, heading, t)
-		pitch = lerpf(pitch, deg_to_rad(heli_pitch_deg if _heli_mode else vehicle_pitch_deg), t)
+		pitch = lerpf(pitch, deg_to_rad(_air_pitch if _heli_mode else vehicle_pitch_deg), t)
 	var speed_ratio := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
 	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio, 1.0 - exp(-2.0 * delta))

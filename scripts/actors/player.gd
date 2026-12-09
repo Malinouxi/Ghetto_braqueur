@@ -90,12 +90,14 @@ const THROWN_MESSAGES: Array[String] = [
 	"Atterrissage en douceur… sur le bitume.",
 	"La moto va bien. Toi, moins.",
 ]
-## Crash en hélicoptère (J7).
+## Crash en hélicoptère ou en avion (J7).
 const CRASH_MESSAGES: Array[String] = [
-	"Crash ! L'hélico est en miettes. Toi, presque.",
+	"Crash ! L'appareil est en miettes. Toi, presque.",
 	"Atterrissage… disons définitif.",
 	"Le pilote automatique, c'était toi.",
 ]
+## En montant dans un avion posé (J7) : nom, vitesse de décollage (km/h).
+const PLANE_START_MESSAGE := "%s : pousse pour rouler, « Monter » passé %d km/h pour décoller."
 const ARREST_MESSAGES: Array[String] = [
 	"Une nuit au poste. Amende : %d $, et tes armes ont « disparu » de la fourrière.",
 	"Relâchée ! L'inspecteur a gardé tes armes et %d $ pour « les frais de dossier ».",
@@ -305,6 +307,8 @@ func enter_vehicle(target: Vehicle) -> void:
 	EventBus.vehicle_entered.emit(target)
 	if target is Helicopter and (target as Helicopter).landed:
 		EventBus.toast_requested.emit("%s : le rotor se lance... « Monter » pour décoller." % target.data.display_name)
+	elif target is Airplane and (target as Airplane).landed:
+		EventBus.toast_requested.emit(PLANE_START_MESSAGE % [target.data.display_name, roundi(target.data.stall_speed_kmh)])
 
 
 func exit_vehicle() -> void:
@@ -335,7 +339,9 @@ func exit_vehicle() -> void:
 
 
 func _drive() -> void:
-	if vehicle is Helicopter:
+	if vehicle is Airplane:
+		_pilot(vehicle as Airplane)
+	elif vehicle is Helicopter:
 		_fly(vehicle as Helicopter)
 	else:
 		vehicle.input_throttle = InputRouter.get_throttle()
@@ -389,6 +395,30 @@ func _fly(heli: Helicopter) -> void:
 		heli.input_move = camera_rig.get_yaw_basis() * Vector3(left.x, 0.0, left.y)
 
 
+## Aux commandes d'un avion (J7). Un joystick : il roule puis vole là où on
+## pousse (gaz selon la poussée ; lâché : freins au sol, croisière en l'air),
+## Monter / Descendre pour décoller, monter et descendre. Deux joysticks :
+## celui de gauche fait les gaz (haut) et le palonnier (côtés), celui de droite
+## est le manche (côtés : incliner, tirer : monter, pousser : descendre).
+func _pilot(plane: Airplane) -> void:
+	var left := InputRouter.get_move_vector()
+	if Settings.fly_scheme == Settings.FlyScheme.TWO_STICKS:
+		var stick := InputRouter.get_tilt_stick()
+		plane.auto_yaw = false
+		plane.input_move = Vector3.ZERO
+		plane.input_power = clampf(-left.y, -1.0, 1.0)
+		plane.input_yaw = left.x
+		plane.input_roll = stick.x
+		plane.input_climb = clampf(stick.y + InputRouter.get_fly_climb(), -1.0, 1.0)
+	else:
+		plane.auto_yaw = true
+		plane.input_yaw = 0.0
+		plane.input_roll = 0.0
+		plane.input_move = camera_rig.get_yaw_basis() * Vector3(left.x, 0.0, left.y)
+		plane.input_power = clampf(left.length(), 0.0, 1.0)
+		plane.input_climb = InputRouter.get_fly_climb()
+
+
 ## Gros choc à deux-roues (Vehicle.throw_rider) : elle passe par-dessus le
 ## guidon avec la vitesse `velocity` d'avant le choc, et se fait mal.
 func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
@@ -404,7 +434,7 @@ func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
 	_hit_cooldown = 1.5
 	hurt(thrown_damage(impact), "Chute de %s" % from.data.display_name)
 	if not _dead:
-		var lines := CRASH_MESSAGES if from is Helicopter else THROWN_MESSAGES
+		var lines := CRASH_MESSAGES if from is Aircraft else THROWN_MESSAGES
 		EventBus.toast_requested.emit(lines[_rng.randi() % lines.size()])
 
 
@@ -446,8 +476,8 @@ func _update_tow(hitch: TowHitch) -> void:
 ## sinon à l'eau, côté pilote.
 func _find_exit_position(target: Vehicle) -> Vector3:
 	var data := target.data
-	# D'un hélicoptère en vol : elle saute, à côté de la porte.
-	if target is Helicopter and not (target as Helicopter).landed and (target as Helicopter).ground_gap > 1.5:
+	# D'un hélicoptère ou d'un avion en vol : elle saute, à côté de la porte.
+	if target is Aircraft and not (target as Aircraft).landed and (target as Aircraft).ground_gap > 1.5:
 		return target.global_transform * Vector3(-(data.body_size.x * 0.5 + 0.9), data.ground_clearance, -0.4)
 	var boat := data.is_boat() and Sea.active()
 	var side := data.body_size.x * 0.5 + 0.7

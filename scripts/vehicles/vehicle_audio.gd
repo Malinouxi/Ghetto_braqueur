@@ -46,6 +46,12 @@ func _ready() -> void:
 			unit_size = 18.0
 			max_distance = 140.0
 			position = HeliModel.hub(d)
+		elif _vehicle is Airplane:
+			# Le moteur et l'hélice, à l'avant ; on l'entend de loin.
+			_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+			unit_size = 16.0
+			max_distance = 120.0
+			position = PlaneModel.PROP_HUB
 		else:
 			_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
 		_vehicle.driver_changed.connect(_on_driver_changed)

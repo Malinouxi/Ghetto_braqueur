@@ -1,11 +1,12 @@
 class_name Helicopter
-extends Vehicle
+extends Aircraft
 ## Hélicoptère (J7) : arcade, stabilisé tout seul.
 ##
 ## Le pilote (joueur ou IA) donne une direction à plat dans le monde
 ## (`input_move`, longueur ≤ 1 : la vitesse voulue en part de la pointe), une
 ## montée (`input_climb`, −1 à 1) et, s'il ne laisse pas l'appareil se tourner
-## tout seul vers où il va (`auto_yaw`), un lacet (`input_yaw`). Le rotor :
+## tout seul vers où il va (`auto_yaw`), un lacet (`input_yaw`) : voir
+## Aircraft. Le rotor :
 ## - porte autant qu'il faut pour tenir la vitesse verticale voulue (lâcher
 ##   les boutons = rester à cette altitude), en ralentissant tout près du sol
 ##   (on se pose en douceur) ;
@@ -34,17 +35,9 @@ const TILT_DAMP := 7.0
 const YAW_GAIN := 4.0
 ## Un joystick : vitesse de lacet par radian d'écart avec la direction voulue.
 const AUTO_YAW_GAIN := 2.2
-## Posé : patins à moins de ça du sol (m).
-const GROUND_PROBE := 0.35
-## Sous lui, on regarde le sol jusque-là (m) pour freiner la descente.
-const FLARE_RANGE := 10.0
 ## Descente au plus près du sol : FLARE_MIN + FLARE_RATE × hauteur (m/s).
 const FLARE_MIN := 1.2
 const FLARE_RATE := 0.9
-## Changement brusque de vitesse (m/s) qui fait un crash : épave, pilote éjecté.
-const CRASH_IMPACT := 14.0
-## Les chocs abîment plus un hélicoptère qu'une voiture.
-const HELI_IMPACT_DAMAGE := 0.04
 ## Pales contre un mur : dégâts (à plein régime), délai entre deux coups.
 const STRIKE_DAMAGE := 0.16
 const STRIKE_COOLDOWN := 0.35
@@ -63,15 +56,6 @@ const DISC_FROM := 0.6
 
 ## Régime du rotor (0 : arrêté, 1 : lancé).
 var rotor := 0.0
-## Patins au sol.
-var landed := false
-## Hauteur des patins au-dessus de ce qu'il y a dessous (FLARE_RANGE au plus).
-var ground_gap := FLARE_RANGE
-## Commandes (voir l'en-tête).
-var input_move := Vector3.ZERO
-var input_climb := 0.0
-var input_yaw := 0.0
-var auto_yaw := true
 ## Personnes fauchées par les pales (tests, statistiques).
 var blade_victims := 0
 ## Coups de pales contre le décor.
@@ -83,7 +67,6 @@ var _tail_node: MeshInstance3D
 var _blade_angle := 0.0
 var _strike_cooldown := 0.0
 var _strike_turn := 0.0
-var _probe := PhysicsRayQueryParameters3D.new()
 var _strike_ray := PhysicsRayQueryParameters3D.new()
 var _frame := 0
 
@@ -122,8 +105,6 @@ func _ready() -> void:
 	_tail_node.position = tail_rotor_position(data)
 	_tail_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_tail_node)
-	_probe.collision_mask = WHEEL_RAY_MASK
-	_probe.exclude = [get_rid()]
 	_strike_ray.collision_mask = 1 | LAYER_VEHICLES | LAYER_TRAFFIC
 	_strike_ray.exclude = [get_rid()]
 
@@ -153,15 +134,6 @@ func _build_wheels() -> void:
 	_max_wheel_y = INF
 
 
-func set_driver(new_driver: Node) -> void:
-	super.set_driver(new_driver)
-	input_move = Vector3.ZERO
-	input_climb = 0.0
-	input_yaw = 0.0
-	if new_driver:
-		sleeping = false
-
-
 ## Moyeu du rotor dans le monde.
 func hub_position() -> Vector3:
 	return global_transform * HeliModel.hub(data)
@@ -179,12 +151,13 @@ func _physics_process(delta: float) -> void:
 	var basis := xform.basis
 	var v := linear_velocity
 	speed = Vector2(v.x, v.z).length()
-	_check_heli_impact(delta)
+	_check_air_impact(delta)
 	_spin_rotor(delta)
 	_probe_ground(xform)
 	var lift_share := clampf((rotor - LIFT_FROM) / (1.0 - LIFT_FROM), 0.0, 1.0)
 	if lift_share > 0.0:
 		_fly(basis, v, lift_share)
+		_apply_turbulence(delta, xform)
 	_update_water(delta, xform)
 	if rotor > CUT_FROM:
 		_check_strikes(delta, xform)
@@ -202,23 +175,6 @@ func _spin_rotor(delta: float) -> void:
 		rotor = minf(rotor + delta / SPIN_UP_TIME, 1.0)
 	else:
 		rotor = maxf(rotor - delta / SPIN_DOWN_TIME, 0.0)
-
-
-## Patins au sol ? Et à quelle hauteur de ce qu'il y a dessous.
-func _probe_ground(xform: Transform3D) -> void:
-	var from := xform.origin + Vector3.UP * 0.3
-	_probe.from = from
-	_probe.to = from + Vector3.DOWN * (0.3 + FLARE_RANGE)
-	var hit := get_world_3d().direct_space_state.intersect_ray(_probe)
-	ground_gap = FLARE_RANGE
-	if not hit.is_empty():
-		ground_gap = maxf(from.y - 0.3 - float((hit["position"] as Vector3).y), 0.0)
-	# Sur l'eau : la surface compte comme le sol pour la descente.
-	if Sea.active():
-		var water := Sea.height_at(xform.origin.x, xform.origin.z)
-		if Sea.floor_at(xform.origin.x, xform.origin.z) < water:
-			ground_gap = minf(ground_gap, maxf(xform.origin.y - water, 0.0))
-	landed = not hit.is_empty() and ground_gap < GROUND_PROBE and xform.basis.y.y > 0.7
 
 
 func _fly(basis: Basis, v: Vector3, lift_share: float) -> void:
@@ -264,30 +220,6 @@ func _fly(basis: Basis, v: Vector3, lift_share: float) -> void:
 		desired = -clampf(input_yaw, -1.0, 1.0) * data.turn_rate
 	alpha += Vector3.UP * (desired - w.y) * YAW_GAIN
 	apply_torque(_torque_for(alpha) * maxf(power, 0.2))
-
-
-## Couple qui donne l'accélération angulaire `alpha` (monde), selon l'inertie.
-func _torque_for(alpha: Vector3) -> Vector3:
-	var b := global_basis.orthonormalized()
-	var local := b.transposed() * alpha
-	return b * (local * inertia)
-
-
-## Un choc : dégâts ; un crash : épave, pilote éjecté (il passe par la verrière).
-func _check_heli_impact(delta: float) -> void:
-	var before := _last_velocity
-	var change := linear_velocity - _last_velocity
-	_last_velocity = linear_velocity
-	_impact_cooldown -= delta
-	change.y *= 0.6
-	var dv := change.length()
-	if dv > IMPACT_FROM and _impact_cooldown <= 0.0:
-		_impact_cooldown = 0.15
-		damage((dv - IMPACT_FROM) * HELI_IMPACT_DAMAGE)
-	if dv > CRASH_IMPACT:
-		damage(health)
-		if driver != null:
-			throw_rider(before, dv)
 
 
 ## Pales contre le décor : quelques rayons le long du disque (qui tournent

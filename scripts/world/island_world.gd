@@ -19,8 +19,8 @@ extends Node3D
 ## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
 ## piscine), pavillon (des flamants sur la pelouse), echelle (dans l'eau, au
 ## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
-## bateau amarré), helistation (à côté de l'hélicoptère d'une aire),
-## echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
+## bateau amarré), helistation (à côté de l'hélicoptère d'une aire), avion
+## (à côté d'une avionnette de l'aérodrome), echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -32,7 +32,9 @@ extends Node3D
 ## --boat=<fichier> (à bord d'un bateau de data/boats, dans l'eau la plus proche),
 ## --large (en jet-ski, à côté du bateau au large le plus proche, arrêté),
 ## --heli=<fichier>[,altitude] (aux commandes d'un hélicoptère de
-## data/aircraft, devant elle, en vol stationnaire à tant de mètres du sol).
+## data/aircraft, devant elle, en vol stationnaire à tant de mètres du sol),
+## --avion=<fichier>[,altitude] (aux commandes d'un avion de data/aircraft :
+## au bout de la piste, prêt à décoller, ou en vol à tant de mètres du sol).
 
 const SPAWN := "Planque (Ghetto)"
 ## Véhicules demandés au menu de debug gardés en même temps.
@@ -48,7 +50,7 @@ var weather: Weather
 var parked_cars: ParkedCars
 var moorings: Moorings
 var sea_traffic: SeaTraffic
-var heli_pads: HeliPads
+var aircraft_spots: AircraftSpots
 var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
@@ -121,10 +123,10 @@ func _ready() -> void:
 	sea_traffic = SeaTraffic.new()
 	sea_traffic.name = "BateauxAuLarge"
 	add_child(sea_traffic)
-	heli_pads = HeliPads.new()
-	heli_pads.name = "Helicos"
-	heli_pads.map = map
-	add_child(heli_pads)
+	aircraft_spots = AircraftSpots.new()
+	aircraft_spots.name = "Aeronefs"
+	aircraft_spots.map = map
+	add_child(aircraft_spots)
 	pedestrians = Pedestrians.new()
 	pedestrians.name = "Passants"
 	pedestrians.map = map
@@ -356,6 +358,9 @@ func _apply_command_line() -> void:
 		elif arg.begins_with("--heli="):
 			# Captures et mesures : aux commandes d'un hélicoptère, en vol.
 			get_tree().create_timer(1.0).timeout.connect(_debug_heli.bind(arg.trim_prefix("--heli=")))
+		elif arg.begins_with("--avion="):
+			# Captures et mesures : aux commandes d'un avion, sur la piste ou en vol.
+			get_tree().create_timer(1.0).timeout.connect(_debug_plane.bind(arg.trim_prefix("--avion=")))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -551,6 +556,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 		# À côté de l'hélicoptère d'une aire (J7), face à lui, à la hauteur de l'aire.
 		for pad: Dictionary in map.helipads:
 			spots.append([pad["position"], float(pad["yaw"])])
+	elif kind == &"avion" and map.airfield.has("planes"):
+		# À côté d'une avionnette pilotable de l'aérodrome (J7).
+		for plane: Dictionary in map.airfield["planes"]:
+			if plane.has("plane"):
+				spots.append([plane["position"], float(plane["yaw"])])
 	elif kind == &"echelle_toit":
 		# Au pied de l'échelle du toit de l'hôpital (J7), face à elle.
 		for ladder: Dictionary in map.ladders:
@@ -853,6 +863,40 @@ func _debug_heli(spec: String) -> void:
 	if altitude > 0.0:
 		heli.rotor = 1.0
 	player.enter_vehicle(heli)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures et mesures : aux commandes d'un avion (« gaviota » : au bout de la
+## piste d'envol, dans l'axe ; « gaviota,150 » : en vol à 150 m du sol, devant
+## elle, à sa vitesse de croisière).
+func _debug_plane(spec: String) -> void:
+	var parts := spec.split(",")
+	var data := VehicleCatalog.aircraft(parts[0])
+	if data == null or not data.is_plane():
+		push_warning("--avion : %s inconnu" % parts[0])
+		return
+	var altitude := float(parts[1]) if parts.size() > 1 else 0.0
+	var yaw := player.camera_rig.yaw
+	var at := player.global_position + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -14.0)
+	at.y = maxf(map.height_at(at.x, at.z), 0.0) + altitude + 0.05
+	if altitude <= 0.0:
+		for road in map.roads:
+			if road.type == &"piste_avion":
+				var point: Array = IslandBuilder.road_point(road, 40.0)
+				var along: Vector3 = point[1]
+				at = point[0]
+				at.y = map.height_at(at.x, at.z) + 0.05
+				yaw = atan2(-along.x, -along.z)
+				break
+	var plane := Airplane.create_plane(data)
+	plane.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(plane)
+	if altitude > 0.0:
+		plane.linear_velocity = -plane.global_basis.z * data.top_speed_kmh / 3.6 * 0.7
+		plane.throttle = Airplane.CRUISE_POWER
+		plane.forget_impacts()
+	player.enter_vehicle(plane)
 	player.camera_rig.yaw = yaw
 	player.camera_rig.snap()
 

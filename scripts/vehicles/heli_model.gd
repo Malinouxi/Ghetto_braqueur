@@ -104,9 +104,9 @@ static func build_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	for side: float in [-1.0, 1.0]:
 		var x := side * 0.95
 		kit.add_box(Vector3(0.09, 0.09, 2.85), _at(x, 0.05, -0.08), SKID)
-		_beam(kit, Vector3(x, 0.05, -1.5), Vector3(x, 0.24, -1.78), 0.09, SKID)
+		beam(kit, Vector3(x, 0.05, -1.5), Vector3(x, 0.24, -1.78), 0.09, SKID)
 		for z: float in [-0.85, 0.75]:
-			_beam(kit, Vector3(x, 0.05, z), Vector3(side * 0.62, floor_y + 0.05, z), 0.08, SKID)
+			beam(kit, Vector3(x, 0.05, z), Vector3(side * 0.62, floor_y + 0.05, z), 0.08, SKID)
 	# Feux : phare d'atterrissage, feux de position, anticollision rouges.
 	lights.add_box(Vector3(0.24, 0.14, 0.06), _at(0.0, floor_y + 0.22, -1.62), LAMP)
 	lights.add_box(Vector3(0.08, 0.08, 0.12), _at(-0.72, floor_y + 0.32, -1.0), RED_LIGHT)
@@ -191,7 +191,8 @@ static func _half_width(station: Array, y: float) -> float:
 	return lerpf(float(station[1]), float(station[2]), clampf(t, 0.0, 1.0))
 
 
-static func _beam(kit: MeshKit, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
+## Une poutre de section carrée de `a` à `b` (aussi pour PlaneModel).
+static func beam(kit: MeshKit, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
 	var dir := b - a
 	var length := dir.length()
 	if length < 0.001:

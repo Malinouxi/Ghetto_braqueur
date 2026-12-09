@@ -108,15 +108,21 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var tricks := false
 
 @export_group("Aéronef")
-## Hélicoptères (J7, voir Helicopter) : l'origine est sous les patins, la
-## cabine commence à `ground_clearance`. `top_speed_kmh` : vitesse de pointe à
-## plat ; `turn_rate` : vitesse de lacet au plus (rad/s).
-## Vitesse de montée (m/s) ; la descente en prend 80 %.
+## Hélicoptères et avions (J7, voir Helicopter et Airplane) : l'origine est au
+## sol sous l'appareil (patins, roues), la cabine commence à
+## `ground_clearance`. `top_speed_kmh` : vitesse de pointe à plat ;
+## `turn_rate` : vitesse de lacet au plus (rad/s).
+## Vitesse de montée (m/s) ; la descente en prend 80 % (hélicoptère).
 @export var climb_rate := 8.0
-## Inclinaison au plus (rad) : il penche là où il accélère.
+## Inclinaison au plus (rad) : l'hélicoptère penche là où il accélère, l'avion
+## dans les virages.
 @export var max_tilt := 0.38
-## Accélération à plat au plus (m/s²).
+## Accélération à plat au plus (m/s²) ; l'avion : la poussée à plein gaz.
 @export var max_accel := 7.0
+## Avion : vitesse de décrochage (km/h ; en dessous, l'aile ne porte plus son
+## poids) et envergure (m).
+@export var stall_speed_kmh := 80.0
+@export var wingspan := 11.0
 ## Rayon du rotor principal (m) et hauteur de son moyeu au-dessus des patins.
 @export var rotor_radius := 4.0
 @export var rotor_height := 2.75
@@ -131,8 +137,8 @@ const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
 const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
 ## Bateaux (J7) : jet-ski, hors-bord « cigarette », bateau de pêche, vedette.
 const BOAT_STYLES: Array[StringName] = [&"jetski", &"cigarette", &"fishing", &"cruiser"]
-## Aéronefs (J7) : l'hélicoptère.
-const AIR_STYLES: Array[StringName] = [&"heli"]
+## Aéronefs (J7) : l'hélicoptère et l'avion léger.
+const AIR_STYLES: Array[StringName] = [&"heli", &"avion"]
 
 
 ## Un véhicule de la police (voiture de patrouille ou quad de la plage).
@@ -166,3 +172,7 @@ func is_aircraft() -> bool:
 
 func is_heli() -> bool:
 	return body_style == &"heli"
+
+
+func is_plane() -> bool:
+	return body_style == &"avion"

@@ -442,13 +442,21 @@ func _process(delta: float) -> void:
 		_update_job()
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
-		if _vehicle is Helicopter:
-			# Altimètre : au-dessus du niveau de la mer.
-			_speedo.text = "%03d km/h  ALT %d m" % [roundi(_vehicle.get_speed_kmh()), maxi(roundi(_vehicle.global_position.y), 0)]
+		if _vehicle is Aircraft:
+			_speedo.text = air_speedo_text(_vehicle)
 		else:
 			_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
 		_car_health_fill.size.x = 216.0 * _vehicle.health
 		_car_health_fill.color = car_health_color(_vehicle.health)
+
+
+## Hélicoptère, avion (J7) : vitesse, altimètre (au-dessus du niveau de la
+## mer), et l'alarme de décrochage d'un avion.
+static func air_speedo_text(craft: Vehicle) -> String:
+	var text := "%03d km/h  ALT %d m" % [roundi(craft.get_speed_kmh()), maxi(roundi(craft.global_position.y), 0)]
+	if craft is Airplane and (craft as Airplane).stalled:
+		text += "  DÉCROCHAGE"
+	return text
 
 
 ## Vert en bon état, orange abîmée, rouge presque une épave.

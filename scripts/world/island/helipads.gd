@@ -2,7 +2,7 @@ class_name Helipads
 extends RefCounted
 ## Hélistations (J7) : une sur l'aire de l'aérodrome, une sur le toit de
 ## l'hôpital (on y monte par une échelle sur la façade, côté cour), une à la
-## poupe de *La Dolce Mafia*. Chacune a son hélicoptère (HeliPads le crée et
+## poupe de *La Dolce Mafia*. Chacune a son hélicoptère (AircraftSpots le crée et
 ## le remet en place quand elle est loin). Dernière passe du générateur, sans
 ## tirage au sort : rien ne bouge ailleurs sur l'île.
 ##

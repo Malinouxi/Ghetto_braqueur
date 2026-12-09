@@ -203,6 +203,15 @@ static func depth_at(x: float, z: float) -> float:
 
 
 ## Courant du bord de la carte (m/s, à plat), vers l'île.
+## Décalage d'un point hors de la grille de l'île (m, nul dedans) : du point
+## de la grille le plus proche jusqu'à lui (turbulences : Aircraft).
+static func beyond_island(x: float, z: float) -> Vector2:
+	if not _rect.has_area():
+		return Vector2.ZERO
+	var p := Vector2(x, z)
+	return p - p.clamp(_rect.position, _rect.end)
+
+
 static func current_at(x: float, z: float) -> Vector3:
 	if not _rect.has_area():
 		return Vector3.ZERO

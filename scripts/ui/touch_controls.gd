@@ -175,7 +175,7 @@ func _on_vehicle_entered(vehicle: Node3D) -> void:
 	var hitch := (vehicle as Vehicle).tow if vehicle is Vehicle else null
 	tow_truck = hitch != null
 	towing = hitch != null and hitch.towed != null
-	flying = vehicle is Helicopter
+	flying = vehicle is Aircraft
 	_set_driving(true)
 
 

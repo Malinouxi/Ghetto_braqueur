@@ -40,11 +40,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
-  (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire),
-  `echelle_toit` (au pied de l'échelle du toit de l'hôpital)), `--boat=<fichier>` (à bord d'un
+  (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
+  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital)), `--boat=<fichier>` (à bord d'un
   bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
   large le plus proche), `--heli=<fichier>[,altitude]` (aux commandes d'un hélicoptère de
-  `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude),
+  `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude), `--avion=<fichier>[,altitude]`
+  (aux commandes d'un avion de `data/aircraft` : au bout de la piste, dans l'axe, ou en vol
+  devant elle à cette altitude, à sa vitesse de croisière),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -202,7 +204,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   hors-bord, cabane, magot `Islet.STASH_FLAG`, caisses, phare, gardes) ; `IsletBuilder`
   construit (faisceau du phare : `shaders/lighthouse_beam.gdshader`, tourne dans le shader) ;
   gardes `SiteGuards` en tenue `&"contrebandier"`. Lieu « Îlot des Contrebandiers ».
-- Hélicoptère (J7) : `Helicopter` (`vehicles/helicopter.gd`, hérite de `Vehicle`, sans roues ;
+- Ce qui vole (J7) : `Aircraft` (`vehicles/aircraft.gd`, hérite de `Vehicle`) : commandes
+  (`input_move` à plat dans le monde, `input_climb`, `input_yaw`, `auto_yaw`), sonde du sol
+  (`landed`, `ground_gap` jusqu'à `PROBE_RANGE`, l'eau compte), chocs et crash
+  (`_check_air_impact`, `crash` : épave, pilote éjectée), `_torque_for`, turbulences au-delà
+  de la grille de l'île (`Sea.beyond_island`, `turbulence`, `home` : secousses ; poussé vers
+  l'île, ou l'avion qui y vire). Dans le joueur, `Aircraft` = ce qui vole (caméra lointaine,
+  disposition tactile de vol, sortie en vol, messages de crash).
+- Hélicoptère (J7) : `Helicopter` (`vehicles/helicopter.gd`, hérite d'`Aircraft`, sans roues ;
   origine sous les patins, nez −Z) : rotor qui se lance (`rotor`, 3 s) et porte au-delà de
   `LIFT_FROM` ; portance qui suit une vitesse verticale visée (`input_climb`, arrondi près du
   sol), force horizontale vers `input_move` (monde, à plat) bornée par `max_accel`, assiette
@@ -221,8 +230,27 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `CameraRig` en mode hélico (plus loin, plus haut, `HELI_FAR`). Hélistations : `Helipads`
   (dernière passe du générateur, sans tirage : aérodrome, toit de l'hôpital avec son échelle
   de façade `site` = `&"toit"` dans `map.ladders`, poupe de *La Dolce Mafia*) remplit
-  `map.helipads` ; `HelipadsBuilder` construit ; `HeliPads` (« Helicos ») pose un
-  hélicoptère sur chaque aire et le remet en place quand elle est loin.
+  `map.helipads` ; `HelipadsBuilder` construit ; `AircraftSpots` (« Aeronefs ») pose un
+  hélicoptère sur chaque aire et une avionnette sur chaque place de l'aérodrome qui a un
+  fichier (`Docks.PLANES`, clé `plane` de `map.airfield["planes"]`), et remet chacun en
+  place quand elle est loin (`spots`, `crafts`).
+- Avion léger (J7) : `Airplane` (`vehicles/airplane.gd`, hérite d'`Aircraft` ; origine au
+  sol sous les roues, nez −Z) : train à trois rayons (ressorts amortis, adhérence de côté,
+  roulement ou freins gaz coupés, roulette avant qui braque moins en vitesse :
+  `_nose_wheel_angle`) ; gaz `input_power` (0 = croisière en l'air, freins au sol ;
+  `throttle` réel), poussée et traînée en v² (vitesse de pointe à plein gaz) ; portance
+  verticale qui suit la montée voulue (trim automatique), plafonnée en (vitesse /
+  `stall_speed_kmh`)² (`stalled` : le nez tombe) ; la pente rend ou prend de la vitesse
+  (`ENERGY`, seulement ce que l'aile porte) ; virage par force centripète (`turn_error` vers
+  `input_move` ou manche `input_roll`), dérive (`KEEL`), assiette PD vers la trajectoire
+  (bornée : `MAX_DIVE`, `MAX_CLIMB`) penchée de `turn × max_tilt` ; arrondi près du sol et
+  gaz coupés au joystick en descendant (`LANDING_IDLE_BELOW`) ; atterrissage dur
+  (`HARD_LANDING`, `hard_landings`) ou crash (`CRASH_LANDING`) ; garé, il s'endort
+  (`_settle`). Données `data/aircraft` (style `avion`, `is_plane()`, `stall_speed_kmh`,
+  `wingspan`), maillages `PlaneModel` (cabine vitrée, hélice à part et son disque), son
+  `EngineSynth`. Joueur : `Player._pilot` (un joystick : direction et gaz = poussée ; deux :
+  gauche gaz et palonnier, droit manche) ; caméra `plane_distance`... ; HUD : « DÉCROCHAGE »
+  (`Hud.air_speedo_text`).
 - Quartiers simplifiés vus de loin (J7) : `FarDistricts` (`IslandBuilder.far`, nœud
   « Lointain ») : par carré de 2 × 2 morceaux, un sol à mailles de 16 m (rubans des routes
   posés dessus, jupes sur les bords) et une copie de ses immeubles (même boîte, même
@@ -348,7 +376,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   centre-ville, 300 au port, 389 à la plage, 382 dans Les Hauts, 196 au sommet du volcan ;
   J7 (3/6) : 299 à la planque, 504 au centre-ville, 305 au port, 323 à la plage, 307 dans
   Les Hauts ; en hélicoptère au-dessus du centre (toute l'île visible) 454 à 40 m, 334 à
-  120 m, 308 à 250 m.
+  120 m, 308 à 250 m ; J7 (4/6) : 280 à l'aérodrome (268 avant, avec les avionnettes en
+  décor), 295 en avion à 120 m au-dessus du centre.
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

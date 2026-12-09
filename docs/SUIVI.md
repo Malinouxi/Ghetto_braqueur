@@ -17,7 +17,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J7 (3/6) : hélicoptère ». 372 tests, 0 échec.
+Dernier commit : « J7 (4/6) : avion léger ». 384 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
 listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
@@ -146,8 +146,39 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      visible) : 440 → 454 à 40 m, 352 → 334 à 120 m, 317 → 308 à 250 m ; 172 au-dessus du
      port à 150 m. Physique : 6,6 ms au centre-ville, 2,5 ms en l'air à 250 m.
    - Captures : `--heli=<fichier>[,altitude]`, `--near=helistation|echelle_toit`.
-4. **Avion léger** : les avionnettes de l'aérodrome se pilotent (décollage, virages,
-   décrochage, atterrissage simplifié, trim automatique) ; turbulences au bord de la carte.
+4. ✅ **Avion léger** (commit à venir)
+   - Pilotage (`Airplane`, base commune `Aircraft` avec l'hélicoptère) : un joystick, on
+     pousse pour rouler (plus on pousse, plus de gaz) et il tourne vers où on pousse ;
+     « Monter » passé sa vitesse de décollage (message en montant à bord : « pousse pour
+     rouler, « Monter » passé 80 km/h pour décoller ») ; en l'air, il garde son altitude
+     tout seul (lâcher = croisière), vire en s'inclinant là où on pousse, « Monter » et
+     « Descendre » pour l'altitude. Menu Debug « Vol : Deux joysticks » : gauche = gaz (haut)
+     et palonnier (côtés), droit = manche (côtés : il s'incline, tiré : il monte, poussé :
+     il descend).
+   - Décrochage : trop lent, l'aile ne le porte plus : « DÉCROCHAGE » au compteur, « Pique du
+     nez pour reprendre de la vitesse », le nez tombe et il repart en piquant. Monter coûte
+     de la vitesse, descendre en donne.
+   - Atterrissage simplifié : en descendant près du sol, il arrondit tout seul et, au
+     joystick, les gaz se coupent sous 25 m ; au sol, joystick lâché = freins. Posé trop
+     fort : abîmé ; beaucoup trop fort, ou sur le nez : épave, Marisol éjectée et blessée.
+     « Sortir » en vol : elle saute.
+   - Les trois avionnettes de l'aérodrome (avant, des décors) : Gaviota 152 (blanche, bande
+     rouge, 230 km/h, décolle à 80), Tucán Turbo (jaune, bande verte, 260 km/h, à 88),
+     Pelícano Lento (bleu ciel, 190 km/h, à 70). Cabine vitrée (on voit Marisol aux
+     commandes), hélice qui tourne, phare d'atterrissage, feux de position. Remises à leur
+     place quand elle est loin (comme les hélicoptères). Le bimoteur reste un décor.
+   - Turbulences au bord de la carte (hélicoptère et avion) : à 60 m au-delà de l'île,
+     pleines 300 m plus loin, l'appareil est secoué ; l'hélicoptère est repoussé vers l'île,
+     l'avion y vire tout seul (« Turbulences ! Rien que de l'eau et des trous d'air par là :
+     demi-tour. »).
+   - Caméra plus loin derrière l'avion (16 m), regard moins plongeant, vue à 6 km.
+   - Mesures (`--bench=10`, machine de dev) : 268 → 280 appels de dessin à l'aérodrome (les
+     trois avions ne sont plus fusionnés dans le décor), physique 2,9 → 2,8 ms (garés, ils
+     dorment) ; en avion à 120 m au-dessus du centre : 295 appels, 4,1 ms de physique.
+   - Captures : `--avion=<fichier>[,altitude]` (au bout de la piste, ou en vol),
+     `--near=avion`.
+   - À surveiller : pendant les tests, Jolt écrit parfois « job system exceeded the maximum
+     number of jobs » (il attend, rien n'échoue ; pas à chaque fois, jamais vu en jeu).
 5. **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à
    4 étoiles (projecteur la nuit, tireur), port et aérodrome bouclés à 5 étoiles ; plonger
    pour semer.

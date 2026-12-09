@@ -56,6 +56,9 @@ const AIR_PATHS: Array[String] = [
 	"res://data/aircraft/colibri.tres",
 	"res://data/aircraft/angel_urgencias.tres",
 	"res://data/aircraft/padrino.tres",
+	"res://data/aircraft/gaviota.tres",
+	"res://data/aircraft/tucan.tres",
+	"res://data/aircraft/pelicano.tres",
 ]
 
 
@@ -86,11 +89,13 @@ static func boat(file: String) -> VehicleData:
 	return load("res://data/boats/%s.tres" % file) as VehicleData
 
 
-## Le véhicule qui convient : un bateau (Boat), un hélicoptère (Helicopter)
-## ou ce qui roule (Vehicle).
+## Le véhicule qui convient : un bateau (Boat), un hélicoptère (Helicopter),
+## un avion (Airplane) ou ce qui roule (Vehicle).
 static func instantiate(data: VehicleData) -> Vehicle:
 	if data.is_boat():
 		return Boat.create_boat(data)
 	if data.is_heli():
 		return Helicopter.create_heli(data)
+	if data.is_plane():
+		return Airplane.create_plane(data)
 	return Vehicle.create(data)

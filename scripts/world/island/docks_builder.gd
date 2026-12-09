@@ -31,7 +31,6 @@ const CRANE_COLORS := [Color(0.78, 0.15, 0.08), Color(0.88, 0.62, 0.06)]
 const HULL_LOW := Color(0.42, 0.08, 0.06)
 const HULL_HIGH := Color(0.07, 0.11, 0.18)
 const DECK := Color(0.28, 0.16, 0.11)
-const PLANE_STRIPES := [Color(0.75, 0.1, 0.08), Color(0.1, 0.25, 0.6), Color(0.1, 0.45, 0.3), Color(0.85, 0.5, 0.05)]
 
 var b: IslandBuilder
 var map: IslandMap
@@ -75,7 +74,10 @@ func _run(builder: IslandBuilder) -> void:
 			if plane["kind"] == &"bimoteur":
 				_build_twin(plane["position"], plane["yaw"])
 			else:
-				_build_light_plane(plane["position"], plane["yaw"])
+				# Avionnette pilotable (J7) : un vrai Airplane (AircraftSpots). Le
+				# tirage de la couleur de sa bande (décor d'avant) est gardé pour
+				# ne rien changer d'autre.
+				_rng.randi()
 		_build_tower(map.airfield["tower"])
 		_build_windsock(map.airfield["windsock"])
 		for p: Vector3 in map.airfield["lights"]:
@@ -579,35 +581,6 @@ func _build_booth() -> void:
 
 
 # --- Aérodrome -------------------------------------------------------------------
-
-## Avionnette à aile haute (nez vers −Z local).
-func _build_light_plane(at: Vector3, yaw: float) -> void:
-	var basis := Basis(Vector3.UP, yaw)
-	var kit := _kit(at)
-	var stripe: Color = PLANE_STRIPES[_rng.randi() % PLANE_STRIPES.size()]
-	var body := WHITE
-	kit.add_box(Vector3(1.2, 1.3, 4.2), Transform3D(basis, at + basis * Vector3(0, 1.45, -0.6)), body)
-	kit.add_box(Vector3(1.22, 0.25, 4.22), Transform3D(basis, at + basis * Vector3(0, 1.25, -0.6)), stripe)
-	kit.add_box(Vector3(1.0, 0.65, 1.6), Transform3D(basis, at + basis * Vector3(0, 2.05, -1.0)), GLASS)
-	# Queue effilée, dérive et empennage.
-	kit.add_frustum(Vector2(1.0, 1.0), Vector2(0.3, 0.4), 0.0, 3.4, body, 0.0, 0.0,
-			Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), at + basis * Vector3(0, 1.6, 1.5)))
-	kit.add_box(Vector3(0.1, 1.3, 1.1), Transform3D(basis, at + basis * Vector3(0, 2.3, 4.4)), stripe)
-	kit.add_box(Vector3(3.4, 0.08, 0.9), Transform3D(basis, at + basis * Vector3(0, 1.75, 4.5)), body)
-	# Aile haute et ses mâts.
-	kit.add_box(Vector3(11.0, 0.15, 1.5), Transform3D(basis, at + basis * Vector3(0, 2.45, -1.0)), body)
-	for side: float in [-1.0, 1.0]:
-		kit.add_box(Vector3(1.2, 0.16, 1.52), Transform3D(basis, at + basis * Vector3(side * 4.9, 2.45, -1.0)), stripe)
-		beam(kit, at + basis * Vector3(side * 0.55, 1.0, -0.9), at + basis * Vector3(side * 2.8, 2.38, -0.9), 0.06, STEEL)
-	# Hélice, moteur, train fixe.
-	kit.add_box(Vector3(0.9, 0.8, 0.6), Transform3D(basis, at + basis * Vector3(0, 1.45, -3.0)), DARK)
-	kit.add_box(Vector3(1.8, 0.12, 0.05), Transform3D(basis * Basis(Vector3.BACK, 0.4), at + basis * Vector3(0, 1.45, -3.35)), DARK)
-	for wheel: Vector3 in [Vector3(-1.0, 0.3, -0.4), Vector3(1.0, 0.3, -0.4), Vector3(0, 0.25, -2.6)]:
-		kit.add_cylinder(0.3, 0.3, 0.15, 8, Transform3D(basis * Basis(Vector3.BACK, PI * 0.5), at + basis * wheel), RUBBER)
-		beam(kit, at + basis * (wheel + Vector3(0, 0.1, 0)), at + basis * Vector3(wheel.x * 0.4, 1.0, wheel.z), 0.07, STEEL)
-	_collide_box(Vector3(1.3, 2.0, 7.6), Transform3D(basis, at + basis * Vector3(0, 1.3, 0.6)), Surfaces.Type.CONCRETE)
-	_collide_box(Vector3(11.0, 0.3, 1.5), Transform3D(basis, at + basis * Vector3(0, 2.45, -1.0)), Surfaces.Type.CONCRETE)
-
 
 ## Bimoteur des années 40 (Air Ghetto) : aile basse, deux moteurs, queue sur la roulette.
 func _build_twin(at: Vector3, yaw: float) -> void:

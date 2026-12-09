@@ -133,7 +133,7 @@ const SEATED_HIPS := 0.33
 ## milieu de la selle. Engins ouverts : sur leur siège (VehicleModel).
 static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
 	if data.is_aircraft():
-		var cockpit := HeliModel.seat(data)
+		var cockpit := PlaneModel.seat(data) if data.is_plane() else HeliModel.seat(data)
 		return Vector3(cockpit.x, cockpit.y - SEATED_HIPS * height, cockpit.z)
 	if data.straddled():
 		var seat := VehicleModel.straddle_seat(data)

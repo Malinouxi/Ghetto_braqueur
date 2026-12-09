@@ -5,7 +5,7 @@ extends TestSuite
 ## seul ; il se pose en douceur et ne glisse pas au sol ; une épave tombe et le
 ## crash éjecte la pilote ; les pales fauchent ceux qu'elles traversent (pas
 ## ceux qui passent dessous) et tapent les murs ; les hélistations remettent
-## leur hélicoptère en place.
+## leur hélicoptère en place (AircraftSpots).
 
 const COLIBRI := "res://data/aircraft/colibri.tres"
 
@@ -85,15 +85,20 @@ func _heading(heli: Helicopter) -> Vector3:
 
 
 func test_catalog_seat_and_debug_list() -> void:
+	var helis := 0
 	for path in VehicleCatalog.AIR_PATHS:
 		var data := load(path) as VehicleData
-		assert_true(data != null and data.is_aircraft() and data.is_heli(), "%s vole" % path)
+		assert_true(data != null and data.is_aircraft(), "%s vole" % path)
+		if not data.is_heli():
+			continue
+		helis += 1
 		assert_false(data.is_boat(), "%s ne flotte pas" % data.display_name)
 		assert_true(VehicleCatalog.instantiate(data) is Helicopter, "%s : un Helicopter" % data.display_name)
 		var seat := TrafficCar.seat_position(data)
 		assert_between(seat.y, data.ground_clearance - 0.3, data.ground_clearance + data.body_size.y, "%s : assise dans la cabine" % data.display_name)
 		assert_true(data.rotor_height > data.ground_clearance + data.body_size.y, "%s : rotor au-dessus de la cabine" % data.display_name)
 		assert_true(path in VehicleCatalog.debug_paths(), "%s au menu de debug" % data.display_name)
+	assert_true(helis >= 1, "au moins un hélicoptère")
 	for data in VehicleCatalog.load_all():
 		assert_false(data.is_aircraft(), "%s roule (jamais tiré dans la circulation)" % data.display_name)
 
@@ -280,20 +285,20 @@ func test_jumping_out_in_flight() -> void:
 	assert_true(heli.rotor < 1.0, "sans pilote, le rotor ralentit")
 
 
-func test_heli_pads_put_the_helicopter_back() -> void:
+func test_aircraft_spots_put_the_helicopter_back() -> void:
 	var map := IslandMap.new()
 	map.helipads = [{"site": &"aerodrome", "position": Vector3(10.0, 0.0, 10.0), "yaw": 0.0, "radius": 5.0,
 			"heli": "colibri", "painted": true}]
 	_ground()
-	var pads := HeliPads.new()
+	var pads := AircraftSpots.new()
 	pads.map = map
 	add_node(pads)
-	var heli := pads.helis[0]
+	var heli := pads.crafts[0]
 	assert_true(heli != null and heli.data.is_heli(), "un hélicoptère sur l'aire")
 	assert_true(heli.global_position.distance_to(Vector3(10.0, 0.0, 10.0)) < 1.0, "posé dessus")
 	heli.global_position = Vector3(200.0, 1.0, 0.0)
 	pads.refresh(0, Vector3(10.0, 0.0, 30.0))
-	assert_true(pads.helis[0] == heli, "elle est tout près : on n'y touche pas")
+	assert_true(pads.crafts[0] == heli, "elle est tout près : on n'y touche pas")
 	pads.refresh(0, Vector3(5000.0, 0.0, 5000.0))
-	assert_true(pads.helis[0] != heli, "elle est loin : un autre, sur l'aire")
-	assert_true(pads.helis[0].global_position.distance_to(Vector3(10.0, 0.0, 10.0)) < 1.0, "remis en place")
+	assert_true(pads.crafts[0] != heli, "elle est loin : un autre, sur l'aire")
+	assert_true(pads.crafts[0].global_position.distance_to(Vector3(10.0, 0.0, 10.0)) < 1.0, "remis en place")
