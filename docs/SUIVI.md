@@ -179,7 +179,7 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      `--near=avion`.
    - À surveiller : pendant les tests, Jolt écrit parfois « job system exceeded the maximum
      number of jobs » (il attend, rien n'échoue ; pas à chaque fois, jamais vu en jeu).
-5. ✅ **Police en mer et dans les airs** (`HASH5`)
+5. ✅ **Police en mer et dans les airs** (`62eeb86`)
    - Garde-côtes (`CoastGuard`) : recherchée en mer (en bateau, ou à la nage là où elle n'a
      plus pied), la police met à l'eau des vedettes « Vedette de la Policía » (blanches,
      bande bleue, gyrophare sur l'arceau, 115 km/h) : une à une et deux étoiles, deux à
