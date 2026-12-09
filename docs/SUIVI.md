@@ -168,7 +168,7 @@ pleuvoir.
      235 et 3,7 ms ; planque 290 à 300 appels, physique sans rendu identique à l'étape 3
      (3,5 à 4,7 ms pour les deux versions).
    - Captures : `--at="Grande Plage"`, `--at=Pontons`, `--demo-profiles=14` (le quad).
-5. ✅ **Les Hauts, golf, Palmiers**
+5. ✅ **Les Hauts, golf, Palmiers** (`233f63a`)
    - **Golf du Flamant Rose** (`GolfCourse`, sel 109 ; `GolfBuilder`) : six trous au sud de
      l'Avenue du Flamant Rose (de 110 à 135 m : cinq par 3, un par 4), départs et greens aplanis,
      fairways plus clairs que le rough (couleur du terrain), 1 à 3 bunkers par trou, drapeau
