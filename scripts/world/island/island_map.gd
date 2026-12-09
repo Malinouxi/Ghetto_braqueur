@@ -91,6 +91,15 @@ var airfield := {}
 ## capitainerie, La Dolce Mafia.
 var beach := {}
 var marina := {}
+## Golf du Flamant Rose (J6, GolfCourse) : trous (départ, green, drapeau,
+## bunkers), club-house.
+var golf := {}
+## Jardins de devant clos d'un muret (StreetInfra) et villas des Hauts (Villas :
+## piscine, transats, portail, vigile).
+var gardens: Array[Garden] = []
+var villas: Array[Dictionary] = []
+## Pavillons des Palmiers (Villas) : boîte aux lettres, flamants en plastique.
+var pavilions: Array[Dictionary] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -255,6 +264,27 @@ class Fence:
 	var b := Vector3.ZERO
 	var height := 2.2
 	var color := Color(0.85, 0.82, 0.74)
+
+
+## Jardin de devant clos d'un muret avec portillon (StreetInfra).
+class Garden:
+	extends RefCounted
+	## La maison (index dans `buildings`).
+	var building := -1
+	## Milieu du portillon, au sol.
+	var gate := Vector3.ZERO
+	## Profondeur (de la façade au muret) et demi-largeur (m).
+	var depth := 0.0
+	var half_width := 0.0
+	var wall_height := 1.8
+	var wall_color := Color.WHITE
+
+	## Repère du jardin : origine au centre de la maison (au niveau du sol),
+	## X le long de la rue, +Z vers la rue (la façade en z = demi-profondeur
+	## de la maison, le muret en z = demi-profondeur + `depth`).
+	func frame(house: Building) -> Transform3D:
+		var basis := Basis(Vector3.UP, house.yaw + (PI if house.front < 0.0 else 0.0))
+		return Transform3D(basis, Vector3(house.position.x, 0.0, house.position.z))
 
 
 ## Plante hors des villes (Wilds) : arbre, buisson, fougère, arbuste, herbes.
@@ -424,6 +454,8 @@ class ParkingSpot:
 	## Longueur de la place (m) : le long du trottoir, il y a de la marge ; une
 	## case de parking est trop courte pour une dépanneuse.
 	var length := 8.0
+	## Modèle imposé (voiturettes du golf), sinon tiré dans le quartier.
+	var model := &""
 
 
 ## Graphe routier pour le GPS : les carrefours sont les points, chaque tronçon

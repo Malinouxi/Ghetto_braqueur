@@ -38,6 +38,8 @@ const LANDMARK_ZONES := {
 	"Carrière": &"campagne",
 	"Cascade": &"volcan",
 	"Rallye du Volcan": &"volcan",
+	# Centre commercial des Palmiers (J6).
+	"Plaza Las Palmeras": &"moyen",
 }
 ## Pente maximale tolérée par type de route.
 const MAX_GRADE := {

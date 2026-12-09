@@ -16,7 +16,8 @@ extends Node3D
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
 ## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
 ## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
-## conteneurs (les caisses pour y grimper)), --rallye[=véhicule] (course lancée),
+## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
+## piscine), pavillon (des flamants sur la pelouse)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -179,11 +180,14 @@ func _ready() -> void:
 		export_list.name = "ListeExport"
 		export_list.setup(map)
 		add_child(export_list)
-	for site: Array in [["VigilesPort", map.port], ["VigilesAerodrome", map.airfield]]:
-		var spots: Array = (site[1] as Dictionary).get("guards", [])
-		if spots.is_empty():
+	# Vigiles du port et de l'aérodrome, sécurité privée des villas des Hauts.
+	var sites := [["VigilesPort", map.port.get("guards", []), [], &"vigile"],
+			["VigilesAerodrome", map.airfield.get("guards", []), [], &"vigile"],
+			["SecuritePrivee", Villas.guard_posts(map), Villas.guard_headings(map), &"securite"]]
+	for site: Array in sites:
+		if (site[1] as Array).is_empty():
 			continue
-		var guards := SiteGuards.create_site(self, site[0], spots)
+		var guards := SiteGuards.create_site(self, site[0], site[1], site[2], site[3])
 		add_child(guards)
 		guards.spawn_posts()
 		site_guards.append(guards)
@@ -465,6 +469,19 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"conteneurs" and map.port.has("climb"):
 		# Au pied des caisses qui montent sur les conteneurs.
 		spots.append([map.port["climb"], PI * 0.5])
+	elif kind == &"villa":
+		# Dans la rue, devant le portail d'une villa à piscine.
+		for villa: Dictionary in map.villas:
+			if villa.has("pool"):
+				var gate: Transform3D = villa["gate"]
+				spots.append([gate.origin, atan2(-gate.basis.z.x, -gate.basis.z.z)])
+	elif kind == &"pavillon":
+		# Devant un pavillon des Palmiers qui a des flamants sur sa pelouse.
+		for pavilion: Dictionary in map.pavilions:
+			if not (pavilion["flamingos"] as Array).is_empty():
+				var garden := map.gardens[pavilion["garden"]]
+				var out := garden.frame(map.buildings[garden.building]).basis.z
+				spots.append([garden.gate, atan2(-out.x, -out.z)])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:

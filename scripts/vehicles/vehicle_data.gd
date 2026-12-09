@@ -24,6 +24,9 @@ enum Drivetrain { FWD, RWD, AWD }
 ## Engin de la police sans être une voiture de police (le quad de la plage) :
 ## gyrophare, ni revendu ni repeint, ni demandé à l'export.
 @export var police := false
+## Sportive de riche : volée sur sa place de parking, elle hurle et fait
+## clignoter ses feux (CarAlarm).
+@export var alarm := false
 ## Largeur, hauteur, longueur de la caisse (m).
 @export var body_size := Vector3(1.75, 0.62, 4.5)
 @export var ground_clearance := 0.3

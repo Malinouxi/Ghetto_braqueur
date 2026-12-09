@@ -53,6 +53,8 @@ const DRY_GRASS_COLOR := Color(0.6, 0.54, 0.28)
 const VOLCANIC_DIRT_COLOR := Color(0.27, 0.19, 0.13)
 ## Béton du port et de l'aérodrome (J6).
 const CONCRETE_COLOR := Color(0.4, 0.39, 0.36)
+## Fairways du golf (J6), plus clairs que le rough (la couleur du quartier).
+const FAIRWAY_COLOR := Color(0.24, 0.56, 0.14)
 
 ## Styles de chaussée : marquage du shader et couleurs.
 const ROAD_STYLES := {
@@ -115,6 +117,8 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	WildsBuilder.build(self)
 	DocksBuilder.build(self)
 	SeasideBuilder.build(self)
+	GolfBuilder.build(self)
+	VillasBuilder.build(self)
 	_report(progress, 1.0)
 
 
@@ -282,6 +286,9 @@ func _ground_color(k: int, h: float) -> Color:
 		color = _volcano_color(k, h, tint)
 	elif zone.id == &"campagne":
 		color = color.lerp(DRY_GRASS_COLOR, smoothstep(0.55, 0.8, tint) * 0.6)
+	elif zone.id == &"golf" and not map.golf.is_empty():
+		var p := map.vertex_position(k % map.width, k / map.width)
+		color = color.lerp(FAIRWAY_COLOR, GolfCourse.fairway_weight(map.golf, p))
 	match map.surfaces[k] as Surfaces.Type:
 		Surfaces.Type.SAND:
 			color = SAND_COLOR

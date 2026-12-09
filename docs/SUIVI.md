@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 8 décembre 2026
+## État au 9 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -16,7 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J6 (4/6) : plage et marina ». 282 tests, 0 échec.
+Dernier commit : « J6 (5/6) : Les Hauts, golf, Palmiers ». 299 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
 « À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
@@ -168,8 +168,40 @@ pleuvoir.
      235 et 3,7 ms ; planque 290 à 300 appels, physique sans rendu identique à l'étape 3
      (3,5 à 4,7 ms pour les deux versions).
    - Captures : `--at="Grande Plage"`, `--at=Pontons`, `--demo-profiles=14` (le quad).
-5. **Les Hauts, golf, Palmiers** : villas à piscine et portails, **sécurité privée**, alarmes
-   des sportives ; greens, drapeaux, bunkers, golfeurs ; pavillons et centre commercial.
+5. ✅ **Les Hauts, golf, Palmiers**
+   - **Golf du Flamant Rose** (`GolfCourse`, sel 109 ; `GolfBuilder`) : six trous au sud de
+     l'Avenue du Flamant Rose (de 110 à 135 m : cinq par 3, un par 4), départs et greens aplanis,
+     fairways plus clairs que le rough (couleur du terrain), 1 à 3 bunkers par trou, drapeau
+     rose, panneau du trou, banc et sac de golf au départ ; palmiers le long des fairways ;
+     4 golfeurs par trou (tenue `golfeur` : polo pastel, casquette, chaussures blanches).
+     Club-house rose à deux étages (porche, enseigne au néon, terrasse côté parcours, flamant
+     géant devant), quatre voiturettes Birdie Royal garées à côté (`ParkingSpot.model`).
+   - **Villas des Hauts** (`Villas`, sel 113 ; `VillasBuilder`) : les jardins clos du quartier
+     riche (49) ont un portail en fer forgé à pointes dorées entre deux piliers à lanterne ;
+     38 ont une piscine (margelle, eau turquoise éclairée la nuit, échelle, parfois une bouée
+     flamant rose) et 2 à 4 transats où bronzent des gens en maillot (points `transat`,
+     seulement au soleil) ; parfois quelqu'un au bord de l'eau (point `piscine`).
+   - **Sécurité privée** : un vigile devant le portail d'une villa sur trois environ
+     (19, `SiteGuards` en tenue `securite` : chemise sable, lunettes noires), plaque
+     « PROPIEDAD PRIVADA · RESPUESTA ARMADA ». Arme à la main près de lui, délit ou coup de feu
+     à côté : il tire (comme les vigiles du port).
+   - **Alarmes des sportives** : monter dans une Vendetta Turbo garée déclenche l'alarme
+     (`CarAlarm` : sirène synthétisée 14 s, feux qui clignotent) ; c'est un délit
+     (`vol_voiture`, une étoile) que les passants **entendent** sans le voir, et que la
+     sécurité privée voisine n'aime pas du tout.
+   - **Palmiers** : les pavillons ont une boîte aux lettres devant le muret (drapeau rouge
+     levé) et souvent des flamants roses en plastique sur la pelouse (134 pavillons, 150
+     flamants). Centre commercial **Plaza Las Palmeras** (`LandmarkModel.CENTRE`, lieu du
+     GPS) : galerie crème à bandeaux rose et turquoise, fronton vitré, six boutiques (Videoclub
+     Betamax, Modas Lola, Arcade 2000...) avec néons, auvent, pylône d'enseigne, abri à
+     chariots, parking de 17 places avec lampadaires, des clients devant les vitrines.
+   - Outils : `PartsBuilder` (base commune de `GolfBuilder` et `VillasBuilder`),
+     `IslandMap.gardens` (jardins clos notés par `StreetInfra`), captures `--near=villa`,
+     `--near=pavillon`, `--at=Golf`, `--at="Plaza Las Palmeras"`.
+   - Mesures (`--bench=10`, PC de développement, avant → après l'étape) : golf 271 → 321
+     appels de dessin (parcours, club-house, golfeurs), physique 3,0 → 3,3 ms ; Les Hauts 338 →
+     353 et 3,0 → 3,7 ms (pire image isolée) ; Palmiers 386 → 392, physique 4,1 → 3,6 ms
+     (bruit). Génération de l'île : +25 ms (villas).
 6. **Météo et cohérence** : averses et brouillard du matin (routes qui brillent, voitures qui
    glissent, rues qui se vident) ; boutiques dans chaque quartier, mélange aux frontières ;
    performances sur toute l'île et test de 30 minutes.

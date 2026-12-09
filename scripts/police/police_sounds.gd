@@ -4,7 +4,8 @@ extends RefCounted
 ## « etoile » (une étoile de plus : coup de sirène qui monte), « semee » (la
 ## police a perdu sa trace : deux notes qui descendent), « sirene » (la sirène
 ## des voitures en poursuite, en boucle), « menottes » (arrestation),
-## « alarme » (la sonnerie d'un magasin braqué, en boucle).
+## « alarme » (la sonnerie d'un magasin braqué, en boucle), « alarme_auto »
+## (l'alarme d'une sportive volée, en boucle).
 
 const RATE := 22050
 
@@ -29,6 +30,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _notes([392.0, 330.0, 262.0], 0.22)
 		&"alarme":
 			return _bell()
+		&"alarme_auto":
+			return _car_alarm()
 	return _notes([440.0], 0.1)
 
 
@@ -83,6 +86,32 @@ static func _bell() -> AudioStreamWAV:
 		var env := exp(-since * 22.0) * 0.7 + 0.3
 		var tone := sin(TAU * 1180.0 * t) * 0.6 + sin(TAU * 2950.0 * t) * 0.25 + sin(TAU * 4410.0 * t) * 0.1
 		samples[i] = tone * env * 0.4
+	var wav := _wav(samples)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
+
+
+## Alarme de voiture des années 80, en boucle de deux secondes : une seconde
+## de bips qui alternent vite entre deux notes, puis trois coups de sirène qui
+## montent. Signal presque carré : ça grince, c'est voulu.
+static func _car_alarm() -> AudioStreamWAV:
+	var length := 2.0
+	var n := int(RATE * length)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var f: float
+		if t < 1.0:
+			f = 1500.0 if fmod(t, 0.125) < 0.0625 else 1050.0
+		else:
+			f = lerpf(650.0, 1600.0, fmod(t - 1.0, 1.0 / 3.0) * 3.0)
+		phase = fmod(phase + TAU * f / RATE, TAU)
+		var tone := clampf(sin(phase) * 2.5, -1.0, 1.0) * 0.55 + sin(phase * 2.0) * 0.15
+		samples[i] = tone * 0.4
 	var wav := _wav(samples)
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	wav.loop_begin = 0

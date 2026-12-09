@@ -111,6 +111,8 @@ func generate() -> IslandMap:
 	docks.reserve(self)
 	var seaside := Seaside.new()
 	seaside.reserve(self)
+	var golf := GolfCourse.new()
+	golf.reserve(self)
 	_place_shops()
 	_place_services()
 	_place_buildings()
@@ -139,6 +141,12 @@ func generate() -> IslandMap:
 	_lap("port")
 	seaside.place(self)
 	_lap("plage et marina")
+	golf.place(self)
+	_lap("golf")
+	Villas.new().place(self)
+	_lap("villas")
+	_place_mall()
+	_lap("centre commercial")
 	return map
 
 
@@ -1550,6 +1558,43 @@ func _add_point(kind: StringName, at, yaw: float, pose: int, zid: int) -> void:
 	point.pose = pose
 	point.zone_index = zid
 	map.scenario_points.append(point)
+
+
+## Parking et clients du centre commercial des Palmiers (J6), en dernier : les
+## places s'ajoutent au bout de la liste (les voitures garées ailleurs ne
+## changent pas). Tirage local (sel 127).
+func _place_mall() -> void:
+	for svc in map.services:
+		if svc.kind != LandmarkModel.CENTRE:
+			continue
+		var xf := svc.transform()
+		var rect := LandmarkModel.mall_lot()
+		var center := xf * Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+		var lot := IslandMap.ParkingLot.new()
+		lot.position = Vector3(center.x, map.height_at(center.x, center.z), center.z)
+		lot.yaw = svc.yaw
+		lot.size = rect.size
+		lot.name = "PARKING PLAZA"
+		lot.zone_index = svc.zone_index
+		map.lots.append(lot)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = spot_seed(127, svc.position)
+		var lot_xf := lot.transform()
+		# Garées en marche avant, le nez vers la galerie (+Z).
+		var toward := xf.basis.z
+		for x in StreetInfra.lot_stalls(lot):
+			if rng.randf() >= 0.7:
+				continue
+			var at := lot_xf * Vector3(x, 0, lot.size.y * 0.5 - StreetInfra.STALL.y * 0.5)
+			var spot := IslandMap.ParkingSpot.new()
+			spot.length = StreetInfra.STALL.y + 0.4
+			spot.position = Vector3(at.x, map.height_at(at.x, at.z) + StreetInfra.LOT_LIFT, at.z)
+			spot.yaw = atan2(-toward.x, -toward.z)
+			spot.zone_index = svc.zone_index
+			map.parking.append(spot)
+		for p: Array in LandmarkModel.mall_points():
+			var at := xf * (p[0] as Vector3)
+			_add_point(&"galerie", Vector2(at.x, at.z), svc.yaw + float(p[1]), p[2], svc.zone_index)
 
 
 # --- 7. Graphe routier et lieux -------------------------------------------------

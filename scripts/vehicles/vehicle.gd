@@ -76,6 +76,8 @@ var _flip_timer := 0.0
 var _rest_time := 0.0
 var _headlights: SpotLight3D
 var _lights_on := false
+## Alarme (CarAlarm) : les feux s'allument par-dessus les phares.
+var flashing := false
 var _drag := 0.0
 var _spring := 0.0
 var _damper := 0.0
@@ -356,10 +358,11 @@ func _physics_process(delta: float) -> void:
 	_update_rest(delta)
 
 
-## Phares allumés la nuit dès qu'il y a un conducteur. Une vraie lumière
-## seulement pour l'héroïne (une par voiture coûterait trop cher sur téléphone).
+## Phares allumés la nuit dès qu'il y a un conducteur (et quand l'alarme les
+## fait clignoter). Une vraie lumière seulement pour l'héroïne (une par
+## voiture coûterait trop cher sur téléphone).
 func _update_headlights() -> void:
-	var on := driver != null and DayNight.night > HEADLIGHTS_NIGHT
+	var on := (driver != null and DayNight.night > HEADLIGHTS_NIGHT) or flashing
 	if on and _headlights == null and is_player_driven():
 		_headlights = SpotLight3D.new()
 		_headlights.name = "Phares"
@@ -377,6 +380,15 @@ func _update_headlights() -> void:
 	if on != _lights_on:
 		_lights_on = on
 		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
+
+
+## Les feux tout de suite (voiture endormie comprise).
+func refresh_lights() -> void:
+	_update_headlights()
+
+
+func lights_lit() -> bool:
+	return _lights_on
 
 
 ## Moto sans pilote : debout sur sa béquille tant qu'on n'y touche pas ; un

@@ -2,8 +2,9 @@ class_name LandmarkModel
 extends RefCounted
 ## Bâtiments publics et industriels de Puerto Ghetto : mairie et église
 ## (modélisées dans Blender), caserne des pompiers, poste, école, garage de
-## Tío Fredo, casse du Ferrailleur, déchetterie, entrepôts du port et hangars
-## de l'aérodrome (modélisés ici, boîtes low-poly).
+## Tío Fredo, casse du Ferrailleur, déchetterie, entrepôts du port, hangars
+## de l'aérodrome et centre commercial des Palmiers (modélisés ici, boîtes
+## low-poly).
 ##
 ## Même repère que ServiceModel : centre de l'emprise, plancher en y = 0
 ## (le terrain de la cour peut être plus bas, jusqu'à `foundation` − 0,3),
@@ -21,6 +22,19 @@ const ENTREPOT := &"entrepot"
 const HANGAR := &"hangar"
 ## Planque (J5) : la laverie de Chucho, son studio à l'étage.
 const PLANQUE := &"planque"
+## Centre commercial des Palmiers (J6) : galerie marchande, parking devant
+## (IslandMap.lots, ajouté en fin de génération, voir mall_lot()).
+const CENTRE := &"centre_commercial"
+## Boutiques de la galerie, de gauche à droite vu de la rue (enseigne, néon).
+## Non typé exprès (voir PropMeshes.TOWELS).
+const MALL_SHOPS := [
+	["VIDEOCLUB BETAMAX", Color(0.3, 0.6, 1.0)], ["MODAS LOLA", Color(1.0, 0.3, 0.7)],
+	["ARCADE 2000", Color(0.3, 1.0, 0.5)], ["HELADOS POLO", Color(1.0, 0.85, 0.3)],
+	["FOTO 1 HORA", Color(1.0, 0.45, 0.2)], ["ZAPATOS TACÓN", Color(0.8, 0.4, 1.0)],
+]
+const MALL_BAY := 6.6
+## Clients devant la galerie (points de scénario, voir mall_points()).
+const POINT_KINDS: Array[StringName] = [&"galerie"]
 
 ## Emprise : largeur (le long de la rue), hauteur, profondeur (cour comprise).
 const SIZES := {
@@ -35,13 +49,14 @@ const SIZES := {
 	&"entrepot": Vector3(30.0, 10.0, 26.0),
 	&"hangar": Vector3(34.0, 12.0, 32.0),
 	&"planque": Vector3(12.0, 9.0, 12.0),
+	&"centre_commercial": Vector3(48.0, 11.0, 44.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
 const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
-	&"planque": 2.5,
+	&"planque": 2.5, &"centre_commercial": 24.0,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -173,6 +188,19 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["HANGAR %d" % (variant + 1), Vector3(0.0, 9.7, fz - 0.1), 1.3, Color(0.15, 0.2, 0.35)],
 				["AEROCLUB PUERTO GHETTO", Vector3(0.0, 8.55, fz - 0.1), 0.42, Color(0.75, 0.15, 0.12)],
 			]
+		CENTRE:
+			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
+			# (fz − 2,9) et le panneau du pylône (front + 1,55).
+			var out := [
+				["PLAZA LAS PALMERAS", Vector3(0.0, 9.1, fz - 1.16), 0.65, Color(1.0, 0.5, 0.8)],
+				["TODO BAJO UN MISMO TECHO (CON GOTERAS)", Vector3(0.0, 3.25, fz - 1.16), 0.16, Color(1, 1, 1)],
+				["PLAZA", Vector3(s.x * 0.5 - 2.5, 8.65, front + 1.5), 0.9, Color(1.0, 0.95, 0.9)],
+				["PALMERAS", Vector3(s.x * 0.5 - 2.5, 7.65, front + 1.5), 0.62, Color(0.3, 1.0, 0.9)],
+				["ABIERTO HASTA LAS 22 H", Vector3(s.x * 0.5 - 2.5, 6.95, front + 1.5), 0.24, Color(1, 1, 1)],
+			]
+			for i in MALL_SHOPS.size():
+				out.append([MALL_SHOPS[i][0], Vector3(_mall_bay_x(i), 3.95, fz - 2.92), 0.36, MALL_SHOPS[i][1]])
+			return out
 	return []
 
 
@@ -208,6 +236,8 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_hangar(parts)
 		PLANQUE:
 			_build_planque(parts)
+		CENTRE:
+			_build_centre(parts, rng)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -409,6 +439,136 @@ static func _build_ecole(parts: Dictionary) -> void:
 	for i in 3:
 		var c: Color = [Color(0.1, 0.5, 0.25), Color(0.97, 0.97, 0.95), Color(0.85, 0.15, 0.15)][i]
 		_box(kit, Vector3(1.6, 0.33, 0.04), pole + Vector3(0.85, 7.6 - i * 0.33, 0.0), c)
+
+
+# --- Centre commercial des Palmiers --------------------------------------------------
+
+## Abscisse locale de la vitrine n° `i` (trois de chaque côté de l'entrée ;
+## vu de la rue, +X est à gauche).
+static func _mall_bay_x(i: int) -> float:
+	var k := i if i < 3 else i - 3
+	var side := 1.0 if i < 3 else -1.0
+	return side * (6.8 + (2 - k if i < 3 else k) * MALL_BAY)
+
+
+## Galerie sur deux niveaux, crème, bandeaux rose et turquoise ; entrée
+## vitrée au milieu sous un fronton, auvent sur colonnes le long de la façade,
+## six vitrines avec leur néon, pylône de l'enseigne au bord de la rue,
+## chariots abandonnés.
+static func _build_centre(parts: Dictionary, rng: RandomNumberGenerator) -> void:
+	var kind := CENTRE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var glass: MeshKit = parts["glass"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var front := -s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var g: float = parts["ground"]
+	var cream := Color(0.98, 0.88, 0.74)
+	var pink := Color(1.0, 0.36, 0.55)
+	var teal := Color(0.1, 0.62, 0.62)
+	var h := 8.0
+	_block(parts, s.x, h, depth, cz, cream)
+	_band(kit, s.x, depth, cz, 4.3, 0.45, pink)
+	_band(kit, s.x, depth, cz, h - 0.3, 0.5, teal)
+	# Fronton de l'entrée, plus haut : verrière (éclairée la nuit), portes,
+	# l'enseigne au-dessus (Label3D, voir signs()).
+	_solid(parts, Vector3(12.0, s.y, 1.4), Vector3(0, s.y * 0.5, fz - 0.4), teal)
+	_box(kit, Vector3(12.6, 0.4, 1.8), Vector3(0, s.y + 0.2, fz - 0.4), pink)
+	_box(lights, Vector3(7.0, 2.6, 0.05), Vector3(0, 5.9, fz - 1.12), Color(0.55, 0.9, 1.0))
+	for x: float in [-2.4, 0.0, 2.4]:
+		_box(kit, Vector3(0.12, 2.6, 0.08), Vector3(x, 5.9, fz - 1.15), WHITE)
+	_box(lights, Vector3(4.4, 2.7, 0.06), Vector3(0, 1.35, fz - 1.12), WINDOW_LIT)
+	for x: float in [-1.1, 0.0, 1.1]:
+		_box(kit, Vector3(0.1, 2.7, 0.08), Vector3(x, 1.35, fz - 1.16), STEEL)
+	_steps(parts, 6.0, fz - 1.1)
+	# Auvent le long de la façade, sur colonnes ; bandeau des enseignes devant.
+	var canopy_z := fz - 1.4
+	for side: float in [-1.0, 1.0]:
+		var x0 := side * 6.0
+		var x1 := side * (s.x * 0.5)
+		var mid := (x0 + x1) * 0.5
+		_box(kit, Vector3(absf(x1 - x0), 0.3, 2.8), Vector3(mid, 3.5, canopy_z), WHITE)
+		_box(kit, Vector3(absf(x1 - x0), 0.8, 0.12), Vector3(mid, 3.9, canopy_z - 1.44), cream)
+		_box(lights, Vector3(absf(x1 - x0), 0.08, 0.08), Vector3(mid, 3.42, canopy_z - 1.46), pink)
+		for k in 4:
+			var x := side * (7.0 + k * 5.6)
+			if absf(x) > s.x * 0.5 - 0.4:
+				continue
+			_box(kit, Vector3(0.3, 3.5 - g, 0.3), Vector3(x, (3.5 + g) * 0.5, canopy_z - 1.1), WHITE)
+			_shape(parts, Vector3(0.3, 3.5 - g, 0.3), Vector3(x, (3.5 + g) * 0.5, canopy_z - 1.1))
+	# Vitrines : verre (une sur deux éclairée la nuit), néon au-dessus.
+	for i in MALL_SHOPS.size():
+		var x := _mall_bay_x(i)
+		var neon: Color = MALL_SHOPS[i][1]
+		_box(kit, Vector3(MALL_BAY - 0.2, 3.0, 0.1), Vector3(x, 1.6, fz - 0.05), WHITE)
+		var pane := Transform3D(Basis.IDENTITY, Vector3(x, 1.35, fz - 0.12))
+		if i % 2 == 0:
+			lights.add_box(Vector3(MALL_BAY - 1.2, 2.3, 0.05), pane, WINDOW_LIT.lerp(neon, 0.25))
+		else:
+			glass.add_box(Vector3(MALL_BAY - 1.2, 2.3, 0.05), pane, GLASS)
+		_box(lights, Vector3(MALL_BAY - 1.6, 0.06, 0.06), Vector3(x, 2.75, fz - 0.16), neon)
+	# Fenêtres de l'étage (bureaux, dentiste).
+	_window_row(parts, -s.x * 0.5 + 1.5, -6.5, 5.3, 1.6, fz, 2.6, 1.8, 3)
+	_window_row(parts, 6.5, s.x * 0.5 - 1.5, 5.3, 1.6, fz, 2.6, 1.8, 3)
+	# Pylône de l'enseigne au bord de la rue, à droite.
+	var pylon := Vector3(s.x * 0.5 - 2.5, 0.0, front + 2.0)
+	_solid(parts, Vector3(0.8, 9.5 - g, 0.8), pylon + Vector3(0, (9.5 + g) * 0.5, 0), teal)
+	_box(kit, Vector3(4.6, 2.8, 0.5), pylon + Vector3(0, 8.1, -0.2), pink)
+	_box(lights, Vector3(4.2, 0.08, 0.08), pylon + Vector3(0, 6.75, -0.46), Color(0.3, 1.0, 0.9))
+	# Lampadaires du parking, sur l'allée du milieu.
+	var lot := mall_lot()
+	for x: float in [-s.x * 0.3, 0.0, s.x * 0.3]:
+		var foot := Vector3(x, 0.0, lot.get_center().y - 2.0)
+		_box(kit, Vector3(0.18, 7.0 - g, 0.18), foot + Vector3(0, (7.0 + g) * 0.5, 0), STEEL)
+		_shape(parts, Vector3(0.25, 7.0 - g, 0.25), foot + Vector3(0, (7.0 + g) * 0.5, 0))
+		for side: float in [-1.0, 1.0]:
+			_box(kit, Vector3(1.3, 0.1, 0.12), foot + Vector3(side * 0.6, 7.0, 0), STEEL)
+			_box(lights, Vector3(0.5, 0.14, 0.32), foot + Vector3(side * 1.1, 6.9, 0), WINDOW_LIT)
+	# Abri à chariots sur sa dalle, au bout de l'auvent (un chariot égaré).
+	var corral := Vector3(-s.x * 0.5 + 3.0, 0.0, fz - 1.5)
+	_box(kit, Vector3(4.4, 0.05 - g, 1.6), corral + Vector3(0, (0.05 + g) * 0.5, 0), CONCRETE)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(3.6, 0.06, 0.06), corral + Vector3(0, 1.0, side * 0.6), STEEL)
+	var carts := 3 + rng.randi() % 2
+	for k in carts:
+		_cart(kit, corral + Vector3(-1.4 + k * 0.62, 0.05, 0), PI * 0.5)
+	_cart(kit, corral + Vector3(1.65, 0.05, -0.1), rng.randf_range(0.6, 1.2))
+
+
+## Chariot de supermarché (grillage plein, en boîtes) posé en `at`.
+static func _cart(kit: MeshKit, at: Vector3, yaw: float) -> void:
+	var basis := Basis(Vector3.UP, yaw)
+	kit.add_box(Vector3(0.55, 0.45, 0.85), Transform3D(basis, at + basis * Vector3(0, 0.55, 0)), STEEL)
+	kit.add_box(Vector3(0.5, 0.05, 0.05), Transform3D(basis, at + basis * Vector3(0, 0.85, 0.48)), Color(0.85, 0.15, 0.1))
+	for x: float in [-0.22, 0.22]:
+		for z: float in [-0.35, 0.35]:
+			kit.add_box(Vector3(0.05, 0.3, 0.05), Transform3D(basis, at + basis * Vector3(x, 0.15, z)), DARK)
+
+
+## Parking devant la galerie, dans le repère du centre commercial : centre et
+## taille (les places au fond, côté galerie).
+static func mall_lot() -> Rect2:
+	var s := size_of(CENTRE)
+	var z0 := -s.z * 0.5 + 0.6
+	var z1 := facade_z(CENTRE) - 4.2
+	return Rect2(Vector2(-s.x * 0.5 + 1.0, z0), Vector2(s.x - 2.0, z1 - z0))
+
+
+## Clients devant la galerie, sous l'auvent : [position locale, cap, pose].
+static func mall_points() -> Array:
+	var fz := facade_z(CENTRE)
+	var out := []
+	var poses := [CharacterVisual.Pose.TALK, CharacterVisual.Pose.PHONE, CharacterVisual.Pose.EAT,
+			CharacterVisual.Pose.TALK, CharacterVisual.Pose.EAT, CharacterVisual.Pose.TALK]
+	for i in MALL_SHOPS.size():
+		var x := _mall_bay_x(i) + (0.8 if i % 2 == 0 else -0.8)
+		# Devant la vitrine, le dos à la rue (ils regardent la vitrine).
+		out.append([Vector3(x, 0.0, fz - 1.6), PI, poses[i]])
+	return out
 
 
 # --- Garage de Tío Fredo ------------------------------------------------------------

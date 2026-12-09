@@ -7,6 +7,7 @@ script = ExtResource("1_data")
 display_name = "Vendetta Turbo"
 wealth_tier = 2
 body_style = &"sport"
+alarm = true
 body_color = Color(0.85, 0.08, 0.1, 1)
 body_size = Vector3(1.95, 0.48, 4.3)
 ground_clearance = 0.16

@@ -49,6 +49,8 @@ var _run_dir := Vector3.ZERO
 var _steer_cd := 0.0
 ## Petit va-et-vient sur place (il fait les cent pas).
 var _pace := 0.0
+## Il fait les cent pas dans ce rayon autour de son poste (m).
+var pace_radius := 1.2
 
 
 func _init() -> void:
@@ -207,7 +209,7 @@ func _step_idle(delta: float, heroine: Vector3) -> void:
 			_turn_to(heroine, delta)
 		return
 	_pace += delta * 0.35
-	var spot := post + Vector3(cos(_pace), 0.0, sin(_pace * 0.7)) * 1.2
+	var spot := post + Vector3(cos(_pace), 0.0, sin(_pace * 0.7)) * pace_radius
 	_move_to(spot, WALK_SPEED * 0.6, delta, false, 0.3)
 
 

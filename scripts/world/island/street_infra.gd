@@ -582,6 +582,15 @@ func _place_garden_walls() -> void:
 		_add_fence(&"muret", xf * front[2], xf * front[3], zone.wall_height, color)
 		for piece: Array in sides:
 			_add_fence(&"muret", xf * (piece[0] as Vector3), xf * (piece[1] as Vector3), zone.wall_height, color)
+		var garden := IslandMap.Garden.new()
+		garden.building = i
+		garden.gate = xf * Vector3(0, 0, wall_z)
+		garden.gate.y = map.height_at(garden.gate.x, garden.gate.z)
+		garden.depth = zone.building_setback - WALL_INSET
+		garden.half_width = hx
+		garden.wall_height = zone.wall_height
+		garden.wall_color = color
+		map.gardens.append(garden)
 
 
 ## Rien sur le tracé du muret : ni trottoir, ni objet, ni autre bâtiment.

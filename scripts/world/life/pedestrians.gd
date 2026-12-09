@@ -34,15 +34,20 @@ const MAX_BLOOD := 16
 ## Vitesse (m/s) à partir de laquelle une voiture renverse au lieu de bousculer.
 const HIT_SPEED := 2.5
 const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35,
-		&"docker": 0.85, &"mecano": 0.75, &"sauveteur": 0.9, &"barman": 0.9, &"paillote": 0.4, &"marin": 0.8, &"plaisancier": 0.7}
+		&"docker": 0.85, &"mecano": 0.75, &"sauveteur": 0.9, &"barman": 0.9, &"paillote": 0.4, &"marin": 0.8, &"plaisancier": 0.7,
+		&"golfeur": 0.6, &"transat": 0.6, &"piscine": 0.5, &"galerie": 0.55}
 const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240),
 		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25), &"docker": Vector2(90, 300), &"mecano": Vector2(90, 300),
 		&"sauveteur": Vector2(120, 400), &"barman": Vector2(120, 400), &"paillote": Vector2(30, 120), &"marin": Vector2(90, 300),
-		&"plaisancier": Vector2(40, 150)}
+		&"plaisancier": Vector2(40, 150), &"golfeur": Vector2(40, 140), &"transat": Vector2(60, 240),
+		&"piscine": Vector2(40, 120), &"galerie": Vector2(20, 70)}
 ## Points qui ont leurs gens à eux (tenue imposée) : les passants qui marchent
 ## ne s'y arrêtent pas.
 const POINT_STYLES := {&"serviette": &"plage", &"docker": &"docker", &"mecano": &"docker", &"sauveteur": &"sauveteur",
-		&"barman": &"plage", &"paillote": &"plage", &"marin": &"marin", &"plaisancier": &"riche"}
+		&"barman": &"plage", &"paillote": &"plage", &"marin": &"marin", &"plaisancier": &"riche", &"golfeur": &"golfeur",
+		&"transat": &"plage", &"piscine": &"riche"}
+## Points où l'on ne vient que s'il fait beau (bronzer).
+const SUN_POINTS: Array[StringName] = [&"serviette", &"transat"]
 const BLOOD_SHADER := preload("res://shaders/blood.gdshader")
 ## Ce que dit un passant racketté (affiché à l'écran).
 const RACKET_LINES: Array[String] = [
@@ -279,7 +284,7 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		_point_rolled[idx] = true
 		var zone := map.zones[point.zone_index - 1]
 		var chance: float = CHANCE.get(point.kind, 0.0)
-		chance *= _sun_factor() if point.kind == &"serviette" else _time_factor(zone)
+		chance *= _sun_factor() if SUN_POINTS.has(point.kind) else _time_factor(zone)
 		if _rng.randf() >= chance:
 			continue
 		var style: StringName = POINT_STYLES.get(point.kind, &"")

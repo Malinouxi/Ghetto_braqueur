@@ -29,9 +29,12 @@ const CALL_LINES := {
 	&"meurtre": "« Police ? Il y a un mort ! La tueuse est habillée en rose ! »",
 	&"pieton_renverse": "« Un chauffard vient d'écraser quelqu'un, il ne s'est même pas arrêté ! »",
 	&"braquage_voiture": "« On vient de voler une voiture sous mes yeux ! »",
+	&"vol_voiture": "« Police ? On vole une voiture de sport, l'alarme réveille toute la rue ! »",
 	&"braquage": "« Au secours, on braque le magasin ! »",
 	&"braquage_express": "« On vient de braquer ma caisse ! Une fille en rose ! »",
 }
+## Délits qu'on entend sans les voir : coups de feu, alarme de voiture.
+const HEARD: Array[StringName] = [&"coups_de_feu", &"vol_voiture"]
 const CALL_LINE := "« Allô, la police ? On agresse les gens en pleine rue, ici ! »"
 
 
@@ -135,7 +138,7 @@ func _on_crime(kind: StringName, at: Vector3, severity: int, offender: Node) -> 
 		return
 	if pedestrians == null:
 		return
-	var heard := kind == &"coups_de_feu"
+	var heard := HEARD.has(kind)
 	var reach := HEAR_RANGE if heard else SEE_RANGE
 	var candidates: Array[Pedestrian] = []
 	for ped in pedestrians.active():

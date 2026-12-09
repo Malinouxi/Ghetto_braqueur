@@ -288,7 +288,22 @@ const SERVICES: Array[Dictionary] = [
 	# La planque (J5) : la laverie de Chucho, au bout de la rue. Sans nom : le
 	# lieu « Planque (Ghetto) » est déplacé devant sa porte.
 	{"kind": &"planque", "name": "", "near": "Planque (Ghetto)", "distance": 12.0},
+	# Le centre commercial des Palmiers (J6), à la suite : rien ne bouge avant.
+	{"kind": &"centre_commercial", "name": "Plaza Las Palmeras", "near": "Quartier des Palmiers", "distance": 140.0},
 ]
+
+## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du
+## Flamant Rose, chacun [départ, green] ; le club-house au bout de l'avenue,
+## face à elle.
+const GOLF_HOLES := [
+	[Vector2(578, 350), Vector2(478, 405)],
+	[Vector2(470, 448), Vector2(482, 568)],
+	[Vector2(515, 612), Vector2(650, 618)],
+	[Vector2(692, 596), Vector2(752, 488)],
+	[Vector2(738, 442), Vector2(652, 375)],
+	[Vector2(612, 418), Vector2(572, 528)],
+]
+const GOLF_CLUBHOUSE := Vector2(626, 326)
 
 ## Polygones de la côte, convertis.
 static func coast_polygons() -> Array[PackedVector2Array]:

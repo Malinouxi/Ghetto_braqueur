@@ -127,7 +127,7 @@ func _spawn(idx: int) -> void:
 	var zone := map.zones[spot.zone_index - 1]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = idx * 7919 + 17
-	var model := zone.pick_vehicle(rng)
+	var model: String = String(spot.model) if spot.model != &"" else zone.pick_vehicle(rng)
 	# Trop long pour la place (dépanneuse dans une case de parking) : on retire.
 	for attempt in 4:
 		if not _catalog.has(model) or vehicle_length(_catalog[model]) <= spot.length:
@@ -149,7 +149,13 @@ static func vehicle_length(data: VehicleData) -> float:
 	return data.body_size.z + (VehicleModel.TOW_ARM + 0.3 if data.body_style == &"tow" else 0.0)
 
 
+## Elle prend une voiture garée : la place reste vide ; une sportive à
+## alarme se met à hurler (une seule fois).
 func _on_vehicle_entered(vehicle: Node3D) -> void:
 	if vehicle.has_meta(&"parking_spot"):
 		var idx: int = vehicle.get_meta(&"parking_spot")
 		_taken[idx] = true
+		var car := vehicle as Vehicle
+		if car and car.data.alarm and not car.has_meta(&"alarm_rang"):
+			car.set_meta(&"alarm_rang", true)
+			CarAlarm.ring(car, get_tree().get_first_node_in_group(&"player"))

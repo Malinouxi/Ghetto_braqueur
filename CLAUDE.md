@@ -36,7 +36,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   « Pontons », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
-  (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper)),
+  (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
+  `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse)),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -115,6 +116,26 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   via `Traffic.add_free_car` ; il parcourt `beach["patrol"]`, poursuit comme une voiture et y
   revient (`end_pursuit`). Véhicules de police : `VehicleData.is_police()` (`police` ou style
   `police`) : gyrophare, jamais à l'export ni au garage. Lieux « Grande Plage », « Pontons ».
+- Golf, Les Hauts, Palmiers (J6) : `GolfCourse` (`reserve()` après celle de `Seaside` : départs,
+  greens et club-house aplanis (`_flatten`), fairways et bunkers réservés ; `place()` après la
+  plage : points `golfeur`, palmiers le long des fairways, voiturettes du club
+  (`ParkingSpot.model`)) remplit `IslandMap.golf` (trous `L.GOLF_HOLES`, club-house
+  `L.GOLF_CLUBHOUSE`), sel 109 ; fairway clair dans `IslandBuilder._ground_color`
+  (`GolfCourse.fairway_weight`) ; `GolfBuilder` construit. Jardins clos : notés par
+  `StreetInfra._place_garden_walls` dans `IslandMap.gardens` (`Garden.frame()` : +Z vers la
+  rue). `Villas` (après le golf, sel 113) : villas des Hauts (`map.villas` : portail à
+  lanternes, piscine, transats, points `transat`/`piscine` en `indoor` qui ressortent par le
+  portail, poste du vigile) et pavillons des Palmiers (`map.pavilions` : boîte aux lettres,
+  flamants en plastique) ; `VillasBuilder` construit. `PartsBuilder` : base commune de
+  `GolfBuilder` et `VillasBuilder` (kits par morceau et partie, collisions, étiquettes).
+  Sécurité privée : `SiteGuards.create_site(monde, nom, postes, caps, &"securite")` (tenue
+  sable, lunettes, cent pas de 0,4 m). Alarmes : `VehicleData.alarm` (Vendetta Turbo) ; monter
+  dans une sportive garée déclenche `CarAlarm` (sirène `alarme_auto`, feux qui clignotent via
+  `Vehicle.flashing`, délit `vol_voiture` entendu sans être vu : `Police.HEARD`). Centre
+  commercial : `LandmarkModel.CENTRE` (« Plaza Las Palmeras », dernier de `L.SERVICES`) ; son
+  parking (`map.lots`), ses places et ses clients (points `galerie`) viennent en dernier
+  (`IslandGenerator._place_mall`, sel 127) pour ne pas renuméroter les places de l'île (chaque
+  place garde sa voiture : graine = numéro de place).
 - Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
@@ -199,7 +220,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Générateur :
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
-    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sel 103 pour `Seaside`) pour ne
+    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside`, 109
+    `GolfCourse`, 113 `Villas`, 127 centre commercial) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,

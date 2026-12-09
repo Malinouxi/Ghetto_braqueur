@@ -1,6 +1,7 @@
 class_name SiteGuards
 extends GangCrew
-## Vigiles armés d'un site (port, aérodrome : postes posés par Docks). Chacun
+## Vigiles armés d'un site (port, aérodrome : postes posés par Docks ; villas
+## des Hauts : sécurité privée, postes posés par Villas). Chacun
 ## reste à son poste et toise l'héroïne quand elle passe. Ils sortent le
 ## pistolet si elle s'approche arme à la main en vue, tire près de l'un d'eux,
 ## en touche un ou commet un délit sous leur nez. Ils se calment quand elle est
@@ -22,7 +23,14 @@ const REPLACE_RANGE := 160.0
 
 const SHIRT := Color(0.55, 0.66, 0.8)
 const NAVY := Color(0.1, 0.13, 0.25)
+## Sécurité privée des Hauts : chemise sable, pantalon noir, lunettes noires.
+const SAND_SHIRT := Color(0.82, 0.72, 0.5)
+const BLACK := Color(0.06, 0.06, 0.07)
 
+## Tenue : &"vigile" (port, aérodrome) ou &"securite" (villas).
+var uniform := &"vigile"
+## Rayon des cent pas autour du poste (m) : petit devant un portail.
+var pace := 1.2
 var posts: Array[Vector3] = []
 var headings: Array[float] = []
 ## Temps depuis qu'un vigile l'a vue pour la dernière fois (s).
@@ -35,34 +43,49 @@ func _ready() -> void:
 	EventBus.crime_committed.connect(_on_crime)
 
 
-## Les vigiles d'un site, un par poste.
-static func create_site(world: IslandWorld, site_name: String, points: Array) -> SiteGuards:
+## Les vigiles d'un site, un par poste ; `yaws` : vers où chacun regarde
+## (au hasard sinon).
+static func create_site(world: IslandWorld, site_name: String, points: Array, yaws: Array = [],
+		kind := &"vigile") -> SiteGuards:
 	var guards := SiteGuards.new()
 	guards.name = site_name
-	guards.kill_text = "Abattue par les vigiles. Le salaire minimum, mais la gâchette facile."
+	guards.uniform = kind
+	if kind == &"securite":
+		guards.kill_text = "Abattue par la sécurité privée des Hauts. Ici, même les balles ont un code d'accès."
+		guards.pace = 0.4
+	else:
+		guards.kill_text = "Abattue par les vigiles. Le salaire minimum, mais la gâchette facile."
 	if world:
 		guards.map = world.map
 		guards.pedestrians = world.pedestrians
-	for p: Vector3 in points:
-		guards.posts.append(p)
-		guards.headings.append(guards._rng.randf() * TAU)
+	for i in points.size():
+		guards.posts.append(points[i])
+		guards.headings.append(float(yaws[i]) if i < yaws.size() else guards._rng.randf() * TAU)
 	return guards
 
 
-## Uniforme : chemisette bleu ciel, pantalon et casquette bleu marine.
-static func guard_look(rng: RandomNumberGenerator) -> CharacterLook:
+## Uniforme des vigiles : chemisette bleu ciel, pantalon et casquette bleu
+## marine. Sécurité privée : chemise sable, pantalon noir, lunettes noires.
+static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> CharacterLook:
 	var l := CharacterLook.random(&"default", rng)
 	var S := CharacterLook.Slot
-	l.body = &"costaud" if rng.randf() < 0.4 else &"homme"
+	l.body = &"costaud" if rng.randf() < (0.4 if kind == &"vigile" else 0.7) else &"homme"
 	l.top = &"chemise"
 	l.bottom = &"pantalon"
+	l.chain = false
+	l.colors[S.SHOES] = BLACK
+	if kind == &"securite":
+		l.hat = &"" if rng.randf() < 0.6 else &"casquette"
+		l.glasses = true
+		l.colors[S.TOP] = SAND_SHIRT
+		l.colors[S.BOTTOM] = BLACK
+		l.colors[S.HAT] = BLACK
+		return l
 	l.hat = &"casquette"
 	l.glasses = rng.randf() < 0.4
-	l.chain = false
 	l.colors[S.TOP] = SHIRT
 	l.colors[S.BOTTOM] = NAVY
 	l.colors[S.HAT] = NAVY
-	l.colors[S.SHOES] = Color(0.06, 0.06, 0.07)
 	return l
 
 
@@ -76,7 +99,8 @@ func _new_guard(i: int) -> Gangster:
 	var g := Gangster.new()
 	g.name = "Vigile%d" % i
 	add_child(g)
-	g.setup(self, guard_look(_rng), posts[i], headings[i])
+	g.setup(self, guard_look(_rng, uniform), posts[i], headings[i])
+	g.pace_radius = pace
 	return g
 
 
