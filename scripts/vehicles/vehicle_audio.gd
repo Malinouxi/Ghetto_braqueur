@@ -9,18 +9,30 @@ extends AudioStreamPlayer3D
 const MIX_RATE := 22050.0
 const BUS := &"Vehicules"
 
+## Un seul générateur pour tous les véhicules, jamais libéré. La lecture garde
+## un simple pointeur vers son générateur (moteur Godot) et le relit encore pendant
+## le fondu d'arrêt, sur le fil audio : libéré avec la voiture, il donnait un débit
+## délirant, le mixage tournait sans fin en gardant le verrou audio, et le jeu se
+## figeait au premier son créé ensuite (tests bloqués dans la CI pendant le J6).
+static var _generator: AudioStreamGenerator
+
 var _vehicle: Vehicle
 var _synth: EngineSynth
 var _playback: AudioStreamGeneratorPlayback
 var _buffer := PackedVector2Array()
 
 
+static func shared_generator() -> AudioStreamGenerator:
+	if _generator == null:
+		_generator = AudioStreamGenerator.new()
+		_generator.mix_rate = MIX_RATE
+		_generator.buffer_length = 0.12
+	return _generator
+
+
 func _ready() -> void:
 	_vehicle = get_parent() as Vehicle
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = MIX_RATE
-	generator.buffer_length = 0.12
-	stream = generator
+	stream = shared_generator()
 	bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else &"Master"
 	unit_size = 10.0
 	max_distance = 60.0

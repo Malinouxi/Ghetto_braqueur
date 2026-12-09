@@ -97,3 +97,31 @@ func test_vehicle_volume_bus() -> void:
 	AudioServer.remove_bus(index)
 	assert_eq(SettingsScript.volume_label(0.0), "coupé")
 	assert_eq(SettingsScript.volume_label(0.75), "75 %")
+
+
+## Le générateur du son moteur est commun et survit aux voitures : la lecture le
+## relit encore pendant son fondu d'arrêt. Libéré avec la voiture, il faisait
+## tourner le mixage sans fin en gardant le verrou audio (tests figés dans la CI).
+func test_engine_generator_outlives_the_cars() -> void:
+	var holder := add_node(Node3D.new())
+	var first := VehicleAudio.new()
+	var second := VehicleAudio.new()
+	holder.add_child(first)
+	holder.add_child(second)
+	assert_true(first.stream == second.stream, "un seul générateur pour toutes les voitures")
+	assert_true(first.stream == VehicleAudio.shared_generator())
+	var id := first.stream.get_instance_id()
+	for i in 20:
+		var audio := VehicleAudio.new()
+		holder.add_child(audio)
+		audio.play()
+		await tree.process_frame
+		audio.free()
+	first.free()
+	second.free()
+	await tree.process_frame
+	assert_true(is_instance_id_valid(id), "générateur toujours là après les voitures")
+	# Le verrou audio se prend encore : le mixage ne tourne pas en rond.
+	var wav := AudioStreamWAV.new()
+	wav.data = PackedByteArray([0, 0, 0, 0])
+	assert_eq(wav.data.size(), 4)

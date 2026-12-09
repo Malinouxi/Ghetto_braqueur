@@ -253,6 +253,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 
 - Les tableaux `const` imbriqués typés sont buggés : utiliser des tableaux non typés.
 - Pas de lambda dans une coroutine appelée depuis un thread (crash).
+- Un `AudioStreamGenerator` ne doit jamais être libéré tant qu'une de ses lectures peut tourner
+  (même en fondu d'arrêt) : la lecture garde un pointeur nu vers lui, le fil audio mixe alors
+  sans fin et le jeu se fige au prochain verrou audio (`AudioStreamWAV.data`...). Un seul
+  générateur partagé : `VehicleAudio.shared_generator()`.
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
 - `set_anchors_preset()` seul laisse une taille nulle : utiliser
   `set_anchors_and_offsets_preset()` pour un Control plein écran.

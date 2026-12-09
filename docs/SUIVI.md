@@ -16,7 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J6 (5/6) : Les Hauts, golf, Palmiers ». 299 tests, 0 échec.
+Dernier commit : « J6 (5/6) : plus de blocage du son moteur ». 300 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J6 (plus bas). Les retours du joueur sur la liste
 « À tester (J5) » (surtout la difficulté des fusillades et les chronos) passent avant : il
@@ -364,12 +364,14 @@ centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
 
 ## Bugs connus
 
-- **CI : tests bloqués** (une fois, pendant le J6) : l'étape « Tests unitaires » a tourné
-  jusqu'au délai de GitHub sans rien afficher ; pas reproduit en local (20 passages). Depuis,
-  `tools/test.sh` a un chien de garde (`TEST_TIMEOUT`, 300 s) : il fait planter Godot (SIGSEGV)
-  pour que le journal donne la pile GDScript, et l'étape a un `timeout-minutes: 8`. Si ça
-  recommence, lire la pile dans le journal de la CI. Corrigé au passage : un test de fusillade
-  qui ratait de temps en temps (tireur caché par un mur).
+- ~~**CI : tests bloqués**~~ **corrigé** (deux fois pendant le J6, la seconde au push de
+  l'étape 5) : le chien de garde de `tools/test.sh` a donné la pile : le jeu attendait le verrou
+  audio en créant un son. Cause (lue dans les sources de Godot, reproduite en local) : la lecture
+  d'un `AudioStreamGenerator` garde un simple pointeur vers lui et le relit pendant son fondu
+  d'arrêt ; libéré avec la voiture de l'héroïne, il donnait un débit délirant et le fil audio
+  mixait sans fin en gardant le verrou. `VehicleAudio` partage maintenant un seul générateur,
+  jamais libéré (test `test_engine_generator_outlives_the_cars`). Sur le téléphone, ça pouvait
+  couper le son, voire figer le jeu, après être descendue d'une voiture qui disparaît ensuite.
 - **Test des billets ramassés** (`test_run_over_passer_by_drops_cash`) : raté une fois sur six
   suites complètes pendant le J6 (3/6) (billets pas ramassés), jamais seul. Le test vérifie
   maintenant ses conditions (c'est bien l'héroïne du test qui ramasse, le jeu n'est pas en
