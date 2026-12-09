@@ -26,6 +26,16 @@ const PATHS: Array[String] = [
 ]
 
 
+## Bateaux (J7) : à part, pour que rien de ce qui roule (circulation, voitures
+## garées, export, garage) ne les tire.
+const BOAT_PATHS: Array[String] = [
+	"res://data/boats/delfin_900.tres",
+	"res://data/boats/cigarro_veloz.tres",
+	"res://data/boats/pescadora.tres",
+	"res://data/boats/bling_bling_32.tres",
+]
+
+
 static func load_all() -> Array[VehicleData]:
 	var result: Array[VehicleData] = []
 	for path in PATHS:
@@ -39,3 +49,31 @@ static func load_all() -> Array[VehicleData]:
 ## dépanneuse peut emmener.
 static func is_car(data: VehicleData) -> bool:
 	return data.body_style in [&"sedan", &"wagon", &"sport", &"offroad", &"taxi"]
+
+
+## Ce que propose le menu de debug : ce qui roule, puis les bateaux.
+static func debug_paths() -> Array[String]:
+	var paths := PATHS.duplicate()
+	paths.append_array(BOAT_PATHS)
+	return paths
+
+
+static func load_boats() -> Array[VehicleData]:
+	var result: Array[VehicleData] = []
+	for path in BOAT_PATHS:
+		var data := load(path) as VehicleData
+		if data:
+			result.append(data)
+	return result
+
+
+## Un bateau par son nom de fichier (« cigarro_veloz »), ou null.
+static func boat(file: String) -> VehicleData:
+	return load("res://data/boats/%s.tres" % file) as VehicleData
+
+
+## Le véhicule qui convient : un bateau (Boat) ou ce qui roule (Vehicle).
+static func instantiate(data: VehicleData) -> Vehicle:
+	if data.is_boat():
+		return Boat.create_boat(data)
+	return Vehicle.create(data)

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Bling Bling 32"
+wealth_tier = 3
+body_style = &"cruiser"
+body_color = Color(0.1, 0.45, 0.6, 1)
+body_size = Vector3(3.2, 1.9, 9.5)
+ground_clearance = -0.6
+cabin_size = Vector3(2.4, 1.2, 3.4)
+cabin_offset_z = -0.4
+mass = 5500.0
+center_of_mass_height = -0.2
+power_kw = 400.0
+max_drive_force = 18000.0
+top_speed_kmh = 75.0
+reverse_speed_kmh = 10.0
+idle_rpm = 650.0
+redline_rpm = 4200.0
+cylinders = 8
+max_steer_deg = 30.0
+air_control = 0.5
+turn_rate = 0.7
+planing = 0.5
+side_grip = 3.0
+bank = 0.2

@@ -147,6 +147,8 @@ func generate() -> IslandMap:
 	_lap("villas")
 	_place_mall()
 	_lap("centre commercial")
+	Islet.new().place(self)
+	_lap("îlot")
 	return map
 
 
@@ -390,6 +392,7 @@ func _compute_heights() -> void:
 				h = lerpf(shore, _base[k] + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
 				h += quarry_height(p)
+				h += Islet.hill_height(p) * smoothstep(0.0, 30.0, d)
 				# Terre-plein du port, esplanade de la marina : plats, au niveau du quai.
 				h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(p))
 				h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_flatten(p))

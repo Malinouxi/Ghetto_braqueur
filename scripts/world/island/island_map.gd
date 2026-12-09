@@ -96,6 +96,10 @@ var marina := {}
 ## Golf du Flamant Rose (J6, GolfCourse) : trous (départ, green, drapeau,
 ## bunkers), club-house.
 var golf := {}
+## L'Îlot des Contrebandiers (J7, Islet) : "jetty" {from, to, width}, "boat"
+## {position, yaw, file}, "shack" {position, yaw}, "stash", "crates" (Box),
+## "lighthouse" {position}, "guards", "guard_yaws".
+var islet := {}
 ## Jardins de devant clos d'un muret (StreetInfra) et villas des Hauts (Villas :
 ## piscine, transats, portail, vigile).
 var gardens: Array[Garden] = []

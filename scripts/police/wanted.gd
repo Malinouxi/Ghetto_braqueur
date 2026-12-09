@@ -25,6 +25,8 @@ const CRIMES := {
 	&"racket": [1, 1.0],
 	&"braquage_voiture": [1, 1.0],
 	&"vol_voiture": [1, 1.0],
+	&"vol_bateau": [1, 1.0],
+	&"braquage_bateau": [1, 1.0],
 	&"pieton_renverse": [1, 1.5],
 	&"coups_de_feu": [2, 2.0],
 	&"meurtre": [2, 3.0],

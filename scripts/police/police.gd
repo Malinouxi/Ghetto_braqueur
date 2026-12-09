@@ -30,6 +30,8 @@ const CALL_LINES := {
 	&"pieton_renverse": "« Un chauffard vient d'écraser quelqu'un, il ne s'est même pas arrêté ! »",
 	&"braquage_voiture": "« On vient de voler une voiture sous mes yeux ! »",
 	&"vol_voiture": "« Police ? On vole une voiture de sport, l'alarme réveille toute la rue ! »",
+	&"vol_bateau": "« Police ? Une fille en rose file avec mon jet-ski sans payer ! »",
+	&"braquage_bateau": "« On vient de voler un bateau en pleine mer ! Le patron est à la flotte ! »",
 	&"braquage": "« Au secours, on braque le magasin ! »",
 	&"braquage_express": "« On vient de braquer ma caisse ! Une fille en rose ! »",
 }

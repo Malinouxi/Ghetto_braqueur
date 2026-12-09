@@ -6,7 +6,9 @@ extends RefCounted
 ## - « plage » (promenade, postes, paillotes, pontons, bateaux) ;
 ## - « petit » (tabourets, bittes, taquets, bouteilles) : de près, sans ombres ;
 ## - « lueurs » (hublots, vitres, feux) : allumées la nuit (STREET_LIGHTS).
-## Les bateaux sont du décor (on monte dessus, ils ne partent pas avant le J7).
+## Voiliers et yachts sont du décor (on monte dessus) ; hors-bords et vedettes
+## sont de vrais bateaux (J7), posés par Moorings, comme les jet-skis de la
+## location (dont on construit ici le stand).
 
 const L := preload("res://scripts/world/island/island_layout.gd")
 
@@ -65,6 +67,8 @@ func _run(builder: IslandBuilder) -> void:
 		_build_tower(map.beach["towers"][i], TOWER_COLORS[i % TOWER_COLORS.size()])
 	for bar: Dictionary in map.beach.get("paillotes", []):
 		_build_paillote(bar)
+	if map.beach.has("rental"):
+		_build_rental(map.beach["rental"])
 	if not map.marina.is_empty():
 		_build_quay()
 		for pontoon: Dictionary in map.marina["pontoons"]:
@@ -291,6 +295,41 @@ func _build_paillote(bar: Dictionary) -> void:
 			Color(1.0, 0.9, 0.3), Color(0.35, 0.12, 0.05), 120.0)
 
 
+## Location de jet-skis (−Z vers la mer) : comptoir, parasol rayé, panneau
+## avec le prix (côté promenade), gilets de sauvetage sur un portant.
+func _build_rental(rental: Dictionary) -> void:
+	var at: Vector3 = rental["position"]
+	var xf := Transform3D(Basis(Vector3.UP, rental["yaw"]), at)
+	var kit := _kit(at)
+	var small := _kit(at, "small")
+	_box(kit, xf, Vector3(2.6, 1.0, 0.6), Vector3(0, 0.5, -0.6), WHITE)
+	_box(kit, xf, Vector3(2.62, 0.35, 0.02), Vector3(0, 0.55, -0.29), Color(0.98, 0.45, 0.65))
+	_box(kit, xf, Vector3(2.8, 0.08, 0.8), Vector3(0, 1.02, -0.6), WOOD.lightened(0.2))
+	_collide_box(Vector3(2.6, 1.05, 0.6), Transform3D(xf.basis, xf * Vector3(0, 0.52, -0.6)), Surfaces.Type.WOOD)
+	# Parasol au-dessus du loueur.
+	small.add_cylinder(0.05, 0.05, 2.6, 5, Transform3D(xf.basis, xf * Vector3(0.9, 1.3, -1.5)), WHITE)
+	for k in 8:
+		var a0 := TAU * k / 8.0
+		var a1 := TAU * (k + 1) / 8.0
+		var top := xf * Vector3(0.9, 2.95, -1.5)
+		small.add_triangle(top, xf * Vector3(0.9 + cos(a1) * 1.9, 2.45, -1.5 + sin(a1) * 1.9),
+				xf * Vector3(0.9 + cos(a0) * 1.9, 2.45, -1.5 + sin(a0) * 1.9), RED if k % 2 == 0 else WHITE)
+		small.add_triangle(top, xf * Vector3(0.9 + cos(a0) * 1.9, 2.45, -1.5 + sin(a0) * 1.9),
+				xf * Vector3(0.9 + cos(a1) * 1.9, 2.45, -1.5 + sin(a1) * 1.9), (RED if k % 2 == 0 else WHITE).darkened(0.3))
+	# Panneau sur deux poteaux, lisible de la promenade.
+	for px: float in [-1.0, 1.0]:
+		_box(kit, xf, Vector3(0.1, 2.6, 0.1), Vector3(px * 1.4, 1.3, 0.1), WOOD_DARK)
+	_box(kit, xf, Vector3(3.0, 0.7, 0.06), Vector3(0, 2.3, 0.1), Color(0.1, 0.45, 0.7))
+	_label("LOCATION JET-SKI · %d $" % int(rental["price"]), 0.32, Transform3D(xf.basis, xf * Vector3(0, 2.3, 0.15)),
+			WHITE, NAVY, 120.0)
+	# Gilets de sauvetage sur un portant.
+	_box(small, xf, Vector3(1.4, 0.05, 0.05), Vector3(-1.9, 1.4, -1.0), STEEL)
+	for k in 4:
+		_box(small, xf, Vector3(0.3, 0.45, 0.12), Vector3(-2.4 + k * 0.33, 1.1, -1.0), Color(1.0, 0.45, 0.05))
+	for px: float in [-2.55, -1.25]:
+		_box(small, xf, Vector3(0.05, 1.4, 0.05), Vector3(px, 0.7, -1.0), STEEL)
+
+
 # --- Marina -----------------------------------------------------------------------
 
 ## Le quai : une dalle qui couvre la pente du terrain jusqu'à l'eau, son mur,
@@ -377,11 +416,14 @@ func _build_pontoon(pontoon: Dictionary) -> void:
 	_collide_box(Vector3(1.6, 0.3, length + 0.6), Transform3D(basis, center - basis.y * 0.1), Surfaces.Type.CONCRETE)
 
 
-## Un bateau amarré (proue vers −Z local, flottant à y = 0).
+## Un bateau amarré (proue vers −Z local, flottant à y = 0). Pas ceux qu'on
+## pilote (Seaside.DRIVABLE) : Moorings les pose.
 func _build_boat(boat: Dictionary) -> void:
 	var at: Vector3 = boat["position"]
 	var size: Vector3 = boat["size"]
 	var kind: StringName = boat["kind"]
+	if Seaside.DRIVABLE.has(kind):
+		return
 	var xf := Transform3D(Basis(Vector3.UP, boat["yaw"]), at)
 	var big := kind == &"yacht"
 	var kit := _kit(at, "big" if big else "mid")

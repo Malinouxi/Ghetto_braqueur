@@ -17,7 +17,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J7 (1/6) : la mer et la nage ». 327 tests, 0 échec.
+Dernier commit : « J7 (2/6) : bateaux ». 349 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
 listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
@@ -75,9 +75,44 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      au centre-ville ; environ 35 000 triangles de plus (la grille de la mer) ; physique
      inchangée (7,0 → 6,9 ms à la plage, 5,3 → 5,3 au port, 6,8 → 6,5 au centre-ville).
    - Captures : `--near=echelle[,distance]` (dans l'eau, au pied de l'échelle la plus proche).
-2. **Bateaux** : flottaison, hélice, gouvernail, sauts sur les vagues ; jet-ski (figures),
-   hors-bord « cigarette », bateau de pêche, vedette ; voler ceux de la marina ; location de
-   jet-skis à la plage ; quelques bateaux au large ; l'Îlot accessible (crique, phare, magot).
+2. ✅ **Bateaux**
+   - Physique (`Boat`, hérite de `Vehicle`) : six points de coque en ressorts amortis sur la
+     houle, hélice qui ne pousse que si elle trempe (rien à terre), barre arcade, gîte dans
+     les virages, nez qui se lève en vitesse, quille qui « carve » ; sur les crêtes du large,
+     un bateau rapide décolle. Retourné : le pilote tombe à l'eau, le bateau se redresse.
+     Épave : il coule en 14 s, elle sort à la nage. Sans pilote et arrêté, il mouille sur
+     place (posé sur la houle, sans physique).
+   - Quatre bateaux (`data/boats`) : jet-ski Delfín 900 (95 km/h, figures en l'air :
+     tonneaux et saltos, 50 $ × figures² à l'arrivée), hors-bord Cigarro Veloz (130 km/h),
+     chalutier Pescadora (28 km/h), vedette Bling Bling 32 (75 km/h, poste de pilotage sur le
+     toit).
+   - Marina : les hors-bords et les vedettes amarrés sont de vrais bateaux à moins de 35 m
+     d'elle (`Moorings` ; plus loin, des copies en MultiMesh qui suivent la houle) : on monte,
+     on part, la place reste vide tant qu'elle est dans le coin.
+   - Location de jet-skis à la Grande Plage : stand « LOCATION JET-SKI · 40 $ », un loueur,
+     trois jet-skis dans l'eau. « Louer » (40 $) ou, sans l'argent, « Voler » (délit
+     « vol_bateau » : le loueur appelle la police).
+   - Au large (`SeaTraffic`) : trois chalutiers, deux vedettes et un hors-bord font le tour de
+     l'île sur une boucle à plus de 90 m des côtes (une voie à droite dans chaque sens), sur
+     rails, posés sur la houle. Ils s'arrêtent devant elle ; « Braquer » : le patron saute à
+     l'eau (délit « braquage_bateau »), un autre bateau reprend sa place 90 s plus tard, loin
+     d'elle. D'un bateau à l'autre, presque arrêtée : « Aborder ».
+   - Îlot des Contrebandiers (`Islet`, sel 137) : colline de 20 m coiffée d'un phare rayé
+     rouge et blanc (lanterne et faisceau tournant la nuit), crique à l'ouest avec un ponton
+     bas en bois (on s'y hisse depuis l'eau), hors-bord noir des contrebandiers amarré à côté,
+     cabane « FERMÉ (surtout pour la police) », caisses de « PLÁTANOS », panneau « PLÁTANOS
+     S.A. », trois contrebandiers armés (comme les vigiles du port), 2 500 $ dans la cabane.
+     Lieu « Îlot des Contrebandiers » (menu Debug ; le GPS mène au bout de route le plus
+     proche, puis à vol d'oiseau).
+   - Mesures (`--bench=10`, machine de dev, avant → après, deux passes) : appels de dessin
+     308/315 → 316/315 à la Grande Plage, 243/242 → 254/253 aux Pontons, 309/314 → 301/318 au
+     port, 512/503 → 507/527 au centre-ville, 105 sur l'îlot ; physique 4,2/3,8 → 4,6/4,2 ms à
+     la plage, 3,3/3,4 → 3,7/3,2 aux Pontons, 4,7/3,2 → 3,5/3,0 au port, 4,3/4,3 → 5,2/5,1 au
+     centre-ville (sans rendu : 4,4/4,6 → 5,2/5,2 ; sans les bateaux au large 5,8/5,2, donc
+     pas eux ; les contrebandiers ne tournent pas de loin : bruit à surveiller), 2,0 sur
+     l'îlot.
+   - Captures : `--boat=<fichier>` (à bord, dans l'eau la plus proche), `--large` (en jet-ski
+     à côté du bateau au large le plus proche), `--near=location|bateau`.
 3. **Hélicoptère** : arcade, stabilisé tout seul ; hélistations (aérodrome, toit de
    l'hôpital, *La Dolce Mafia*), se poser n'importe où ; pales dangereuses pour les passants ;
    quartiers simplifiés vus de loin pour tenir les 60 FPS en vue aérienne.

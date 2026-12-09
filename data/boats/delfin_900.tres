@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Delfín 900"
+wealth_tier = 1
+body_style = &"jetski"
+body_color = Color(0.95, 0.35, 0.6, 1)
+body_size = Vector3(1.15, 0.75, 3.0)
+ground_clearance = -0.22
+cabin_size = Vector3(0.5, 0.3, 0.9)
+cabin_offset_z = 0.3
+mass = 380.0
+center_of_mass_height = -0.02
+power_kw = 80.0
+max_drive_force = 3600.0
+top_speed_kmh = 95.0
+reverse_speed_kmh = 8.0
+idle_rpm = 1500.0
+redline_rpm = 7800.0
+cylinders = 2
+max_steer_deg = 30.0
+air_control = 1.6
+turn_rate = 1.9
+planing = 0.6
+side_grip = 2.2
+bank = 0.55
+tricks = true

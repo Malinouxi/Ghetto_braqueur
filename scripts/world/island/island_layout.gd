@@ -46,9 +46,12 @@ const COAST := [
 		Vector2(-1080, -290), Vector2(-1270, -280),
 		Vector2(-1320, -500), Vector2(-1320, -760),
 	],
-	# L'îlot des contrebandiers, au large du sud-est.
+	# L'îlot des contrebandiers, au large du sud-est, avec sa crique à l'ouest
+	# (J7 : le ponton y part du fond, cap à l'ouest).
 	[
 		Vector2(1840, 1120), Vector2(1800, 1210), Vector2(1700, 1260), Vector2(1590, 1230),
+		Vector2(1584, 1214), Vector2(1630, 1208), Vector2(1646, 1182), Vector2(1634, 1150),
+		Vector2(1568, 1140),
 		Vector2(1560, 1120), Vector2(1600, 1020), Vector2(1700, 980), Vector2(1800, 1030),
 	],
 ]
@@ -123,6 +126,28 @@ const MARINA_QUAY_Z := Vector2(482.0, 558.0)
 const MARINA_FROM_X := 842.0
 const MARINA_LEVEL := 3.0
 const MAFIA_YACHT_AT := Vector2(1420.0, 520.0)
+## L'Îlot des Contrebandiers (J7, Islet) : colline du phare (centre, rayon,
+## hauteur, rayon du plateau du sommet), fond de la crique (le ponton en part
+## vers l'ouest).
+const ISLET_HILL := Vector2(1745.0, 1095.0)
+const ISLET_HILL_RADIUS := 85.0
+const ISLET_HILL_HEIGHT := 20.0
+const ISLET_HILL_TOP := 10.0
+const ISLET_COVE := Vector2(1640.0, 1180.0)
+## Boucle des bateaux au large (J7, SeaTraffic) : à plus de 120 m des côtes,
+## à 90 m de La Dolce Mafia et à 330 m de l'Îlot (x, z ; lissée en jeu).
+const SEA_ROUTE: Array[Vector2] = [
+	Vector2(1600, -80), Vector2(1590, 130), Vector2(1560, 340), Vector2(1510, 550), Vector2(1420, 740),
+	Vector2(1290, 900), Vector2(1110, 1010), Vector2(910, 1090), Vector2(720, 1140), Vector2(530, 1170),
+	Vector2(350, 1190), Vector2(170, 1210), Vector2(0, 1210), Vector2(-170, 1210), Vector2(-350, 1190),
+	Vector2(-520, 1160), Vector2(-710, 1120), Vector2(-890, 1060), Vector2(-1070, 980), Vector2(-1240, 860),
+	Vector2(-1360, 710), Vector2(-1430, 520), Vector2(-1440, 320), Vector2(-1400, 120), Vector2(-1380, -80),
+	Vector2(-1420, -290), Vector2(-1490, -510), Vector2(-1530, -730), Vector2(-1500, -950), Vector2(-1380, -1130),
+	Vector2(-1190, -1250), Vector2(-970, -1310), Vector2(-750, -1330), Vector2(-540, -1330), Vector2(-350, -1330),
+	Vector2(-170, -1330), Vector2(0, -1330), Vector2(170, -1330), Vector2(340, -1330), Vector2(520, -1310),
+	Vector2(690, -1260), Vector2(860, -1190), Vector2(1030, -1100), Vector2(1180, -980), Vector2(1320, -840),
+	Vector2(1430, -670), Vector2(1520, -480), Vector2(1570, -280),
+]
 
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {

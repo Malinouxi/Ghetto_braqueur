@@ -33,12 +33,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   peuvent tourner en parallèle (`( ... &)`). Regarder l'image avec l'outil Read.
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
-  « Pontons », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
+  « Pontons », « Les Hauts », « Îlot des Contrebandiers »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
   `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
-  (dans l'eau, au pied d'une échelle de quai)),
+  (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
+  (à côté d'un bateau amarré)), `--boat=<fichier>` (à bord d'un bateau de `data/boats`, dans
+  l'eau la plus proche), `--large` (en jet-ski à côté du bateau au large le plus proche),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -174,6 +176,28 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   sous l'eau (`CameraRig._pitch_above_water`). Voitures : `Vehicle._update_water` (poussée et
   traînée aux coins du bas de caisse, de `FLOAT_START` à `FLOAT_END` en `SINK_TIME`, moteur
   noyé = épave, le conducteur sort par `bail_out`), `Vehicle.submerged`.
+- Bateaux (J7) : `Boat` (`vehicles/boat.gd`, hérite de `Vehicle`, sans roues ; origine à la
+  flottaison, proue −Z) : six points de coque en ressorts amortis sur `Sea.height_at`,
+  traînée réglée pour la vitesse de pointe (`_thrust_drag`, `_linear_drag`, plus forte gaz
+  coupés), quille (`side_grip`, « carve »), hélice seulement si elle trempe, lacet arcade
+  (`turn_rate`), gîte (`bank`), déjaugeage (`planing`), sauts sur les crêtes (`_ride_waves`),
+  figures en l'air (`tricks` : jet-ski, payées à l'arrivée), chavire → `bail_out`, épave qui
+  coule ; sans pilote et arrêté, il « mouille » (`moor()` : figé, posé sur la houle). Données
+  `data/boats/*.tres` (`VehicleCatalog.BOAT_PATHS`, `boat(file)`, `instantiate()`), styles
+  `VehicleData.BOAT_STYLES`, maillages `BoatModel` (coque à couples). `Moorings` (« Amarres »
+  de l'île) : bateaux de la marina (`Seaside.DRIVABLE`), jet-skis de la location
+  (`map.beach["rental"]`, meta `rental_price` : payé ou volé, délit `vol_voiture`), hors-bord
+  des contrebandiers ; copies en MultiMesh de loin, vrai `Boat` à moins de `ACTIVE_RADIUS`.
+  `SeaTraffic` (« BateauxAuLarge ») : flotte `FLEET` sur la boucle `L.SEA_ROUTE` (lissée,
+  une voie à droite par sens), sur rails ; `SeaSkipper` (le patron) s'arrête devant elle,
+  `can_be_carjacked`/`carjacked` : il saute à l'eau, sa place est reprise loin d'elle.
+  `Player` : `boat_near(reach)`, `boat_hint`, `board(other)` (« Aborder », d'un bateau à
+  l'autre, sous `BOARD_SPEED`).
+- Îlot des Contrebandiers (J7) : `Islet` (dernière passe du générateur, sel 137 ; relief
+  `hill_height` ; crique = encoche de `L.COAST[1]`) remplit `IslandMap.islet` (ponton,
+  hors-bord, cabane, magot `Islet.STASH_FLAG`, caisses, phare, gardes) ; `IsletBuilder`
+  construit (faisceau du phare : `shaders/lighthouse_beam.gdshader`, tourne dans le shader) ;
+  gardes `SiteGuards` en tenue `&"contrebandier"`. Lieu « Îlot des Contrebandiers ».
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
@@ -262,8 +286,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Générateur :
   - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
-    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside`, 109
-    `GolfCourse`, 113 `Villas`, 127 centre commercial, 131 météo) pour ne
+    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
+    couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
+    131 météo, 137 `Islet`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,

@@ -39,17 +39,17 @@ const RAIN_STAND_UP := Vector2(1.0, 6.0)
 const HIT_SPEED := 2.5
 const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35,
 		&"docker": 0.85, &"mecano": 0.75, &"sauveteur": 0.9, &"barman": 0.9, &"paillote": 0.4, &"marin": 0.8, &"plaisancier": 0.7,
-		&"golfeur": 0.6, &"transat": 0.6, &"piscine": 0.5, &"galerie": 0.55}
+		&"golfeur": 0.6, &"transat": 0.6, &"piscine": 0.5, &"galerie": 0.55, &"loueur": 0.9}
 const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240),
 		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25), &"docker": Vector2(90, 300), &"mecano": Vector2(90, 300),
 		&"sauveteur": Vector2(120, 400), &"barman": Vector2(120, 400), &"paillote": Vector2(30, 120), &"marin": Vector2(90, 300),
 		&"plaisancier": Vector2(40, 150), &"golfeur": Vector2(40, 140), &"transat": Vector2(60, 240),
-		&"piscine": Vector2(40, 120), &"galerie": Vector2(20, 70)}
+		&"piscine": Vector2(40, 120), &"galerie": Vector2(20, 70), &"loueur": Vector2(120, 400)}
 ## Points qui ont leurs gens à eux (tenue imposée) : les passants qui marchent
 ## ne s'y arrêtent pas.
 const POINT_STYLES := {&"serviette": &"plage", &"docker": &"docker", &"mecano": &"docker", &"sauveteur": &"sauveteur",
 		&"barman": &"plage", &"paillote": &"plage", &"marin": &"marin", &"plaisancier": &"riche", &"golfeur": &"golfeur",
-		&"transat": &"plage", &"piscine": &"riche"}
+		&"transat": &"plage", &"piscine": &"riche", &"loueur": &"sauveteur"}
 ## Points où l'on ne vient que s'il fait beau (bronzer).
 const SUN_POINTS: Array[StringName] = [&"serviette", &"transat"]
 ## Points en plein air que la pluie vide (Weather) : bancs, golf, bord de la

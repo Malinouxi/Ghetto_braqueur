@@ -185,7 +185,7 @@ func _build_menu() -> void:
 	_add_item(grid, func() -> String: return "Véhicule : %s" % _next_vehicle_name(),
 		func() -> void:
 			EventBus.vehicle_spawn_requested.emit(_spawn_index)
-			_spawn_index = (_spawn_index + 1) % VehicleCatalog.PATHS.size())
+			_spawn_index = (_spawn_index + 1) % VehicleCatalog.debug_paths().size())
 	_add_item(grid, func() -> String: return "Téléporter : %s" % _next_landmark_name(),
 		_teleport_next)
 	_add_item(grid, func() -> String: return "Heure : %s (+2 h)" % _hour_label(),
@@ -342,7 +342,7 @@ func _time_scale_label() -> String:
 
 
 func _next_vehicle_name() -> String:
-	var data := load(VehicleCatalog.PATHS[_spawn_index]) as VehicleData
+	var data := load(VehicleCatalog.debug_paths()[_spawn_index]) as VehicleData
 	return data.display_name if data else "?"
 
 

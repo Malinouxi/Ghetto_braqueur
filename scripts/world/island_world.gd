@@ -18,7 +18,8 @@ extends Node3D
 ## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
 ## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
 ## piscine), pavillon (des flamants sur la pelouse), echelle (dans l'eau, au
-## pied d'une échelle de quai)), --rallye[=véhicule] (course lancée),
+## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
+## bateau amarré)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -26,7 +27,9 @@ extends Node3D
 ## --mission=<id> (lance une mission) ou --mission=offre:<donneur>,
 ## --weather=pluie|brouillard|beau (météo forcée tout de suite),
 ## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute),
-## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant).
+## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant),
+## --boat=<fichier> (à bord d'un bateau de data/boats, dans l'eau la plus proche),
+## --large (en jet-ski, à côté du bateau au large le plus proche, arrêté).
 
 const SPAWN := "Planque (Ghetto)"
 ## Véhicules demandés au menu de debug gardés en même temps.
@@ -40,6 +43,8 @@ var map: IslandMap
 var day_night: DayNight
 var weather: Weather
 var parked_cars: ParkedCars
+var moorings: Moorings
+var sea_traffic: SeaTraffic
 var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
@@ -105,6 +110,13 @@ func _ready() -> void:
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map
 	add_child(parked_cars)
+	moorings = Moorings.new()
+	moorings.name = "Amarres"
+	moorings.map = map
+	add_child(moorings)
+	sea_traffic = SeaTraffic.new()
+	sea_traffic.name = "BateauxAuLarge"
+	add_child(sea_traffic)
 	pedestrians = Pedestrians.new()
 	pedestrians.name = "Passants"
 	pedestrians.map = map
@@ -133,6 +145,9 @@ func _ready() -> void:
 	if cabin.has("stash"):
 		pickups.place_stash(Wilds.STASH_FLAG, cabin["stash"] + Vector3.UP * 0.95, Wilds.STASH_MONEY,
 				"Le magot de l'ermite : %d $ en billets de 1979. Il n'en aura plus besoin." % Wilds.STASH_MONEY)
+	if map.islet.has("stash"):
+		pickups.place_stash(Islet.STASH_FLAG, map.islet["stash"] + Vector3.UP * 0.95, Islet.STASH_MONEY,
+				"La caisse des contrebandiers : %d $ sous les bananes. Les bananes, on les laisse." % Islet.STASH_MONEY)
 	police = Police.new()
 	police.name = "Police"
 	police.map = map
@@ -187,10 +202,12 @@ func _ready() -> void:
 		export_list.name = "ListeExport"
 		export_list.setup(map)
 		add_child(export_list)
-	# Vigiles du port et de l'aérodrome, sécurité privée des villas des Hauts.
+	# Vigiles du port et de l'aérodrome, sécurité privée des villas des Hauts,
+	# contrebandiers de l'Îlot.
 	var sites := [["VigilesPort", map.port.get("guards", []), [], &"vigile"],
 			["VigilesAerodrome", map.airfield.get("guards", []), [], &"vigile"],
-			["SecuritePrivee", Villas.guard_posts(map), Villas.guard_headings(map), &"securite"]]
+			["SecuritePrivee", Villas.guard_posts(map), Villas.guard_headings(map), &"securite"],
+			["Contrebandiers", Islet.guard_posts(map), Islet.guard_headings(map), &"contrebandier"]]
 	for site: Array in sites:
 		if (site[1] as Array).is_empty():
 			continue
@@ -321,6 +338,12 @@ func _apply_command_line() -> void:
 			var model := arg.trim_prefix("--rallye").trim_prefix("=")
 			at = Wilds.LANDMARK_NAMES[Wilds.RALLY]
 			get_tree().create_timer(1.0).timeout.connect(_debug_rally.bind(model if model != "" else "mulo_4x4"))
+		elif arg.begins_with("--boat="):
+			# Captures : à bord d'un bateau, dans l'eau la plus proche.
+			get_tree().create_timer(1.0).timeout.connect(_debug_boat.bind(arg.trim_prefix("--boat=")))
+		elif arg == "--large":
+			# Captures : en jet-ski, à côté du bateau au large le plus proche.
+			get_tree().create_timer(1.0).timeout.connect(_debug_sea_boat)
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -451,6 +474,8 @@ func _on_player_spawned(_who: Node3D) -> void:
 func _refresh_life() -> void:
 	if parked_cars:
 		parked_cars.refresh_now()
+	if moorings:
+		moorings.refresh()
 	if pedestrians:
 		pedestrians.refresh_now()
 	if traffic:
@@ -503,6 +528,15 @@ func _go_near(kind: StringName, distance: float) -> void:
 		for ladder: Dictionary in map.ladders:
 			var out: Vector3 = ladder["out"]
 			spots.append([(ladder["position"] as Vector3) + out * 0.45, atan2(-out.x, -out.z) - 0.5])
+	elif kind == &"location":
+		# Devant le stand de location de jet-skis (J7), côté promenade.
+		if map.beach.has("rental"):
+			var rental: Dictionary = map.beach["rental"]
+			spots.append([rental["position"], float(rental["yaw"]) + PI])
+	elif kind == &"bateau" and moorings:
+		# Sur le ponton ou la plage, à côté d'un bateau amarré (J7).
+		for spot: Dictionary in moorings.spots:
+			spots.append([spot["position"], float(spot["yaw"])])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:
@@ -567,17 +601,26 @@ func _watch_traffic(style: StringName) -> void:
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at), false)
 
 
-## Menu de debug : pose un véhicule du catalogue devant la caméra.
+## Menu de debug : pose un véhicule du catalogue devant la caméra (un
+## bateau : dans l'eau la plus proche devant elle).
 func _spawn_vehicle(index: int) -> void:
-	var catalog := VehicleCatalog.load_all()
-	if catalog.is_empty():
+	var paths := VehicleCatalog.debug_paths()
+	var data := load(paths[index % paths.size()]) as VehicleData
+	if data == null:
 		return
 	var yaw := player.camera_rig.yaw
 	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 	var at := actor().global_position + forward * 7.0
 	at.y = maxf(at.y, map.height_at(at.x, at.z)) + 1.0
-	var v := Vehicle.create(catalog[index % catalog.size()])
-	v.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+	var xf := Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+	if data.is_boat():
+		var water := water_near(actor().global_position, forward)
+		if water == Vector3.INF:
+			EventBus.toast_requested.emit("Pas assez d'eau par ici pour un bateau.")
+			return
+		xf = Transform3D(Basis(Vector3.UP, yaw), water + Vector3.UP * 0.3)
+	var v := VehicleCatalog.instantiate(data)
+	v.transform = xf
 	add_child(v)
 	_spawned.append(v)
 	while _spawned.size() > MAX_SPAWNED:
@@ -729,6 +772,61 @@ func _overview(v: PackedFloat64Array) -> void:
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		if not String(node.name).begins_with("Palmiers"):
 			(node as GeometryInstance3D).visibility_range_end = 0.0
+
+
+## De l'eau assez profonde pour un bateau près de `from` (d'abord devant, vers
+## `forward`), à la flottaison ; Vector3.INF s'il n'y en a pas à 300 m.
+func water_near(from: Vector3, forward := Vector3.FORWARD) -> Vector3:
+	var base := atan2(-forward.x, -forward.z)
+	for distance in range(8, 301, 4):
+		for k in 12:
+			var angle := base + (k / 2) * (PI / 6.0) * (1.0 if k % 2 == 0 else -1.0)
+			var p := from + Basis(Vector3.UP, angle) * Vector3.FORWARD * float(distance)
+			if Sea.depth_at(p.x, p.z) > 2.5 and Sea.depth_at(p.x + 4.0, p.z) > 2.0 and Sea.depth_at(p.x - 4.0, p.z) > 2.0 \
+					and Sea.depth_at(p.x, p.z + 4.0) > 2.0 and Sea.depth_at(p.x, p.z - 4.0) > 2.0:
+				return Vector3(p.x, Sea.height_at(p.x, p.z), p.z)
+	return Vector3.INF
+
+
+## Captures : à bord d'un bateau (« cigarro_veloz »...) dans l'eau la plus
+## proche, proue vers le large.
+func _debug_boat(file: String) -> void:
+	var data := VehicleCatalog.boat(file)
+	var water := water_near(player.global_position, player.facing())
+	if data == null or water == Vector3.INF:
+		push_warning("--boat : %s, pas d'eau à côté" % file)
+		return
+	var gx := Sea.depth_at(water.x + 6.0, water.z) - Sea.depth_at(water.x - 6.0, water.z)
+	var gz := Sea.depth_at(water.x, water.z + 6.0) - Sea.depth_at(water.x, water.z - 6.0)
+	var yaw := atan2(-gx, -gz) if Vector2(gx, gz).length() > 0.01 else 0.0
+	var boat := VehicleCatalog.instantiate(data)
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), water)
+	add_child(boat)
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures : en jet-ski à 9 m du bateau au large le plus proche (qui
+## s'arrête pour elle), même cap que lui.
+func _debug_sea_boat() -> void:
+	var best: SeaSkipper = null
+	for skipper in sea_traffic.skippers:
+		if best == null or skipper.boat.global_position.distance_to(player.global_position) \
+				< best.boat.global_position.distance_to(player.global_position):
+			best = skipper
+	if best == null:
+		return
+	var xform := best.boat.global_transform
+	var yaw := best.boat.global_rotation.y
+	var at := xform * Vector3(-best.boat.data.body_size.x * 0.5 - 9.0, 0.0, 4.0)
+	at.y = Sea.height_at(at.x, at.z)
+	var boat := VehicleCatalog.instantiate(VehicleCatalog.boat("delfin_900"))
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(boat)
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw + 0.6
+	player.camera_rig.snap()
 
 
 ## Ce que l'héroïne contrôle : elle-même ou sa voiture.

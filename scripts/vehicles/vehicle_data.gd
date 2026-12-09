@@ -92,12 +92,29 @@ enum Drivetrain { FWD, RWD, AWD }
 ## Appui aérodynamique (colle à la route à haute vitesse).
 @export var downforce := 0.5
 
+@export_group("Bateau")
+## Bateaux (J7, voir Boat) : l'origine est à la ligne de flottaison ; la coque
+## descend à `ground_clearance` (négatif : le tirant d'eau), le pont est à
+## `ground_clearance + body_size.y`. `max_drive_force` = poussée de l'hélice.
+## Vitesse de lacet à fond de barre (rad/s), atteinte vers TURN_FULL_SPEED.
+@export var turn_rate := 1.0
+## Le nez se lève en prenant de la vitesse (0 à 1 : coque qui déjauge).
+@export var planing := 0.5
+## Dérive : vitesse de côté gommée par seconde (grand = sur des rails).
+@export var side_grip := 2.0
+## Gîte dans les virages (rad au plus).
+@export var bank := 0.3
+## Figures en l'air (jet-ski) : tonneaux et saltos comptés à l'arrivée.
+@export var tricks := false
+
 
 ## Deux-roues : moto, moto-cross, scooter (penchés dans les virages, le
 ## pilote passe par-dessus le guidon au gros choc).
 const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
 ## Engins sans habitacle ni vitres : on voit (et on éjecte) le pilote.
 const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
+## Bateaux (J7) : jet-ski, hors-bord « cigarette », bateau de pêche, vedette.
+const BOAT_STYLES: Array[StringName] = [&"jetski", &"cigarette", &"fishing", &"cruiser"]
 
 
 ## Un véhicule de la police (voiture de patrouille ou quad de la plage).
@@ -109,11 +126,16 @@ func two_wheels() -> bool:
 	return body_style in TWO_WHEELS
 
 
-## À califourchon (pose RIDE) : les deux-roues et le quad.
+## À califourchon (pose RIDE) : les deux-roues, le quad et le jet-ski.
 func straddled() -> bool:
-	return two_wheels() or body_style == &"quad"
+	return two_wheels() or body_style == &"quad" or body_style == &"jetski"
 
 
-## Sans carrosserie fermée ni vitres.
+## Sans carrosserie fermée ni vitres (les bateaux aussi : on voit le pilote).
 func is_open() -> bool:
-	return body_style in OPEN_STYLES
+	return body_style in OPEN_STYLES or is_boat()
+
+
+## Un bateau (J7) : il flotte, ne roule pas (voir Boat).
+func is_boat() -> bool:
+	return body_style in BOAT_STYLES

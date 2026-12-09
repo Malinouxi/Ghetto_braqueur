@@ -54,12 +54,26 @@ const CATWAY_STEP := 9.0
 const CATWAY_LENGTH := 9.0
 const CATWAY_WIDTH := 0.9
 ## Bateaux : genre → (longueur, largeur, hauteur du pont au-dessus de l'eau).
+## Le hors-bord et la vedette sont de vrais bateaux (J7, mêmes mesures que
+## leurs données : voir DRIVABLE), posés par Moorings ; le reste est du décor.
 const BOATS := {
-	&"hors_bord": Vector3(6.5, 2.4, 0.9),
+	&"hors_bord": Vector3(8.5, 2.4, 0.75),
 	&"vedette": Vector3(9.5, 3.2, 1.3),
 	&"voilier": Vector3(10.0, 3.2, 1.0),
 	&"yacht": Vector3(18.0, 5.0, 1.8),
 }
+## Genre de bateau amarré → bateau pilotable (fichier de data/boats).
+const DRIVABLE := {&"hors_bord": "cigarro_veloz", &"vedette": "bling_bling_32"}
+## Location de jet-skis (J7) : sur la promenade à cette abscisse (m), le stand
+## à RENTAL_COAST m du rivage, RENTAL_SKIS jet-skis à l'eau devant (à
+## RENTAL_WATER m du rivage, écartés de RENTAL_GAP m) ; prix de la location.
+const RENTAL_AT := 470.0
+const RENTAL_COAST := 11.0
+const RENTAL_WATER := 6.0
+const RENTAL_SKIS := 3
+const RENTAL_GAP := 2.6
+const RENTAL_PRICE := 40
+const RENTAL_BOAT := "delfin_900"
 ## Yachts amarrés le long des pontons du bord (écart entre deux).
 const YACHT_STEP := 23.0
 const YACHT_NAMES := ["CORLEONE EXPRESS", "NARCO POLO", "ÉVASION FISCALE", "FRIC FRAC", "SEÑOR BLING",
@@ -81,7 +95,7 @@ const LAMP_QUAY_STEP := 19.0
 const BOLLARD_STEP := 8.0
 ## Points de scénario sans mobilier de la carte : gens au travail, clients
 ## des paillotes (sur leurs tabourets), plaisanciers.
-const POINT_KINDS: Array[StringName] = [&"sauveteur", &"barman", &"paillote", &"marin", &"plaisancier"]
+const POINT_KINDS: Array[StringName] = [&"sauveteur", &"barman", &"paillote", &"marin", &"plaisancier", &"loueur"]
 
 var gen: IslandGenerator
 var map: IslandMap
@@ -97,6 +111,7 @@ func reserve(generator: IslandGenerator) -> void:
 	_reserve_towers()
 	_reserve_paillotes()
 	_reserve_patrol_loop()
+	_reserve_rental()
 	var z0: float = L.MARINA_QUAY_Z.x - 10.0
 	var z1: float = L.MARINA_QUAY_Z.y + 10.0
 	_reserve_rect(Rect2(L.MARINA_FROM_X, z0, L.MARINA_QUAY_X + 2.0 - L.MARINA_FROM_X, z1 - z0))
@@ -264,6 +279,41 @@ func _reserve_paillotes() -> void:
 	map.beach["paillotes"] = bars
 
 
+## Location de jet-skis : à partir de RENTAL_AT le long de la promenade, la
+## première place libre sur le sable ; le stand face à la mer, les jet-skis
+## à l'eau devant lui, côte à côte, proue vers le large.
+func _reserve_rental() -> void:
+	var s := RENTAL_AT
+	while s < _promenade_length() - 40.0:
+		var at: Array = _promenade_at(s)
+		var deck: Vector3 = at[0]
+		var spot := _toward_sea(Vector2(deck.x, deck.z), at[1], RENTAL_COAST)
+		s += 20.0
+		if spot.x == INF or not _free_disc(spot, 4.0):
+			continue
+		var to_sea := _sea_direction(spot)
+		var side := Vector2(-to_sea.y, to_sea.x)
+		var skis := PackedVector3Array()
+		var ok := true
+		for k in RENTAL_SKIS:
+			var start := spot + side * (k - (RENTAL_SKIS - 1) * 0.5) * RENTAL_GAP
+			var q := start
+			for step in 60:
+				if _coast(q) <= -RENTAL_WATER:
+					break
+				q += to_sea * 1.0
+			if _coast(q) > -RENTAL_WATER + 0.5 or map.height_at(q.x, q.y) > -0.7:
+				ok = false
+				break
+			skis.append(Vector3(q.x, 0.0, q.y))
+		if not ok:
+			continue
+		map.beach["rental"] = {"position": Vector3(spot.x, map.height_at(spot.x, spot.y), spot.y),
+				"yaw": atan2(-to_sea.x, -to_sea.y), "skis": skis, "price": RENTAL_PRICE}
+		_reserve_disc(spot, 4.5)
+		return
+
+
 ## Du point `p`, vers la mer (`out`), le premier point à `coast` m du rivage
 ## (distance interpolée, affinée par dichotomie).
 func _toward_sea(p: Vector2, out: Vector2, coast: float, sand := true) -> Vector2:
@@ -329,6 +379,11 @@ func place(generator: IslandGenerator) -> void:
 		_place_promenade()
 		_place_beach_people()
 	_place_marina()
+	if map.beach.has("rental"):
+		var rental: Dictionary = map.beach["rental"]
+		var at: Vector3 = rental["position"]
+		var foot: Vector3 = at + Basis(Vector3.UP, rental["yaw"]) * Vector3(0.0, 0.0, -1.4)
+		gen._add_point(&"loueur", Vector2(foot.x, foot.z), rental["yaw"] + PI, CharacterVisual.Pose.NONE, map.zone_index_at(at.x, at.z))
 
 
 ## Lampadaire, banc ou poubelle posé directement (la place est réservée).

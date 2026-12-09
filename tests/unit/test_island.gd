@@ -6,6 +6,8 @@ extends TestSuite
 const IslandLayoutScript := preload("res://scripts/world/island/island_layout.gd")
 
 ## Quartier attendu pour chaque lieu nommé.
+## Lieux où l'on ne va qu'en bateau (pas de route).
+const BY_SEA := ["Îlot des Contrebandiers"]
 const LANDMARK_ZONES := {
 	"Planque (Ghetto)": &"ghetto",
 	"Centre-ville": &"centre",
@@ -20,6 +22,8 @@ const LANDMARK_ZONES := {
 	"QG des Requins": &"ghetto",
 	"Quai du cargo": &"port",
 	"Pontons": &"marina",
+	# On n'y va qu'en bateau (J7) : le GPS mène au bout de route le plus proche.
+	"Îlot des Contrebandiers": &"ilot",
 	# Services publics (J4), placés près du centre-ville.
 	"Commissariat": &"centre",
 	"Hôpital": &"centre",
@@ -224,6 +228,10 @@ func test_gps_connects_every_landmark() -> void:
 			var label := "%s → %s" % [a["name"], b["name"]]
 			if route.size() < 2:
 				_fail("pas d'itinéraire " + label)
+				continue
+			if a["name"] in BY_SEA or b["name"] in BY_SEA:
+				# L'Îlot : pas de route ; le GPS mène au bout de route le plus
+				# proche, puis à vol d'oiseau (Gps._update).
 				continue
 			assert_true(route[0].distance_to(from) < 20.0, "départ près de " + label)
 			assert_true(route[route.size() - 1].distance_to(to) < 20.0, "arrivée près de " + label)

@@ -179,7 +179,9 @@ func _heroine_catchable() -> bool:
 func _update_pin(delta: float) -> void:
 	var v: Vehicle = _player.vehicle if _player else null
 	var stuck := false
-	if v and GameState.wanted.is_wanted() and v.linear_velocity.length() < PIN_SPEED:
+	# À flot, un bateau ne se coince pas contre une voiture de police.
+	var afloat := v is Boat and (v as Boat).afloat()
+	if v and not afloat and GameState.wanted.is_wanted() and v.linear_velocity.length() < PIN_SPEED:
 		for car in cars:
 			if car.mode != TrafficCar.Mode.GONE and car.task != PoliceCar.Task.PATROL \
 					and car.vehicle != v and car.vehicle.global_position.distance_to(v.global_position) < PIN_RANGE:

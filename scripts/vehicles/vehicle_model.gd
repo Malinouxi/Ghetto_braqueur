@@ -99,6 +99,8 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 
 
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	if data.is_boat():
+		return BoatModel.build_mesh(data, paint)
 	match data.body_style:
 		&"moto":
 			return _build_moto_mesh(data, paint)
@@ -419,6 +421,8 @@ static func _build_moto_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 ## Selle d'un engin qu'on enfourche (deux-roues, quad), repère du véhicule :
 ## (0, haut de la selle, position du bassin le long de l'engin).
 static func straddle_seat(data: VehicleData) -> Vector3:
+	if data.is_boat():
+		return BoatModel.seat(data)
 	var ground := rest_ground(data)
 	match data.body_style:
 		&"cross":
@@ -433,6 +437,8 @@ static func straddle_seat(data: VehicleData) -> Vector3:
 ## Siège du conducteur d'un engin ouvert où l'on s'assoit (buggy, voiturette) :
 ## (côté gauche, haut du siège, position du bassin).
 static func open_seat(data: VehicleData) -> Vector3:
+	if data.is_boat():
+		return BoatModel.seat(data)
 	var ground := rest_ground(data)
 	if data.body_style == &"golfcart":
 		return Vector3(-0.25, ground + CART_SEAT, 0.3)

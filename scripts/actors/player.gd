@@ -17,6 +17,8 @@ extends CharacterBody3D
 
 ## Distance maximale à la carrosserie pour monter dans un véhicule.
 const ENTER_DISTANCE := 2.0
+## En bateau, elle en aborde un autre en dessous de cette vitesse (m/s).
+const BOARD_SPEED := 3.0
 ## Invite pendant un braquage (le bouton Action devient « Crier »).
 const SHOUT_HINT := "Crier : « Le fric, vite ! »"
 
@@ -105,6 +107,8 @@ var _jump_buffer := 0.0
 var _nearby_vehicle: Vehicle = null
 var _nearby_shop: ShopSite = null
 var _hint := ""
+## L'indication « Aborder »/« Braquer » d'un bateau voisin est affichée.
+var _boat_hint_shown := false
 ## Vitesse de chute la plus forte depuis qu'on a quitté le sol.
 var _fall_speed := 0.0
 ## Temps restant au sol (renversée) ; morte : avant le réveil.
@@ -271,10 +275,11 @@ func facing() -> Vector3:
 # --- Véhicules -----------------------------------------------------------------
 
 func enter_vehicle(target: Vehicle) -> void:
-	# Quelqu'un au volant : on le sort (sans ménagement).
-	var npc := target.driver as TrafficCar
-	if npc:
-		npc.carjacked(self)
+	# Quelqu'un au volant (ou à la barre) : on le sort (sans ménagement).
+	var npc := target.driver
+	if npc and npc != self and npc.has_method(&"carjacked"):
+		npc.call(&"carjacked", self)
+	_set_swimming_off()
 	vehicle = target
 	target.set_driver(self)
 	model.visible = false
@@ -308,6 +313,13 @@ func exit_vehicle() -> void:
 	_collision.set_deferred(&"disabled", false)
 	velocity = Vector3.ZERO
 	camera_rig.set_target(self, false)
+	# D'un bateau au large : directement à l'eau, elle nage.
+	if target.data.is_boat() and Sea.active():
+		var p := global_position
+		var surface := Sea.height_at(p.x, p.z)
+		if p.y < surface + 0.5 and surface - Sea.floor_at(p.x, p.z) > SWIM_DEPTH:
+			global_position.y = surface + SWIM_RISE
+			_start_swimming()
 	EventBus.vehicle_exited.emit(target)
 
 
@@ -319,16 +331,25 @@ func _drive() -> void:
 	global_position = vehicle.global_position
 	var workshop := Workshop.current
 	var at_workshop := workshop != null and workshop.in_bay(vehicle)
+	# En bateau, presque arrêtée le long d'un autre : elle peut l'aborder.
+	var other: Boat = null
+	if vehicle is Boat and absf(vehicle.speed) < BOARD_SPEED:
+		other = boat_near(vehicle.data.body_size.x * 0.5 + 0.5)
 	if vehicle.tow:
 		_update_tow(vehicle.tow)
 	elif at_workshop:
 		_set_hint(Workshop.HINT)
-	elif _hint == Workshop.HINT:
+	elif other:
+		_set_hint(boat_hint(other, "Aborder"))
+	elif _hint == Workshop.HINT or _boat_hint_shown:
 		_set_hint("")
+	_boat_hint_shown = other != null
 	if Input.is_action_just_pressed(&"interact"):
 		if at_workshop:
 			velocity = Vector3.ZERO
 			EventBus.workshop_opened.emit(workshop, vehicle)
+		elif other:
+			board(other)
 		else:
 			exit_vehicle()
 
@@ -385,28 +406,41 @@ func _update_tow(hitch: TowHitch) -> void:
 
 
 ## Côté conducteur d'abord, puis passager, arrière, avant, et le toit en dernier recours.
+## D'un bateau : sur un ponton ou un quai à portée s'il y en a un (au sec),
+## sinon à l'eau, côté pilote.
 func _find_exit_position(target: Vehicle) -> Vector3:
 	var data := target.data
+	var boat := data.is_boat() and Sea.active()
 	var side := data.body_size.x * 0.5 + 0.7
 	var ends := data.body_size.z * 0.5 + 0.8
 	var candidates: Array[Vector3] = [
 		Vector3(-side, 0, -0.3), Vector3(side, 0, -0.3),
 		Vector3(0, 0, ends), Vector3(0, 0, -ends),
 	]
+	if boat:
+		# Un ponton ou un quai un peu plus loin (le bateau n'est pas collé).
+		for extra: float in [0.8, 1.6, 2.4]:
+			candidates.append_array([Vector3(-side - extra, 0, -0.3), Vector3(side + extra, 0, -0.3),
+					Vector3(0, 0, ends + extra), Vector3(0, 0, -ends - extra)])
 	var space := get_world_3d().direct_space_state
 	var shape := PhysicsShapeQueryParameters3D.new()
 	shape.shape = _collision.shape
 	shape.collision_mask = collision_mask
 	shape.exclude = [get_rid()]
-	for offset in candidates:
-		var point := target.global_transform * offset
-		var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(
-				point + Vector3.UP * 2.0, point + Vector3.DOWN * 3.0, 1))
-		if not ground.is_empty():
-			point = ground["position"]
-		shape.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.95)
-		if space.intersect_shape(shape, 1).is_empty():
-			return point + Vector3.UP * 0.05
+	for dry_only: bool in ([true, false] if boat else [false]):
+		for offset in candidates:
+			var point := target.global_transform * offset
+			var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(
+					point + Vector3.UP * 2.0, point + Vector3.DOWN * 3.0, 1))
+			if not ground.is_empty():
+				point = ground["position"]
+			elif boat:
+				point.y = Sea.height_at(point.x, point.z) + SWIM_RISE
+			if dry_only and (ground.is_empty() or point.y < Sea.height_at(point.x, point.z) + 0.25):
+				continue
+			shape.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.95)
+			if space.intersect_shape(shape, 1).is_empty():
+				return point + Vector3.UP * 0.05
 	return target.global_position + Vector3.UP * (data.ground_clearance + data.body_size.y + data.cabin_size.y + 0.5)
 
 
@@ -482,6 +516,8 @@ func _update_nearby_vehicle() -> void:
 		_set_hint("")
 	elif best.driver is TrafficCar:
 		_set_hint("Braquer : %s" % best.data.display_name)
+	elif best.has_meta(&"rental_price"):
+		_set_hint(rental_hint(best))
 	else:
 		_set_hint("Voler : %s" % best.data.display_name)
 
@@ -493,8 +529,7 @@ func _can_take(v: Vehicle) -> bool:
 		return false
 	if v.driver == null:
 		return true
-	var npc := v.driver as TrafficCar
-	return npc != null and npc.can_be_carjacked()
+	return v.driver != self and v.driver.has_method(&"can_be_carjacked") and v.driver.call(&"can_be_carjacked")
 
 
 func _set_hint(text: String) -> void:
@@ -649,6 +684,12 @@ func _update_swim_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			climb_ladder(ladder)
 		return
+	var boat := boat_near()
+	if boat:
+		_set_hint(boat_hint(boat, "Monter"))
+		if Input.is_action_just_pressed(&"interact"):
+			enter_vehicle(boat)
+		return
 	var ledge := find_ledge()
 	if ledge != Vector3.INF:
 		_set_hint("Se hisser")
@@ -656,6 +697,57 @@ func _update_swim_interaction() -> void:
 			hoist(ledge)
 		return
 	_set_hint("")
+
+
+## Un bateau qu'elle peut prendre, le long duquel elle nage (ou null) ;
+## `reach` : en plus, depuis la barre de son bateau (sa demi-largeur).
+func boat_near(reach := 0.0) -> Boat:
+	var best: Boat = null
+	var best_distance := ENTER_DISTANCE + 0.6 + reach
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var b := node as Boat
+		if b == null or b == vehicle or not _can_take(b):
+			continue
+		var local := b.global_transform.affine_inverse() * global_position
+		if absf(local.y) > 3.0:
+			continue
+		var half := b.data.body_size * 0.5
+		var closest := Vector2(clampf(local.x, -half.x, half.x), clampf(local.z, -half.z, half.z))
+		var distance := Vector2(local.x, local.z).distance_to(closest)
+		if distance < best_distance:
+			best_distance = distance
+			best = b
+	return best
+
+
+## Ce qu'elle peut faire d'un bateau : le braquer (un patron à la barre), le
+## louer, ou y monter (`verb` : « Monter », « Aborder »).
+static func boat_hint(boat: Boat, verb: String) -> String:
+	if boat.driver != null:
+		return "Braquer : %s" % boat.data.display_name
+	if boat.has_meta(&"rental_price"):
+		return rental_hint(boat)
+	return "%s : %s" % [verb, boat.data.display_name]
+
+
+## D'un bateau à l'autre : elle lâche la barre du sien et saute à bord.
+func board(other: Boat) -> void:
+	var old := vehicle
+	if old:
+		vehicle = null
+		_left_vehicle = old
+		_left_time = 1.0
+		old.set_driver(null)
+		EventBus.vehicle_exited.emit(old)
+	enter_vehicle(other)
+
+
+## « Louer : Delfín 900 (40 $) », ou « Voler » quand elle n'a pas de quoi payer.
+static func rental_hint(v: Vehicle) -> String:
+	var price: int = v.get_meta(&"rental_price")
+	if GameState.can_afford(price):
+		return "Louer : %s (%d $)" % [v.data.display_name, price]
+	return "Voler : %s" % v.data.display_name
 
 
 ## Un bord où se hisser juste devant elle (ponton, bateau, rocher bas), libre

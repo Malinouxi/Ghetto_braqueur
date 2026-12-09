@@ -53,6 +53,8 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 	if kind == &"securite":
 		guards.kill_text = "Abattue par la sécurité privée des Hauts. Ici, même les balles ont un code d'accès."
 		guards.pace = 0.4
+	elif kind == &"contrebandier":
+		guards.kill_text = "Abattue par les contrebandiers de l'îlot. Les mouettes, elles, n'ont rien vu."
 	else:
 		guards.kill_text = "Abattue par les vigiles. Le salaire minimum, mais la gâchette facile."
 	if world:
@@ -66,6 +68,7 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 
 ## Uniforme des vigiles : chemisette bleu ciel, pantalon et casquette bleu
 ## marine. Sécurité privée : chemise sable, pantalon noir, lunettes noires.
+## Contrebandiers (Islet) : débardeur ou chemise à fleurs, short.
 static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> CharacterLook:
 	var l := CharacterLook.random(&"default", rng)
 	var S := CharacterLook.Slot
@@ -74,6 +77,17 @@ static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> Charact
 	l.bottom = &"pantalon"
 	l.chain = false
 	l.colors[S.SHOES] = BLACK
+	if kind == &"contrebandier":
+		# Contrebandiers : débardeur ou chemise à fleurs, short, casquette.
+		l.top = &"debardeur" if rng.randf() < 0.5 else &"hawai"
+		l.bottom = &"short" if rng.randf() < 0.6 else &"pantalon"
+		l.hat = &"casquette" if rng.randf() < 0.5 else &""
+		l.glasses = rng.randf() < 0.6
+		l.chain = rng.randf() < 0.5
+		l.colors[S.TOP] = Color(0.12, 0.12, 0.13) if l.top == &"debardeur" else Color(0.85, 0.3, 0.15)
+		l.colors[S.BOTTOM] = Color(0.35, 0.3, 0.22)
+		l.colors[S.HAT] = Color(0.2, 0.25, 0.15)
+		return l
 	if kind == &"securite":
 		l.hat = &"" if rng.randf() < 0.6 else &"casquette"
 		l.glasses = true
