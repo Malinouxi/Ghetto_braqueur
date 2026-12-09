@@ -219,7 +219,7 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
    - Captures : `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement),
      `--overview=x,z,hauteur,cap,inclinaison,délai` (la caméra fixe ne prend la main qu'après
      ce délai : les barrages se posent hors de sa vue).
-6. ✅ **Activités et fin du jalon**
+6. ✅ **Activités et fin du jalon** (`07c07a6`)
    - **Tour de l'île** (`BoatRace`) : départ à la sortie de la marina (bouées à damier,
      panneau « TOUR DE L'ÎLE · DÉPART », drapeau à damier sur la carte) ; au volant d'un
      bateau, le bouton du HUD lance la course : 32 portes de deux bouées (28 m de large) puis
