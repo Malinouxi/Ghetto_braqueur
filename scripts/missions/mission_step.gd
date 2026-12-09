@@ -41,3 +41,13 @@ func target(_run: MissionRun) -> Vector3:
 ## Rayon du repère au sol (0 : une flèche au-dessus d'un véhicule).
 func target_radius(_run: MissionRun) -> float:
 	return 0.0
+
+
+## Le repère est dessiné (non : la course dessine ses propres anneaux).
+func shows_marker(_run: MissionRun) -> bool:
+	return true
+
+
+## Le GPS y va à vol d'oiseau (en mer, dans les airs) plutôt que par la route.
+func flies_there(_run: MissionRun) -> bool:
+	return false

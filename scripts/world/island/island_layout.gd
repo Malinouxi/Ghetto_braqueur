@@ -149,6 +149,42 @@ const SEA_ROUTE: Array[Vector2] = [
 	Vector2(1430, -670), Vector2(1520, -480), Vector2(1570, -280),
 ]
 
+## Tour de l'île en bateau (J7, BoatRace) : portes à une centaine de mètres
+## des côtes (la baie du port et le bassin de la marina coupés), dans le sens
+## inverse des aiguilles d'une montre vu de dessus ; la première est le départ
+## et l'arrivée, à la sortie de la marina (x, z).
+const BOAT_RACE: Array[Vector2] = [
+	Vector2(1344, 586), Vector2(1237, 810), Vector2(997, 920), Vector2(738, 978), Vector2(475, 1012),
+	Vector2(210, 1032), Vector2(-56, 1038), Vector2(-322, 1023), Vector2(-585, 992), Vector2(-844, 933),
+	Vector2(-1082, 815), Vector2(-1253, 614), Vector2(-1348, 367), Vector2(-1368, 103), Vector2(-1369, -163),
+	Vector2(-1405, -426), Vector2(-1419, -690), Vector2(-1403, -956), Vector2(-1237, -1137), Vector2(-981, -1197),
+	Vector2(-716, -1203), Vector2(-450, -1184), Vector2(-186, -1211), Vector2(78, -1215), Vector2(341, -1182),
+	Vector2(601, -1123), Vector2(846, -1022), Vector2(1068, -882), Vector2(1248, -686), Vector2(1373, -452),
+	Vector2(1425, -192), Vector2(1433, 73), Vector2(1388, 333),
+]
+
+## Circuit des Anneaux (J7, AirRace) : départ au bout ouest de la piste,
+## puis les anneaux dans l'ordre (x, hauteur au-dessus du plus haut du sol et
+## des toits dessous, z) : côte nord, Les Hauts, golf, marina, au ras de la
+## Grande Plage, côte ouest, au nord de la piste pour finir (pas dessus : on
+## ne la voit pas en premier au départ).
+const AIR_RACE_START := Vector2(-1150, -960)
+const AIR_RACE: Array[Vector3] = [
+	Vector3(-380, 25, -1000), Vector3(-20, 30, -1060), Vector3(450, 30, -1120), Vector3(1000, 30, -760),
+	Vector3(1150, 30, -250), Vector3(860, 30, -85), Vector3(640, 25, 292), Vector3(980, 30, 520),
+	Vector3(600, 20, 1000), Vector3(150, 15, 860), Vector3(-400, 15, 860), Vector3(-850, 25, 650),
+	Vector3(-1150, 30, 300), Vector3(-1300, 30, -90), Vector3(-1350, 30, -600), Vector3(-1050, 20, -1050),
+]
+
+## Tremplins flottants (J7, SeaJumps) : [x, z, cap en degrés (0 : vers −Z,
+## 90 : vers +X)], là où l'eau est assez profonde devant et derrière : trois
+## devant la Grande Plage, un dans la crique de l'Îlot, un sur la côte nord, un
+## sur la côte est. (Tableau non typé : voir COAST.)
+const SEA_JUMPS := [
+	[-680.0, 918.0, 90.0], [-150.0, 970.0, 90.0], [330.0, 975.0, -90.0],
+	[1520.0, 1175.0, 0.0], [-600.0, -1140.0, -90.0], [1385.0, -100.0, 180.0],
+]
+
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {
 	&"avenue": {"half_width": 6.5, "surface": Surfaces.Type.ASPHALT, "smooth": 120.0, "lines": 2, "buildings": true},

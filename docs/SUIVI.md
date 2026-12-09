@@ -15,15 +15,15 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
+| J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J7 (5/6) : police en mer et dans les airs ». 396 tests, 0 échec.
+Dernier commit : « J7 (6/6) : activités et fin du jalon ». 406 tests, 0 échec.
 
-**Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
-listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
-(J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) passent avant. Après le J7 :
-l'acte 2, en jalon à part ; avant lui, remplacer le cargo et *La Dolce Mafia* (procéduraux)
-par les modèles Blender, quand son PC sera branché.
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester (J7) », « À tester
+(J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
+la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
+(missions du Capitaine Morue, port et mer), en jalon à part ; avant lui, remplacer le cargo
+et *La Dolce Mafia* (procéduraux) par les modèles Blender, quand son PC sera branché.
 
 ## J7 : avancement
 
@@ -219,9 +219,110 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
    - Captures : `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement),
      `--overview=x,z,hauteur,cap,inclinaison,délai` (la caméra fixe ne prend la main qu'après
      ce délai : les barrages se posent hors de sa vue).
-6. **Activités et fin du jalon** : course de hors-bords autour de l'île, course d'avions à
-   travers des anneaux, sauts en jet-ski ; performances (mer, vue aérienne), test de
-   30 minutes, docs, liste « À tester (J7) ».
+6. ✅ **Activités et fin du jalon**
+   - **Tour de l'île** (`BoatRace`) : départ à la sortie de la marina (bouées à damier,
+     panneau « TOUR DE L'ÎLE · DÉPART », drapeau à damier sur la carte) ; au volant d'un
+     bateau, le bouton du HUD lance la course : 32 portes de deux bouées (28 m de large) puis
+     l'arrivée, à une centaine de mètres de la côte, dans le sens inverse des aiguilles d'une
+     montre : 8,7 km, en pleine houle sur la côte nord. Les quatre portes suivantes sont
+     affichées, les bouées suivent la houle. Chrono de 10 min 40 s (54 km/h de moyenne).
+     Parcours vérifié par un test : toujours plus de 2,5 m d'eau, à plus de 30 m des côtes et
+     du yacht du parrain, bouées en eau profonde.
+   - **Circuit des Anneaux** (`AirRace`) : départ au bout de la piste de l'aérodrome ; aux
+     commandes d'un avion ou d'un hélicoptère, 16 anneaux dorés de 24 m (anneau visé plus
+     clair et un peu plus grand ; allumés la nuit) : le long de la côte nord, le port, le
+     centre-ville entre les tours, la marina, la plage, le volcan, retour au nord de la piste.
+     Chaque anneau est posé 15 à 30 m au-dessus de ce qu'il y a dessous (relief, immeubles,
+     bâtiments publics) ; il faut passer dedans (à 13 m du centre au plus, en 3D). Chrono de
+     5 min 30 s ; 8 km.
+   - Les deux courses et le rallye ont maintenant une base commune (`Race`) : 300 $ la
+     première fois, 100 $ ensuite, 100 $ de plus par record battu ; « Abandonner la course ».
+     En mer et dans les airs, la flèche du GPS va droit à la porte ou à l'anneau suivant (pas
+     par les routes) ; pas de repère au sol pour un anneau.
+   - **Tremplins flottants** (`SeaJumps`) : six rampes de 12 m (rayures jaunes et noires,
+     bidons bleus, drapeaux rouges) au large de la Grande Plage (trois), de la côte nord, de
+     la côte est et près de l'îlot. En jet-ski à fond : 1,5 s en l'air, 31 m, 4,6 m de haut.
+     Comptent à partir de 40 km/h, 0,8 s en l'air et 15 m : ralenti, « SAUT EN MER ! n/6 ·
+     distance », 200 $ la première fois. En bateau aussi.
+   - Bateaux : gaz, frein ou direction tenus au moment du décollage ne font plus de salto
+     involontaire (ignorés en l'air jusqu'à ce qu'on les relâche ; on peut toujours faire des
+     figures en appuyant de nouveau).
+   - Corrigé : près du but d'une mission, « Vous êtes arrivée » s'affichait à chaque image
+     (le GPS recalculait l'itinéraire) ; un bateau dans le creux d'une vague comptait comme
+     coulé (« au fond de l'eau »).
+   - Mesures (`--bench=10`, machine de dev, avant → après) : Grande Plage 323 → 319 appels
+     de dessin, aérodrome 280 → 281, en avion à 120 m au-dessus du centre 295 → 296 ; au
+     départ du tour de l'île en course 130, au départ des anneaux en course 314, à côté d'un
+     tremplin 278. Physique de 1,9 à 3,8 ms partout.
+   - **Test d'endurance de 30 minutes** (`--endurance=30`, sans rendu, temps × 10) : il
+     passe maintenant aussi en mer et dans les airs (une étape sur six : une course gaz à
+     fond, le tour de l'île puis les anneaux ; une sur six : hélicoptère ou avion à 150 m ;
+     recherchée à quatre étoiles deux fois sur trois : vedettes, hélicoptère de police), et
+     écrit une ligne pour chacune de ces étapes. 45 lieux, 13 jours de jeu, toutes les
+     météos : aucune erreur, aucun nœud orphelin, ressources stables (288 → 289), objets
+     34 300 → 34 300 (35 300 au plus). Mémoire 301 → 319 Mo, de moins en moins vite (+11 Mo
+     les 10 premières minutes, +4 Mo les 10 dernières) : la même courbe qu'au J6 (réserve
+     de passants), 20 Mo plus haut (mer, bateaux, aéronefs). Pas de fuite trouvée.
+   - Captures : `--course=tour[,bateau]|anneaux[,aéronef]` (au départ, dans l'axe, course
+     lancée), `--tremplin=N[,vitesse]` (en jet-ski lancé vers le tremplin N).
+   - Tests : `test_races_sea_air` (parcours en eau profonde, anneaux franchissables et
+     décollage possible, passage dans l'anneau seulement, déroulé des deux courses, tremplins
+     en eau profonde, saut d'un vrai jet-ski, récompenses).
+
+## À tester sur le téléphone (J7)
+
+Menu Debug : « Téléporter » emmène aux lieux (Marina, Pontons, Grande Plage, Aérodrome, Îlot
+des Contrebandiers...), « Véhicule » fait apparaître chaque engin devant soi (bateaux et
+aéronefs compris), « Vol » passe à deux joysticks, « Stats » affiche les FPS.
+
+Mer et nage :
+
+1. Depuis la Grande Plage, entrer dans la mer : elle nage quand elle n'a plus pied, « Plonger »
+   la fait passer sous l'eau. Ressortir par un ponton (« Hisser ») ou une échelle du port
+   (« Monter »). Agréable ? Trop lent ?
+2. La mer : calme au bord, houle au large. Jolie ? FPS au bord de l'eau et en pleine mer ?
+3. Rouler dans l'eau depuis un quai : la voiture flotte, coule, Marisol en sort.
+
+Bateaux :
+
+4. « Pontons » : voler un hors-bord (Cigarro Veloz) ou un yacht. Conduite au joystick, vitesse,
+   sauts sur la houle au large : trop glissant, trop raide ? Un bateau qui chavire ?
+5. Stand de location des jet-skis à la Grande Plage : louer (ou voler) un Delfín 900, faire des
+   figures en l'air (payées à l'arrivée).
+6. Au large, un bateau s'arrête devant elle : le braquer (le patron saute à l'eau) ;
+   « Aborder » pour passer d'un bateau à l'autre.
+7. Îlot des Contrebandiers : y aller en bateau, phare la nuit, gardes, magot de la cabane.
+
+Hélicoptère et avion :
+
+8. Colibrí 500 à l'aérodrome : décoller, voler au joystick avec « Monter » / « Descendre »,
+   se poser sur le toit de l'hôpital. Facile ? Essayer aussi deux joysticks (menu Debug) :
+   lequel est le plus agréable ?
+9. Avionnette (Gaviota 152, Tucán Turbo, Pelícano Lento) : décoller de la piste, virer,
+   atterrir. Trop dur ? Le décrochage (« DÉCROCHAGE ») se comprend-il ?
+10. Vol au-dessus du centre-ville, bas puis très haut (toute l'île visible) : FPS ? Quartiers
+    lointains assez beaux ?
+
+Police :
+
+11. Recherchée en mer : vedettes des garde-côtes (tirs à partir de deux étoiles, éperonnage à
+    trois) ; plonger pour semer. Trop facile, trop dur ?
+12. Quatre étoiles : l'hélicoptère de police (la nuit, son projecteur) ; l'abattre au
+    pistolet. Cinq étoiles : port et aérodrome bouclés.
+
+Courses et sauts :
+
+13. **Tour de l'île** (drapeau à damier à la sortie de la marina, au volant d'un bateau) :
+    bouées faciles à suivre ? Chrono trop serré, trop large ? Trop long (8,7 km) ?
+14. **Circuit des Anneaux** (drapeau au bout de la piste, en avion ou en hélicoptère) :
+    anneaux faciles à voir et à traverser ? La flèche du GPS aide-t-elle ? Et de nuit ?
+15. **Tremplins flottants** (six, au large de la Grande Plage et des côtes) en jet-ski lancé :
+    ralenti, distance ; retombe-t-on bien ? Faciles à trouver ?
+
+Endurance :
+
+16. Une partie de 30 minutes en mer et dans les airs : FPS au début et à la fin, téléphone
+    qui chauffe, saccades, plantage ?
 
 ## Retours du joueur sur le J6
 

@@ -136,7 +136,7 @@ func test_rally_route_follows_the_tracks() -> void:
 		if i > 0:
 			var step := _flat(g.position).distance_to(_flat(gates[i - 1].position))
 			assert_between(step, Wilds.RALLY_GATE_STEP * 0.4, Wilds.RALLY_GATE_STEP * 1.05, "écart entre les portes %d et %d" % [i - 1, i])
-	var data := Rally.build(map)
+	var data := Rally.build_for(map)
 	assert_eq(data.steps.size(), gates.size() - 1, "une étape par porte après le départ")
 	assert_eq(data.job, Rally.JOB, "pas une mission de l'histoire")
 	assert_eq(data.reward, Rally.FIRST_REWARD, "première arrivée mieux payée")
@@ -146,7 +146,7 @@ func test_rally_route_follows_the_tracks() -> void:
 	assert_between(length / last.time_limit, 5.0, Rally.MIN_PACE, "limite de temps large (%d m en %d s)" % [length, last.time_limit])
 	for step: Variant in data.steps:
 		assert_true((step as StepGoTo).shared_clock, "un seul chrono")
-	assert_eq(Rally.build(null), null, "sans carte : pas de rallye")
+	assert_eq(Rally.build_for(null), null, "sans carte : pas de rallye")
 
 
 ## Un monde réduit (comme test_missions) : la carte, l'héroïne, le GPS, les
@@ -222,7 +222,7 @@ func test_rally_race() -> void:
 	assert_almost(Rally.record(), best, 0.001, "record inchangé")
 	assert_true(rally.finish(best * 0.5), "plus rapide : record")
 	assert_eq(GameState.money, money + Rally.RECORD_BONUS, "bonus du record")
-	assert_eq(Rally.build(_map()).reward, Rally.REWARD, "les arrivées suivantes paient moins")
+	assert_eq(Rally.build_for(_map()).reward, Rally.REWARD, "les arrivées suivantes paient moins")
 	# Abandon.
 	_place(start + Vector3(4, 0.5, 0))
 	rally.press(v)

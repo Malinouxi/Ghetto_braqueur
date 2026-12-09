@@ -187,10 +187,11 @@ func _update_target() -> void:
 			world.gps.clear()
 		return
 	marker.show_at(at, s.target_radius(run))
+	marker.visible = s.shows_marker(run)
 	if world and world.gps:
 		var flat := Vector2(at.x, at.z)
 		if world.gps.target.distance_to(flat) > 8.0:
-			world.gps.set_target(flat)
+			world.gps.set_target(flat, true, s.flies_there(run))
 
 
 ## Mission réussie : répliques de fin, argent, progression, sauvegarde.

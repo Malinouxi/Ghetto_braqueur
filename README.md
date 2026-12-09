@@ -20,31 +20,31 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : J6 « Toute l'île »
+## Dernier jalon : J7 « Mer et air »
 
-- **Nouveaux engins** : moto Rayo 250 pilotable (elle penche dans les virages, Marisol passe
-  par-dessus le guidon aux gros chocs), moto-cross, scooter, quad, buggy de plage et
-  voiturette de golf, dans la circulation et garés selon le quartier.
-- **Tout-terrain** : jungle et broussailles sur le volcan, cratère qui fume, carrière boueuse,
-  cascade, cabane cachée avec un magot ; 10 **sauts uniques** et le **Rallye du Volcan**
-  (15 portes, chrono, record).
-- **Port et aérodrome** : quai, grues, conteneurs où grimper, cargo *Santa Chatarra*, dockers
-  et vigiles armés ; avions garés et tour de contrôle. **Liste d'export** de Don Chatarra :
-  trois modèles par jour à livrer sur le quai.
-- **Plage et marina** : promenade en planches, postes de maîtres-nageurs, paillotes, policier
-  à quad ; pontons, 37 bateaux amarrés, capitainerie, et *La Dolce Mafia* au large.
-- **Les Hauts, golf, Palmiers** : villas à piscine et portail gardées par la sécurité privée,
-  alarme des sportives, golf de six trous et son club-house, pavillons aux flamants roses,
-  centre commercial **Plaza Las Palmeras**.
-- **Météo** : une averse de quelques minutes environ un jour sur trois (routes qui brillent,
-  voitures qui glissent, rues qui se vident) et du brouillard certains matins ; une boutique
-  dans chaque quartier, et des passants et des voitures qui se mélangent aux frontières.
+- **La mer et la nage** : houle calme près des côtes, forte au large ; Marisol nage, plonge,
+  se hisse sur les pontons et remonte par les échelles ; les voitures flottent un moment puis
+  coulent.
+- **Bateaux** : jet-ski (figures en l'air), hors-bord, chalutier, vedette ; ceux de la marina
+  se volent, les jet-skis de la plage se louent (ou se volent), les bateaux au large se
+  braquent. L'**Îlot des Contrebandiers** est enfin accessible (phare, crique, magot gardé).
+- **Hélicoptères et avions** : trois hélicoptères (aérodrome, toit de l'hôpital, yacht du
+  parrain) et trois avionnettes à l'aérodrome, pilotés au joystick et aux boutons « Monter » /
+  « Descendre » ; toute l'île vue du ciel.
+- **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à quatre
+  étoiles (projecteur la nuit, tireur, abattable), port et aérodrome bouclés à cinq étoiles ;
+  plonger pour semer.
+- **Courses et sauts** : **Tour de l'île** en bateau (32 portes de bouées, 8,7 km),
+  **Circuit des Anneaux** en avion ou en hélicoptère (16 anneaux dorés), six **tremplins
+  flottants** pour sauter en jet-ski.
 
-Jalon précédent, J5 « Missions et économie » (planque et sauvegarde, acte 1 en huit missions,
-garage de Tío Fredo, taxi et livraisons) : à tester sur le téléphone. Prochain jalon : **J7,
-mer et air** (voir [`docs/SUIVI.md`](docs/SUIVI.md)).
+Jalons précédents, à tester sur le téléphone : J6 « Toute l'île » (moto et petits engins,
+tout-terrain, sauts uniques et Rallye du Volcan, port, aérodrome, plage, marina, Les Hauts,
+golf, Palmiers, météo) et J5 « Missions et économie » (planque et sauvegarde, acte 1 en huit
+missions, garage de Tío Fredo, taxi et livraisons). Prochain jalon : l'**acte 2** (missions
+du Capitaine Morue, voir [`docs/SUIVI.md`](docs/SUIVI.md)).
 
-## Ce qu'il y a dans la version actuelle (jalon J6)
+## Ce qu'il y a dans la version actuelle (jalon J7)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -95,15 +95,16 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Liste d'export** de Don Chatarra (panneau sur le quai) : trois modèles par jour ; s'arrêter
   avec l'un d'eux sur l'emplacement « EXPORT » rapporte la moitié de sa valeur (selon l'état),
   plus 500 $ pour les trois. Un message prévient quand on monte dans un modèle de la liste.
-- **Aérodrome** : avionnettes et bimoteur « Air Ghetto » garés, tour de contrôle allumée la
-  nuit, manche à air, balises, mécanos.
+- **Aérodrome** : trois avionnettes pilotables et le bimoteur « Air Ghetto » garés, tour de
+  contrôle allumée la nuit, manche à air, balises, mécanos, hélistation.
 - **Grande Plage** : promenade en planches de 1,4 km (lampadaires, bancs, palmiers), six
   postes de maîtres-nageurs avec leur sauveteur, quatre paillotes (Chez Pepito, El Mojito
   Loco...) avec barman et clients. Un **policier à quad** patrouille au bord de l'eau le jour
   et poursuit comme une voiture de police.
 - **Marina** : esplanade, trois pontons, 37 bateaux amarrés (voiliers, vedettes, yachts aux
   noms parodiques : Narco Polo, Évasion Fiscale...), capitainerie, marins et plaisanciers ;
-  *La Dolce Mafia*, le yacht du parrain, mouille au large. Pas encore de navigation (J7).
+  *La Dolce Mafia*, le yacht du parrain, mouille au large (échelle à la poupe, hélicoptère
+  sur la plateforme). Les bateaux de la marina se volent.
 - **Les Hauts** : villas derrière un portail en fer forgé, piscines, transats et gens qui
   bronzent ; un vigile de la **sécurité privée** devant une villa sur trois (« PROPIEDAD
   PRIVADA · RESPUESTA ARMADA »). Monter dans une **Vendetta Turbo** garée déclenche son
@@ -120,6 +121,45 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   témoins et policiers qui voient moins loin ; les routes sèchent ensuite peu à peu. Certains
   matins, un **brouillard** épais qui se lève dans la matinée. Un message annonce l'averse et
   le brouillard.
+
+- **La mer** : calme près des côtes, houle de plus en plus forte au large (les bateaux
+  sautent sur les crêtes). Au-delà de l'île, un courant ramène vers la côte.
+- **Nage** : Marisol nage dès qu'elle n'a plus pied, **plonge** (bouton Saut) et ressort pour
+  respirer, se **hisse** sur un ponton ou un quai bas, remonte par les **échelles** du port, de
+  la marina et de *La Dolce Mafia*. Ni arrestation dans l'eau ni sur l'échelle : policiers et
+  gangsters l'attendent au bord. Une voiture à l'eau flotte un moment, coule, et le moteur
+  noyé en fait une épave.
+- **Bateaux** : jet-ski **Delfín 900** (figures en l'air, payées à l'arrivée), hors-bord
+  **Cigarro Veloz**, yacht **Bling Bling 32**, chalutier **Pescadora** (au large). Les
+  hors-bords et les yachts de la marina se volent ;
+  les jet-skis de la Grande Plage se **louent** (ou se volent) ; les bateaux qui font le tour
+  de l'île au large s'arrêtent devant elle et se **braquent** (le patron saute à l'eau) ;
+  « Aborder » pour passer d'un bateau à l'autre. Un bateau qui chavire jette Marisol à l'eau.
+- **Îlot des Contrebandiers** : crique et ponton, phare dont le faisceau tourne la nuit,
+  cabane, caisses, contrebandiers armés qui gardent un **magot** (2 500 $).
+- **Hélicoptères** : **Colibrí 500** à l'aérodrome, **Ángel de Urgencias** sur le toit de
+  l'hôpital (échelle sur la façade), **Il Padrino** sur *La Dolce Mafia*. Un joystick (il va où on le pousse et se
+  tourne tout seul), boutons **Monter** et **Descendre** ; se pose partout, même sur l'eau.
+  Les pales tuent et cassent : gare aux arbres et aux immeubles. « Sortir » en vol : on tombe.
+- **Avions** : trois avionnettes à l'aérodrome (**Gaviota 152**, **Tucán Turbo**, **Pelícano
+  Lento**) : gaz au joystick,
+  décollage sur la piste, virages penchés, **décrochage** trop lent (le nez tombe),
+  atterrissage dur ou crash. Toute l'île se voit du ciel ; au bord de la carte, des
+  turbulences ramènent vers l'île. Deux joysticks en option dans le menu Debug.
+- **Police en mer et dans les airs** : à partir d'une étoile au large, des **garde-côtes** en
+  vedette (pilote et tireur, de plus en plus nombreux) ; à quatre étoiles, un **hélicoptère
+  de police** (projecteur la nuit, rafales ; il peut être abattu) ; à cinq, le port et
+  l'aérodrome **bouclés** par des barrages. Plonger pour disparaître : sous l'eau, personne ne
+  la voit.
+- **Tour de l'île** : à la sortie de la marina (drapeau à damier sur la carte), au volant d'un
+  bateau, le bouton lance la course : 32 portes de bouées, 8,7 km autour de l'île.
+- **Circuit des Anneaux** : au bout de la piste de l'aérodrome, aux commandes d'un aéronef :
+  16 anneaux dorés (allumés la nuit) à travers l'île, du port au volcan. Pour les deux
+  courses : 300 $ la première fois, 100 $ ensuite, plus 100 $ par record battu ; la flèche du
+  GPS montre la porte ou l'anneau suivant.
+- **Tremplins flottants** : six rampes jaunes et noires au large des plages et des côtes, à
+  prendre en jet-ski ou en bateau lancé : ralenti, distance, 200 $ la première fois (compteur
+  des six).
 
 - **Armes** : une **batte** gratuite posée devant la planque ; pistolet « El Chulo » (80 $),
   pistolet-mitrailleur « Tchac-Tchac » (250 $) et fusil à pompe « Bonne Nuit » (350 $), plus

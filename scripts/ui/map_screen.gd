@@ -305,6 +305,22 @@ func _draw_map() -> void:
 		var pos := at + Vector2(15.0 if svc else 10.0, 6.0)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
+	# Départs des courses en mer et dans les airs : un damier.
+	for race in Race.all:
+		var label := race.map_label()
+		var start := race.start_point()
+		if label.is_empty() or start == Vector3.INF:
+			continue
+		var at := to_screen(Vector2(start.x, start.z))
+		_canvas.draw_rect(Rect2(at - Vector2(8, 8), Vector2(16, 16)), OUTLINE)
+		for k in 4:
+			_canvas.draw_rect(Rect2(at - Vector2(6, 6) + Vector2(k % 2, k / 2) * 6.0, Vector2(6, 6)),
+					Color.WHITE if (k % 2 + k / 2) % 2 == 0 else Color(0.1, 0.1, 0.1))
+		# Sous le damier, centré : un lieu voisin (l'aérodrome) a son nom à droite.
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var pos := at + Vector2(-width * 0.5, 28.0)
+		_canvas.draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+		_canvas.draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
 		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
 	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.

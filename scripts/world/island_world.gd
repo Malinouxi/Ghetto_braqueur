@@ -65,7 +65,12 @@ var hideout: Hideout
 var missions: Missions
 var jobs: Jobs
 var rally: Rally
+## Courses en mer et dans les airs (J7).
+var boat_race: BoatRace
+var air_race: AirRace
 var stunt_jumps: StuntJumps
+## Tremplins flottants (J7).
+var sea_jumps: SeaJumps
 var export_list: ExportList
 ## Vigiles armés du port et de l'aérodrome (J6).
 var site_guards: Array[SiteGuards] = []
@@ -207,10 +212,23 @@ func _ready() -> void:
 	rally.missions = missions
 	rally.map = map
 	add_child(rally)
+	boat_race = BoatRace.new()
+	boat_race.name = "TourDeLIle"
+	boat_race.missions = missions
+	boat_race.map = map
+	add_child(boat_race)
+	air_race = AirRace.new()
+	air_race.name = "CircuitDesAnneaux"
+	air_race.missions = missions
+	air_race.map = map
+	add_child(air_race)
 	stunt_jumps = StuntJumps.new()
 	stunt_jumps.name = "SautsUniques"
 	stunt_jumps.map = map
 	add_child(stunt_jumps)
+	sea_jumps = SeaJumps.new()
+	sea_jumps.name = "TremplinsFlottants"
+	add_child(sea_jumps)
 	if map.port.has("export"):
 		export_list = ExportList.new()
 		export_list.name = "ListeExport"
@@ -352,6 +370,19 @@ func _apply_command_line() -> void:
 			var model := arg.trim_prefix("--rallye").trim_prefix("=")
 			at = Wilds.LANDMARK_NAMES[Wilds.RALLY]
 			get_tree().create_timer(1.0).timeout.connect(_debug_rally.bind(model if model != "" else "mulo_4x4"))
+		elif arg.begins_with("--course="):
+			# Captures : au départ du tour de l'île (« tour[,bateau] ») ou du
+			# circuit des anneaux (« anneaux[,aéronef] »), course lancée.
+			var spec := arg.trim_prefix("--course=")
+			at = "Marina" if spec.begins_with("tour") else "Aérodrome"
+			get_tree().create_timer(1.0).timeout.connect(_debug_course.bind(spec))
+		elif arg.begins_with("--tremplin="):
+			# Captures : en jet-ski lancé vers le tremplin flottant n° N
+			# (« N[,vitesse en m/s] »), à 45 m de lui.
+			var spec := arg.trim_prefix("--tremplin=").split(",")
+			var index := clampi(spec[0].to_int(), 0, IslandLayout.SEA_JUMPS.size() - 1)
+			at = "Grande Plage"
+			get_tree().create_timer(1.0).timeout.connect(_debug_sea_jump.bind(index, spec[1].to_float() if spec.size() > 1 else 22.0))
 		elif arg.begins_with("--boat="):
 			# Captures : à bord d'un bateau, dans l'eau la plus proche.
 			get_tree().create_timer(1.0).timeout.connect(_debug_boat.bind(arg.trim_prefix("--boat=")))
@@ -669,6 +700,11 @@ func _spawn_vehicle(index: int) -> void:
 	var v := VehicleCatalog.instantiate(data)
 	v.transform = xf
 	add_child(v)
+	_remember(v)
+
+
+## Un véhicule de debug de plus ; le plus ancien s'en va (s'il est vide).
+func _remember(v: Vehicle) -> void:
 	_spawned.append(v)
 	while _spawned.size() > MAX_SPAWNED:
 		var old: Vehicle = _spawned.pop_front()
@@ -719,10 +755,14 @@ func _bench(seconds: float) -> void:
 
 ## Test d'endurance (J6) : tour de l'île pendant `minutes` minutes réelles.
 ## Un lieu toutes les ENDURANCE_STOP secondes, la météo change tous les quatre
-## lieux, le temps va dix fois plus vite, une voiture une étape sur trois (on
-## monte dedans, on en descend à l'étape suivante). Une ligne par minute
-## (images, physique, objets, nœuds, mémoire, monde), puis le bilan : ce qui
-## grossit sans arrêt est une fuite.
+## lieux, le temps va dix fois plus vite, un véhicule une étape sur trois (on
+## monte dedans, on en descend à l'étape suivante). Depuis le J7, deux étapes
+## sur six en mer ou dans les airs : une course lancée gaz à fond (tour de
+## l'île, puis circuit des anneaux), puis un hélicoptère ou un avion en vol à
+## 150 m ; recherchée à quatre étoiles deux fois sur trois (vedettes,
+## hélicoptère de police). Une ligne par minute (images, physique, objets,
+## nœuds, mémoire, monde), puis le bilan : ce qui grossit sans arrêt est une
+## fuite.
 func _endurance(minutes: float) -> void:
 	await get_tree().create_timer(3.0).timeout
 	day_night.time_scale = 10.0
@@ -733,6 +773,7 @@ func _endurance(minutes: float) -> void:
 	var next_stop := 0.0
 	var next_report := 60.0
 	var stop := 0
+	var probe := INF
 	var frames := 0
 	var sums := Vector2.ZERO
 	var worst := Vector2.ZERO
@@ -746,6 +787,12 @@ func _endurance(minutes: float) -> void:
 			break
 		if t >= next_stop:
 			next_stop += ENDURANCE_STOP
+			Input.action_release(&"accelerate")
+			Input.action_release(&"fly_up")
+			_debug_walk = Vector2.ZERO
+			InputRouter.touch_move = Vector2.ZERO
+			missions.abandon()
+			GameState.wanted.clear(&"endurance")
 			if player.vehicle:
 				player.exit_vehicle()
 			teleport(names[stop % names.size()])
@@ -756,7 +803,40 @@ func _endurance(minutes: float) -> void:
 				var v: Vehicle = _spawned.back() if not _spawned.is_empty() else null
 				if is_instance_valid(v) and v.data.drivable:
 					player.enter_vehicle(v)
+			elif stop % 6 == 2:
+				# Une course : le tour de l'île en hors-bord, puis les anneaux en avion.
+				var sea := (stop / 6) % 2 == 0
+				_debug_course("tour" if sea else "anneaux")
+				if player.vehicle:
+					_remember(player.vehicle)
+				if sea:
+					Input.action_press(&"accelerate")
+				else:
+					_debug_walk = Vector2(0.0, -1.0)
+					Input.action_press(&"fly_up")
+			elif stop % 6 == 5:
+				# En vol au-dessus du lieu, recherchée une fois sur deux.
+				if (stop / 6) % 2 == 0:
+					_debug_heli("colibri,150")
+				else:
+					_debug_plane("gaviota,150")
+				if player.vehicle:
+					_remember(player.vehicle)
+			if stop % 3 == 2 and (stop / 3) % 3 != 2:
+				# Deux fois sur trois : vedettes en course, hélicoptère de police en vol.
+				get_tree().create_timer(1.0).timeout.connect(_endurance_wanted)
+			if stop % 3 == 2:
+				probe = t + 5.0
 			stop += 1
+		if t >= probe:
+			# Les étapes en mer et dans les airs ne tombent jamais sur la ligne de la minute.
+			probe = INF
+			var v := player.vehicle
+			print("Endurance · étape %d · %s%s · %d étoile(s) · %.0f km/h à %.0f m · %d bateaux de police, %d hélicoptère(s)" % [
+					stop - 1, v.data.display_name if v else "à pied",
+					" (%s)" % missions.run.data.title if missions.is_running() else "", GameState.wanted.stars,
+					v.linear_velocity.length() * 3.6 if v else 0.0, actor().global_position.y,
+					police.units.coast_guards.size(), 1 if is_instance_valid(police.units.heli) else 0])
 		await get_tree().process_frame
 		var ms := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
@@ -779,8 +859,12 @@ func _endurance(minutes: float) -> void:
 		last = snap
 		for k: String in snap:
 			peak[k] = maxf(peak.get(k, 0.0), snap[k])
-		print("Endurance %2d min · %s · jour %d %s · %s · jeu %.1f ms (pire %.0f) · physique %.1f ms (pire %.0f) · %d appels · %d objets · %d nœuds (%d orphelins) · %d ressources · %.0f Mo · %d passants · %d voitures" % [
-				roundi(t / 60.0), names[(stop - 1) % names.size()], GameState.day, DayNight.format_hour(day_night.hour),
+		var aboard := player.vehicle.data.display_name if player.vehicle else "à pied"
+		if missions.is_running():
+			aboard += " (%s)" % missions.run.data.title
+		print("Endurance %2d min · %s · %s · %d étoile(s) · jour %d %s · %s · jeu %.1f ms (pire %.0f) · physique %.1f ms (pire %.0f) · %d appels · %d objets · %d nœuds (%d orphelins) · %d ressources · %.0f Mo · %d passants · %d voitures" % [
+				roundi(t / 60.0), names[(stop - 1) % names.size()], aboard, GameState.wanted.stars, GameState.day,
+				DayNight.format_hour(day_night.hour),
 				Weather.MODE_NAMES[Weather.mode], sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames),
 				snap["objets"], snap["nœuds"], snap["orphelins"], snap["ressources"], snap["Mo"],
 				pedestrians.active().size(), traffic.car_count()])
@@ -794,6 +878,11 @@ func _endurance(minutes: float) -> void:
 			parts.append("%s %s → %s (max %s)" % [k, _num(first[k]), _num(last[k]), _num(peak[k])])
 		print("Endurance : bilan après %d lieux : %s" % [stop, ", ".join(parts)])
 	get_tree().quit()
+
+
+func _endurance_wanted() -> void:
+	while GameState.wanted.stars < 4:
+		GameState.wanted.add_star(actor_position())
 
 
 static func _num(v: Variant) -> String:
@@ -857,6 +946,54 @@ func _debug_boat(file: String) -> void:
 	player.enter_vehicle(boat)
 	player.camera_rig.yaw = yaw
 	player.camera_rig.snap()
+
+
+## Captures : au départ d'une course en mer (« tour[,bateau] », un hors-bord par
+## défaut) ou dans les airs (« anneaux[,aéronef] », la Gaviota par défaut),
+## dans l'axe, course lancée.
+func _debug_course(spec: String) -> void:
+	var parts := spec.split(",")
+	var sea := parts[0] == "tour"
+	var race: Race = boat_race if sea else air_race
+	var file := parts[1] if parts.size() > 1 else ("cigarro_veloz" if sea else "gaviota")
+	var data := VehicleCatalog.boat(file) if sea else VehicleCatalog.aircraft(file)
+	var start := race.start_point()
+	if data == null or start == Vector3.INF:
+		push_warning("--course : %s" % spec)
+		return
+	var along := BoatRace.gate_along(0) if sea else air_race.rings[0].origin - start
+	along.y = 0.0
+	var yaw := atan2(-along.x, -along.z)
+	start.y = Sea.height_at(start.x, start.z) if sea else start.y + 0.05
+	var v := VehicleCatalog.instantiate(data)
+	v.transform = Transform3D(Basis(Vector3.UP, yaw), start)
+	add_child(v)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: race.press(v))
+
+
+## Captures : en jet-ski à 45 m du tremplin flottant `index`, lancé vers lui
+## à `speed` m/s, gaz à fond pendant 5 s (si `speed` > 0).
+func _debug_sea_jump(index: int, speed: float) -> void:
+	if index >= SeaJumps.ramps.size():
+		return
+	var ramp := SeaJumps.ramps[index]
+	var at := ramp.position - ramp.forward * 45.0
+	at.y = Sea.height_at(at.x, at.z)
+	var yaw := atan2(-ramp.forward.x, -ramp.forward.z)
+	var boat := VehicleCatalog.instantiate(VehicleCatalog.boat("delfin_900"))
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(boat)
+	boat.linear_velocity = ramp.forward * speed
+	boat.forget_impacts()
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+	if speed > 0.0:
+		Input.action_press(&"accelerate")
+		get_tree().create_timer(5.0).timeout.connect(func() -> void: Input.action_release(&"accelerate"))
 
 
 ## Captures et mesures : aux commandes d'un hélicoptère (« colibri,80 » : à

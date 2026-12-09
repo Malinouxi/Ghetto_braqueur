@@ -51,12 +51,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--bench=<secondes>` (mesure jeu, physique,
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--no-shadows`, `--weather=pluie|brouillard|beau`
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
-  ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, une ligne par minute :
+  ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
   temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
   (elle marche toute seule, joystick tenu : `0,-1` = tout droit).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
@@ -290,6 +290,22 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté
   (`MissionRun.adopt`, jamais retiré). `StepPickup` (client), `StepGoTo.point`/`stop`. Record :
   `GameState.flags["record_<job>"]`.
+- Courses (J7) : `Race` (`missions/race.gd`, base commune, `Race.all`) : départ (`start_point`,
+  `start_radius`, `start_height`), véhicule accepté (`accepts`), bouton du HUD
+  (`Race.button_for`), parcours construit à la volée (`Race.compose` : une `StepGoTo` par
+  porte, `shared_clock`, chrono = longueur / allure + marge), récompense et record
+  (`flags["record_<job>"]`), drapeau à damier sur la carte (`map_label()`, vide pour le
+  rallye). `Rally` (terre, `Rally.build_for(map)`), `BoatRace` (« TourDeLIle » :
+  `L.BOAT_RACE`, bouées qui suivent la houle, `AHEAD` portes affichées), `AirRace`
+  (« CircuitDesAnneaux » : `L.AIR_RACE` en (x, hauteur au-dessus de l'obstacle, z),
+  `floor_under`, anneaux en MultiMesh émissif du groupe `STREET_LIGHTS`, l'anneau visé
+  à part). `StepGoTo.direct` (GPS en ligne droite, sans routes) et `ring` (distance 3D, pas
+  de repère au sol) ; `MissionStep.shows_marker`/`flies_there`. GPS : `set_target(point,
+  hold, straight)` (`held` : pas de « Vous êtes arrivée » ni d'effacement à l'arrivée).
+  Tremplins flottants : `SeaJumps` (« TremplinsFlottants », `L.SEA_JUMPS`, `ramps` en
+  statique, `surface_at` lu par `Boat` en plus de la houle, `_ride_ramp` ; saut suivi comme
+  `StuntJumps`, `flags["saut_mer_<n>"]`). `Boat._hold_pitch`/`_hold_roll` : gaz, frein ou
+  direction tenus au décollage ignorés en l'air jusqu'au relâchement.
 - Gangs (`scripts/gangs/`) : `GangCrew` (une bande créée par une étape : `StepEliminate`,
   `StepSteal.guards`, gardée par nom dans `MissionRun.crews`) place des `Gangster` sur les
   trottoirs (`free_spots`), les rend hostiles (approche, coup reçu, coup de feu proche), tire
@@ -357,7 +373,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   parodique (années 80, humour noir).
 - Une fonctionnalité = des tests (placement, comportement, cas limites). Ne jamais désactiver un
   test pour passer.
-- Matériaux : `MeshKit.vertex_color_material(roughness, emissive, double_sided)`. Les surfaces
+- Matériaux : `MeshKit.vertex_color_material(roughness, emissive, double_sided)` (le
+  double face n'a pas d'émission : pour un objet allumé vu des deux côtés, prendre le simple
+  face émissif et ajouter les deux enroulements, comme les anneaux d'`AirRace`). Les surfaces
   émissives ne brillent qu'avec l'uniform d'instance `lights_on` ; le groupe `STREET_LIGHTS` est
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :

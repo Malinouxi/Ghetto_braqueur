@@ -93,7 +93,7 @@ func vehicle_lost(tag: StringName) -> bool:
 		return true
 	var map := missions.world.map if missions.world else null
 	var at := v.global_position
-	if map and at.y < -0.5 and map.coast_distance_at(at.x, at.z) < 0.0:
+	if map and not v is Boat and at.y < -0.5 and map.coast_distance_at(at.x, at.z) < 0.0:
 		fail_reason = "La %s est au fond de l'eau." % v.data.display_name
 		return true
 	if not in_vehicle(tag) and at.distance_to(actor_position()) > LOST_DISTANCE:

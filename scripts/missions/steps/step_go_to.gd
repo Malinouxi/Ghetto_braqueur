@@ -29,6 +29,11 @@ const STOP_KMH := 8.0
 ## course, et l'objectif montre le temps écoulé. À la fin de l'étape, le
 ## temps est noté dans les métadonnées de la mission (`clock`).
 @export var shared_clock := false
+## Course en mer ou dans les airs : le GPS y va à vol d'oiseau.
+@export var direct := false
+## Anneau dans le ciel : il faut passer à moins de `radius` de son centre (en
+## 3D) ; pas de repère au sol (la course dessine ses anneaux).
+@export var ring := false
 ## Il faut s'arrêter (presque) au point (déposer un client, un colis).
 @export var stop := false
 @export var stop_text := "Arrête-toi !"
@@ -81,6 +86,21 @@ func target_radius(_run: MissionRun) -> float:
 	return radius
 
 
+func shows_marker(_run: MissionRun) -> bool:
+	return not ring
+
+
+func flies_there(_run: MissionRun) -> bool:
+	return direct or ring
+
+
+## Elle est au point (dans l'anneau, pour un anneau).
+func reached(at: Vector3, goal: Vector3) -> bool:
+	if ring:
+		return at.distance_to(goal) <= radius
+	return Vector2(at.x - goal.x, at.z - goal.z).length() <= radius and absf(at.y - goal.y) <= 6.0
+
+
 func objective(run: MissionRun) -> String:
 	if shared_clock:
 		return "%s  %s" % [_objective(run), clock_text(clock(run))]
@@ -115,7 +135,7 @@ func tick(run: MissionRun, _delta: float) -> Result:
 		return Result.FAILED
 	var at := run.actor_position()
 	var goal := target(run)
-	if Vector2(at.x - goal.x, at.z - goal.z).length() > radius or absf(at.y - goal.y) > 6.0:
+	if not reached(at, goal):
 		return Result.RUNNING
 	if vehicle != &"" and not run.in_vehicle(vehicle):
 		return Result.RUNNING

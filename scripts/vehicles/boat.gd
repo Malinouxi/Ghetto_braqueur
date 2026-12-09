@@ -78,6 +78,10 @@ var _capsized_time := 0.0
 var _airborne := false
 var _air_roll := 0.0
 var _air_pitch := 0.0
+## Gaz (ou frein) et barre tenus au décollage : ignorés en l'air tant qu'on ne
+## les a pas lâchés (un saut à fond ne finit pas en salto sans le vouloir).
+var _hold_pitch := false
+var _hold_roll := false
 var _fall_speed := 0.0
 var _sink_time := 0.0
 var _mooring := Vector3.ZERO
@@ -216,6 +220,11 @@ func afloat() -> bool:
 	return moored or wet > 0.05
 
 
+## En l'air (sauté d'une crête ou d'un tremplin).
+func in_air() -> bool:
+	return _airborne
+
+
 func _physics_process(delta: float) -> void:
 	if moored:
 		_bob()
@@ -246,7 +255,7 @@ func _physics_process(delta: float) -> void:
 	var wet_sum := 0.0
 	for local in _points:
 		var point := xform * local
-		var depth := Sea.height_at(point.x, point.z) - point.y
+		var depth := maxf(Sea.height_at(point.x, point.z), SeaJumps.surface_at(point.x, point.z)) - point.y
 		if depth <= 0.0:
 			continue
 		depth = minf(depth, max_depth)
@@ -257,6 +266,9 @@ func _physics_process(delta: float) -> void:
 	wet = wet_sum / _points.size()
 	var on_land := Sea.floor_at(xform.origin.x, xform.origin.z) > Sea.height_at(xform.origin.x, xform.origin.z) - 0.2
 	_airborne = wet <= 0.0 and not on_land
+	if _airborne and not was_airborne:
+		_hold_pitch = absf(input_throttle - input_brake) > 0.1
+		_hold_roll = absf(input_steer) > 0.1
 	if wet > 0.0:
 		_apply_water(xform, forward, right, up)
 	elif _airborne:
@@ -319,6 +331,7 @@ func _apply_water(xform: Transform3D, forward: Vector3, right: Vector3, up: Vect
 	apply_force(up * lift, forward * arm)
 	apply_force(-up * lift, -forward * arm)
 	_ride_waves(xform.origin, v, grip)
+	_ride_ramp(xform.origin, v)
 
 
 ## Vite sur la houle : la coque suit l'eau qui monte sous elle (pente fois
@@ -337,12 +350,32 @@ func _ride_waves(at: Vector3, v: Vector3, grip: float) -> void:
 		apply_central_force(Vector3.UP * (surface_up - v.y) * data.mass * RIDE_RATE * share)
 
 
+## Sur un tremplin flottant (SeaJumps) : la coque monte la pente à la vitesse
+## où elle avance ; à la lèvre, le dessous se dérobe : elle décolle.
+func _ride_ramp(at: Vector3, v: Vector3) -> void:
+	if SeaJumps.ramps.is_empty():
+		return
+	var ramp := SeaJumps.ramp_under(at.x, at.z)
+	if ramp == null:
+		return
+	var up_speed := v.dot(ramp.forward) * SeaJumps.SLOPE * SeaJumps.KICK
+	if up_speed > v.y:
+		apply_central_force(Vector3.UP * (up_speed - v.y) * data.mass * RIDE_RATE)
+
+
 ## En l'air : accélérateur et frein basculent le nez, la barre fait tourner
-## sur lui-même (le jet-ski) ou un peu de lacet (les autres). Sans commande,
-## il se remet à plat tout seul (pour retomber sur la coque).
+## sur lui-même (le jet-ski) ou un peu de lacet (les autres) ; ce qui était
+## tenu au décollage ne compte qu'une fois lâché. Sans commande, il se remet à
+## plat tout seul (pour retomber sur la coque).
 func _apply_air(delta: float, forward: Vector3, right: Vector3) -> void:
 	var pitch_input := input_throttle - input_brake
 	var steer := clampf(input_steer, -1.0, 1.0)
+	_hold_pitch = _hold_pitch and absf(pitch_input) > 0.1
+	_hold_roll = _hold_roll and absf(steer) > 0.1
+	if _hold_pitch:
+		pitch_input = 0.0
+	if _hold_roll:
+		steer = 0.0
 	var control := data.air_control
 	var up := global_basis.y
 	var roll_rate := angular_velocity.dot(forward)
