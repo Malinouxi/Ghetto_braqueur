@@ -113,7 +113,7 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      l'îlot.
    - Captures : `--boat=<fichier>` (à bord, dans l'eau la plus proche), `--large` (en jet-ski
      à côté du bateau au large le plus proche), `--near=location|bateau`.
-3. ✅ **Hélicoptère** (commit à venir)
+3. ✅ **Hélicoptère** (`9fc2f19`)
    - Pilotage (`Helicopter`, hérite de `Vehicle`) : le rotor se lance en 3 s avant de porter
      (« le rotor se lance... « Monter » pour décoller ») ; en l'air, il tient son altitude
      tout seul, va là où on pousse le joystick en penchant le nez et s'y tourne tout seul,
