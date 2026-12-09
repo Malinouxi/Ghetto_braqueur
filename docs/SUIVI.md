@@ -146,7 +146,7 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      visible) : 440 → 454 à 40 m, 352 → 334 à 120 m, 317 → 308 à 250 m ; 172 au-dessus du
      port à 150 m. Physique : 6,6 ms au centre-ville, 2,5 ms en l'air à 250 m.
    - Captures : `--heli=<fichier>[,altitude]`, `--near=helistation|echelle_toit`.
-4. ✅ **Avion léger** (commit à venir)
+4. ✅ **Avion léger** (`b230d6d`)
    - Pilotage (`Airplane`, base commune `Aircraft` avec l'hélicoptère) : un joystick, on
      pousse pour rouler (plus on pousse, plus de gaz) et il tourne vers où on pousse ;
      « Monter » passé sa vitesse de décollage (message en montant à bord : « pousse pour
