@@ -107,6 +107,22 @@ enum Drivetrain { FWD, RWD, AWD }
 ## Figures en l'air (jet-ski) : tonneaux et saltos comptés à l'arrivée.
 @export var tricks := false
 
+@export_group("Aéronef")
+## Hélicoptères (J7, voir Helicopter) : l'origine est sous les patins, la
+## cabine commence à `ground_clearance`. `top_speed_kmh` : vitesse de pointe à
+## plat ; `turn_rate` : vitesse de lacet au plus (rad/s).
+## Vitesse de montée (m/s) ; la descente en prend 80 %.
+@export var climb_rate := 8.0
+## Inclinaison au plus (rad) : il penche là où il accélère.
+@export var max_tilt := 0.38
+## Accélération à plat au plus (m/s²).
+@export var max_accel := 7.0
+## Rayon du rotor principal (m) et hauteur de son moyeu au-dessus des patins.
+@export var rotor_radius := 4.0
+@export var rotor_height := 2.75
+## Couleur des bandes et du dessous (la peinture est `body_color`).
+@export var accent_color := Color(0.1, 0.1, 0.12)
+
 
 ## Deux-roues : moto, moto-cross, scooter (penchés dans les virages, le
 ## pilote passe par-dessus le guidon au gros choc).
@@ -115,6 +131,8 @@ const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
 const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
 ## Bateaux (J7) : jet-ski, hors-bord « cigarette », bateau de pêche, vedette.
 const BOAT_STYLES: Array[StringName] = [&"jetski", &"cigarette", &"fishing", &"cruiser"]
+## Aéronefs (J7) : l'hélicoptère.
+const AIR_STYLES: Array[StringName] = [&"heli"]
 
 
 ## Un véhicule de la police (voiture de patrouille ou quad de la plage).
@@ -139,3 +157,12 @@ func is_open() -> bool:
 ## Un bateau (J7) : il flotte, ne roule pas (voir Boat).
 func is_boat() -> bool:
 	return body_style in BOAT_STYLES
+
+
+## Un aéronef (J7) : il vole (voir Helicopter).
+func is_aircraft() -> bool:
+	return body_style in AIR_STYLES
+
+
+func is_heli() -> bool:
+	return body_style == &"heli"

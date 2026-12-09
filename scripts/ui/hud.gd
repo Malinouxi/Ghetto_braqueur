@@ -442,7 +442,11 @@ func _process(delta: float) -> void:
 		_update_job()
 	if _vehicle:
 		var reverse := _vehicle.speed < -0.5
-		_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
+		if _vehicle is Helicopter:
+			# Altimètre : au-dessus du niveau de la mer.
+			_speedo.text = "%03d km/h  ALT %d m" % [roundi(_vehicle.get_speed_kmh()), maxi(roundi(_vehicle.global_position.y), 0)]
+		else:
+			_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
 		_car_health_fill.size.x = 216.0 * _vehicle.health
 		_car_health_fill.color = car_health_color(_vehicle.health)
 

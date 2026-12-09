@@ -101,6 +101,8 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	if data.is_boat():
 		return BoatModel.build_mesh(data, paint)
+	if data.is_heli():
+		return HeliModel.build_mesh(data, paint)
 	match data.body_style:
 		&"moto":
 			return _build_moto_mesh(data, paint)

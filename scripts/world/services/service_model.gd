@@ -17,6 +17,8 @@ const SIZES := {
 }
 ## Profondeur de la cour devant le bâtiment (m).
 const COURTYARD := 8.0
+## Épaisseur de la dalle du toit, posée sur le bâtiment.
+const ROOF_SLAB := 0.3
 
 const WHITE := Color(0.9, 0.89, 0.84)
 const CONCRETE := Color(0.55, 0.54, 0.52)
@@ -31,6 +33,12 @@ static func size_of(kind: StringName) -> Vector3:
 	if LandmarkModel.has_kind(kind):
 		return LandmarkModel.size_of(kind)
 	return SIZES.get(kind, Vector3(16.0, 7.0, 16.0))
+
+
+## Dessus du toit (dalle comprise), au-dessus du plancher : on y marche (J7 :
+## l'hélistation de l'hôpital).
+static func roof_height(kind: StringName) -> float:
+	return size_of(kind).y + ROOF_SLAB
 
 
 ## Façade du bâtiment (z local, côté cour).
@@ -172,9 +180,11 @@ static func _block(parts: Dictionary, width: float, height: float, depth: float,
 	var f := maxf(foundation, 0.3)
 	_box(kit, Vector3(width + 0.2, f, depth + 0.2), Vector3(0, -f * 0.5, cz), CONCRETE)
 	_box(kit, Vector3(width, height, depth), Vector3(0, height * 0.5, cz), color)
-	_box(kit, Vector3(width + 0.3, 0.3, depth + 0.3), Vector3(0, height + 0.15, cz), Color(0.5, 0.5, 0.52))
+	_box(kit, Vector3(width + 0.3, ROOF_SLAB, depth + 0.3), Vector3(0, height + ROOF_SLAB * 0.5, cz), Color(0.5, 0.5, 0.52))
 	_box(kit, Vector3(width + 0.3, 0.45, 0.2), Vector3(0, height + 0.5, cz - depth * 0.5 - 0.05), color.darkened(0.1))
 	(parts["shapes"] as Array).append([_box_shape(Vector3(width, height + f, depth)), Transform3D(Basis.IDENTITY, Vector3(0, (height - f) * 0.5, cz))])
+	# La dalle du toit : on s'y pose (et on y marche) à sa hauteur.
+	(parts["shapes"] as Array).append([_box_shape(Vector3(width + 0.3, ROOF_SLAB, depth + 0.3)), Transform3D(Basis.IDENTITY, Vector3(0, height + ROOF_SLAB * 0.5, cz))])
 
 
 ## Bandeau de couleur à la hauteur `y` sur la façade et les côtés.

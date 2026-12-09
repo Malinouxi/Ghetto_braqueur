@@ -51,11 +51,25 @@ static func is_car(data: VehicleData) -> bool:
 	return data.body_style in [&"sedan", &"wagon", &"sport", &"offroad", &"taxi"]
 
 
-## Ce que propose le menu de debug : ce qui roule, puis les bateaux.
+## Aéronefs (J7) : les hélicoptères des hélistations.
+const AIR_PATHS: Array[String] = [
+	"res://data/aircraft/colibri.tres",
+	"res://data/aircraft/angel_urgencias.tres",
+	"res://data/aircraft/padrino.tres",
+]
+
+
+## Ce que propose le menu de debug : ce qui roule, les bateaux, puis ce qui vole.
 static func debug_paths() -> Array[String]:
 	var paths := PATHS.duplicate()
 	paths.append_array(BOAT_PATHS)
+	paths.append_array(AIR_PATHS)
 	return paths
+
+
+## Un aéronef par son nom de fichier (« colibri »), ou null.
+static func aircraft(file: String) -> VehicleData:
+	return load("res://data/aircraft/%s.tres" % file) as VehicleData
 
 
 static func load_boats() -> Array[VehicleData]:
@@ -72,8 +86,11 @@ static func boat(file: String) -> VehicleData:
 	return load("res://data/boats/%s.tres" % file) as VehicleData
 
 
-## Le véhicule qui convient : un bateau (Boat) ou ce qui roule (Vehicle).
+## Le véhicule qui convient : un bateau (Boat), un hélicoptère (Helicopter)
+## ou ce qui roule (Vehicle).
 static func instantiate(data: VehicleData) -> Vehicle:
 	if data.is_boat():
 		return Boat.create_boat(data)
+	if data.is_heli():
+		return Helicopter.create_heli(data)
 	return Vehicle.create(data)

@@ -23,6 +23,8 @@ const KEYS := [
 const TIME_SCALES: Array[float] = [1.0, 10.0, 0.0]
 ## Brouillard : début, fin (m) et opacité au loin, par beau temps, sous la
 ## pluie et dans le brouillard du matin.
+## Teinte de la mer lointaine, sous l'horizon (fois la couleur de l'horizon).
+const SEA_HAZE := Color(0.5, 0.72, 0.92)
 const FOG_CLEAR := Vector3(350.0, 1500.0, 0.01)
 const FOG_RAIN := Vector3(25.0, 420.0, 0.55)
 const FOG_THICK := Vector3(4.0, 140.0, 0.92)
@@ -118,8 +120,9 @@ func _apply() -> void:
 	var horizon := overcast(k[2], grey)
 	_sky.sky_top_color = top
 	_sky.sky_horizon_color = horizon
+	# Sous l'horizon (vu de haut, au-delà de la mer dessinée) : la mer au loin.
 	_sky.ground_horizon_color = horizon
-	_sky.ground_bottom_color = horizon.darkened(0.6)
+	_sky.ground_bottom_color = Color(horizon.r * SEA_HAZE.r, horizon.g * SEA_HAZE.g, horizon.b * SEA_HAZE.b)
 	_env.fog_light_color = horizon
 	var fog_range := fog_distances(Weather.rain, Weather.fog)
 	_env.fog_depth_begin = fog_range.x

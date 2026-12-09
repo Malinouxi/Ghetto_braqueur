@@ -86,6 +86,8 @@ const MAFIA_BEAM := 9.0
 const MAFIA_NAME := "LA DOLCE MAFIA"
 ## Hauteur du pont de La Dolce Mafia au-dessus de l'eau.
 const MAFIA_DECK := 3.2
+## Son hélistation (J7, Helipads) : centre de l'aire, à tant de la poupe.
+const MAFIA_PAD := 5.8
 ## Échelles du quai de la marina (z), entre les défenses et les pontons.
 const LADDERS_Z := [507.0, 537.0]
 ## Capitainerie, au nord de l'esplanade, entre la rue et le quai.

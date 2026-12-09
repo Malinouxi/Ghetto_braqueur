@@ -17,7 +17,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J7 (2/6) : bateaux ». 349 tests, 0 échec.
+Dernier commit : « J7 (3/6) : hélicoptère ». 372 tests, 0 échec.
 
 **Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
 listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
@@ -113,9 +113,39 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      l'îlot.
    - Captures : `--boat=<fichier>` (à bord, dans l'eau la plus proche), `--large` (en jet-ski
      à côté du bateau au large le plus proche), `--near=location|bateau`.
-3. **Hélicoptère** : arcade, stabilisé tout seul ; hélistations (aérodrome, toit de
-   l'hôpital, *La Dolce Mafia*), se poser n'importe où ; pales dangereuses pour les passants ;
-   quartiers simplifiés vus de loin pour tenir les 60 FPS en vue aérienne.
+3. ✅ **Hélicoptère** (commit à venir)
+   - Pilotage (`Helicopter`, hérite de `Vehicle`) : le rotor se lance en 3 s avant de porter
+     (« le rotor se lance... « Monter » pour décoller ») ; en l'air, il tient son altitude
+     tout seul, va là où on pousse le joystick en penchant le nez et s'y tourne tout seul,
+     s'arrête et se remet à plat quand on lâche. Boutons « Monter », « Descendre », « Sortir »
+     (PC : Espace ou Page haut, C ou Page bas). Menu Debug « Vol : Deux joysticks » : gauche
+     pour monter, descendre et tourner, droite pour pencher (glisser de côté sans tourner).
+     Compteur « km/h · ALT m ». Phare d'atterrissage la nuit. Son synthétisé : claquement
+     des pales et sifflement de la turbine.
+   - Se poser n'importe où : il ralentit en approchant du sol (arrondi) et, posé, ne glisse
+     plus ; toits, routes, plage. Pales : contre un mur, elles tapent, l'abîment et le
+     repoussent ; un passant dans le disque est fauché (meurtre si elle pilote), on passe
+     dessous sans danger. Épave : il tombe, Marisol est éjectée et blessée (« Crash !
+     L'hélico est en miettes. Toi, presque. »). « Sortir » en vol : elle saute à côté de la
+     porte.
+   - Trois hélicoptères (`data/aircraft`) : Colibrí 500 (orange, 200 km/h) sur l'aire de
+     l'aérodrome, Ángel de Urgencias (blanc et rouge, 190 km/h) sur le toit de l'hôpital,
+     Il Padrino (noir et or, 230 km/h) à la poupe de *La Dolce Mafia*. Aires peintes (H
+     jaune, balises vertes) ; le toit de l'hôpital s'atteint par une échelle de façade
+     depuis la cour (« Grimper sur le toit », « Descendre l'échelle »). Un hélicoptère
+     déplacé ou abîmé revient sur son aire quand elle est à plus de 350 m des deux.
+   - Quartiers simplifiés vus de loin (`FarDistricts`) : par carré de 512 m, au-delà de
+     1 km, un sol à mailles de 16 m avec les routes en rubans et les mêmes immeubles (même
+     matériau : fenêtres allumées la nuit), les bâtiments publics en boîtes ; plus près, le
+     détail. En hélicoptère, la caméra voit à 6 km : toute l'île et la mer jusqu'à l'horizon
+     (avant, l'île s'arrêtait à 1,5 km sur une bande grise).
+   - Mesures (`--bench=10`, machine de dev, avant → après) : appels de dessin 507/527 → 504
+     au centre-ville, 301/318 → 305 au port, 316 → 323 à la Grande Plage, 254 → 255 aux
+     Pontons, 299 à la planque, 307 dans Les Hauts (382 à la fin du J6 : les carrés lointains
+     remplacent le détail) ; en hélicoptère au-dessus du centre, avant → après (toute l'île
+     visible) : 440 → 454 à 40 m, 352 → 334 à 120 m, 317 → 308 à 250 m ; 172 au-dessus du
+     port à 150 m. Physique : 6,6 ms au centre-ville, 2,5 ms en l'air à 250 m.
+   - Captures : `--heli=<fichier>[,altitude]`, `--near=helistation|echelle_toit`.
 4. **Avion léger** : les avionnettes de l'aérodrome se pilotent (décollage, virages,
    décrochage, atterrissage simplifié, trim automatique) ; turbulences au bord de la carte.
 5. **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à

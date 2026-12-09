@@ -26,6 +26,8 @@ const TILT_FULL_DEG := 28.0
 
 ## Vecteur de déplacement venant du joystick tactile (x : droite, y : arrière).
 var touch_move := Vector2.ZERO
+## Joystick tactile de droite (vol à deux joysticks : pencher), comme touch_move.
+var touch_tilt := Vector2.ZERO
 
 var _look_accum := Vector2.ZERO
 var _tilt_neutral := 0.0
@@ -61,6 +63,11 @@ func _register_actions() -> void:
 	_button_action(&"handbrake", [KEY_SPACE], [JOY_BUTTON_RIGHT_SHOULDER])
 	# Dépanneuse : accrocher ou lâcher la voiture de derrière.
 	_button_action(&"tow", [KEY_T], [JOY_BUTTON_X])
+	# Vol (J7) : monter et descendre (gâchettes de la manette aussi).
+	_button_action(&"fly_up", [KEY_SPACE, KEY_PAGEUP], [JOY_BUTTON_A])
+	_joy_axis_event(&"fly_up", JOY_AXIS_TRIGGER_RIGHT)
+	_button_action(&"fly_down", [KEY_C, KEY_PAGEDOWN], [JOY_BUTTON_B])
+	_joy_axis_event(&"fly_down", JOY_AXIS_TRIGGER_LEFT)
 	_button_action(&"toggle_debug", [KEY_F1], [JOY_BUTTON_BACK])
 	_button_action(&"pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 	_button_action(&"map", [KEY_M], [JOY_BUTTON_DPAD_DOWN])
@@ -91,6 +98,17 @@ func _trigger_action(action: StringName, keys: Array, axis: JoyAxis) -> void:
 	var joy := InputEventJoypadMotion.new()
 	joy.axis = axis
 	joy.axis_value = 1.0
+	InputMap.action_add_event(action, joy)
+
+
+## Ajoute une gâchette (axe de 0 à 1) à une action existante.
+func _joy_axis_event(action: StringName, axis: JoyAxis) -> void:
+	var joy := InputEventJoypadMotion.new()
+	joy.axis = axis
+	joy.axis_value = 1.0
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventJoypadMotion and (ev as InputEventJoypadMotion).axis == axis:
+			return
 	InputMap.action_add_event(action, joy)
 
 
@@ -165,6 +183,20 @@ func _tilt_angle() -> float:
 	return atan2(g.x, g.y)
 
 
+## Montée demandée en vol (−1 : descendre, 1 : monter), boutons Monter et
+## Descendre (Espace et C au clavier, gâchettes de la manette).
+func get_fly_climb() -> float:
+	return clampf(Input.get_action_strength(&"fly_up") - Input.get_action_strength(&"fly_down"), -1.0, 1.0)
+
+
+## Joystick de droite en vol à deux joysticks : tactile ou stick droit.
+func get_tilt_stick() -> Vector2:
+	var v := get_look_stick()
+	if touch_tilt.length_squared() > v.length_squared():
+		v = touch_tilt
+	return v.limit_length(1.0)
+
+
 ## Stick droit de la manette (rotation continue de la caméra).
 func get_look_stick() -> Vector2:
 	return Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
@@ -229,4 +261,5 @@ func mouse_button(mb: InputEventMouseButton) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		touch_move = Vector2.ZERO
+		touch_tilt = Vector2.ZERO
 		_look_accum = Vector2.ZERO

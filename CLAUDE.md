@@ -34,13 +34,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
   « Pontons », « Les Hauts », « Îlot des Contrebandiers »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
-  `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (type de mobilier comme
+  `--map`, `--overview=x,z,hauteur,cap,inclinaison` (caméra fixe, tout affiché à toute distance :
+  ses appels de dessin ne veulent rien dire), `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
   (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
-  (à côté d'un bateau amarré)), `--boat=<fichier>` (à bord d'un bateau de `data/boats`, dans
-  l'eau la plus proche), `--large` (en jet-ski à côté du bateau au large le plus proche),
+  (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire),
+  `echelle_toit` (au pied de l'échelle du toit de l'hôpital)), `--boat=<fichier>` (à bord d'un
+  bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
+  large le plus proche), `--heli=<fichier>[,altitude]` (aux commandes d'un hélicoptère de
+  `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude),
   `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
@@ -198,6 +202,36 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   hors-bord, cabane, magot `Islet.STASH_FLAG`, caisses, phare, gardes) ; `IsletBuilder`
   construit (faisceau du phare : `shaders/lighthouse_beam.gdshader`, tourne dans le shader) ;
   gardes `SiteGuards` en tenue `&"contrebandier"`. Lieu « Îlot des Contrebandiers ».
+- Hélicoptère (J7) : `Helicopter` (`vehicles/helicopter.gd`, hérite de `Vehicle`, sans roues ;
+  origine sous les patins, nez −Z) : rotor qui se lance (`rotor`, 3 s) et porte au-delà de
+  `LIFT_FROM` ; portance qui suit une vitesse verticale visée (`input_climb`, arrondi près du
+  sol), force horizontale vers `input_move` (monde, à plat) bornée par `max_accel`, assiette
+  ramenée vers « haut penché de l'accélération » (PD), lacet automatique vers où il va
+  (`auto_yaw`, un joystick) ou `input_yaw` (deux joysticks : `Settings.fly_scheme`, menu
+  Debug) ; posé (`landed`, sonde vers le bas, l'eau compte) : il ne glisse pas. Pales :
+  `_check_strikes` (rayons sur le disque : choc, dégâts, rebond) et `_check_blades` (cibles de
+  `Combat.TARGET_GROUP` dont la capsule traverse la tranche du disque : `blade_crosses`).
+  Épave : chute, la pilote éjectée (`thrown_off`, `CRASH_MESSAGES`). En vol, « Sortir » la
+  pose à côté de la porte (elle tombe). Données `data/aircraft/*.tres`
+  (`VehicleCatalog.AIR_PATHS`, `aircraft(file)`, `VehicleData.is_aircraft()`/`is_heli()`,
+  groupe « Aéronef » : `climb_rate`, `max_tilt`, `max_accel`, `rotor_radius`...), maillage
+  `HeliModel` (disque du rotor : matériau du verre, préparé au chargement), son `RotorSynth`.
+  Commandes : `InputRouter.get_fly_climb()` (Monter/Descendre), `touch_tilt` (joystick
+  droit), dispositions `TouchControls.layout_for(..., is_flying, fly_scheme)` ; caméra
+  `CameraRig` en mode hélico (plus loin, plus haut, `HELI_FAR`). Hélistations : `Helipads`
+  (dernière passe du générateur, sans tirage : aérodrome, toit de l'hôpital avec son échelle
+  de façade `site` = `&"toit"` dans `map.ladders`, poupe de *La Dolce Mafia*) remplit
+  `map.helipads` ; `HelipadsBuilder` construit ; `HeliPads` (« Helicos ») pose un
+  hélicoptère sur chaque aire et le remet en place quand elle est loin.
+- Quartiers simplifiés vus de loin (J7) : `FarDistricts` (`IslandBuilder.far`, nœud
+  « Lointain ») : par carré de 2 × 2 morceaux, un sol à mailles de 16 m (rubans des routes
+  posés dessus, jupes sur les bords) et une copie de ses immeubles (même boîte, même
+  matériau, mêmes données) et des bâtiments publics (boîtes) ; dessiné au-delà de
+  `FAR_FROM` du centre du carré (`custom_aabb` commune) ; les morceaux détaillés (sol,
+  routes, immeubles, `Services`) y sont reliés par `visibility_parent` (`attach`,
+  `attach_at`) et ne se dessinent qu'en deçà. Caméra en hélicoptère jusqu'à
+  `CameraRig.HELI_FAR` (6 km), mer jusqu'à `Sea.FAR`, ciel sous l'horizon teinté comme la mer
+  (`DayNight.SEA_HAZE`).
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
@@ -311,7 +345,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   environ 300 appels de dessin et 3,2 ms de physique au ghetto (planque), 500 et 5,3 ms au
   centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)), 295 et 4,5 ms à la
   plage, 235 et 3,7 ms aux pontons (J6 (4/6)) ; fin du J6 : 293 appels à la planque, 535 au
-  centre-ville, 300 au port, 389 à la plage, 382 dans Les Hauts, 196 au sommet du volcan.
+  centre-ville, 300 au port, 389 à la plage, 382 dans Les Hauts, 196 au sommet du volcan ;
+  J7 (3/6) : 299 à la planque, 504 au centre-ville, 305 au port, 323 à la plage, 307 dans
+  Les Hauts ; en hélicoptère au-dessus du centre (toute l'île visible) 454 à 40 m, 334 à
+  120 m, 308 à 250 m.
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

@@ -8,6 +8,8 @@ extends Node3D
 const PATROL_CAR := preload("res://data/vehicles/patrulla.tres")
 
 var map: IslandMap
+## Quartiers simplifiés vus de loin (IslandBuilder.far) : de loin, une boîte.
+var far: FarDistricts
 ## Voitures garées devant le commissariat.
 var parked: Array[Vehicle] = []
 
@@ -34,6 +36,10 @@ func _build(svc: IslandMap.Service, variant: int) -> void:
 	mesh.add_to_group(IslandBuilder.STREET_LIGHTS)
 	mesh.set_instance_shader_parameter(&"lights_on", 1.0 if DayNight.night > 0.3 else 0.0)
 	root.add_child(mesh)
+	if far:
+		# Jusqu'à ce que son carré simplifié prenne le relais.
+		mesh.visibility_range_end = FarDistricts.DETAIL_END
+		far.attach_at(mesh, svc.position)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0

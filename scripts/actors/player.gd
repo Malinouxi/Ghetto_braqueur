@@ -57,6 +57,9 @@ const HOIST_HEIGHT := 1.7
 const HOIST_REACH := 0.9
 ## Échelles : on s'y accroche à LADDER_REACH m ; on grimpe à CLIMB_SPEED m/s.
 const LADDER_REACH := 1.8
+## Échelle d'un toit (J7) : au pied et au sommet.
+const CLIMB_HINT := "Grimper sur le toit"
+const DESCEND_HINT := "Descendre l'échelle"
 const CLIMB_SPEED := 1.8
 const SINK_LINES: Array[String] = [
 	"Glou glou… Marisol sort par la fenêtre. L'assurance ne couvre pas la plongée.",
@@ -86,6 +89,12 @@ const THROWN_MESSAGES: Array[String] = [
 	"Par-dessus le guidon. Note artistique : 9,5.",
 	"Atterrissage en douceur… sur le bitume.",
 	"La moto va bien. Toi, moins.",
+]
+## Crash en hélicoptère (J7).
+const CRASH_MESSAGES: Array[String] = [
+	"Crash ! L'hélico est en miettes. Toi, presque.",
+	"Atterrissage… disons définitif.",
+	"Le pilote automatique, c'était toi.",
 ]
 const ARREST_MESSAGES: Array[String] = [
 	"Une nuit au poste. Amende : %d $, et tes armes ont « disparu » de la fourrière.",
@@ -294,6 +303,8 @@ func enter_vehicle(target: Vehicle) -> void:
 	InputRouter.calibrate_tilt()
 	_set_hint("")
 	EventBus.vehicle_entered.emit(target)
+	if target is Helicopter and (target as Helicopter).landed:
+		EventBus.toast_requested.emit("%s : le rotor se lance... « Monter » pour décoller." % target.data.display_name)
 
 
 func exit_vehicle() -> void:
@@ -324,10 +335,13 @@ func exit_vehicle() -> void:
 
 
 func _drive() -> void:
-	vehicle.input_throttle = InputRouter.get_throttle()
-	vehicle.input_brake = InputRouter.get_brake()
-	vehicle.input_steer = InputRouter.get_steer()
-	vehicle.input_handbrake = InputRouter.is_handbrake()
+	if vehicle is Helicopter:
+		_fly(vehicle as Helicopter)
+	else:
+		vehicle.input_throttle = InputRouter.get_throttle()
+		vehicle.input_brake = InputRouter.get_brake()
+		vehicle.input_steer = InputRouter.get_steer()
+		vehicle.input_handbrake = InputRouter.is_handbrake()
 	global_position = vehicle.global_position
 	var workshop := Workshop.current
 	var at_workshop := workshop != null and workshop.in_bay(vehicle)
@@ -354,6 +368,27 @@ func _drive() -> void:
 			exit_vehicle()
 
 
+## Aux commandes d'un hélicoptère (J7). Un joystick : il va là où on pousse
+## (par rapport à la caméra) et s'y tourne tout seul, Monter / Descendre pour
+## l'altitude. Deux joysticks : celui de gauche monte, descend et tourne,
+## celui de droite fait pencher (avancer, reculer, glisser de côté).
+func _fly(heli: Helicopter) -> void:
+	var left := InputRouter.get_move_vector()
+	if Settings.fly_scheme == Settings.FlyScheme.TWO_STICKS:
+		var tilt := InputRouter.get_tilt_stick()
+		var forward := -heli.global_basis.z
+		var heading := Basis(Vector3.UP, atan2(-forward.x, -forward.z))
+		heli.auto_yaw = false
+		heli.input_yaw = left.x
+		heli.input_climb = clampf(-left.y + InputRouter.get_fly_climb(), -1.0, 1.0)
+		heli.input_move = heading * Vector3(tilt.x, 0.0, tilt.y)
+	else:
+		heli.auto_yaw = true
+		heli.input_yaw = 0.0
+		heli.input_climb = InputRouter.get_fly_climb()
+		heli.input_move = camera_rig.get_yaw_basis() * Vector3(left.x, 0.0, left.y)
+
+
 ## Gros choc à deux-roues (Vehicle.throw_rider) : elle passe par-dessus le
 ## guidon avec la vitesse `velocity` d'avant le choc, et se fait mal.
 func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
@@ -369,7 +404,8 @@ func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
 	_hit_cooldown = 1.5
 	hurt(thrown_damage(impact), "Chute de %s" % from.data.display_name)
 	if not _dead:
-		EventBus.toast_requested.emit(THROWN_MESSAGES[_rng.randi() % THROWN_MESSAGES.size()])
+		var lines := CRASH_MESSAGES if from is Helicopter else THROWN_MESSAGES
+		EventBus.toast_requested.emit(lines[_rng.randi() % lines.size()])
 
 
 ## Le véhicule coule (Vehicle._update_water) : elle sort par la fenêtre et
@@ -410,6 +446,9 @@ func _update_tow(hitch: TowHitch) -> void:
 ## sinon à l'eau, côté pilote.
 func _find_exit_position(target: Vehicle) -> Vector3:
 	var data := target.data
+	# D'un hélicoptère en vol : elle saute, à côté de la porte.
+	if target is Helicopter and not (target as Helicopter).landed and (target as Helicopter).ground_gap > 1.5:
+		return target.global_transform * Vector3(-(data.body_size.x * 0.5 + 0.9), data.ground_clearance, -0.4)
 	var boat := data.is_boat() and Sea.active()
 	var side := data.body_size.x * 0.5 + 0.7
 	var ends := data.body_size.z * 0.5 + 0.8
@@ -478,9 +517,52 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			hideout.sleep()
 		return
+	if _update_roof_ladder():
+		return
 	_update_nearby_vehicle()
 	if _nearby_vehicle and Input.is_action_just_pressed(&"interact"):
 		enter_vehicle(_nearby_vehicle)
+
+
+## Échelle d'un toit (J7 : l'hôpital) : au pied, on grimpe ; en haut, au
+## bord, on redescend. Vrai si on est à l'une ou l'autre.
+func _update_roof_ladder() -> bool:
+	var below := Sea.ladder_near(global_position, LADDER_REACH)
+	if not below.is_empty() and below.has("ground"):
+		_nearby_vehicle = null
+		_set_hint(CLIMB_HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			climb_ladder(below)
+		return true
+	var above := roof_ladder_above(global_position)
+	if not above.is_empty():
+		_nearby_vehicle = null
+		_set_hint(DESCEND_HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			descend_ladder(above)
+		return true
+	return false
+
+
+## L'échelle d'un toit dont elle (en `p`) est au sommet, ou vide.
+static func roof_ladder_above(p: Vector3) -> Dictionary:
+	for ladder in Sea.ladders:
+		if not ladder.has("ground"):
+			continue
+		var top: Vector3 = ladder["position"]
+		var landing := top - (ladder["out"] as Vector3) * 0.6
+		if p.y > top.y - 0.5 and p.y < top.y + 1.0 and Vector2(p.x - landing.x, p.z - landing.z).length() < 1.3:
+			return ladder
+	return {}
+
+
+## Redescend l'échelle d'un toit : elle passe le bord, descend, pied à terre.
+func descend_ladder(ladder: Dictionary) -> void:
+	var top: Vector3 = ladder["position"]
+	var out: Vector3 = ladder["out"]
+	var foot := top + out * 0.45
+	_start_climb(PackedVector3Array([global_position, top + Vector3.UP * 0.15, Vector3(foot.x, top.y + 0.15, foot.z),
+			Vector3(foot.x, float(ladder["ground"]) + 0.05, foot.z)]), -out)
 
 
 ## Face au vendeur, le menu d'achat s'ouvre (le HUD met le jeu en pause).

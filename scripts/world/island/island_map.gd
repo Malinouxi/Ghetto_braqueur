@@ -100,6 +100,9 @@ var golf := {}
 ## {position, yaw, file}, "shack" {position, yaw}, "stash", "crates" (Box),
 ## "lighthouse" {position}, "guards", "guard_yaws".
 var islet := {}
+## Hélistations (J7, Helipads) : {"site", "position", "yaw", "radius", "heli",
+## "painted"}.
+var helipads: Array[Dictionary] = []
 ## Jardins de devant clos d'un muret (StreetInfra) et villas des Hauts (Villas :
 ## piscine, transats, portail, vigile).
 var gardens: Array[Garden] = []

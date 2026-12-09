@@ -149,6 +149,7 @@ func generate() -> IslandMap:
 	_lap("centre commercial")
 	Islet.new().place(self)
 	_lap("îlot")
+	Helipads.place(self)
 	return map
 
 

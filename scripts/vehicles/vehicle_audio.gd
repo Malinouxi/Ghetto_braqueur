@@ -40,7 +40,14 @@ func _ready() -> void:
 	position = Vector3(0, 0.6, -1.0)
 	if _vehicle:
 		var d := _vehicle.data
-		_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+		if _vehicle is Helicopter:
+			# Le rotor s'entend de loin.
+			_synth = RotorSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+			unit_size = 18.0
+			max_distance = 140.0
+			position = HeliModel.hub(d)
+		else:
+			_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
 		_vehicle.driver_changed.connect(_on_driver_changed)
 
 
@@ -67,6 +74,8 @@ func _process(_delta: float) -> void:
 		return
 	_synth.rpm = lerpf(_synth.rpm, _vehicle.rpm, 0.25)
 	_synth.throttle = lerpf(_synth.throttle, _vehicle.input_throttle, 0.15)
+	if _synth is RotorSynth:
+		(_synth as RotorSynth).spin = (_vehicle as Helicopter).rotor
 	_update_tires()
 	var frames := _playback.get_frames_available()
 	if frames <= 0:

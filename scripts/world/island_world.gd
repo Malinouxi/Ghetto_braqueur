@@ -19,7 +19,8 @@ extends Node3D
 ## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
 ## piscine), pavillon (des flamants sur la pelouse), echelle (dans l'eau, au
 ## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
-## bateau amarré)), --rallye[=véhicule] (course lancée),
+## bateau amarré), helistation (à côté de l'hélicoptère d'une aire),
+## echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -29,7 +30,9 @@ extends Node3D
 ## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute),
 ## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant),
 ## --boat=<fichier> (à bord d'un bateau de data/boats, dans l'eau la plus proche),
-## --large (en jet-ski, à côté du bateau au large le plus proche, arrêté).
+## --large (en jet-ski, à côté du bateau au large le plus proche, arrêté),
+## --heli=<fichier>[,altitude] (aux commandes d'un hélicoptère de
+## data/aircraft, devant elle, en vol stationnaire à tant de mètres du sol).
 
 const SPAWN := "Planque (Ghetto)"
 ## Véhicules demandés au menu de debug gardés en même temps.
@@ -45,6 +48,7 @@ var weather: Weather
 var parked_cars: ParkedCars
 var moorings: Moorings
 var sea_traffic: SeaTraffic
+var heli_pads: HeliPads
 var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
@@ -117,6 +121,10 @@ func _ready() -> void:
 	sea_traffic = SeaTraffic.new()
 	sea_traffic.name = "BateauxAuLarge"
 	add_child(sea_traffic)
+	heli_pads = HeliPads.new()
+	heli_pads.name = "Helicos"
+	heli_pads.map = map
+	add_child(heli_pads)
 	pedestrians = Pedestrians.new()
 	pedestrians.name = "Passants"
 	pedestrians.map = map
@@ -134,6 +142,7 @@ func _ready() -> void:
 	services = Services.new()
 	services.name = "Services"
 	services.map = map
+	services.far = builder.far
 	add_child(services)
 	pickups = Pickups.new()
 	pickups.name = "Ramassage"
@@ -344,6 +353,9 @@ func _apply_command_line() -> void:
 		elif arg == "--large":
 			# Captures : en jet-ski, à côté du bateau au large le plus proche.
 			get_tree().create_timer(1.0).timeout.connect(_debug_sea_boat)
+		elif arg.begins_with("--heli="):
+			# Captures et mesures : aux commandes d'un hélicoptère, en vol.
+			get_tree().create_timer(1.0).timeout.connect(_debug_heli.bind(arg.trim_prefix("--heli=")))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -526,6 +538,8 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"echelle":
 		# Dans l'eau, au pied d'une échelle (J7).
 		for ladder: Dictionary in map.ladders:
+			if ladder["site"] == &"toit":
+				continue  # sur la terre ferme : --near=echelle_toit
 			var out: Vector3 = ladder["out"]
 			spots.append([(ladder["position"] as Vector3) + out * 0.45, atan2(-out.x, -out.z) - 0.5])
 	elif kind == &"location":
@@ -533,6 +547,18 @@ func _go_near(kind: StringName, distance: float) -> void:
 		if map.beach.has("rental"):
 			var rental: Dictionary = map.beach["rental"]
 			spots.append([rental["position"], float(rental["yaw"]) + PI])
+	elif kind == &"helistation":
+		# À côté de l'hélicoptère d'une aire (J7), face à lui, à la hauteur de l'aire.
+		for pad: Dictionary in map.helipads:
+			spots.append([pad["position"], float(pad["yaw"])])
+	elif kind == &"echelle_toit":
+		# Au pied de l'échelle du toit de l'hôpital (J7), face à elle.
+		for ladder: Dictionary in map.ladders:
+			if ladder.get("site") == &"toit":
+				var out: Vector3 = ladder["out"]
+				var foot: Vector3 = (ladder["position"] as Vector3) + out * 1.2
+				foot.y = ladder["ground"]
+				spots.append([foot, atan2(out.x, out.z)])
 	elif kind == &"bateau" and moorings:
 		# Sur le ponton ou la plage, à côté d'un bateau amarré (J7).
 		for spot: Dictionary in moorings.spots:
@@ -559,6 +585,8 @@ func _go_near(kind: StringName, distance: float) -> void:
 	at.y = map.height_at(at.x, at.z)
 	if kind == &"echelle":
 		at.y = Sea.height_at(at.x, at.z) + Player.SWIM_RISE
+	elif kind == &"helistation":
+		at.y = best_pos.y + 0.1
 	var look := best_pos + Vector3.UP * (2.0 if kind == &"vitrine" else 0.0) - at
 	look.y = 0.0
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
@@ -610,7 +638,7 @@ func _spawn_vehicle(index: int) -> void:
 		return
 	var yaw := player.camera_rig.yaw
 	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-	var at := actor().global_position + forward * 7.0
+	var at := actor().global_position + forward * (12.0 if data.is_aircraft() else 7.0)
 	at.y = maxf(at.y, map.height_at(at.x, at.z)) + 1.0
 	var xf := Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
 	if data.is_boat():
@@ -803,6 +831,28 @@ func _debug_boat(file: String) -> void:
 	boat.transform = Transform3D(Basis(Vector3.UP, yaw), water)
 	add_child(boat)
 	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures et mesures : aux commandes d'un hélicoptère (« colibri,80 » : à
+## 80 m du sol, rotor lancé, en vol stationnaire), devant elle.
+func _debug_heli(spec: String) -> void:
+	var parts := spec.split(",")
+	var data := VehicleCatalog.aircraft(parts[0])
+	if data == null:
+		push_warning("--heli : %s inconnu" % parts[0])
+		return
+	var altitude := float(parts[1]) if parts.size() > 1 else 0.0
+	var yaw := player.camera_rig.yaw
+	var at := player.global_position + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -12.0)
+	at.y = maxf(map.height_at(at.x, at.z), 0.0) + altitude + 0.2
+	var heli := Helicopter.create_heli(data)
+	heli.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(heli)
+	if altitude > 0.0:
+		heli.rotor = 1.0
+	player.enter_vehicle(heli)
 	player.camera_rig.yaw = yaw
 	player.camera_rig.snap()
 

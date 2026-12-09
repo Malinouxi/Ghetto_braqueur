@@ -198,15 +198,13 @@ func test_golf_builder() -> void:
 
 func test_fairway_ground_color() -> void:
 	var map := _map()
-	var builder := IslandBuilder.new(map)
-	_root = builder.root
 	var hole: Dictionary = map.golf["holes"][1]
 	var fairway: Array = hole["fairway"]
 	var mid: Vector2 = ((fairway[0] as Vector2) + (fairway[1] as Vector2)) * 0.5
 	var i := roundi((mid.x - map.origin.x) / map.cell)
 	var j := roundi((mid.y - map.origin.y) / map.cell)
 	var k := j * map.width + i
-	var color := builder._ground_color(k, map.heights[k])
+	var color := IslandBuilder.ground_color(map, k, map.heights[k])
 	assert_true(color.g > map.zones[map.zone_ids[k] - 1].ground_color.g + 0.1, "le fairway est plus clair que le rough")
 
 

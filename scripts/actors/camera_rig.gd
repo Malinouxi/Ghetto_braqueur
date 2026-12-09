@@ -23,6 +23,13 @@ extends Node3D
 @export var vehicle_pitch_deg := -12.0
 ## Secondes sans toucher la caméra avant qu'elle se recale derrière le véhicule.
 @export var recenter_delay := 1.0
+## Hélicoptère (J7) : plus loin, plus haut, regard plus plongeant.
+@export var heli_distance := 13.0
+@export var heli_height := 3.4
+@export var heli_pitch_deg := -16.0
+## Vue en hélicoptère (m) : toute l'île et la mer autour (quartiers simplifiés
+## de loin : FarDistricts). À pied et en voiture, celle de la scène.
+const HELI_FAR := 6000.0
 @export var base_fov := 70.0
 ## FOV ajouté à pleine vitesse (sensation de vitesse).
 @export var speed_fov := 14.0
@@ -32,7 +39,9 @@ var pitch := deg_to_rad(-15.0)
 
 var _target: Node3D
 var _vehicle_mode := false
+var _heli_mode := false
 var _idle_time := 0.0
+var _ground_far := 0.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -43,6 +52,7 @@ func _ready() -> void:
 	# La caméra est déplacée dans _process : pas d'interpolation physique en plus.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_target = get_node_or_null(target_path) as Node3D
+	_ground_far = camera.far
 	spring_arm.spring_length = distance
 	if _target is CollisionObject3D:
 		spring_arm.add_excluded_object((_target as CollisionObject3D).get_rid())
@@ -60,14 +70,21 @@ func snap() -> void:
 func set_target(node: Node3D, vehicle_mode: bool) -> void:
 	_target = node
 	_vehicle_mode = vehicle_mode
+	_heli_mode = vehicle_mode and node is Helicopter
+	if _ground_far > 0.0:
+		camera.far = HELI_FAR if _heli_mode else _ground_far
 	spring_arm.clear_excluded_objects()
 	if node is CollisionObject3D:
 		spring_arm.add_excluded_object((node as CollisionObject3D).get_rid())
-	spring_arm.spring_length = vehicle_distance if vehicle_mode else distance
+	spring_arm.spring_length = distance
+	if vehicle_mode:
+		spring_arm.spring_length = heli_distance if _heli_mode else vehicle_distance
 	_idle_time = recenter_delay
 
 
 func _current_height() -> float:
+	if _heli_mode:
+		return heli_height
 	return vehicle_height if _vehicle_mode else height
 
 
@@ -123,12 +140,16 @@ func _pitch_above_water() -> float:
 
 
 func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
-	# Sans geste du joueur, la caméra revient derrière le véhicule.
-	if _idle_time > recenter_delay and absf(vehicle.speed) > 2.0:
+	# Sans geste du joueur, la caméra revient derrière le véhicule (derrière
+	# l'hélicoptère dès qu'il tourne : il se tourne là où on pousse).
+	var moving := absf(vehicle.speed) > 2.0
+	if _heli_mode:
+		moving = moving or absf(vehicle.angular_velocity.y) > 0.15
+	if _idle_time > recenter_delay and moving:
 		var forward := -vehicle.global_basis.z
 		var heading := atan2(-forward.x, -forward.z)
 		var t := 1.0 - exp(-3.0 * delta)
 		yaw = lerp_angle(yaw, heading, t)
-		pitch = lerpf(pitch, deg_to_rad(vehicle_pitch_deg), t)
+		pitch = lerpf(pitch, deg_to_rad(heli_pitch_deg if _heli_mode else vehicle_pitch_deg), t)
 	var speed_ratio := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
 	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio, 1.0 - exp(-2.0 * delta))

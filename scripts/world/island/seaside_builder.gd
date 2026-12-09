@@ -587,14 +587,17 @@ func _build_mafia(yacht: Dictionary) -> void:
 		for side: float in [-1.0, 1.0]:
 			glow.add_box(Vector3(0.04, 0.5, l_len - 2.0), Transform3D(xf.basis, xf * Vector3(side * (l_w * 0.5 + 0.03), y + 1.45, l_z)), LAMP)
 		y += 2.75
-	# Mât radar, hélistation à la poupe (avec son hélico ? pas encore payé).
+	# Mât radar, hélistation à la poupe (l'hélico du parrain s'y pose, J7).
 	_box(kit, xf, Vector3(0.4, 4.0, 0.4), Vector3(0, y + 2.0, 1.5), WHITE)
 	_box(kit, xf, Vector3(3.0, 0.2, 0.3), Vector3(0, y + 3.6, 1.5), WHITE)
 	glow.add_box(Vector3(0.3, 0.3, 0.3), Transform3D(xf.basis, xf * Vector3(0, y + 4.1, 1.5)), LAMP)
-	var pad := xf * Vector3(0, deck + 0.05, half - 7.5)
-	kit.add_cylinder(5.0, 5.0, 0.1, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15))
-	kit.add_cylinder(4.2, 4.2, 0.12, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15), true, GOLD)
-	kit.add_cylinder(3.9, 3.9, 0.14, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15))
+	var pad := xf * Vector3(0, deck, half - Seaside.MAFIA_PAD)
+	var r := Helipads.YACHT_PAD_RADIUS
+	kit.add_cylinder(r, r, 0.04, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15))
+	kit.add_cylinder(r - 0.5, r - 0.5, 0.05, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15), true, GOLD)
+	kit.add_cylinder(r - 0.8, r - 0.8, 0.06, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15))
+	for bar: Array in [[Vector3(0.35, 0.07, 2.4), Vector3(-0.7, 0, 0)], [Vector3(0.35, 0.07, 2.4), Vector3(0.7, 0, 0)], [Vector3(1.05, 0.07, 0.35), Vector3.ZERO]]:
+		kit.add_box(bar[0], Transform3D(xf.basis, pad + xf.basis * (bar[1] as Vector3)), GOLD)
 	# Le nom à la poupe et sur les flancs.
 	_label(yacht["name"] + "\nPALERMO · PUERTO GHETTO", 1.0, Transform3D(xf.basis, xf * Vector3(0, deck - 1.4, half + 0.05)), GOLD, DARK, 400.0)
 	for side: float in [-1.0, 1.0]:

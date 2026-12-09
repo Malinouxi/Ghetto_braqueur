@@ -18,7 +18,8 @@ const BUILDING_SHADER := preload("res://shaders/building.gdshader")
 
 const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
-const BUILDING_VISIBILITY := 1200.0
+## Immeubles détaillés : plus loin que la bascule de leur carré simplifié (FarDistricts).
+const BUILDING_VISIBILITY := FarDistricts.DETAIL_END
 ## Côté des cases de collision des bâtiments (m).
 const COLLISION_CELL := 64.0
 ## Détails des bâtiments : rebords, toits en pente et réservoirs de loin, le reste de près.
@@ -75,6 +76,8 @@ var prop_slots := {}
 var pool_slots := {}
 
 var _road_materials := {}
+## Quartiers simplifiés vus de loin (J7).
+var far: FarDistricts
 var _chunk_count := Vector2i.ZERO
 
 
@@ -82,6 +85,9 @@ func _init(island_map: IslandMap) -> void:
 	map = island_map
 	root.name = "Ile"
 	_chunk_count = Vector2i((map.width - 1) / L.CHUNK_CELLS, (map.depth - 1) / L.CHUNK_CELLS)
+	far = FarDistricts.new(map)
+	far.terrain_material = _terrain_material()
+	root.add_child(far.node)
 
 
 ## Construit tout. Coroutine : rend la main régulièrement (écran de chargement)
@@ -119,6 +125,8 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	GolfBuilder.build(self)
 	VillasBuilder.build(self)
 	IsletBuilder.build(self)
+	HelipadsBuilder.build(self)
+	far.build()
 	_report(progress, 1.0)
 
 
@@ -220,7 +228,7 @@ func _build_terrain_chunk(body: StaticBody3D, cx: int, cz: int) -> void:
 			var hu := map.heights[k - w] if j > 0 else h
 			var hd := map.heights[k + w] if j < map.depth - 1 else h
 			normals[idx] = Vector3(hl - hr, 2.0 * map.cell, hu - hd).normalized()
-			colors[idx] = _ground_color(k, h)
+			colors[idx] = ground_color(map, k, h)
 	# Collision : carte de hauteurs de 33 × 33, mise à l'échelle d'une maille.
 	var shape := HeightMapShape3D.new()
 	shape.map_width = n
@@ -248,6 +256,7 @@ func _build_terrain_chunk(body: StaticBody3D, cx: int, cz: int) -> void:
 	instance.mesh = mesh
 	instance.visibility_range_end = TERRAIN_VISIBILITY
 	body.add_child(instance)
+	far.attach(instance, Vector2i(cx, cz))
 
 
 static var _terrain_mat: ShaderMaterial
@@ -260,7 +269,8 @@ static func _terrain_material() -> ShaderMaterial:
 	return _terrain_mat
 
 
-func _ground_color(k: int, h: float) -> Color:
+## Couleur du sol au sommet `k` de la grille (aussi pour le sol simplifié).
+static func ground_color(map: IslandMap, k: int, h: float) -> Color:
 	var zid := map.zone_ids[k]
 	# Petite variation par sommet, pour éviter les aplats trop lisses.
 	var jitter := 0.94 + 0.12 * float((k * 2654435761) % 1000) / 1000.0
@@ -270,7 +280,7 @@ func _ground_color(k: int, h: float) -> Color:
 	var color := zone.ground_color
 	var tint := float(map.tint[k]) / 255.0 if map.tint.size() > k else 0.5
 	if zone.id == &"volcan":
-		color = _volcano_color(k, h, tint)
+		color = _volcano_color(map, k, h, tint)
 	elif zone.id == &"campagne":
 		color = color.lerp(DRY_GRASS_COLOR, smoothstep(0.55, 0.8, tint) * 0.6)
 	elif zone.id == &"golf" and not map.golf.is_empty():
@@ -293,7 +303,7 @@ func _ground_color(k: int, h: float) -> Color:
 
 ## Herbe du volcan selon l'altitude (bandes fondues l'une dans l'autre) ;
 ## gravier = roche noire, ou cendre dans le cratère.
-func _volcano_color(k: int, h: float, tint: float) -> Color:
+static func _volcano_color(map: IslandMap, k: int, h: float, tint: float) -> Color:
 	if map.surfaces[k] == Surfaces.Type.GRAVEL:
 		var p := Vector2(float(k % map.width) * map.cell + map.origin.x, float(k / map.width) * map.cell + map.origin.y)
 		var inside := p.distance_to(L.VOLCANO_CENTER) < L.CRATER_RADIUS * 1.08
@@ -401,6 +411,7 @@ func _build_roads() -> void:
 		instance.visibility_range_end = ROAD_VISIBILITY
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		roads_node.add_child(instance)
+		far.attach(instance, chunk)
 	var bodies := {}
 	for key: String in faces:
 		var surface := int(key.get_slice(":", 0))
@@ -476,6 +487,7 @@ func _build_buildings() -> void:
 	material.shader = BUILDING_SHADER
 	var box := BoxMesh.new()
 	box.material = material
+	far.building_mesh = box
 	var node := Node3D.new()
 	node.name = "Batiments"
 	root.add_child(node)
@@ -497,7 +509,9 @@ func _build_buildings() -> void:
 			var xform := b.transform()
 			mm.set_instance_transform(i, xform)
 			mm.set_instance_color(i, b.color)
-			mm.set_instance_custom_data(i, Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y))
+			var custom := Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y)
+			mm.set_instance_custom_data(i, custom)
+			far.add_building(xform, b.color, custom)
 			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
 			if not bodies.has(cell):
 				var created := _new_body("Batiments_collisions_%d_%d" % [cell.x, cell.y], null, Surfaces.Type.CONCRETE)
@@ -514,6 +528,7 @@ func _build_buildings() -> void:
 		instance.multimesh = mm
 		instance.visibility_range_end = BUILDING_VISIBILITY
 		node.add_child(instance)
+		far.attach(instance, chunk)
 
 
 # --- Détails des bâtiments ----------------------------------------------------------

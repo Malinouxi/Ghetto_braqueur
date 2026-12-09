@@ -35,11 +35,12 @@ const SWELL_FULL := 350.0
 ## Hauteur maximale possible de l'eau (somme des amplitudes) : au-dessus, sec.
 const MAX_HEIGHT := 1.6
 ## Grille du maillage : 2 × GRID_HALF mailles, la première de GRID_STEP m,
-## grossissantes (`grid_offset`) ; anneau plat jusqu'à FAR m.
+## grossissantes (`grid_offset`) ; anneau plat jusqu'à FAR m (au-delà de la
+## vue de la caméra en hélicoptère, CameraRig.HELI_FAR).
 const GRID_HALF := 64
 const GRID_STEP := 1.6
 const GRID_GROWTH := 0.00152
-const FAR := 3000.0
+const FAR := 8000.0
 ## Courant du bord : commence à CURRENT_MARGIN m au-delà de la grille de
 ## l'île, atteint CURRENT_SPEED (m/s) CURRENT_RAMP m plus loin.
 const CURRENT_MARGIN := 150.0
