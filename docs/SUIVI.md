@@ -75,7 +75,7 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      au centre-ville ; environ 35 000 triangles de plus (la grille de la mer) ; physique
      inchangée (7,0 → 6,9 ms à la plage, 5,3 → 5,3 au port, 6,8 → 6,5 au centre-ville).
    - Captures : `--near=echelle[,distance]` (dans l'eau, au pied de l'échelle la plus proche).
-2. ✅ **Bateaux**
+2. ✅ **Bateaux** (`71f9400`)
    - Physique (`Boat`, hérite de `Vehicle`) : six points de coque en ressorts amortis sur la
      houle, hélice qui ne pousse que si elle trempe (rien à terre), barre arcade, gîte dans
      les virages, nez qui se lève en vitesse, quille qui « carve » ; sur les crêtes du large,
