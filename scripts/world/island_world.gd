@@ -24,7 +24,8 @@ extends Node3D
 ## après N images à 60 i/s), --new-game (ignore la sauvegarde),
 ## --mission=<id> (lance une mission) ou --mission=offre:<donneur>,
 ## --weather=pluie|brouillard|beau (météo forcée tout de suite),
-## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute).
+## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute),
+## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant).
 
 const SPAWN := "Planque (Ghetto)"
 ## Sous cette altitude, en mer, on se noie (m).
@@ -69,6 +70,8 @@ var _zone_timer := 0.0
 var _safe_timer := 0.0
 var _safe_transform := Transform3D.IDENTITY
 var _drown_timer := 0.0
+## --walk=x,y : joystick tenu (captures).
+var _debug_walk := Vector2.ZERO
 var _spawned: Array[Vehicle] = []
 
 @onready var player: Player = $Player
@@ -284,6 +287,11 @@ func _apply_command_line() -> void:
 			weather.force(modes.get(arg.trim_prefix("--weather="), Weather.Mode.AUTO), true)
 		elif arg.begins_with("--yaw="):
 			yaw_override = deg_to_rad(arg.trim_prefix("--yaw=").to_float())
+		elif arg.begins_with("--walk="):
+			# Captures : elle marche toute seule (joystick tenu en x,y).
+			var stick := arg.trim_prefix("--walk=").split_floats(",")
+			if stick.size() == 2:
+				_debug_walk = Vector2(stick[0], stick[1])
 		elif arg.begins_with("--overview="):
 			_overview(arg.trim_prefix("--overview=").split_floats(","))
 		elif arg.begins_with("--gps="):
@@ -365,8 +373,8 @@ func _debug_mission(what: String) -> void:
 
 func _debug_job(what: String) -> void:
 	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % ("taxi" if what == "taxi" else "furgon")))
-	var forward := -player.global_basis.z
-	v.transform = Transform3D(player.global_basis, player.global_position + forward * 4.0 + Vector3.UP * 0.5)
+	var forward := player.facing()
+	v.transform = Transform3D(player.model.global_basis, player.global_position + forward * 4.0 + Vector3.UP * 0.5)
 	add_child(v)
 	player.enter_vehicle(v)
 	get_tree().create_timer(0.5).timeout.connect(func() -> void: jobs.press(v))
@@ -374,8 +382,8 @@ func _debug_job(what: String) -> void:
 
 func _debug_rally(model: String) -> void:
 	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % model))
-	var forward := -player.global_basis.z
-	v.transform = Transform3D(player.global_basis, player.global_position + forward * 3.0 + Vector3.UP * 0.5)
+	var forward := player.facing()
+	v.transform = Transform3D(player.model.global_basis, player.global_position + forward * 3.0 + Vector3.UP * 0.5)
 	add_child(v)
 	player.enter_vehicle(v)
 	get_tree().create_timer(0.5).timeout.connect(func() -> void: rally.press(v))
@@ -429,12 +437,10 @@ func _place(xform: Transform3D, refresh := true) -> void:
 		v.angular_velocity = Vector3.ZERO
 		v.forget_impacts()
 		v.reset_physics_interpolation()
+		player.camera_rig.yaw = xform.basis.get_euler().y
+		player.camera_rig.snap()
 	else:
-		player.global_transform = xform
-		player.velocity = Vector3.ZERO
-		player.reset_physics_interpolation()
-	player.camera_rig.yaw = xform.basis.get_euler().y
-	player.camera_rig.snap()
+		player.place(xform)
 	_safe_transform = xform
 	_drown_timer = 0.0
 	if refresh:
@@ -584,6 +590,8 @@ func _spawn_vehicle(index: int) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_ready:
 		return
+	if _debug_walk != Vector2.ZERO:
+		InputRouter.touch_move = _debug_walk
 	_zone_timer -= delta
 	if _zone_timer <= 0.0:
 		_zone_timer = 0.25
@@ -749,7 +757,7 @@ func _check_water(delta: float) -> void:
 		var on_land := map.coast_distance_at(p.x, p.z) > 6.0 and p.y > 0.8
 		var still := player.vehicle == null or player.vehicle.get_speed_kmh() < 80.0
 		if on_land and still and (player.vehicle != null or player.is_on_floor()):
-			var forward := -body.global_basis.z
+			var forward := -body.global_basis.z if player.vehicle else player.facing()
 			_safe_transform = Transform3D(Basis(Vector3.UP, atan2(-forward.x, -forward.z)), p + Vector3.UP * 0.3)
 	if p.y < DROWN_DEPTH and map.coast_distance_at(p.x, p.z) < 0.0:
 		_drown_timer += delta

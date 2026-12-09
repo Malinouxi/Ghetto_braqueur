@@ -47,7 +47,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--touch` (commandes tactiles sur PC), `--no-shadows`, `--weather=pluie|brouillard|beau`
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, une ligne par minute :
-  temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin).
+  temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
+  (elle marche toute seule, joystick tenu : `0,-1` = tout droit).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
   `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
   vu de près).
@@ -282,6 +283,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   sans fin et le jeu se fige au prochain verrou audio (`AudioStreamWAV.data`...). Un seul
   générateur partagé : `VehicleAudio.shared_generator()`.
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
+- Héroïne : son corps (`Player`) reste **sans rotation** ; seul `model` tourne, avec des angles
+  du monde. La poser avec `Player.place(xform)` (ou `respawn_at`), jamais `global_transform =`
+  avec une rotation (elle marchait de travers). Où elle regarde : `Player.facing()`.
 - `set_anchors_preset()` seul laisse une taille nulle : utiliser
   `set_anchors_and_offsets_preset()` pour un Control plein écran.
 - Un signal d'autoload connecté à une lambda dans un Control : préférer une méthode.

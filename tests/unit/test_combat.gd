@@ -284,6 +284,33 @@ func test_punch_hits_whoever_is_in_front() -> void:
 	GameState.new_game()
 
 
+## Retour du joueur : « toujours de travers ». Posée à un endroit tourné
+## (devant la planque, à la sortie de l'hôpital...), elle marchait avec le
+## décalage de l'endroit : le corps était tourné, et le modèle recevait des
+## angles du monde.
+func test_heroine_faces_where_she_walks() -> void:
+	GameState.new_game()
+	_ground(Vector3.ZERO)
+	var player := _player(Vector3(0, 0.1, 0))
+	await physics_frames(3)
+	player.respawn_at(Transform3D(Basis(Vector3.UP, 1.3), Vector3(0, 0.1, 0)))
+	assert_true(player.global_basis.is_equal_approx(Basis.IDENTITY), "le corps reste sans rotation")
+	assert_almost(player.camera_rig.yaw, 1.3, 0.001, "caméra derrière elle")
+	assert_true(player.facing().dot(Basis(Vector3.UP, 1.3) * Vector3.FORWARD) > 0.999, "tournée comme l'endroit")
+	for yaw: float in [0.4, -2.0, 2.9]:
+		player.camera_rig.yaw = yaw
+		for stick: Vector2 in [Vector2(0.0, -1.0), Vector2(1.0, 0.0), Vector2(-0.7, 0.7)]:
+			InputRouter.touch_move = stick
+			await physics_frames(45)
+			var walk := Vector3(player.velocity.x, 0.0, player.velocity.z).normalized()
+			var seen := -player.visual.global_basis.z
+			seen.y = 0.0
+			var angle := rad_to_deg(walk.angle_to(seen.normalized()))
+			assert_true(angle < 8.0, "caméra %.1f, joystick %s : de travers de %.0f°" % [yaw, stick, angle])
+	InputRouter.touch_move = Vector2.ZERO
+	GameState.new_game()
+
+
 func test_aiming_makes_drivers_raise_their_hands() -> void:
 	GameState.new_game()
 	var traffic := Traffic.new()

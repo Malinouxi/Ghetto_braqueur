@@ -15,14 +15,62 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
+| J7 Mer et air | en cours : découpage validé par le joueur (6 étapes, plus bas) |
 
-Dernier commit : « J6 (6/6) : météo et cohérence » (fin du J6). 313 tests, 0 échec.
+Dernier commit : « Correction : Marisol ne marche plus de travers ». 314 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur les listes « À tester (J5) » (surtout la
-difficulté des fusillades et les chronos) et « À tester (J6) » (moto, météo, FPS sur toute
-l'île, partie de 30 minutes) : il n'a encore testé ni l'un ni l'autre. Ensuite, le J7 (mer et
-air), à découper avec lui ; avant l'acte 2, remplacer le cargo et *La Dolce Mafia*
-(procéduraux) par les modèles Blender, quand son PC sera branché.
+**Par quoi reprendre** : l'étape en cours du J7 (plus bas). Les retours du joueur sur les
+listes « À tester (J5) » (surtout la difficulté des fusillades et les chronos) et « À tester
+(J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) passent avant. Après le J7 :
+l'acte 2, en jalon à part ; avant lui, remplacer le cargo et *La Dolce Mafia* (procéduraux)
+par les modèles Blender, quand son PC sera branché.
+
+## J7 : avancement
+
+Découpage validé par le joueur le 9 décembre (« OK pour tout »). Un push et un APK par étape,
+enchaînés. Ses choix :
+
+- ordre : la **mer d'abord** (nage, bateaux), puis l'air (hélicoptère, avion) ;
+- commandes de l'hélicoptère et de l'avion : **un joystick** (il penche et avance là où on
+  pousse, il tourne tout seul dans cette direction) et des boutons **Monter / Descendre** par
+  défaut ; deux joysticks (gauche : monter, descendre, tourner ; droite : pencher) au choix
+  dans le menu Debug ;
+- l'**acte 2** (missions de Morue) en **jalon à part**, juste après le J7 ;
+- mer **calme près des côtes, houle plus forte au large** (gros sauts en hors-bord).
+
+Constat de départ : mer plate (vaguelettes dessinées dans le shader `water.gdshader`),
+Marisol ne sait pas nager (`IslandWorld._check_water` la ramène sur la terre ferme : « Plouf !
+»), les bateaux de la marina et les avions de l'aérodrome sont du décor, l'Îlot des
+Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
+
+1. **La mer et la nage** : vraie houle (calculée pareil pour l'image et la physique), Marisol
+   nage, plonge un instant, remonte par les échelles des quais et des pontons ; une voiture
+   tombée à l'eau flotte un moment puis coule ; un courant ramène vers l'île au bord de la
+   carte.
+2. **Bateaux** : flottaison, hélice, gouvernail, sauts sur les vagues ; jet-ski (figures),
+   hors-bord « cigarette », bateau de pêche, vedette ; voler ceux de la marina ; location de
+   jet-skis à la plage ; quelques bateaux au large ; l'Îlot accessible (crique, phare, magot).
+3. **Hélicoptère** : arcade, stabilisé tout seul ; hélistations (aérodrome, toit de
+   l'hôpital, *La Dolce Mafia*), se poser n'importe où ; pales dangereuses pour les passants ;
+   quartiers simplifiés vus de loin pour tenir les 60 FPS en vue aérienne.
+4. **Avion léger** : les avionnettes de l'aérodrome se pilotent (décollage, virages,
+   décrochage, atterrissage simplifié, trim automatique) ; turbulences au bord de la carte.
+5. **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à
+   4 étoiles (projecteur la nuit, tireur), port et aérodrome bouclés à 5 étoiles ; plonger
+   pour semer.
+6. **Activités et fin du jalon** : course de hors-bords autour de l'île, course d'avions à
+   travers des anneaux, sauts en jet-ski ; performances (mer, vue aérienne), test de
+   30 minutes, docs, liste « À tester (J7) ».
+
+## Retours du joueur sur le J6
+
+- 9 décembre : « Marisol n'est pas orientée correctement par rapport au sens de sa marche,
+  elle est toujours de travers. » **Corrigé** : posée à un endroit tourné (devant la planque,
+  sortie de l'hôpital, reprise d'une mission...), son corps gardait la rotation de l'endroit,
+  et le modèle recevait des angles du monde comme s'ils étaient les siens : elle marchait avec
+  le décalage de l'endroit (90° devant la planque). Le corps reste maintenant sans rotation
+  (`Player.place`), seul le modèle tourne. Test `test_heroine_faces_where_she_walks`,
+  capture `--walk=x,y` (elle marche toute seule).
 
 ## J6 : avancement
 

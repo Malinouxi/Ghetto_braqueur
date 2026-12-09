@@ -188,11 +188,29 @@ func respawn_at(xform: Transform3D) -> void:
 	_eat_time = 0.0
 	visual.set_pose(CharacterVisual.Pose.NONE, true)
 	visual.blend_speed = 7.0
-	global_transform = xform
+	place(xform)
+	EventBus.player_spawned.emit(self)
+
+
+## La pose là, tournée comme `xform`, caméra derrière elle. Le corps reste
+## droit et sans rotation : c'est le modèle qui tourne (`_turn_model` lui donne
+## des angles du monde ; un corps tourné la faisait marcher de travers).
+func place(xform: Transform3D) -> void:
+	global_transform = Transform3D(Basis.IDENTITY, xform.origin)
+	var forward := -xform.basis.z
+	if Vector2(forward.x, forward.z).length_squared() > 0.0001:
+		model.rotation.y = atan2(-forward.x, -forward.z)
+	camera_rig.yaw = model.rotation.y
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 	camera_rig.snap()
-	EventBus.player_spawned.emit(self)
+
+
+## Là où elle regarde, à plat (dans le monde).
+func facing() -> Vector3:
+	var f := model.global_basis * Vector3.FORWARD
+	f.y = 0.0
+	return f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
 
 
 # --- Véhicules -----------------------------------------------------------------
