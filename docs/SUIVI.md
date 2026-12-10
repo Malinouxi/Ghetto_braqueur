@@ -18,13 +18,38 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Modèles (6/6) : mobilier, palmiers et fin du jalon ». 420 tests, 0 échec.
+Dernier commit : « Modèles : correctifs des embranchements et du décollage » (retours du joueur). 423 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester (Modèles) », « À tester (J7) », « À tester
 (J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
 la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
 (missions du Capitaine Morue, port et mer), en jalon à part. Les personnages (nouveau modèle
 Blender, même animation par shader) restent à refaire, plus tard, comme le joueur l'a choisi.
+
+## Retours du joueur sur « Modèles »
+
+- 10 décembre : « Les embranchements de type de route (asphalte/terre) sont bloquants, le
+  rebord est trop haut. » **Corrigé** : le disque d'un carrefour est plat, à la hauteur du
+  nœud, mais une route qui y arrivait en pente était déjà plus haute ou plus basse à son bord
+  (marche de 18 à 50 cm : Cap, aérodrome, Brousse, Volcan) ; deux pistes qui partent en V
+  (v_2, v_3 sur le volcan) se chevauchaient à 1 à 1,3 m d'écart ; et dans les coins, la
+  chaussée commençait hors du disque (rebord de 15 à 25 cm sur le côté de la voie).
+  Maintenant chaque route part à plat du bord du disque et rejoint son profil sur une rampe
+  qui ajoute au plus 2,5 % de pente (`IslandGenerator._ease_into_junction`), deux routes qui
+  se chevauchent suivent la moyenne de leurs profils, la chaussée commence sous le disque sur
+  toute sa largeur, et le terrain est aplani au plus près de ces raccords (`_chord_error`).
+  Plus grande marche à l'entrée d'un carrefour : 3 cm (test
+  `test_roads_meet_junctions_without_step`). En contrepartie, deux pentes passent un peu
+  au-dessus des anciennes limites des tests : Quai des Yachts 12,6 % (au lieu de 12),
+  Piste du Volcan 28,4 % (au lieu de 28).
+- 10 décembre : « Quelques difficultés à faire décoller les avions. » **Corrigé** : partie de
+  sa place, une avionnette tournée vers l'est roulait sur l'aire (à côté de la piste) et
+  percutait le bimoteur garé, avec un vigile posté dans le passage ; le bimoteur, le vigile et
+  un mécano sont maintenant au fond de l'aire. Et sur un joystick, il n'est plus nécessaire de
+  tenir « Monter » en roulant : poussé à fond, l'avion décolle tout seul passé 1,1 fois sa
+  vitesse de décrochage et grimpe jusqu'à 20 m (`Airplane.auto_takeoff`) ; « Monter » sert
+  toujours à grimper plus vite (deux joysticks : inchangé). Tests
+  `test_takes_off_by_itself_at_full_power`, `test_planes_take_off_from_their_spots`.
 
 ## Modèles : avancement
 
@@ -470,6 +495,13 @@ centre-ville) ?
 10. Les palmiers (boulevard de la plage, Les Hauts, golf) : de près, et vus d'hélicoptère.
 11. Une partie de 20 minutes partout sur l'île (ville, plage, vol au-dessus du centre) : le
     téléphone chauffe-t-il plus qu'avant ? Des saccades ?
+12. (Correctif) Les embranchements : quitter l'asphalte pour une piste de terre (Brousse au
+    nord du port, Jungle, Cap, Aérodrome, Volcan) et l'inverse, en voiture, à moto et en
+    quad, en roulant au milieu comme sur le bord de la voie : plus de rebord ? Et les
+    croisements en ville, en pente (Les Hauts) ?
+13. (Correctif) L'avion : de sa place à l'aérodrome, rouler vers l'est ou l'ouest le long de
+    la piste, joystick poussé à fond sans toucher « Monter » : il décolle tout seul et grimpe ?
+    Plus rien à heurter sur l'aire ?
 
 ## À tester sur le téléphone (J7)
 

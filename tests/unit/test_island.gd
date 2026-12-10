@@ -46,11 +46,14 @@ const LANDMARK_ZONES := {
 	"Plaza Las Palmeras": &"moyen",
 }
 ## Pente maximale tolérée par type de route.
+## Depuis le raccord des routes aux carrefours (plus de marche au bord du
+## disque), une route qui part en pente rattrape un peu plus vite son profil :
+## Quai des Yachts 12,6 %, Piste du Volcan au-dessus du V de v_2 28,4 %.
 const MAX_GRADE := {
 	&"avenue": 0.12,
-	&"rue": 0.12,
+	&"rue": 0.13,
 	&"route": 0.15,
-	&"piste": 0.28,
+	&"piste": 0.3,
 	&"piste_avion": 0.01,
 }
 
@@ -119,6 +122,7 @@ func test_landmarks_are_on_land_in_their_district() -> void:
 func test_roads_stay_on_land_with_gentle_slopes() -> void:
 	var map := _map()
 	var worst := {}
+	var where := {}
 	for road in map.roads:
 		for i in range(1, road.points.size()):
 			var a := road.points[i - 1]
@@ -126,11 +130,14 @@ func test_roads_stay_on_land_with_gentle_slopes() -> void:
 			assert_true(map.coast_distance_at(b.x, b.z) > 10.0, "%s loin de l'eau" % road.name)
 			var flat := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 			if flat > 0.5:
-				worst[road.type] = maxf(worst.get(road.type, 0.0), absf(b.y - a.y) / flat)
+				var grade := absf(b.y - a.y) / flat
+				if grade > worst.get(road.type, 0.0):
+					worst[road.type] = grade
+					where[road.type] = "%s, %.0f m du début" % [road.name, road.distances[i]]
 		if not failures.is_empty():
 			return
 	for type: StringName in worst:
-		print("      pente max %s : %.1f %%" % [type, worst[type] * 100.0])
+		print("      pente max %s : %.1f %% (%s)" % [type, worst[type] * 100.0, where[type]])
 		assert_true(worst[type] <= MAX_GRADE[type], "pente des %s" % type)
 
 
@@ -211,6 +218,46 @@ func test_physics_ground_matches_height_at() -> void:
 	print("      %d points vérifiés, écart max %.3f m" % [checked, worst])
 	assert_true(checked > 100, "assez de points sur le terrain")
 	assert_true(worst < 0.05, "le sol physique suit height_at()")
+
+
+## Au bord du disque d'un carrefour, une route en pente faisait une marche de
+## 20 à 50 cm (bloquant aux embranchements asphalte/terre).
+func test_roads_meet_junctions_without_step() -> void:
+	var map := _map()
+	var builder := IslandBuilder.new(map)
+	add_node(builder.root)
+	await builder.build(tree)
+	await physics_frames(2)
+	var space := builder.root.get_world_3d().direct_space_state
+	var worst := 0.0
+	var where := ""
+	for j in map.junctions:
+		for road in map.roads:
+			if road.from_node != j.node and road.to_node != j.node:
+				continue
+			var from_start := road.from_node == j.node
+			var reach := minf(j.radius + IslandGenerator.JUNCTION_SHOULDER + IslandGenerator.JUNCTION_RAMP + 4.0, road.length() * 0.5)
+			for side: float in [-1.0, 0.0, 1.0]:
+				var last := NAN
+				var s := 0.0
+				while s < reach:
+					var at: Array = IslandBuilder.road_point(road, s if from_start else road.length() - s)
+					var p: Vector3 = at[0]
+					var dir: Vector3 = at[1]
+					p += Vector3(-dir.z, 0, dir.x) * side * (road.half_width - 0.5)
+					var query := PhysicsRayQueryParameters3D.create(p + Vector3(0, 6, 0), p - Vector3(0, 6, 0))
+					var hit := space.intersect_ray(query)
+					if not hit.is_empty() and not String((hit["collider"] as Node).name).begins_with("Routes"):
+						hit = {}
+					if not hit.is_empty():
+						var y: float = hit["position"].y
+						if not is_nan(last) and absf(y - last) > worst:
+							worst = absf(y - last)
+							where = "%s (%s), %.1f m du carrefour %s" % [road.name, road.type, s, j.node]
+						last = y
+					s += 0.25
+	print("      plus grande marche : %.3f m (%s)" % [worst, where])
+	assert_true(worst < 0.08, "pas de marche à l'entrée des carrefours : %.2f m, %s" % [worst, where])
 
 
 func test_gps_connects_every_landmark() -> void:

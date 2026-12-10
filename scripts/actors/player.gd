@@ -97,7 +97,9 @@ const CRASH_MESSAGES: Array[String] = [
 	"Le pilote automatique, c'était toi.",
 ]
 ## En montant dans un avion posé (J7) : nom, vitesse de décollage (km/h).
-const PLANE_START_MESSAGE := "%s : pousse pour rouler, « Monter » passé %d km/h pour décoller."
+const PLANE_START_MESSAGE := "%s : pousse à fond dans l'axe de la piste, il décolle seul passé %d km/h (« Monter » pour grimper plus vite)."
+## Pareil avec deux joysticks (pas de décollage tout seul).
+const PLANE_START_MESSAGE_TWO_STICKS := "%s : gaz à fond, « Monter » passé %d km/h pour décoller."
 const ARREST_MESSAGES: Array[String] = [
 	"Une nuit au poste. Amende : %d $, et tes armes ont « disparu » de la fourrière.",
 	"Relâchée ! L'inspecteur a gardé tes armes et %d $ pour « les frais de dossier ».",
@@ -308,7 +310,11 @@ func enter_vehicle(target: Vehicle) -> void:
 	if target is Helicopter and (target as Helicopter).landed:
 		EventBus.toast_requested.emit("%s : le rotor se lance... « Monter » pour décoller." % target.data.display_name)
 	elif target is Airplane and (target as Airplane).landed:
-		EventBus.toast_requested.emit(PLANE_START_MESSAGE % [target.data.display_name, roundi(target.data.stall_speed_kmh)])
+		if Settings.fly_scheme == Settings.FlyScheme.TWO_STICKS:
+			EventBus.toast_requested.emit(PLANE_START_MESSAGE_TWO_STICKS % [target.data.display_name, roundi(target.data.stall_speed_kmh)])
+		else:
+			EventBus.toast_requested.emit(PLANE_START_MESSAGE % [target.data.display_name,
+					roundi(target.data.stall_speed_kmh * Airplane.AUTO_ROTATE_AT)])
 
 
 func exit_vehicle() -> void:

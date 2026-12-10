@@ -296,7 +296,8 @@ func test_marina_esplanade_is_flat() -> void:
 			var run := Vector2(b.x - a.x, b.z - a.z).length()
 			if run > 0.5:
 				steep = maxf(steep, absf(b.y - a.y) / run)
-		assert_true(steep < 0.12, "pente raisonnable (%.1f %%)" % (steep * 100.0))
+		# 12,6 % depuis le raccord au carrefour du haut (elle y longe la Corniche).
+		assert_true(steep < 0.13, "pente raisonnable (%.1f %%)" % (steep * 100.0))
 	var spot: Dictionary = map.landmark("Pontons")
 	assert_false(spot.is_empty(), "lieu « Pontons »")
 

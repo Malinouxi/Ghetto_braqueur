@@ -105,6 +105,7 @@ func test_furniture_stays_on_sidewalks() -> void:
 			print("      %s sur la chaussée en %s (%.2f m)" % [prop.kind, prop.position, clearance])
 		if _inside_building(houses, prop.position, 0.2):
 			in_building += 1
+			print("      %s dans un bâtiment en %s" % [prop.kind, prop.position])
 	print("      mobilier : %s" % counts)
 	assert_eq(on_road, 0, "aucun objet sur la chaussée")
 	assert_eq(in_building, 0, "aucun objet dans un bâtiment")

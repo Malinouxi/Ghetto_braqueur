@@ -159,6 +159,72 @@ func test_takes_off_past_stall_speed_and_climbs() -> void:
 	assert_true(plane.health > 0.99, "intact")
 
 
+## Un joystick, poussé à fond : il décolle tout seul passé son décrochage et
+## grimpe jusqu'à AUTO_CLIMB_TO m, sans « Monter ». Gaz réduits, il reste au sol.
+func test_takes_off_by_itself_at_full_power() -> void:
+	_ground(3000.0)
+	var plane := _plane(Vector3(0.0, 0.05, 1200.0))
+	await physics_frames(30)
+	plane.auto_yaw = true
+	plane.input_move = Vector3.FORWARD
+	plane.input_power = 0.6
+	await physics_frames(600)
+	assert_true(plane.landed, "à mi-gaz, il roule sans décoller (%.0f km/h)" % (plane.airspeed * 3.6))
+	plane.input_power = 1.0
+	var liftoff := -1.0
+	for i in 120:
+		await physics_frames(10)
+		if liftoff < 0.0 and not plane.landed and plane.global_position.y > 1.0:
+			liftoff = plane.airspeed
+		if plane.global_position.y > Airplane.AUTO_CLIMB_TO + 5.0:
+			break
+	var v_stall := plane.data.stall_speed_kmh / 3.6
+	assert_true(liftoff >= v_stall, "il décolle passé son décrochage (%.1f m/s pour %.1f)" % [liftoff, v_stall])
+	assert_true(plane.global_position.y > Airplane.AUTO_CLIMB_TO, "et grimpe (%.1f m)" % plane.global_position.y)
+	assert_false(plane.stalled, "sans décrocher")
+	await physics_frames(240)
+	assert_false(plane.auto_takeoff, "puis la montée automatique s'arrête")
+	assert_true(absf(plane.linear_velocity.y) < 2.0, "et il garde son altitude (%.1f m/s)" % plane.linear_velocity.y)
+
+
+## Sur l'île : de sa place, chaque avionnette roule vers l'est ou l'ouest et
+## décolle sans rien heurter (le bimoteur et un vigile barraient l'est).
+func test_planes_take_off_from_their_spots() -> void:
+	var map := IslandGenerator.new().generate()
+	var builder := IslandBuilder.new(map)
+	add_node(builder.root)
+	await builder.build(tree)
+	await physics_frames(2)
+	for spot: Dictionary in map.airfield["planes"]:
+		if not spot.has("plane"):
+			continue
+		for dir: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
+			var plane := Airplane.create_plane(VehicleCatalog.aircraft(spot["plane"]))
+			var at: Vector3 = spot["position"]
+			plane.transform = Transform3D(Basis(Vector3.UP, spot["yaw"]), at + Vector3(0, 0.05, 0))
+			add_node(plane)
+			var pilot := Node.new()
+			add_node(pilot)
+			plane.set_driver(pilot)
+			await physics_frames(30)
+			plane.auto_yaw = true
+			plane.input_move = dir
+			plane.input_power = 1.0
+			var height := 0.0
+			for i in 50:
+				await physics_frames(30)
+				var p := plane.global_position
+				height = p.y - map.height_at(p.x, p.z)
+				if height > 15.0 or plane.is_wrecked():
+					break
+			var where := "%s vers l'%s" % [spot["plane"], "ouest" if dir.x < 0.0 else "est"]
+			assert_true(height > 15.0, "%s : en l'air (%.1f m)" % [where, height])
+			assert_true(plane.health > 0.99, "%s : sans choc (état %.2f)" % [where, plane.health])
+			plane.queue_free()
+			pilot.queue_free()
+			await physics_frames(2)
+
+
 func test_holds_altitude_and_turns_where_pushed() -> void:
 	var plane := _plane(Vector3(0.0, 300.0, 0.0), _cruise(_plane_data()))
 	plane.auto_yaw = true

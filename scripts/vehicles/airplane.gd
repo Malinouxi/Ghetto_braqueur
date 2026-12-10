@@ -50,6 +50,12 @@ const MAX_LOAD := 2.5
 const STALL_LIFT := 0.6
 ## Monter ralentit, descendre accélère (part de g le long de la trajectoire).
 const ENERGY := 0.6
+## Un joystick : lancé plein gaz au sol, il décolle tout seul passé ce
+## multiple de son décrochage, et grimpe ainsi jusqu'à AUTO_CLIMB_TO m du sol
+## (sauf si on monte ou descend soi-même).
+const AUTO_ROTATE_AT := 1.1
+const AUTO_ROTATE_CLIMB := 0.7
+const AUTO_CLIMB_TO := 20.0
 ## Dérive : glissade annulée (1/s).
 const KEEL := 2.5
 ## Assiette : raideur (1/s²), amortissement (1/s) ; un joystick : virage par
@@ -91,6 +97,8 @@ var stalled := false
 var gear_contacts := 0
 ## Atterrissages trop durs (tests, statistiques).
 var hard_landings := 0
+## Décollage tout seul en cours (un joystick, plein gaz : AUTO_ROTATE_AT).
+var auto_takeoff := false
 
 var _gear_query := PhysicsRayQueryParameters3D.new()
 var _prop: MeshInstance3D
@@ -287,6 +295,16 @@ func _fly(basis: Basis, v: Vector3, delta: float) -> void:
 	var v_top := data.top_speed_kmh / 3.6
 	airspeed = v.dot(f)
 	var climb := clampf(input_climb, -1.0, 1.0)
+	if auto_yaw and driver != null and absf(climb) < 0.05 and input_power >= 0.9:
+		if landed and airspeed >= v_stall * AUTO_ROTATE_AT:
+			auto_takeoff = true
+	else:
+		auto_takeoff = false
+	if auto_takeoff:
+		if landed or ground_gap < AUTO_CLIMB_TO:
+			climb = AUTO_ROTATE_CLIMB
+		else:
+			auto_takeoff = false
 	# Gaz.
 	var power := clampf(input_power, -1.0, 1.0) if driver != null else -1.0
 	var wanted := maxf(power, 0.0)

@@ -50,10 +50,11 @@ const QUAY_DEPTH := -8.0
 ## Aérodrome : balises tous les 50 m de chaque côté de la piste.
 const RUNWAY_LIGHT_STEP := 50.0
 ## Avions (genre, x, z, cap, fichier de data/aircraft s'il se pilote : J7)
-## sur l'aire de l'aérodrome. Le bimoteur reste un décor.
+## sur l'aire de l'aérodrome. Le bimoteur reste un décor, au fond de l'aire :
+## devant lui, il barrait la route des avionnettes qui roulent vers l'est.
 const PLANES := [
 	[&"avionnette", -1080.0, -916.0, 0.0, "gaviota"], [&"avionnette", -1062.0, -916.0, 0.15, "tucan"],
-	[&"avionnette", -1044.0, -914.0, -0.1, "pelicano"], [&"bimoteur", -1008.0, -910.0, 0.35],
+	[&"avionnette", -1044.0, -914.0, -0.1, "pelicano"], [&"bimoteur", -1000.0, -896.0, 0.35],
 ]
 const TOWER_AT := Vector2(-1086.0, -894.0)
 ## Points de scénario des gens qui travaillent là (sans mobilier).
@@ -300,8 +301,9 @@ func _place_airfield() -> void:
 			s += RUNWAY_LIGHT_STEP
 	field["lights"] = lights
 	var apron: Rect2 = L.AIRFIELD_APRON
-	field["guards"] = [_v3(Vector2(apron.end.x - 4.0, apron.position.y + 6.0)), _v3(TOWER_AT + Vector2(6.0, 4.0))]
+	# Le vigile de l'aire au fond (côté piste, il était sur le chemin des avions).
+	field["guards"] = [_v3(Vector2(apron.end.x - 4.0, apron.end.y - 6.0)), _v3(TOWER_AT + Vector2(6.0, 4.0))]
 	var zid := map.zone_index_at(apron.get_center().x, apron.get_center().y)
 	for spec: Array in [[-1071.0, -906.0, CharacterVisual.Pose.TALK], [-1069.5, -905.0, CharacterVisual.Pose.TALK],
-			[-1012.0, -898.0, CharacterVisual.Pose.PHONE]]:
+			[-1022.0, -903.0, CharacterVisual.Pose.PHONE]]:
 		gen._add_point(&"mecano", _v3(Vector2(spec[0], spec[1])), rng.randf() * TAU, spec[2], zid)

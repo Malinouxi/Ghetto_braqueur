@@ -25,6 +25,15 @@ const ROAD_CORE := 12.0
 const ROAD_BLEND := 18.0
 ## Le terrain sous la chaussée est un peu plus bas qu'elle.
 const ROAD_SINK := 0.15
+## Bas-côté autour du disque d'un carrefour (`IslandBuilder.SHOULDER`), plus une marge.
+const JUNCTION_SHOULDER := 2.0
+## Longueur sur laquelle une route quitte le niveau d'un carrefour pour son profil.
+const JUNCTION_RAMP := 16.0
+## Pente ajoutée au plus par ces raccords (la rampe s'allonge au besoin).
+const JUNCTION_EXTRA_GRADE := 0.025
+## Deux routes qui partent en V du même carrefour suivent le même profil tant
+## qu'elles se chevauchent, sur cette longueur au plus.
+const JUNCTION_CROWD_MAX := 60.0
 ## Pas d'échantillonnage des routes (m).
 const SAMPLE_STEP := 4.0
 ## Trottoir entre la chaussée et les bâtiments (m).
@@ -491,10 +500,153 @@ func _build_chains() -> void:
 		map.junctions.append(j)
 		for c in _chains:
 			var road: IslandMap.Road = c["road"]
+			# La chaussée commence sous le disque, sur toute sa largeur : coupée
+			# plus loin, ses coins dépassaient du disque (rebord de 15 à 25 cm).
+			var trim := minf(j.radius - 1.0, sqrt(maxf(j.radius * j.radius - road.half_width * road.half_width, 0.0)) - 0.5)
+			trim = maxf(trim, 0.5)
 			if c["from"] == node:
-				road.trim_start = maxf(road.trim_start, j.radius - 1.0)
+				road.trim_start = maxf(road.trim_start, trim)
 			if c["to"] == node:
-				road.trim_end = maxf(road.trim_end, j.radius - 1.0)
+				road.trim_end = maxf(road.trim_end, trim)
+	for j in map.junctions:
+		_ease_into_junction(j)
+
+
+## Le disque d'un carrefour est plat, à la hauteur du nœud : une route qui y
+## arrivait en pente faisait une marche de 20 à 50 cm à son bord, et deux pistes
+## qui en partent en V se chevauchaient à des hauteurs différentes (jusqu'à
+## 1,3 m). Les routes qui se chevauchent en le quittant suivent la moyenne de
+## leurs profils, puis reprennent chacune le sien ; toutes partent à plat du
+## bord du disque et rejoignent leur profil sur une rampe assez longue pour ne
+## pas trop ajouter à la pente (`JUNCTION_EXTRA_GRADE`).
+func _ease_into_junction(j: IslandMap.Junction) -> void:
+	var ends := []
+	for c in _chains:
+		if c["from"] == j.node:
+			ends.append([c["road"], true])
+		if c["to"] == j.node:
+			ends.append([c["road"], false])
+	var rim := j.radius + JUNCTION_SHOULDER
+	# Profils d'origine, lus depuis le carrefour.
+	var profiles := []
+	for e in ends:
+		profiles.append(_profile_from_end(e[0], e[1]))
+	# Longueur sur laquelle la chaussée de chaque route chevauche celle d'une
+	# autre route du carrefour, et lesquelles.
+	var crowd := []
+	var partners := []
+	for e in ends:
+		var road: IslandMap.Road = e[0]
+		var n := road.points.size()
+		var total := road.distances[n - 1]
+		var reach := 0.0
+		var with := {}
+		for k in n:
+			var idx: int = k if e[1] else n - 1 - k
+			var s: float = road.distances[idx] if e[1] else total - road.distances[idx]
+			if s > minf(total * 0.4, JUNCTION_CROWD_MAX):
+				break
+			var p := Vector2(road.points[idx].x, road.points[idx].z)
+			var crowded := false
+			for o in ends.size():
+				var other: IslandMap.Road = ends[o][0]
+				if other == road and ends[o][1] == e[1]:
+					continue
+				if _distance_to_road_end(other, ends[o][1], p) < road.half_width + other.half_width:
+					crowded = true
+					with[o] = true
+			if not crowded:
+				break
+			reach = s
+		crowd.append(reach)
+		partners.append(with.keys())
+	for i in ends.size():
+		var road: IslandMap.Road = ends[i][0]
+		var from_start: bool = ends[i][1]
+		var n := road.points.size()
+		var total := road.distances[n - 1]
+		var limit := total * 0.5
+		var shared: float = crowd[i] if crowd[i] > rim else 0.0
+		var group: Array = [i]
+		if shared > 0.0:
+			group.append_array(partners[i])
+		# Deux rampes qui peuvent se superposer : chacune la moitié de la pente
+		# ajoutée permise.
+		var extra := JUNCTION_EXTRA_GRADE * (0.5 if group.size() > 1 else 1.0)
+		var part_end := 0.0
+		if group.size() > 1:
+			var gap_end := absf(_group_gap(profiles, group, i, shared))
+			part_end = minf(shared + maxf(JUNCTION_RAMP, 1.5 * gap_end / extra), limit)
+		# Profil visé : la moyenne du groupe tant qu'elles se chevauchent, puis
+		# le sien (l'écart est rattrapé à pente ajoutée bornée) ; puis la hauteur du disque à son bord, rattrapée de la même façon.
+		var offset := _group_base(profiles, group, i, rim, shared, part_end) - j.position.y
+		var ramp := clampf(1.5 * absf(offset) / extra, JUNCTION_RAMP, maxf(limit - rim, 1.0))
+		var reach := minf(maxf(part_end, rim + ramp), limit)
+		for idx in n:
+			var s: float = road.distances[idx] if from_start else total - road.distances[idx]
+			if s >= reach:
+				continue
+			if s < rim:
+				road.points[idx].y = j.position.y
+			else:
+				road.points[idx].y = _group_base(profiles, group, i, s, shared, part_end) - offset * (1.0 - smoothstep(rim, rim + ramp, s))
+
+
+## Écart entre le profil de la route `i` et la moyenne de son groupe en `s`.
+static func _group_gap(profiles: Array, group: Array, i: int, s: float) -> float:
+	var sum := 0.0
+	for g: int in group:
+		sum += _height_on_profile(profiles[g], s)
+	return _height_on_profile(profiles[i], s) - sum / group.size()
+
+
+## Hauteur visée par la route `i` en `s` : la moyenne de son groupe jusqu'à
+## `shared`, puis la sienne, atteinte en `part_end`.
+static func _group_base(profiles: Array, group: Array, i: int, s: float, shared: float, part_end: float) -> float:
+	var own := _height_on_profile(profiles[i], s)
+	if group.size() < 2:
+		return own
+	return own - _group_gap(profiles, group, i, s) * (1.0 - smoothstep(shared, part_end, s))
+
+
+## Altitudes d'une route lues depuis une de ses extrémités : [distances, hauteurs].
+static func _profile_from_end(road: IslandMap.Road, from_start: bool) -> Array:
+	var n := road.points.size()
+	var total := road.distances[n - 1]
+	var ds := PackedFloat32Array()
+	var hs := PackedFloat32Array()
+	for k in n:
+		var idx: int = k if from_start else n - 1 - k
+		ds.append(road.distances[idx] if from_start else total - road.distances[idx])
+		hs.append(road.points[idx].y)
+	return [ds, hs]
+
+
+static func _height_on_profile(profile: Array, s: float) -> float:
+	var ds: PackedFloat32Array = profile[0]
+	var hs: PackedFloat32Array = profile[1]
+	var n := ds.size()
+	if s <= ds[0]:
+		return hs[0]
+	if s >= ds[n - 1]:
+		return hs[n - 1]
+	var i := clampi(ds.bsearch(s), 1, n - 1)
+	return lerpf(hs[i - 1], hs[i], (s - ds[i - 1]) / maxf(ds[i] - ds[i - 1], 0.0001))
+
+
+## Distance de `p` à la moitié d'une route du côté de l'extrémité donnée.
+static func _distance_to_road_end(road: IslandMap.Road, from_start: bool, p: Vector2) -> float:
+	var n := road.points.size()
+	var total := road.distances[n - 1]
+	var best := INF
+	for i in range(1, n):
+		var s := road.distances[i - 1] if from_start else total - road.distances[i]
+		if s > 60.0:
+			continue
+		var a := Vector2(road.points[i - 1].x, road.points[i - 1].z)
+		var b := Vector2(road.points[i].x, road.points[i].z)
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)))
+	return best
 
 
 func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
@@ -620,6 +772,10 @@ func _flatten_under_roads() -> void:
 		var i := 0
 		while i < pts.size() - 1:
 			var k := mini(i + stride, pts.size() - 1)
+			# Une corde qui s'écarte du profil (raccord d'un carrefour, bosse)
+			# laisserait le terrain au-dessus ou en dessous de la chaussée.
+			while k > i + 1 and _chord_error(pts, i, k) > 0.03:
+				k -= 1
 			_flatten_segment(pts[i], pts[k], road.half_width, target, weight, best)
 			i = k
 	for j in map.junctions:
@@ -632,6 +788,15 @@ func _flatten_under_roads() -> void:
 			if Docks.in_port_apron(vp) or Seaside.in_marina_esplanade(vp):
 				continue
 			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
+
+
+## Écart vertical maximal entre les points `i` à `k` et la corde qui les relie.
+static func _chord_error(pts: PackedVector3Array, i: int, k: int) -> float:
+	var worst := 0.0
+	for m in range(i + 1, k):
+		var t := float(m - i) / float(k - i)
+		worst = maxf(worst, absf(pts[m].y - lerpf(pts[i].y, pts[k].y, t)))
+	return worst
 
 
 ## `best` : distance au tronçon retenu pour chaque sommet. Dans le cœur de
@@ -1543,6 +1708,15 @@ func _put_prop(kind: StringName, at: Vector2, yaw: float, zid: int, radius: floa
 		return false
 	var k := _occ_index(at)
 	_occ[k] = OCC_FURNITURE
+	# Une épave tient plusieurs cases : un immeuble posé ensuite (qui sonde tous
+	# les 3 m) pouvait la recouvrir.
+	if radius > OCC_CELL:
+		for dj in range(-r, r + 1):
+			for di in range(-r, r + 1):
+				var q := at + Vector2(di, dj) * OCC_CELL
+				var qk := _occ_index(q)
+				if q.distance_to(at) <= radius and qk >= 0 and _occ[qk] == 0:
+					_occ[qk] = OCC_FURNITURE
 	var prop := IslandMap.Prop.new()
 	prop.kind = kind
 	prop.position = Vector3(at.x, map.height_at(at.x, at.y), at.y)
