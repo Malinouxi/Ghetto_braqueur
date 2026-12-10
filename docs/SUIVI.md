@@ -17,7 +17,8 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J7 (6/6) : activités et fin du jalon ». 406 tests, 0 échec.
+Dernier commit : « J7 (6/6) : activités et fin du jalon », puis un correctif (jeu en pause
+derrière « MISSION RATÉE »). 407 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester (J7) », « À tester
 (J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
@@ -249,7 +250,9 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      figures en appuyant de nouveau).
    - Corrigé : près du but d'une mission, « Vous êtes arrivée » s'affichait à chaque image
      (le GPS recalculait l'itinéraire) ; un bateau dans le creux d'une vague comptait comme
-     coulé (« au fond de l'eau »).
+     coulé (« au fond de l'eau ») ; trouvé par le test d'endurance : une mission arrêtée
+     pendant que « MISSION RATÉE » était affiché laissait le jeu en pause pour toujours
+     (le panneau se ferme maintenant à la fin de la mission, quelle qu'elle soit).
    - Mesures (`--bench=10`, machine de dev, avant → après) : Grande Plage 323 → 319 appels
      de dessin, aérodrome 280 → 281, en avion à 120 m au-dessus du centre 295 → 296 ; au
      départ du tour de l'île en course 130, au départ des anneaux en course 314, à côté d'un

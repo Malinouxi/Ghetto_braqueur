@@ -226,6 +226,10 @@ func _on_passed(data: Resource, reward: int) -> void:
 func _on_ended() -> void:
 	_objective.text = ""
 	_dialogue.visible = false
+	# Mission arrêtée autrement que par ses boutons : plus rien à réessayer, la
+	# partie reprend (sans ça, le jeu restait en pause derrière le panneau).
+	if _fail.visible:
+		_close(_fail)
 
 
 func _show_banner(title: String, line: String, color: Color, hold: float) -> void:

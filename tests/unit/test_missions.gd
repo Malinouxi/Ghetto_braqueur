@@ -180,6 +180,26 @@ func test_failure_then_retry_from_checkpoint() -> void:
 	assert_eq(again.paint, paint, "même couleur")
 
 
+## « MISSION RATÉE » met le jeu en pause ; une mission arrêtée autrement
+## (par le code : test d'endurance...) ferme le panneau et rend la main.
+func test_fail_panel_closes_when_the_mission_ends() -> void:
+	var missions := _missions()
+	var hud := add_node(MissionHud.new()) as MissionHud
+	missions.start(missions.available_for(&"fredo"))
+	missions.fail("Test")
+	await physics_frames(2)
+	var was_open := hud.is_open()
+	var was_paused := tree.paused
+	missions.abandon()
+	var still_open := hud.is_open()
+	var still_paused := tree.paused
+	tree.paused = false
+	assert_true(was_open, "panneau « MISSION RATÉE »")
+	assert_true(was_paused, "jeu en pause derrière")
+	assert_false(still_open, "panneau fermé à la fin de la mission")
+	assert_false(still_paused, "la partie reprend")
+
+
 func test_abandoned_car_fails_the_mission() -> void:
 	var missions := _missions()
 	missions.start(missions.available_for(&"fredo"))
