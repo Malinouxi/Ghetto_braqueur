@@ -457,6 +457,11 @@ func _apply_command_line() -> void:
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
+		elif arg.begins_with("--degats"):
+			# Captures : deux berlines devant elle, l'une cabossée sans
+			# pare-chocs, l'autre en feu qui saute (--degats=boum : tout de suite).
+			var now := arg.ends_with("=boum")
+			get_tree().create_timer(1.0).timeout.connect(_debug_damage.bind(now))
 		elif arg.begins_with("--casse"):
 			# Captures : tout casser autour d'elle une fois posée.
 			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
@@ -780,6 +785,29 @@ func _spawn_vehicle(index: int) -> void:
 	v.transform = xf
 	add_child(v)
 	_remember(v)
+
+
+func _debug_damage(now: bool) -> void:
+	var data := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var yaw := player.camera_rig.yaw
+	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+	var side := Basis(Vector3.UP, yaw) * Vector3.RIGHT
+	for k in 2:
+		var at := player.global_position + forward * 6.0 + side * (k * 5.0 - 2.5)
+		at.y = map.height_at(at.x, at.z) + 0.6
+		var v := VehicleCatalog.instantiate(data)
+		v.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+		add_child(v)
+		_remember(v)
+		if k == 0:
+			v.dent_from(-v.global_basis.z, Vehicle.BUMPER_IMPACT + 4.0)
+			v.dent_from(v.global_basis.x, 14.0)
+			v.dent_from(v.global_basis.z, Vehicle.BUMPER_IMPACT + 2.0)
+			v.damage(0.6)
+		else:
+			v.damage(2.0)
+			if now:
+				v.explode()
 
 
 ## Un véhicule de debug de plus ; le plus ancien s'en va (s'il est vide).

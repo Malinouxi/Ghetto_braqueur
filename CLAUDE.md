@@ -65,7 +65,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--titre` (écran titre), `--pause` (menu pause),
-  `--reglages` (ses réglages), `--no-shadows`, `--weather=pluie|brouillard|beau`
+  `--reglages` (ses réglages), `--degats[=boum]` (une berline cabossée et une en feu devant
+  elle ; `boum` : elle saute tout de suite), `--no-shadows`, `--weather=pluie|brouillard|beau`
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
   temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`

@@ -120,8 +120,8 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var model := model_path(data)
 	if not model.is_empty() and BlenderModel.add(model, Transform3D.IDENTITY,
 			{BlenderModel.MAIN: kit, BlenderModel.LIGHTS: lights, BlenderModel.GLASS: glass}, paint):
-		var blender_mesh := kit.commit(MeshKit.vertex_color_material(0.55))
-		blender_mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), blender_mesh)
+		var blender_mesh := kit.commit(MeshKit.vehicle_material(0.55))
+		blender_mesh = lights.commit(MeshKit.vehicle_material(0.4, true), blender_mesh)
 		return glass.commit(glass_material(), blender_mesh)
 	if data.is_boat():
 		return BoatModel.build_mesh(data, paint)
@@ -226,8 +226,8 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			kit.add_box(Vector3(s.x * 0.5, 0.05, 0.22), _at(0, bottom + 0.06, s.z * 0.5 + 0.12), DARK)
 		&"tow":
 			_add_tow_body(kit, lights, data, paint)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
-	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.55))
+	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
 
 
@@ -457,8 +457,8 @@ static func _build_moto_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	glass.add_cylinder(0.04, 0.04, 0.01, 8, Transform3D(Basis(Vector3.RIGHT, -0.9), Vector3(0, bar_y + 0.075, crown.z + 0.035)), GLASS)
 	# Repose-pieds.
 	kit.add_box(Vector3(0.5, 0.03, 0.06), _at(0, ground + 0.3, 0.22), DARK)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
-	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.5))
+	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
 
 
@@ -550,8 +550,8 @@ static func _build_cross_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	lights.add_box(Vector3(0.1, 0.05, 0.02), _at(0, crown.y - 0.11, crown.z - 0.13), HEADLIGHT)
 	# Repose-pieds.
 	kit.add_box(Vector3(0.46, 0.03, 0.06), _at(0, ground + 0.4, 0.12), DARK)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
-	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.5))
+	return lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 
 
 ## Scooter : plancher plat, tablier devant les jambes, carénage arrière
@@ -595,8 +595,8 @@ static func _build_scooter_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	kit.add_cylinder(0.075, 0.075, 0.05, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, head.y + 0.01, head.z - 0.1)), CHROME)
 	lights.add_cylinder(0.06, 0.06, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, head.y + 0.01, head.z - 0.13)), HEADLIGHT)
 	glass.add_box(Vector3(0.26, 0.18, 0.015), Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, head.y + 0.16, head.z - 0.02)), GLASS)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.45))
-	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.45))
+	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
 
 
@@ -656,8 +656,8 @@ static func _build_quad_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			for z: float in [fz, rz]:
 				kit.add_box(Vector3(data.wheel_width + 0.13, 0.02, 0.12), _at(side * half, axle_y + r + 0.1, z), POLICE_BLUE)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.55))
-	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.55))
+	return lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 
 
 ## Buggy de plage : coque en fibre étroite, ailes évasées sur les gros pneus,
@@ -714,8 +714,8 @@ static func _build_buggy_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 		kit.add_cylinder(0.09, 0.08, 0.1, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.34, bottom + 0.6, fz - 0.45)), CHROME)
 		lights.add_cylinder(0.07, 0.07, 0.02, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(side * 0.34, bottom + 0.6, fz - 0.51)), HEADLIGHT)
 		lights.add_box(Vector3(0.14, 0.08, 0.03), _at(side * (tub.x * 0.5 - 0.12), bottom + 0.32, s.z * 0.5 - 0.45), TAILLIGHT)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.4))
-	return lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.4))
+	return lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 
 
 ## Voiturette de golf : caisse basse, banquette, toit sur quatre montants,
@@ -768,8 +768,8 @@ static func _build_cart_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	for side: float in [-1.0, 1.0]:
 		lights.add_box(Vector3(0.18, 0.08, 0.03), _at(side * (s.x * 0.5 - 0.2), top + 0.12, -s.z * 0.5 + 0.01), HEADLIGHT)
 		lights.add_box(Vector3(0.12, 0.06, 0.03), _at(side * (s.x * 0.5 - 0.15), top - 0.06, s.z * 0.5 + 0.01), TAILLIGHT)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.5))
-	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
+	var mesh := kit.commit(MeshKit.vehicle_material(0.5))
+	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
 
 

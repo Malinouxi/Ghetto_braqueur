@@ -8,9 +8,13 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 uniform float opacity = 0.45;
 instance uniform vec4 shatter = vec4(0.0, 0.0, 0.0, -1.0);
 
+// Les vitres des voitures suivent les creux de la carrosserie (J9).
+#include "res://shaders/include/vehicle_damage.gdshaderinc"
+
 varying vec3 v_local;
 
 void vertex() {
+	VERTEX = damaged_vertex(VERTEX);
 	v_local = VERTEX;
 }
 
@@ -20,8 +24,8 @@ vec3 hash3(vec3 p) {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = opacity;
+	ALBEDO = scorched(COLOR.rgb, v_local);
+	ALPHA = mix(opacity, 0.95, scorch);
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.6;
 	if (shatter.w > 0.0) {

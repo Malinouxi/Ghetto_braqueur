@@ -56,6 +56,8 @@ func _ready() -> void:
 	_jingle.bus = Settings.MUSIC_BUS
 	add_child(_jingle)
 	SoundKit.prepare_short()
+	# La détonation d'une épave (17 ms à fabriquer : pas au moment où elle saute).
+	CombatSounds.get_sound(&"explosion")
 	EventBus.mission_passed.connect(_on_mission_passed)
 	EventBus.mission_failed.connect(_on_mission_failed)
 	if not render_on_ready:

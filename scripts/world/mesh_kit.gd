@@ -9,6 +9,8 @@ extends RefCounted
 
 const VERTEX_COLOR_SHADER := preload("res://shaders/vertex_color.gdshader")
 const VERTEX_COLOR_DOUBLE_SHADER := preload("res://shaders/vertex_color_double.gdshader")
+## Carrosseries des voitures (J9) : avec les dégâts visibles.
+const VEHICLE_SHADER := preload("res://shaders/vehicle.gdshader")
 
 var vertices := PackedVector3Array()
 var normals := PackedVector3Array()
@@ -160,3 +162,17 @@ static func vertex_color_material(roughness := 0.8, emissive := false, double_si
 
 
 static var _vc_materials := {}
+
+
+## Comme vertex_color_material, pour une carrosserie qui se cabosse (J9).
+static func vehicle_material(roughness := 0.8, emissive := false) -> ShaderMaterial:
+	var key := "vehicule/%.2f/%s" % [roughness, emissive]
+	if _vc_materials.has(key):
+		return _vc_materials[key]
+	var m := ShaderMaterial.new()
+	m.shader = VEHICLE_SHADER
+	m.set_shader_parameter(&"roughness", roughness)
+	if emissive:
+		m.set_shader_parameter(&"emission_energy", 2.5)
+	_vc_materials[key] = m
+	return m

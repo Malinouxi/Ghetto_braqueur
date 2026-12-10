@@ -19,9 +19,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
-| J9 Finitions → v1.0 | 🚧 en cours (2/6) |
+| J9 Finitions → v1.0 | 🚧 en cours (3/6) |
 
-Dernier commit : « J9 (2/6) : musique, ambiances et bruitages ». 464 tests, 0 échec.
+Dernier commit : « J9 (3/6) : voitures cabossées, pare-chocs et explosions ». 470 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 , « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
@@ -58,7 +58,18 @@ exploser ; tutoriel en bulles dans l'acte 1 (désactivables) ; personnages refai
    (`Settings.music_volume`, `ambience_volume`). Joueur : `foley` (pas à chaque
    demi-foulée de `CharacterVisual.phase`, `hard_ground()`, portières des voitures
    fermées). À écouter sur le téléphone : je ne peux pas entendre le résultat.
-3. Dégâts visibles des voitures.
+3. ✅ **Dégâts visibles** : shader à part `vehicle.gdshader` (`MeshKit.vehicle_material`, toutes
+   les carrosseries de `VehicleModel` ; vitres : `glass.gdshader`), dégâts dans
+   `include/vehicle_damage.gdshaderinc` : paramètres d'instance `dent_a`..`dent_d` (creux :
+   sommets enfoncés vers l'axe, froissés), `cut_z` (pare-chocs arrachés : sommets ramenés à
+   plat), `scorch` (brûlée). `Vehicle` : `shows_damage()` (voitures fermées seulement),
+   `dent_from(direction, dv)` appelé par `_check_impact`, `add_dent` (`MAX_DENTS`,
+   `DENT_MAX_DEPTH`), `lose_bumper` au-delà de `BUMPER_IMPACT` (pièce `VehicleDebris` qui
+   tombe, `MAX` 10 sur l'île, `LIFE` 40 s), `catch_fire` à l'épave (feu, `BURN_TIME` 7 s,
+   éteint dans l'eau) puis `explode()` : `Explosion` (`vehicles/explosion.gd` : boule de feu,
+   éclair, fumée, détonation `CombatSounds` `explosion` préparée au chargement ; blesse à
+   moins de `RADIUS`, abîme et pousse les véhicules voisins, fait fuir les passants).
+   `repair()` efface tout. Capture : `--degats[=boum]`.
 4. Effets visuels.
 5. Tutoriel et équilibrage.
 6. Version 1.0 (endurance, optimisations, icône, documents, liste de tests).

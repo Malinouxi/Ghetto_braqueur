@@ -123,6 +123,22 @@ const BULLET_DAMAGE := 0.025
 var _last_velocity := Vector3.ZERO
 var _impact_cooldown := 0.0
 var _smoke: CPUParticles3D
+
+## Dégâts visibles (J9, voitures seulement : `shows_damage`) : creux dans la
+## carrosserie (`dents`, MAX_DENTS : centre dans le repère du modèle et
+## profondeur), pare-chocs arrachés (`cut` : avant, arrière, 0 = en place),
+## épave qui brûle (`burn` : secondes avant l'explosion, < 0 : pas de feu)
+## puis explose (`exploded`, carrosserie noircie).
+const MAX_DENTS := 4
+const DENT_MAX_DEPTH := 0.42
+## Un choc plus fort que ça (m/s) arrache le pare-chocs touché.
+const BUMPER_IMPACT := 9.0
+const BURN_TIME := 7.0
+var dents: Array[Vector4] = []
+var cut := Vector2.ZERO
+var burn := -1.0
+var exploded := false
+var _fire: CPUParticles3D
 ## Mer (J7) : une voiture tombée à l'eau flotte (poussée FLOAT_START fois son
 ## poids, tout immergée : à moitié dans l'eau) puis prend l'eau en SINK_TIME s
 ## (FLOAT_END) et coule. L'eau freine (WATER_DRAG à plat, WATER_DRAG_UP en
@@ -346,6 +362,8 @@ func flip_upright() -> void:
 func _physics_process(delta: float) -> void:
 	# Voiture garée endormie : rien à calculer (le moteur physique la réveille
 	# si on la percute).
+	if burn >= 0.0:
+		_tick_fire(delta)
 	if sleeping and driver == null:
 		return
 	if on_rails:
@@ -467,6 +485,7 @@ func _check_impact(delta: float) -> void:
 	if dv > IMPACT_FROM and _impact_cooldown <= 0.0:
 		_impact_cooldown = 0.15
 		damage((dv - IMPACT_FROM) * IMPACT_DAMAGE)
+		dent_from(-change, dv)
 	if dv > THROW_IMPACT and data.two_wheels() and driver != null:
 		throw_rider(before, dv)
 
@@ -508,6 +527,8 @@ func damage(amount: float) -> void:
 		return
 	health = maxf(health - amount * (1.0 - data.armor), 0.0)
 	_update_smoke()
+	if health <= 0.0 and shows_damage() and burn < 0.0 and not exploded and submerged <= 0.0:
+		catch_fire()
 	health_changed.emit(health)
 
 
@@ -517,6 +538,13 @@ func repair() -> void:
 	glass_shatter = Vector4(0, 0, 0, -1)
 	if _visual:
 		_visual.set_instance_shader_parameter(&"shatter", glass_shatter)
+	dents.clear()
+	cut = Vector2.ZERO
+	burn = -1.0
+	exploded = false
+	if _fire:
+		_fire.emitting = false
+	_apply_damage_visuals()
 	_update_smoke()
 	health_changed.emit(health)
 
@@ -943,3 +971,136 @@ func _update_effects() -> void:
 				w.last_mark = w.contact
 		else:
 			w.last_mark = Vector3.INF
+
+
+# --- Dégâts visibles, feu, explosion (J9) -------------------------------------------
+
+## Les voitures (pas les deux-roues, bateaux ni aéronefs) montrent leurs dégâts.
+func shows_damage() -> bool:
+	return data != null and not data.is_open() and not data.is_aircraft() and _visual is GeometryInstance3D
+
+
+## Un choc venu de `toward` (direction vers ce qui a été percuté, monde) à
+## `dv` m/s : un creux sur la carrosserie de ce côté ; assez fort, le
+## pare-chocs avant ou arrière tombe.
+func dent_from(toward: Vector3, dv: float) -> void:
+	if not shows_damage() or toward.length_squared() < 0.0001:
+		return
+	var dir := _visual.global_basis.inverse() * toward.normalized()
+	var hx := data.body_size.x * 0.5
+	var hz := data.body_size.z * 0.5
+	var flat := Vector2(dir.x, dir.z)
+	if flat.length_squared() < 0.0001:
+		flat = Vector2(0.0, -1.0)
+	var s := 1.0 / maxf(absf(flat.x) / hx, absf(flat.y) / hz)
+	var point := Vector3(flat.x * s, data.ground_clearance + data.body_size.y * 0.6, flat.y * s)
+	var depth := clampf((dv - IMPACT_FROM) * 0.02, 0.03, 0.25)
+	add_dent(point, depth)
+	if dv >= BUMPER_IMPACT:
+		if point.z < -hz * 0.8 and cut.x <= 0.0:
+			lose_bumper(true)
+		elif point.z > hz * 0.8 and cut.y <= 0.0:
+			lose_bumper(false)
+	_apply_damage_visuals()
+
+
+## Creux en `point` (repère du modèle) : s'ajoute à un creux voisin, prend une
+## place libre, ou remplace le moins profond.
+func add_dent(point: Vector3, depth: float) -> void:
+	for i in dents.size():
+		var d := dents[i]
+		if Vector3(d.x, d.y, d.z).distance_to(point) < 0.7:
+			dents[i] = Vector4(d.x, d.y, d.z, minf(d.w + depth, DENT_MAX_DEPTH))
+			return
+	if dents.size() < MAX_DENTS:
+		dents.append(Vector4(point.x, point.y, point.z, depth))
+		return
+	var low := 0
+	for i in dents.size():
+		if dents[i].w < dents[low].w:
+			low = i
+	if dents[low].w < depth:
+		dents[low] = Vector4(point.x, point.y, point.z, depth)
+
+
+## Le pare-chocs avant (ou arrière) tombe par terre.
+func lose_bumper(front: bool) -> void:
+	var hz := data.body_size.z * 0.5
+	var at := hz - 0.22
+	if front:
+		cut.x = at
+	else:
+		cut.y = at
+	VehicleDebris.drop(self, Vector3(0.0, data.ground_clearance + 0.25, -hz if front else hz),
+			Vector3(data.body_size.x * 0.92, 0.22, 0.2), _paint_color())
+	_apply_damage_visuals()
+
+
+func _paint_color() -> Color:
+	return data.body_color if paint.r < 0.0 or data.livery else paint
+
+
+func _apply_damage_visuals() -> void:
+	if not shows_damage():
+		return
+	var g := _visual as GeometryInstance3D
+	var names := [&"dent_a", &"dent_b", &"dent_c", &"dent_d"]
+	for i in names.size():
+		g.set_instance_shader_parameter(names[i], dents[i] if i < dents.size() else Vector4.ZERO)
+	g.set_instance_shader_parameter(&"cut_z", cut)
+	g.set_instance_shader_parameter(&"scorch", 1.0 if exploded else 0.0)
+
+
+## L'épave prend feu : elle saute dans BURN_TIME s (sauf si elle tombe à l'eau).
+func catch_fire() -> void:
+	burn = BURN_TIME
+	sleeping = false
+	can_sleep = false
+	if _fire == null:
+		_fire = VehicleModel.build_wheel_particles()
+		_fire.name = "Feu"
+		_fire.amount = 18
+		_fire.lifetime = 0.7
+		_fire.gravity = Vector3(0, 4.0, 0)
+		_fire.spread = 20.0
+		_fire.initial_velocity_min = 0.5
+		_fire.initial_velocity_max = 1.5
+		var ramp := Gradient.new()
+		ramp.colors = PackedColorArray([Color(1.0, 0.9, 0.4), Color(1.0, 0.45, 0.05), Color(0.2, 0.08, 0.03)])
+		_fire.color_ramp = ramp
+		_fire.position = Vector3(0.0, data.ground_clearance + data.body_size.y + 0.1, -data.body_size.z * 0.3)
+		add_child(_fire)
+	_fire.emitting = true
+	if is_player_driven():
+		EventBus.toast_requested.emit("Le moteur prend feu : sors de là !")
+
+
+func _tick_fire(delta: float) -> void:
+	if submerged > 0.0:
+		burn = -1.0
+		can_sleep = true
+		if _fire:
+			_fire.emitting = false
+		return
+	burn -= delta
+	if burn <= 0.0:
+		explode()
+
+
+## Boum : la voiture saute, noircie, sans pare-chocs.
+func explode() -> void:
+	burn = -1.0
+	exploded = true
+	can_sleep = true
+	if _fire:
+		_fire.emitting = false
+	health = 0.0
+	cut = Vector2(data.body_size.z * 0.5 - 0.22, data.body_size.z * 0.5 - 0.22)
+	add_dent(Vector3(0.0, data.ground_clearance + data.body_size.y + 0.3, 0.0), 0.2)
+	_apply_damage_visuals()
+	var parent := get_parent()
+	if parent:
+		Explosion.spawn(parent, global_position + Vector3.UP * 0.8, self)
+	if not on_rails:
+		apply_central_impulse(Vector3.UP * mass * 5.0)
+		apply_torque_impulse(Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * mass * 1.5)

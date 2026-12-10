@@ -42,6 +42,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _crunch(rng)
 		&"jet_eau":
 			return _water(rng)
+		&"explosion":
+			return _shot(rng, 1.8, 2.2, 42.0, 1.0)
 	return _click(rng, 0.05, 1500.0)
 
 
