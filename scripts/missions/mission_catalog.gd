@@ -30,6 +30,7 @@ const PATHS: Array[String] = [
 	"res://data/missions/fredo_3.tres",
 	"res://data/missions/chatarra_3.tres",
 	"res://data/missions/chucho_6.tres",
+	"res://data/missions/chucho_7.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].
@@ -69,6 +70,8 @@ const SPEAKERS := {
 	&"barracuda": {"name": "La Barracuda", "color": Color(0.25, 0.9, 0.85)},
 	# Acte 3 : le vieux bijoutier de la Joyería Oro Puro.
 	&"bijoutier": {"name": "Señor Ortega", "color": Color(1.0, 0.85, 0.4)},
+	# Fin de l'acte 3 : le parrain de l'île, au téléphone.
+	&"fortuna": {"name": "Don Fortuna", "color": Color(1.0, 0.5, 0.75)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

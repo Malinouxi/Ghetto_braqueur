@@ -563,6 +563,12 @@ func test_bank_is_the_last_heist() -> void:
 	var steps: Array = offered.steps
 	assert_true(steps.any(func(st: Variant) -> bool: return st is StepBank), "le casse")
 	assert_true(steps.back() is StepFence, "chez le receleur à la fin")
+	GameState.flags["mission_chucho_6"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"chucho")
+	assert_true(offered != null and offered.id == &"chucho_7", "puis le partage")
+	assert_true(offered.steps.any(func(st: Variant) -> bool: return st is StepTalk), "Don Fortuna appelle")
+	assert_eq(MissionCatalog.speaker_name(&"fortuna"), "Don Fortuna")
 
 
 ## La circulation (sans simulation : on la fait avancer à la main).

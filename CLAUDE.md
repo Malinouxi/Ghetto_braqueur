@@ -308,7 +308,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Braquages (J8) : `LandmarkModel.BANQUE`/`BIJOUTERIE` (intérieurs, `floor_rect` → plancher
   dans `ground_at`), `BankVault` (porte ronde), `HeistSite` (vitrines `JewelCase`, caméras
   `SecurityCamera`, cibles seulement `armed`), `StepHeist` (butin marqué `run.vars["butin"]`,
-  alarme), `StepFence` (receleur Don Chatarra, commission). Voir `docs/SUIVI.md`.
+  alarme), `StepFence` (receleur Don Chatarra, commission), `ArmoredVan`/`StepArmoredVan`
+  (fourgon blindé, `VehicleData.armor`), `HeistSafe`/`StepVilla` (coffre à percer, vigiles à
+  cône de vue ; lieu `villa:<nom>` = `Villas.heist_villa`), `StepBank` (porte ronde, sacs :
+  `Player.set_loot_bags`, `load_factor`). Voir `docs/SUIVI.md`.
 - Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
   bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
   (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté

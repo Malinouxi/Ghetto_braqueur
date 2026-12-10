@@ -18,12 +18,13 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
-| J8 Braquages | 🚧 en cours (5/6) |
+| J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J8 (5/6) : le casse de la Banque Centrale ». 457 tests, 0 échec.
+Dernier commit : « J8 (6/6) : le partage, fin de l'acte 3 ». 457 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
+, « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
+(finitions vers la v1.0, `docs/PLAN.md`). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -88,7 +89,37 @@ risqué).
    voler et garer devant la banque, le casse, les pontons, hors-bord noir, ponton de l'îlot,
    semer la police, Don Chatarra. À régler sur le téléphone : le perçage immobile laisse le
    temps à la police d'arriver (arrestation si on ne se défend pas).
-6. Histoire de l'acte 3 et fin du jalon.
+6. ✅ **Fin de l'acte 3** : mission `chucho_7` « Le partage » (après `chucho_6`, 10 000 $) :
+   rendez-vous à la casse, scène du partage, appel de Don Fortuna (orateur `fortuna` dans
+   `MissionCatalog.SPEAKERS`), retour à la planque. README, PLAN, HISTOIRE à jour.
+
+## À tester sur le téléphone (J8)
+
+Menu Debug : « Téléporter » pour aller vite. Il faut avoir fini l'acte 2 (« Règlement de
+comptes sur le cargo ») : la suite se débloque chez Chucho, devant la planque.
+
+1. La Banque Centrale (près du centre-ville) et la Bijouterie Oro Puro : entrer à pied,
+   marcher dans le hall, derrière les guichets, dans l'arrière-boutique. Les murs, les
+   portes, le sol : rien de traversé, rien où l'on reste coincée ?
+2. « Les vitrines d'Oro Puro » : casser les vitrines au poing et à la batte, les caméras
+   (on peut les casser avant), l'alarme, l'étoile de plus si filmée. Les vigiles sont-ils
+   trop forts ?
+3. Chez Don Chatarra : « Écouler » refusé tant qu'on est recherchée, puis la somme moins
+   30 %. Est-ce clair que le butin ne compte qu'une fois écoulé ?
+4. « Le fourgon Fortaleza » : le trouver, l'arrêter (le pousser, lui couper la route), le
+   chauffeur qui s'enfuit, percer les portes arrière sous les tirs. Trop long, trop court ?
+5. « La villa du juge », la nuit : approcher par le côté sans piscine, percer le coffre de la
+   terrasse sans être vue. Les vigiles qui font les cent pas : on comprend où ils regardent ?
+   Se faire voir exprès : l'alarme et les deux étoiles.
+6. « Le casse de la Banque Centrale » : le break bleu nuit, le garer devant la banque, entrer,
+   passer les guichets, percer la porte ronde (15 s) pendant que la police arrive. **Point à
+   régler** : a-t-on le temps de percer, ou se fait-on arrêter ? (Je peux raccourcir ou
+   retarder la police.)
+7. Les trois sacs sur le dos : visibles ? La lenteur se sent-elle, sans être pénible ?
+8. La fuite à quatre étoiles jusqu'aux pontons, le hors-bord noir, l'îlot, semer la police :
+   faisable ? Trop facile ?
+9. « Le partage » à la casse : les répliques, l'appel de Don Fortuna, le retour à la planque.
+10. Fluidité dans la banque et la bijouterie (FPS affichés au Debug) : toujours 60 ?
 
 ## Acte 2 « Le Port » : avancement
 

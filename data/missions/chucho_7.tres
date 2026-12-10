@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_talk.gd" id="3_talk"]
+
+[sub_resource type="Resource" id="meet"]
+script = ExtResource("2_goto")
+place = "Casse du Ferrailleur"
+radius = 6.0
+no_wanted = true
+wanted_text = "Sème les flics : on ne partage pas un butin devant témoins."
+text = "Rejoins la bande à la casse de Don Chatarra pour le partage."
+lines = PackedStringArray("chucho|Tout le monde à la casse. Fredo apporte le champagne. Le champagne de Fredo, c'est du cidre.")
+
+[sub_resource type="Resource" id="share"]
+script = ExtResource("3_talk")
+text = "Le partage"
+lines = PackedStringArray("chatarra|Une part pour Fredo, une pour Chucho, une pour la machine à laver, une pour moi. Et le reste pour la petite.", "fredo|Le reste, c'est la plus grosse part ?", "chatarra|C'est la seule qui reste.", "marisol|Bijouterie, fourgon, villa, banque. On peut tout acheter, maintenant.", "chucho|Pas tout. Sur cette île, tout appartient déjà à quelqu'un.", "fortuna|(au téléphone de la casse) Mademoiselle Vega ? Salvatore Fortuna. Je vous ai vue à la télévision. Le break bleu vous va très bien.", "fortuna|Passez au Flamant Rose, un de ces soirs. Mon fils Enzo meurt d'envie de vous rencontrer. Moi, j'ai une proposition.", "marisol|Et si je dis non ?", "fortuna|Personne ne dit non à un homme qui collectionne les flamants roses. Bonne soirée.")
+
+[sub_resource type="Resource" id="home"]
+script = ExtResource("2_goto")
+place = "Planque (Ghetto)"
+radius = 5.0
+text = "Rentre à la planque cacher ta part."
+lines = PackedStringArray("chucho|Fortuna. S'il t'appelle par ton nom, c'est qu'il connaît déjà ton adresse.", "marisol|Alors il connaît aussi la tienne.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_7"
+title = "Le partage"
+giver = &"chucho"
+act = 3
+pitch = "La banque est faite, le butin est blanchi. Reste le plus dangereux : partager. Rendez-vous à la casse."
+intro = PackedStringArray("marisol|On partage où ?", "chucho|Là où personne ne cherche jamais de l'argent : chez un ferrailleur.")
+outro = PackedStringArray("chucho|Fin de l'acte 3, petite. La suite se passe dans Les Hauts.")
+steps = [SubResource("meet"), SubResource("share"), SubResource("home")]
+reward = 10000
+requires = Array[StringName]([&"chucho_6"])

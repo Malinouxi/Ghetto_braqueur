@@ -20,7 +20,29 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : Acte 2 « Le Port »
+## Dernier jalon : J8 « Braquages » (acte 3, allégé)
+
+Cinq missions après le règlement de comptes sur le cargo, quatre coups de plus en plus gros :
+
+- **Deux bâtiments où l'on entre** : la **Banque Centrale** (portique à colonnes, hall de
+  marbre, guichets, porte ronde de la chambre forte) près du centre-ville, et la
+  **Bijouterie Oro Puro** (vitrines, comptoir, arrière-boutique).
+- **« Les vitrines d'Oro Puro »** (Chucho) : casser les vitrines au poing ou à la batte, sous
+  l'œil des caméras (cassables) et des vigiles ; l'alarme fait venir la police, une étoile de
+  plus si une caméra te filme.
+- **Don Chatarra, receleur** : le butin est marqué, il ne vaut rien tant qu'il n'est pas
+  écoulé à la casse, sans police aux trousses, moins sa commission (30 %).
+- **« Le fourgon Fortaleza »** (Tío Fredo) : le fourgon blindé encaisse presque tout ;
+  l'arrêter, faire fuir le chauffeur, percer les portes arrière sous les tirs des convoyeurs.
+- **« La villa du juge »** (Don Chatarra, de 21 h à 5 h) : trois vigiles qui font les cent
+  pas dans le jardin, qui voient devant eux (moins loin la nuit) ; le coffre de la terrasse
+  se perce sans se faire voir.
+- **« Le casse de la Banque Centrale »** (Chucho) : voiture de fuite, perçage de la porte
+  ronde, trois sacs de billets qui ralentissent Marisol, quatre étoiles, fuite en hors-bord
+  jusqu'à l'îlot des Contrebandiers.
+- **« Le partage »** (Chucho) : à la casse, et un coup de téléphone de Don Fortuna.
+
+## Jalon précédent : Acte 2 « Le Port »
 
 Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
 
@@ -38,7 +60,7 @@ Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
   part tombe chaque jour, 1 000 $), un hors-bord de course rose l'attend au quai. Promotion :
   **Lieutenant**.
 
-## Jalon précédent : « Modèles » (refonte en low-poly détaillé)
+## Avant : « Modèles » (refonte en low-poly détaillé)
 
 - **Navires** : le cargo *Santa Chatarra* et le yacht *La Dolce Mafia*, refaits dans Blender,
   bien plus détaillés.
@@ -53,10 +75,10 @@ Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
 
 Jalons précédents, à tester sur le téléphone : J7 « Mer et air » (mer, nage, bateaux,
 hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'île » et J5
-« Missions et économie ». Prochain jalon : le **J8** (braquages, voir
+« Missions et économie ». Prochain jalon : le **J9** (finitions vers la v1.0, voir
 [`docs/PLAN.md`](docs/PLAN.md)).
 
-## Ce qu'il y a dans la version actuelle (acte 2)
+## Ce qu'il y a dans la version actuelle (acte 3)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -77,6 +99,11 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   rhum de l'Îlot », « Magnétoscopes de Yokohama » (Morue), « Le fédéral à pied » (Lebœuf), « La
   Barracuda », « Cigares sous escorte », « Le coup de sa vie » (Morue), « Règlement de comptes
   sur le cargo » (Chucho). Rangs : Petite frappe, Soldat, Lieutenant (toast « Promotion »).
+- **Missions de l'acte 3** (après le cargo, dans l'ordre) : « Les vitrines d'Oro Puro »
+  (Chucho), « Le fourgon Fortaleza » (Tío Fredo), « La villa du juge » (Don Chatarra, la
+  nuit), « Le casse de la Banque Centrale » et « Le partage » (Chucho). Le butin des
+  braquages est **marqué** : on l'écoule chez Don Chatarra (moins 30 %), sans étoile.
+  Sacs de billets sur le dos : plus lente à pied.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.

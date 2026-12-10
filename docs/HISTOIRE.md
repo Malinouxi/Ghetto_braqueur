@@ -93,6 +93,12 @@ des missions de campagne absurdes (saboter des affiches, kidnapper le caniche du
 adverse…).
 **Finale** : braquage de la Banque Centrale de Puerto Ghetto, premier grand braquage du jeu.
 Don Fortuna remarque cette jeune femme pleine d'avenir.
+Fait au J8 (acte allégé, 5 missions ; l'élection et le blanchiment viendront plus tard) :
+« Les vitrines d'Oro Puro » (Chucho, Señor Ortega le bijoutier), « Le fourgon Fortaleza »
+(Tío Fredo), « La villa du juge » Platino (Don Chatarra, la nuit), « Le casse de la Banque
+Centrale » (Chucho : break bleu nuit, perceuse, hors-bord jusqu'à l'îlot), « Le partage » à
+la casse, où Don Fortuna appelle : son fils Enzo veut la rencontrer, lui a « une
+proposition ». Don Chatarra devient receleur : tout butin marqué passe par lui (30 %).
 
 ### Acte 4 — 1985, « Les Hauts » (le quartier riche)
 
