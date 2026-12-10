@@ -506,7 +506,7 @@ func forget_impacts() -> void:
 func damage(amount: float) -> void:
 	if amount <= 0.0 or health <= 0.0:
 		return
-	health = maxf(health - amount, 0.0)
+	health = maxf(health - amount * (1.0 - data.armor), 0.0)
 	_update_smoke()
 	health_changed.emit(health)
 

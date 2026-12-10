@@ -38,6 +38,8 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var mass := 1200.0
 ## Hauteur du centre de gravité au-dessus du sol (bas = plus stable).
 @export var center_of_mass_height := 0.42
+## Blindage (J8) : part des dégâts (chocs, balles) qu'il arrête, de 0 à 1.
+@export_range(0.0, 1.0) var armor := 0.0
 
 @export_group("Moteur")
 @export var power_kw := 110.0

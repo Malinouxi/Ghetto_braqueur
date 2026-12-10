@@ -18,9 +18,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
-| J8 Braquages | 🚧 en cours (2/6) |
+| J8 Braquages | 🚧 en cours (3/6) |
 
-Dernier commit : « J8 (2/6) : le casse de la bijouterie, Don Chatarra receleur ». 447 tests, 0 échec.
+Dernier commit : « J8 (3/6) : le fourgon blindé Fortaleza ». 451 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
@@ -58,7 +58,17 @@ risqué).
    `Service.floor_rect` lu par `IslandMap.building_floor_at` (dans `ground_at`).
    Mission `chucho_5` « Les vitrines d'Oro Puro » (acte 3, après `chucho_4`), orateur
    `bijoutier` (Señor Ortega). `--mission=<id>,<n>` sait aussi aller au `building` d'une étape.
-3. Fourgon blindé.
+3. ✅ **Fourgon blindé** : `blindado.tres` (« Fortaleza Blindado », style `blinde`, hors de
+   `VehicleCatalog.PATHS` : jamais dans la circulation ordinaire), modèle Blender
+   (`cars.py`, `armored()`). `VehicleData.armor` (part des dégâts arrêtée, 0,85).
+   `ArmoredVan` (`missions/armored_van.gd`) : voiture de la circulation (`Traffic.add_car`,
+   meta « mission » : `Traffic._tick` et `refresh_now` ne la retirent pas), arrêtée quand
+   elle roule à moins de `STOP_SPEED` pendant `STOP_TIME` près d'elle, chauffeur parti ou
+   moteur sous `STALL_HEALTH` ; alors le chauffeur s'enfuit et les convoyeurs (`SiteGuards`)
+   tirent ; perçage collée aux portes arrière (`rear_point`, `drill`). Retirée de la
+   circulation avec la mission (`_exit_tree`). `StepArmoredVan` (alarme, `loot` dans le
+   butin, semée à `ESCAPE` une fois approchée). Mission `fredo_3` « Le fourgon Fortaleza »
+   (après `chucho_5`).
 4. Villa de nuit dans Les Hauts.
 5. La banque.
 6. Histoire de l'acte 3 et fin du jalon.

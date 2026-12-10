@@ -12,7 +12,7 @@ import os
 import re
 
 PROJECT = "F:/NEW/Puerto_ghetto/"
-CAR_FILES = ["sedanita", "taxi", "grosso_familia", "vendetta_turbo", "patrulla", "mulo_4x4", "furgon", "grua_paco"]
+CAR_FILES = ["sedanita", "taxi", "grosso_familia", "vendetta_turbo", "patrulla", "mulo_4x4", "furgon", "grua_paco", "blindado"]
 
 FENDER = 0.06
 ARCH_GAP = 0.05
@@ -636,8 +636,87 @@ def tow(c):
 	b.box((s_x - 0.9, length, 0.02), (0, bed - 0.15 - length * 0.5, top + 0.01), M["trim"])
 
 
+def armored(c):
+	"""Fourgon blindé des Transportes Fortaleza (J8) : caisse d'acier rivetée,
+	meurtrières, pare-buffle, gyrophare orange, portes arrière à grosses
+	charnières (c'est là qu'on perce)."""
+	M = c.M
+	b = c.b
+	c.body(nose_drop=0.1, tail_drop=0.0, nose_round=0.08, boxy=True)
+	cab = 1.35
+	zb = c.top
+	hw = c.cx * 0.5
+	yf = c.cab_y + c.cz * 0.5
+	yr = c.cab_y - c.cz * 0.5
+	wall = c.cy - 0.1
+	zw = zb + c.cy * 0.3
+	zr = zb + wall
+	g = Builder("Vitres")
+	c.gb = g
+	rake = 0.25
+	prism(b, [(-hw, yf - cab), (hw, yf - cab), (hw, yf), (-hw, yf)], [(-hw, yf - cab), (hw, yf - cab), (hw, yf), (-hw, yf)], zb, zw, M["paint"])
+	# Pare-brise étroit derrière une grille, vitres latérales réduites.
+	lo = [Vector((-hw * 0.9, yf, zw + 0.05)), Vector((hw * 0.9, yf, zw + 0.05))]
+	hi = [Vector((-hw * 0.88, yf - rake, zr - 0.15)), Vector((hw * 0.88, yf - rake, zr - 0.15))]
+	g.face([lo[1], lo[0], hi[0], hi[1]], M["glass"])
+	for sx in (-1, 1):
+		g.face([Vector((sx * hw, yf - 0.1, zw + 0.1)), Vector((sx * hw, yf - cab + 0.2, zw + 0.1)),
+				Vector((sx * hw, yf - cab + 0.2, zr - 0.2)), Vector((sx * hw, yf - rake - 0.1, zr - 0.2))], M["glass"])
+		b.bar((sx * (hw - 0.05), yf - 0.02, zw), (sx * (hw - 0.05), yf - rake, zr), 0.12, 0.12, M["paint"])
+		b.box((0.1, 0.1, zr - zw), (sx * (hw - 0.05), yf - cab + 0.05, (zw + zr) * 0.5), M["paint"])
+		# Montants du pare-brise et barreaux de la grille.
+	for k in range(5):
+		x = (k - 2) * hw * 0.36
+		b.bar((x, yf + 0.02, zw + 0.05), (x * 0.98, yf - rake + 0.02, zr - 0.15), 0.03, 0.03, M["dark"])
+	# Caisse d'acier, toit, bandeau sous le toit.
+	b.box((c.cx, c.cz - cab, wall), (0, (yf - cab + yr) * 0.5, zb + wall * 0.5), M["paint"])
+	b.box((c.cx + 0.04, c.cz - rake + 0.02, 0.14), (0, c.cab_y - rake * 0.5, zr + 0.07), M["paint"])
+	mid = (yf - cab + yr) * 0.5
+	cargo = c.cz - cab
+	for sx in (-1, 1):
+		# Rivets en rangées, bandeau jaune « FORTALEZA », meurtrières.
+		for row in range(3):
+			z = zb + 0.15 + row * (wall - 0.3) * 0.5
+			for k in range(9):
+				y = yf - cab - 0.15 - k * (cargo - 0.3) / 8.0
+				b.box((0.03, 0.05, 0.05), (sx * (hw + 0.012), y, z), M["chrome"])
+		b.box((0.02, cargo - 0.4, 0.28), (sx * (hw + 0.008), mid, zb + wall * 0.62), M["stripe2"])
+		for y in (mid + cargo * 0.25, mid - cargo * 0.25):
+			b.box((0.03, 0.22, 0.07), (sx * (hw + 0.015), y, zb + wall * 0.32), M["dark"])
+	# Portes arrière : deux battants, grosses charnières, poignée, serrure.
+	b.box((0.03, 0.02, wall - 0.1), (0, yr - 0.008, zb + wall * 0.5), M["dark"])
+	for sx in (-1, 1):
+		for z in (zb + 0.25, zb + wall - 0.25):
+			b.box((0.14, 0.06, 0.12), (sx * (hw - 0.08), yr - 0.02, z), M["trim"])
+		b.box((0.04, 0.05, 0.3), (sx * 0.12, yr - 0.03, zb + wall * 0.5), M["chrome"])
+	b.cyl(0.08, 0.08, 0.05, (0, yr - 0.03, zb + wall * 0.62), M["chrome"], seg=10, axis="Y")
+	# Pare-buffle, marchepied, gyrophare orange, antenne radio.
+	L2 = c.sz * 0.5
+	b.box((c.sx * 0.86, 0.1, 0.36), (0, L2 + 0.18, c.gc + 0.3), M["dark"])
+	for sx in (-1, 1):
+		b.box((0.08, 0.08, 0.6), (sx * c.sx * 0.32, L2 + 0.18, c.gc + 0.36), M["dark"])
+	b.box((c.sx * 0.6, 0.26, 0.06), (0, -L2 - 0.14, c.gc + 0.1), M["trim"])
+	roof = zr + 0.14
+	b.cyl(0.12, 0.12, 0.06, (0, c.cab_y + c.cz * 0.3, roof + 0.03), M["dark"], seg=10)
+	c.L().cyl(0.1, 0.09, 0.16, (0, c.cab_y + c.cz * 0.3, roof + 0.14), M["amber"], seg=10)
+	b.bar((hw * 0.7, c.cab_y - c.cz * 0.3, roof), (hw * 0.7, c.cab_y - c.cz * 0.3 - 0.05, roof + 0.9), 0.02, 0.02, M["dark"])
+	# Intérieur de la cabine.
+	b.box((c.cx - 0.1, cab - 0.1, 0.03), (0, yf - cab * 0.5, zb + 0.02), M["dark"])
+	b.box((c.cx - 0.12, 0.32, 0.14), (0, yf - 0.2, zw + 0.07), M["dark"])
+	for sx in (-1, 1):
+		b.box((c.cx * 0.36, 0.1, (zr - zw) * 0.6), (sx * c.tw * 0.22, yf - cab + 0.18, zw + (zr - zw) * 0.3), M["seat_dark"])
+		b.box((c.cx * 0.36, 0.45, 0.12), (sx * c.tw * 0.22, yf - cab + 0.45, zw - 0.02), M["seat_dark"])
+	b.box((c.cx - 0.1, 0.05, zr - zb - 0.1), (0, yf - cab + 0.02, (zb + zr) * 0.5), M["dark"])
+	b.cyl(0.18, 0.18, 0.03, (-c.tw * 0.22, yf - 0.45, zw + 0.25), M["dark"], seg=10, axis="Y", rot=Matrix.Rotation(-0.7, 4, "X"))
+	c.front(lamps="square", lamp_y=c.gc + c.sy * 0.55)
+	c.rear(style="tall", lamp_y=c.gc + c.sy * 0.75)
+	for sx in (-1, 1):
+		b.bar((sx * hw, yf - 0.15, zw + 0.05), (sx * (hw + 0.14), yf - 0.15, zw + 0.12), 0.03, 0.03, M["dark"])
+		b.box((0.06, 0.12, 0.22), (sx * (hw + 0.17), yf - 0.17, zw + 0.15), M["dark"])
+
+
 BUILDERS = {"sedan": sedan, "taxi": lambda c: sedan(c, taxi=True), "police": lambda c: sedan(c, police=True),
-		"wagon": wagon, "sport": sport, "offroad": offroad, "van": van, "tow": tow}
+		"wagon": wagon, "sport": sport, "offroad": offroad, "van": van, "tow": tow, "blinde": armored}
 
 
 def build_car(name, reset=True):

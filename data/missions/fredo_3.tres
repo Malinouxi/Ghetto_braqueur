@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_armored_van.gd" id="3_van"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fence.gd" id="5_fence"]
+[ext_resource type="Resource" path="res://data/vehicles/blindado.tres" id="6_van"]
+
+[sub_resource type="Resource" id="go"]
+script = ExtResource("2_goto")
+place = "Banque Centrale"
+radius = 18.0
+no_wanted = true
+wanted_text = "Sème les flics : le fourgon ne sort pas quand il y a des sirènes."
+text = "Va guetter le fourgon devant la Banque Centrale."
+lines = PackedStringArray("fredo|Il charge devant la banque, côté rue. Un Fortaleza, vert caca d'oie, gyrophare orange. Tu ne peux pas le rater.")
+
+[sub_resource type="Resource" id="van"]
+script = ExtResource("3_van")
+place = "Banque Centrale"
+model = ExtResource("6_van")
+text = "Arrête le fourgon blindé"
+lines = PackedStringArray("fredo|Le voilà qui part ! Les vitres arrêtent les balles, pas les pare-chocs.", "marisol|Et les portes arrière ?", "fredo|La perceuse est dans ton sac. Dix secondes, collée derrière. Les convoyeurs ne vont pas aimer.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("4_lose")
+text = "Sème la police avec les sacs de billets."
+lines = PackedStringArray("fredo|Les billets sont numérotés. Chatarra les blanchit, contre sa part. Comme d'habitude.")
+
+[sub_resource type="Resource" id="fence"]
+script = ExtResource("5_fence")
+text = "Écoule les billets marqués chez Don Chatarra"
+lines = PackedStringArray("chatarra|Des billets numérotés ? Je les passe à la machine à laver de Chucho. Programme coton, quatre-vingt-dix degrés.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo_3"
+title = "Le fourgon Fortaleza"
+giver = &"fredo"
+act = 3
+pitch = "Je répare les fourgons des Transportes Fortaleza depuis quinze ans. Blindés partout, sauf sous le pare-chocs et dans la tête des chauffeurs. Celui de la Banque Centrale part plein tous les jours. Tu l'arrêtes, tu perces l'arrière, tu prends les sacs. Moi, je n'ai rien vu : je répare."
+intro = PackedStringArray("marisol|Et si les convoyeurs tirent ?", "fredo|Ils tireront. Ils sont payés pour. Mal, mais payés.")
+outro = PackedStringArray("fredo|Fortaleza m'a déjà appelé pour réparer le fourgon. Je leur ferai un prix. Pour toi, c'est gratuit.", "chucho|Bijouterie, fourgon... La banque, maintenant, Chispa. La vraie.")
+steps = [SubResource("go"), SubResource("van"), SubResource("lose"), SubResource("fence")]
+requires = Array[StringName]([&"chucho_5"])

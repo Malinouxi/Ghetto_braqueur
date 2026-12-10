@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Fortaleza Blindado"
+wealth_tier = 1
+body_style = &"blinde"
+body_color = Color(0.36, 0.42, 0.34, 1)
+livery = true
+body_size = Vector3(2.1, 0.8, 5.4)
+ground_clearance = 0.36
+cabin_size = Vector3(2.06, 1.45, 4.3)
+cabin_offset_z = 0.45
+mass = 4200.0
+center_of_mass_height = 0.8
+armor = 0.85
+power_kw = 150.0
+max_drive_force = 16000.0
+top_speed_kmh = 115.0
+reverse_speed_kmh = 22.0
+drivetrain = 1
+gear_count = 4
+idle_rpm = 700.0
+redline_rpm = 4200.0
+cylinders = 8
+engine_brake = 2200.0
+brake_force = 36000.0
+handbrake_force = 12000.0
+max_steer_deg = 32.0
+steer_rate = 2.6
+high_speed_steer = 0.45
+wheel_radius = 0.42
+wheel_width = 0.3
+wheelbase = 3.3
+track_width = 1.8
+suspension_rest = 0.28
+suspension_frequency = 1.4
+suspension_damping = 0.5
+anti_roll = 40000.0
+grip = 1.1
+lateral_response = 0.45
+handbrake_grip = 0.35
+stability = 0.75
+downforce = 0.1

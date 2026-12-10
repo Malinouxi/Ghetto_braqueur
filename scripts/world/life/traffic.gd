@@ -102,7 +102,7 @@ func cars() -> Array[TrafficCar]:
 func refresh_now() -> void:
 	_update_player()
 	for car in _cars.duplicate():
-		if not car.vehicle.is_player_driven():
+		if not car.vehicle.is_player_driven() and not car.vehicle.has_meta(&"mission"):
 			_remove(car)
 	var wanted := mini(_wanted_cars(), MAX_CARS)
 	for i in MAX_CARS * 3:
@@ -159,8 +159,8 @@ func _tick() -> void:
 		if not is_instance_valid(car.vehicle):
 			_cars.erase(car)
 			continue
-		# La police gère ses voitures (PoliceUnits).
-		if car.vehicle.is_player_driven() or car is PoliceCar:
+		# La police gère ses voitures (PoliceUnits) ; une mission, les siennes.
+		if car.vehicle.is_player_driven() or car is PoliceCar or car.vehicle.has_meta(&"mission"):
 			continue
 		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
 			_remove(car)

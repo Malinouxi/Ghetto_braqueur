@@ -263,6 +263,126 @@ func test_jewel_heist_follows_the_port() -> void:
 	assert_true(steps.back() is StepFence, "fini chez le receleur")
 
 
+func test_armor_stops_most_damage() -> void:
+	var data := load("res://data/vehicles/blindado.tres") as VehicleData
+	assert_true(data.armor > 0.5, "le fourgon est blindé")
+	assert_false(VehicleCatalog.PATHS.has(data.resource_path), "jamais tiré au hasard dans la circulation")
+	assert_true(BlenderModel.exists(VehicleModel.model_path(data)), "modèle Blender")
+	var v := Vehicle.create(data)
+	add_node(v)
+	v.damage(0.5)
+	assert_almost(v.health, 1.0 - 0.5 * (1.0 - data.armor), 0.001, "le blindage arrête l'essentiel")
+	var plain := Vehicle.create(load("res://data/vehicles/furgon.tres"))
+	add_node(plain)
+	plain.damage(0.5)
+	assert_almost(plain.health, 0.5, 0.001, "une camionnette ordinaire prend tout")
+
+
+## Le fourgon blindé : dans la circulation, gardé de loin, arrêté, convoyeurs,
+## perceuse, butin ; retiré de la circulation à la fin de la mission.
+func test_armored_van_heist() -> void:
+	var missions := _missions()
+	var traffic := _traffic()
+	var data := MissionData.new()
+	data.id = &"test_fourgon"
+	var step := StepArmoredVan.new()
+	step.place = "Banque Centrale"
+	step.model = load("res://data/vehicles/blindado.tres")
+	step.drill_time = 1.0
+	step.guards = 2
+	step.text = "Fourgon"
+	var fence := StepFence.new()
+	fence.text = "Écoule"
+	data.steps = [step, fence]
+	missions.start(data)
+	await physics_frames(2)
+	var run := missions.run
+	var node := step.van(run)
+	assert_true(node != null and node.is_valid(), "le fourgon roule")
+	assert_true(traffic.cars().has(node.car), "dans la circulation")
+	assert_eq(node.van.data.display_name, "Fortaleza Blindado", "le bon fourgon")
+	assert_eq(step.objective(run), step.stop_text, "consigne : arrête-le")
+	# Loin d'elle, la circulation ne le retire pas.
+	traffic._player_pos = node.van.global_position + Vector3(0, 0, 300)
+	traffic._tick()
+	assert_true(node.is_valid(), "gardé de loin")
+	# Arrêté : le chauffeur file, les convoyeurs sortent, l'alarme part.
+	_place(node.van.global_position + Vector3(6, 0, 0))
+	node.stop(_world.player.global_position)
+	await physics_frames(2)
+	assert_eq(node.phase, ArmoredVan.Phase.STOPPED, "arrêté")
+	assert_eq(node.car.mode, TrafficCar.Mode.GONE, "le chauffeur est parti")
+	assert_eq(node.guards_left(), 2, "deux convoyeurs")
+	assert_true(node.guards.hostile, "ils tirent")
+	assert_true(GameState.wanted.stars >= step.alarm_stars, "la radio a prévenu la police")
+	node.guards.process_mode = Node.PROCESS_MODE_DISABLED
+	_place(node.rear_point())
+	# Pas de sol dans ce monde réduit : elle reste où on la pose.
+	_world.player.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frames(20)
+	assert_true(node.drill > 0.0, "la perceuse tourne")
+	assert_true(step.objective(run).begins_with(step.drill_text), "consigne : perce")
+	await physics_frames(60)
+	assert_eq(run.step, 1, "portes percées")
+	assert_eq(int(run.vars["butin"]), step.loot, "les sacs dans le butin")
+	var car := node.car
+	missions.abandon()
+	await physics_frames(2)
+	var still := false
+	for c in traffic.cars():
+		if is_instance_valid(car) and c == car:
+			still = true
+	assert_false(still, "le fourgon quitte la circulation avec la mission")
+
+
+func test_armored_van_can_escape() -> void:
+	var missions := _missions()
+	_traffic()
+	var data := MissionData.new()
+	data.id = &"test_fuite"
+	var step := StepArmoredVan.new()
+	step.place = "Banque Centrale"
+	step.model = load("res://data/vehicles/blindado.tres")
+	data.steps = [step]
+	missions.start(data)
+	await physics_frames(2)
+	var node := step.van(missions.run)
+	assert_true(missions.is_running(), "loin au départ : rien de raté")
+	_place(node.van.global_position + Vector3(20.0, 0, 0))
+	await physics_frames(2)
+	_place(node.van.global_position + Vector3(StepArmoredVan.ESCAPE + 50.0, 0, 0))
+	await physics_frames(3)
+	assert_true(missions.run == null or missions.run.failed, "semée : raté")
+
+
+func test_van_follows_the_jewels() -> void:
+	var missions := _missions()
+	for d in MissionCatalog.load_all():
+		if d.act <= 2:
+			GameState.flags[d.flag()] = true
+	missions._update_givers()
+	assert_true(missions.available_for(&"fredo") == null, "Fredo attend la bijouterie")
+	GameState.flags["mission_chucho_5"] = true
+	missions._update_givers()
+	var offered := missions.available_for(&"fredo")
+	assert_true(offered != null and offered.id == &"fredo_3", "puis le fourgon Fortaleza")
+
+
+## La circulation (sans simulation : on la fait avancer à la main).
+func _traffic() -> Traffic:
+	var traffic := Traffic.new()
+	traffic.map = _world.map
+	traffic.process_mode = Node.PROCESS_MODE_DISABLED
+	add_node(traffic)
+	var peds := Pedestrians.new()
+	peds.map = _world.map
+	peds.process_mode = Node.PROCESS_MODE_DISABLED
+	add_node(peds)
+	traffic.pedestrians = peds
+	_world.traffic = traffic
+	return traffic
+
+
 ## Un monde réduit (comme test_missions) : carte, héroïne, GPS, missions.
 func _missions() -> Missions:
 	GameState.new_game()
