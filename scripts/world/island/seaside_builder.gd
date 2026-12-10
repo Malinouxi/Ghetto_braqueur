@@ -33,6 +33,10 @@ const GOLD := Color(0.85, 0.65, 0.2)
 const TEAK := Color(0.62, 0.42, 0.24)
 const LAMP := Color(1.0, 0.85, 0.55)
 const NAVY := Color(0.08, 0.14, 0.3)
+const MAFIA_MODEL := "res://models/ships/dolce_mafia.glb"
+## Ponts de La Dolce Mafia (modèle Blender) pour les collisions : largeur, hauteur,
+## longueur, bas, centre en z local (proue vers −Z).
+const MAFIA_DECKS := [[7.4, 2.75, 25.0, 3.2, 0.2], [6.4, 2.75, 17.0, 5.95, 0.0], [5.2, 2.35, 7.2, 8.7, -2.0]]
 ## Cabanes des maîtres-nageurs : couleurs de Miami.
 const TOWER_COLORS := [Color(0.98, 0.6, 0.7), Color(0.45, 0.85, 0.85), Color(0.98, 0.85, 0.35),
 		Color(0.65, 0.8, 0.98), Color(0.75, 0.95, 0.6), Color(0.98, 0.7, 0.4)]
@@ -546,51 +550,30 @@ func _build_office(office: Dictionary) -> void:
 
 
 ## La Dolce Mafia : le yacht du parrain, au mouillage au large (proue vers −Z
-## local). Trois ponts, vitres fumées, liston doré, hélistation à l'arrière.
-## (Modèle procédural en attendant celui de Blender, avant l'acte 4.)
+## local). Modèle Blender `MAFIA_MODEL` (coque, trois ponts, jacuzzi, fly) ; ici,
+## les collisions, l'hélistation à la poupe et le nom.
 func _build_mafia(yacht: Dictionary) -> void:
 	var at: Vector3 = yacht["position"]
 	var length: float = yacht["length"]
 	var w: float = yacht["beam"] * 0.5
 	var xf := Transform3D(Basis(Vector3.UP, yacht["yaw"]), at)
 	var kit := _kit(at, "big")
-	var glow := _kit(at, "glow")
 	var deck := Seaside.MAFIA_DECK
 	var half := length * 0.5
+	if not BlenderModel.add(MAFIA_MODEL, xf, {BlenderModel.MAIN: kit, BlenderModel.LIGHTS: _kit(at, "glow")}):
+		_box(kit, xf, Vector3(w * 2.0, deck, length), Vector3(0, deck * 0.5, 0), NAVY)
 	var stations := [[-half, w * 0.05, w * 0.02, deck * 0.9], [-half + 12.0, w * 0.9, w * 0.5, -1.8], [half, w, w * 0.8, -1.6]]
 	var hull_points := PackedVector3Array()
 	for i in range(1, stations.size()):
 		var s0: Array = stations[i - 1]
 		var s1: Array = stations[i]
-		var section := _section(xf, s0[0], s1[0], s0[2], s1[2], s0[1], s1[1], s0[3], s1[3], deck)
-		kit.add_hexahedron(section, NAVY.darkened(0.3))
-		for p in section:
+		for p in _section(xf, s0[0], s1[0], s0[2], s1[2], s0[1], s1[1], s0[3], s1[3], deck):
 			hull_points.append(p)
-		for side: float in [-1.0, 1.0]:
-			DocksBuilder.beam(kit, xf * Vector3(side * (float(s0[1]) + 0.04), deck - 0.5, s0[0]),
-					xf * Vector3(side * (float(s1[1]) + 0.04), deck - 0.5, s1[0]), 0.25, GOLD)
 	_collide_convex(hull_points, at)
-	kit.add_quad(xf * Vector3(-w * 0.05, deck + 0.01, -half), xf * Vector3(w * 0.05, deck + 0.01, -half),
-			xf * Vector3(w * 0.9, deck + 0.01, -half + 12.0), xf * Vector3(-w * 0.9, deck + 0.01, -half + 12.0), TEAK)
-	kit.add_quad(xf * Vector3(-w * 0.9, deck + 0.01, -half + 12.0), xf * Vector3(w * 0.9, deck + 0.01, -half + 12.0),
-			xf * Vector3(w, deck + 0.01, half), xf * Vector3(-w, deck + 0.01, half), TEAK)
-	# Superstructure : trois ponts de plus en plus courts, vitres fumées.
-	var levels := [[length * 0.6, w * 2.0 - 1.2, -1.0], [length * 0.42, w * 2.0 - 2.4, 0.5], [length * 0.22, w * 2.0 - 3.6, 1.5]]
-	var y := deck
-	for spec: Array in levels:
-		var l_len: float = spec[0]
-		var l_w: float = spec[1]
-		var l_z: float = spec[2]
-		_box(kit, xf, Vector3(l_w, 2.6, l_len), Vector3(0, y + 1.3, l_z), WHITE)
-		_box(kit, xf, Vector3(l_w + 0.02, 1.1, l_len - 1.0), Vector3(0, y + 1.45, l_z), GLASS)
-		_box(kit, xf, Vector3(l_w + 0.6, 0.15, l_len + 1.0), Vector3(0, y + 2.68, l_z), WHITE)
-		for side: float in [-1.0, 1.0]:
-			glow.add_box(Vector3(0.04, 0.5, l_len - 2.0), Transform3D(xf.basis, xf * Vector3(side * (l_w * 0.5 + 0.03), y + 1.45, l_z)), LAMP)
-		y += 2.75
-	# Mât radar, hélistation à la poupe (l'hélico du parrain s'y pose, J7).
-	_box(kit, xf, Vector3(0.4, 4.0, 0.4), Vector3(0, y + 2.0, 1.5), WHITE)
-	_box(kit, xf, Vector3(3.0, 0.2, 0.3), Vector3(0, y + 3.6, 1.5), WHITE)
-	glow.add_box(Vector3(0.3, 0.3, 0.3), Transform3D(xf.basis, xf * Vector3(0, y + 4.1, 1.5)), LAMP)
+	# Superstructure (les trois ponts du modèle, en boîtes) : on en fait le tour.
+	for spec: Array in MAFIA_DECKS:
+		var size := Vector3(spec[0], spec[1], spec[2])
+		_collide_box(size, Transform3D(xf.basis, xf * Vector3(0, float(spec[3]) + size.y * 0.5, spec[4])))
 	var pad := xf * Vector3(0, deck, half - Seaside.MAFIA_PAD)
 	var r := Helipads.YACHT_PAD_RADIUS
 	kit.add_cylinder(r, r, 0.04, 16, Transform3D(xf.basis, pad), DARK.lightened(0.15))
@@ -601,5 +584,5 @@ func _build_mafia(yacht: Dictionary) -> void:
 	# Le nom à la poupe et sur les flancs.
 	_label(yacht["name"] + "\nPALERMO · PUERTO GHETTO", 1.0, Transform3D(xf.basis, xf * Vector3(0, deck - 1.4, half + 0.05)), GOLD, DARK, 400.0)
 	for side: float in [-1.0, 1.0]:
-		_label(yacht["name"], 1.4, Transform3D(xf.basis * Basis(Vector3.UP, side * PI * 0.5), xf * Vector3(side * (w * 0.92 + 0.08), deck - 1.3, -half + 14.0)),
+		_label(yacht["name"], 1.4, Transform3D(xf.basis * Basis(Vector3.UP, side * PI * 0.5), xf * Vector3(side * (w + 0.1), deck - 1.3, half - 11.0)),
 				GOLD, DARK, 500.0)

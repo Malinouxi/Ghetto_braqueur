@@ -285,43 +285,8 @@ static func _build_eglise(parts: Dictionary) -> void:
 
 ## Charge un modèle Blender et ajoute ses triangles aux bonnes surfaces.
 static func _add_model(parts: Dictionary, path: String, xform: Transform3D) -> void:
-	var scene := load(path) as PackedScene
-	if scene == null:
-		push_warning("Modèle introuvable : %s" % path)
-		return
-	var root := scene.instantiate()
-	_add_meshes(parts, root, xform)
-	root.free()
-
-
-static func _add_meshes(parts: Dictionary, node: Node, xform: Transform3D) -> void:
-	var here := xform
-	if node is Node3D:
-		here = xform * (node as Node3D).transform
-	if node is MeshInstance3D and (node as MeshInstance3D).mesh:
-		var mesh := (node as MeshInstance3D).mesh
-		for si in mesh.get_surface_count():
-			var mat := mesh.surface_get_material(si)
-			var label := mat.resource_name.to_lower() if mat else ""
-			var color := Color.WHITE
-			if mat is BaseMaterial3D:
-				# Les couleurs des sommets sont prises telles quelles par nos shaders.
-				color = (mat as BaseMaterial3D).albedo_color.srgb_to_linear()
-			var kit: MeshKit = parts["main"]
-			if label.begins_with("lumiere"):
-				kit = parts["lights"]
-			elif label.begins_with("vitre"):
-				kit = parts["glass"]
-			var arrays := mesh.surface_get_arrays(si)
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-			if indices.is_empty():
-				for i in verts.size():
-					indices.append(i)
-			for i in range(0, indices.size() - 2, 3):
-				kit.add_triangle(here * verts[indices[i]], here * verts[indices[i + 1]], here * verts[indices[i + 2]], color)
-	for child in node.get_children():
-		_add_meshes(parts, child, here)
+	BlenderModel.add(path, xform, {BlenderModel.MAIN: parts["main"], BlenderModel.LIGHTS: parts["lights"],
+			BlenderModel.GLASS: parts["glass"]})
 
 
 # --- Caserne des pompiers -----------------------------------------------------------

@@ -28,9 +28,12 @@ const GLASS := Color(0.12, 0.18, 0.22)
 const LAMP := Color(1.0, 0.85, 0.55)
 const RED_LAMP := Color(1.0, 0.15, 0.1)
 const CRANE_COLORS := [Color(0.78, 0.15, 0.08), Color(0.88, 0.62, 0.06)]
-const HULL_LOW := Color(0.42, 0.08, 0.06)
 const HULL_HIGH := Color(0.07, 0.11, 0.18)
 const DECK := Color(0.28, 0.16, 0.11)
+const CARGO_MODEL := "res://models/ships/cargo.glb"
+## Gaillard d'avant du cargo (modèle Blender) : (distance au milieu vers la proue,
+## demi-largeur, hauteur au-dessus du pont).
+const FORECASTLE := [[38.0, 7.48, 0.25], [45.0, 5.44, 0.7], [49.0, 3.06, 1.1], [51.4, 0.68, 1.4]]
 
 var b: IslandBuilder
 var map: IslandMap
@@ -386,8 +389,9 @@ func _build_crane(center: Vector3, color: Color) -> void:
 
 # --- Cargo -------------------------------------------------------------------------
 
-## Le cargo amarré : coque effilée à la proue (nord), château et cheminée à la
-## poupe, conteneurs sur le pont. Le pont se visite (passerelle depuis le quai).
+## Le cargo amarré (modèle Blender `CARGO_MODEL`, proue au nord) : coque, château,
+## cheminée, grue de bord. Les conteneurs du pont, le nom et les collisions sont faits
+## ici. Le pont se visite (passerelle depuis le quai).
 func _build_ship(ship: Dictionary) -> void:
 	var at: Vector3 = ship["position"]
 	var length: float = ship["length"]
@@ -395,65 +399,30 @@ func _build_ship(ship: Dictionary) -> void:
 	var deck: float = ship["deck"]
 	var half := length * 0.5
 	var w := beam_w * 0.5
-	var kit := _kit(at, "big")
-	# Couples (z local, demi-largeur au pont) de la proue à la poupe.
-	var stations := [[-half, 0.4], [-half + 6.0, w * 0.55], [-half + 14.0, w * 0.88], [-half + 22.0, w],
-			[half - 10.0, w], [half - 4.0, w * 0.93], [half, w * 0.78]]
-	var keel := -4.0
-	var waterline := 1.4
+	if not BlenderModel.add(CARGO_MODEL, Transform3D(Basis.IDENTITY, at), {BlenderModel.MAIN: _kit(at, "big"),
+			BlenderModel.LIGHTS: _kit(at, "glow")}):
+		_kit(at, "big").add_box(Vector3(beam_w, deck, length), Transform3D(Basis.IDENTITY, at + Vector3.UP * deck * 0.5), HULL_HIGH)
+	# Coque : pont plat à `deck`, puis le gaillard d'avant qui remonte (tonture).
 	var hull_points := PackedVector3Array()
-	for i in range(1, stations.size()):
-		var s0: Array = stations[i - 1]
-		var s1: Array = stations[i]
-		var z0: float = s0[0]
-		var z1: float = s1[0]
-		var w0: float = s0[1]
-		var w1: float = s1[1]
-		# Bas de coque (sous la ligne de flottaison, rouge), haut (bleu nuit).
-		kit.add_hexahedron(_hull_ring(at, z0, z1, w0 * 0.75, w1 * 0.75, w0, w1, keel, waterline), HULL_LOW)
-		kit.add_hexahedron(_hull_ring(at, z0, z1, w0, w1, w0, w1, waterline, deck), HULL_HIGH)
-		# Pont, liston blanc, pavois.
-		kit.add_quad(at + Vector3(-w0, deck + 0.02, z0), at + Vector3(w0, deck + 0.02, z0),
-				at + Vector3(w1, deck + 0.02, z1), at + Vector3(-w1, deck + 0.02, z1), DECK)
+	for st: Array in [[-half + 22.0, w], [half - 14.0, w], [half - 7.0, w * 0.82], [half, w * 0.7]]:
 		for side: float in [-1.0, 1.0]:
-			var a := at + Vector3(side * w0, deck - 0.6, z0)
-			var c := at + Vector3(side * w1, deck - 0.6, z1)
-			beam(kit, a + Vector3(side * 0.06, 0, 0), c + Vector3(side * 0.06, 0, 0), 0.2, WHITE)
-			beam(kit, a + Vector3(0, 1.4, 0), c + Vector3(0, 1.4, 0), 0.25, HULL_HIGH)
-		for p: Vector3 in [Vector3(-w0, deck, z0), Vector3(w0, deck, z0), Vector3(-w1, deck, z1), Vector3(w1, deck, z1)]:
-			hull_points.append(at + p)
+			hull_points.append(at + Vector3(side * float(st[1]), deck, st[0]))
 	hull_points.append(at + Vector3(-w * 0.75, 0.0, -half + 22.0))
 	hull_points.append(at + Vector3(w * 0.75, 0.0, -half + 22.0))
 	hull_points.append(at + Vector3(-w * 0.7, 0.0, half - 4.0))
 	hull_points.append(at + Vector3(w * 0.7, 0.0, half - 4.0))
 	_collide_convex(hull_points, at, Surfaces.Type.CONCRETE)
-	# Château à la poupe : quatre étages de hublots, passerelle et ailerons.
+	var bow := PackedVector3Array()
+	for st: Array in FORECASTLE:
+		for side: float in [-1.0, 1.0]:
+			bow.append(at + Vector3(side * float(st[1]), deck - 3.0, -float(st[0])))
+			bow.append(at + Vector3(side * float(st[1]), deck + float(st[2]), -float(st[0])))
+	_collide_convex(bow, at, Surfaces.Type.CONCRETE)
+	# Château à la poupe (quatre étages et la passerelle), grue de bord.
 	var house_z := half - 13.0
 	var house := Vector3(at.x, deck, at.z + house_z)
-	kit.add_box(Vector3(beam_w - 3.0, 11.0, 9.0), Transform3D(Basis.IDENTITY, house + Vector3(0, 5.5, 0)), WHITE)
-	kit.add_box(Vector3(beam_w + 1.0, 2.6, 5.0), Transform3D(Basis.IDENTITY, house + Vector3(0, 12.3, -1.0)), WHITE)
-	kit.add_box(Vector3(beam_w + 1.02, 0.9, 0.1), Transform3D(Basis.IDENTITY, house + Vector3(0, 12.6, -3.52)), GLASS)
 	_collide_box(Vector3(beam_w - 3.0, 13.6, 9.0), Transform3D(Basis.IDENTITY, house + Vector3(0, 6.8, 0)), Surfaces.Type.CONCRETE)
-	var glow := _kit(at, "glow")
-	for floor_i in 4:
-		var y := 1.6 + floor_i * 2.6
-		var x := -w + 2.5
-		while x < w - 2.0:
-			glow.add_box(Vector3(0.5, 0.5, 0.04), Transform3D(Basis.IDENTITY, house + Vector3(x, y, -4.52)), LAMP)
-			x += 1.4
-		for side: float in [-1.0, 1.0]:
-			var z := -3.0
-			while z < 4.0:
-				glow.add_box(Vector3(0.04, 0.5, 0.5), Transform3D(Basis.IDENTITY, house + Vector3(side * (w - 1.48), y, z)), LAMP)
-				z += 2.0
-	# Cheminée aux couleurs de la compagnie, mât et feu de mât.
-	var funnel := house + Vector3(0, 11.0, 3.0)
-	kit.add_box(Vector3(3.4, 7.0, 4.0), Transform3D(Basis.IDENTITY, funnel + Vector3(0, 3.5, 0)), Color(0.9, 0.55, 0.08))
-	kit.add_box(Vector3(3.45, 1.2, 4.05), Transform3D(Basis.IDENTITY, funnel + Vector3(0, 4.5, 0)), DARK)
-	kit.add_box(Vector3(3.45, 0.6, 4.05), Transform3D(Basis.IDENTITY, funnel + Vector3(0, 6.8, 0)), DARK)
-	var mast := Vector3(at.x, deck, at.z - half + 8.0)
-	kit.add_cylinder(0.25, 0.15, 12.0, 6, Transform3D(Basis.IDENTITY, mast + Vector3(0, 6.0, 0)), WHITE)
-	glow.add_box(Vector3(0.35, 0.35, 0.35), Transform3D(Basis.IDENTITY, mast + Vector3(0, 12.2, 0)), LAMP)
+	_collide_box(Vector3(2.2, 9.4, 2.2), Transform3D(Basis.IDENTITY, at + Vector3(-3.0, deck + 4.7, 27.5)), Surfaces.Type.CONCRETE)
 	# Conteneurs sur le pont : baies de 12 m, piles de 1 à 3.
 	# Quatre de front : la passerelle arrive à côté, côté quai.
 	var across := int((beam_w - 6.0) / (Docks.CONTAINER.x + 0.1))
@@ -463,27 +432,21 @@ func _build_ship(ship: Dictionary) -> void:
 			var x := -(across - 1) * 0.5 * (Docks.CONTAINER.x + 0.1) + i * (Docks.CONTAINER.x + 0.1)
 			var count := 1 + _rng.randi() % 3
 			for level_n in count:
-				var c_at := Vector3(at.x + x, deck + level_n * Docks.CONTAINER.y, at.z + bay_z + Docks.CONTAINER.z * 0.5)
+				var c_at := Vector3(at.x + x, deck + 0.12 + level_n * Docks.CONTAINER.y, at.z + bay_z + Docks.CONTAINER.z * 0.5)
 				var color: Color = Docks.CONTAINER_COLORS[_rng.randi() % Docks.CONTAINER_COLORS.size()]
 				container_mesh(_kit(c_at), Transform3D(Basis.IDENTITY, c_at + Vector3.UP * Docks.CONTAINER.y * 0.5),
 						Docks.CONTAINER, color)
 			var stack_h := count * Docks.CONTAINER.y
 			_collide_box(Vector3(Docks.CONTAINER.x, stack_h, Docks.CONTAINER.z), Transform3D(Basis.IDENTITY,
-					Vector3(at.x + x, deck + stack_h * 0.5, at.z + bay_z + Docks.CONTAINER.z * 0.5)), Surfaces.Type.CONCRETE)
+					Vector3(at.x + x, deck + 0.12 + stack_h * 0.5, at.z + bay_z + Docks.CONTAINER.z * 0.5)), Surfaces.Type.CONCRETE)
 		bay_z += Docks.CONTAINER.z + 0.6
 	# Le nom : à la proue (des deux bords) et à la poupe.
 	var name: String = ship["name"]
 	for side: float in [-1.0, 1.0]:
-		var bow_w := w * 0.88 + 0.1
-		_label(name, 1.3, Transform3D(Basis(Vector3.UP, side * PI * 0.5), at + Vector3(side * bow_w, deck - 1.6, -half + 15.0)),
+		_label(name, 1.3, Transform3D(Basis(Vector3.UP, side * PI * 0.5), at + Vector3(side * (w + 0.1), deck - 2.2, -half + 24.0)),
 				WHITE, HULL_HIGH, 400.0)
-	_label(name + "\nPUERTO GHETTO", 1.0, Transform3D(Basis.IDENTITY, at + Vector3(0, deck - 2.0, half + 0.05)), WHITE, HULL_HIGH, 300.0)
-
-
-## Tranche de coque entre deux couples : demi-largeurs en bas (b) et en haut (t).
-func _hull_ring(at: Vector3, z0: float, z1: float, b0: float, b1: float, t0: float, t1: float, y0: float, y1: float) -> Array[Vector3]:
-	return [at + Vector3(-b0, y0, z0), at + Vector3(b0, y0, z0), at + Vector3(-t0, y1, z0), at + Vector3(t0, y1, z0),
-			at + Vector3(-b1, y0, z1), at + Vector3(b1, y0, z1), at + Vector3(-t1, y1, z1), at + Vector3(t1, y1, z1)]
+	_label(name + "
+PUERTO GHETTO", 1.0, Transform3D(Basis.IDENTITY, at + Vector3(0, deck - 2.4, half + 0.05)), WHITE, HULL_HIGH, 300.0)
 
 
 ## Passerelle du quai au pont : rampe à garde-corps.

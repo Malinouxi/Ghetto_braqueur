@@ -463,8 +463,10 @@ func test_builder_collisions() -> void:
 			# (Le rayon tombe sur le pont supérieur, ou l'arceau radar.)
 			checks.append(["yacht", boat["position"], 4.0, 3.2])
 			break
-	var mafia: Vector3 = map.marina["mafia"]["position"]
-	checks.append(["Dolce Mafia", mafia, 3.0, 6.0])
+	var yacht: Dictionary = map.marina["mafia"]
+	var xf := Transform3D(Basis(Vector3.UP, yacht["yaw"]), yacht["position"])
+	checks.append(["Dolce Mafia (hélistation)", xf * Vector3(0, 0, Seaside.MAFIA_LENGTH * 0.5 - Seaside.MAFIA_PAD), Seaside.MAFIA_DECK, 0.3])
+	checks.append(["Dolce Mafia (fly)", xf * Vector3(0, 0, -2.0), 11.05, 0.3])
 	var ray := PhysicsRayQueryParameters3D.new()
 	for check: Array in checks:
 		var at: Vector3 = check[1]

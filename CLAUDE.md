@@ -14,11 +14,17 @@ semaine, et répond à une liste numérotée de points à vérifier.
 ## Outils
 
 Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset externe : maillages
-procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : les grands
-monuments (mairie, église) sont modélisés dans Blender (MCP Blender sur le PC du joueur) et
-exportés en `models/buildings/*.glb` ; les sources `.blend` sont dans `models/sources/`
-(`.gdignore` : Godot ne les importe pas). `LandmarkModel` relit le `.glb` et refait des
-surfaces `MeshKit` (couleurs des matériaux passées en linéaire avec `srgb_to_linear`).
+procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : des
+modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus nombreux depuis
+la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
+cargo et *La Dolce Mafia* (`models/ships/`). Chaque modèle est un script Python de
+`models/sources/` (outils communs `lowpoly.py` : `Builder`, `mat()`, `export_glb()` ; repère
+Blender +Y = avant = −Z dans Godot ; `.gdignore` : Godot ne les importe pas), lancé dans
+Blender : `exec(open(".../lowpoly.py").read())` puis le script, puis `export_glb(...)`.
+`BlenderModel.add(chemin, xform, kits)` recopie les triangles dans des `MeshKit` (cache par
+fichier) : couleur = couleur de base du matériau (passée en linéaire avec `srgb_to_linear`),
+matériaux `lumiere*` → partie allumée la nuit, `vitre*` → verre. Les collisions, les noms et
+ce qui bouge restent dans le code.
 
 ```bash
 tools/godot.sh --version                       # télécharge Godot la première fois si besoin

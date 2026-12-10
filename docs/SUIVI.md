@@ -16,6 +16,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
+| Modèles (refonte dans Blender) | en cours (voir « Modèles : avancement ») |
 
 Dernier commit : « J7 (6/6) : activités et fin du jalon », puis un correctif (jeu en pause
 derrière « MISSION RATÉE »). 407 tests, 0 échec.
@@ -25,6 +26,44 @@ derrière « MISSION RATÉE »). 407 tests, 0 échec.
 la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
 (missions du Capitaine Morue, port et mer), en jalon à part ; avant lui, remplacer le cargo
 et *La Dolce Mafia* (procéduraux) par les modèles Blender, quand son PC sera branché.
+
+## Modèles : avancement
+
+Demandé par le joueur le 10 décembre, PC branché (MCP Blender et Godot) : refaire le cargo et
+*La Dolce Mafia* dans Blender, et « améliorer les modélisations d'une manière générale » : son
+Poco F5 tient 60 FPS stables, « tu peux y aller dans les détails ». Ses choix :
+
+- style **low-poly détaillé** : couleurs franches, formes nettes, beaucoup plus de détails
+  (pas de textures réalistes) ;
+- ordre : cargo et yacht, puis **véhicules**, **bâtiments**, **mobilier et décor** ; les
+  personnages plus tard, avec un nouveau modèle Blender mais **la même animation par shader** ;
+- bibliothèques libres (Poly Haven, Poly Pizza) et générateur Tripo autorisés.
+
+Chaîne : chaque modèle est un script Python de `models/sources/` (outils communs :
+`lowpoly.py`), exécuté dans Blender par le MCP, exporté en `.glb` dans `models/` ; en jeu,
+`BlenderModel` recopie ses triangles dans les MeshKit du morceau d'île (même nombre d'appels de
+dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*` allumés la nuit,
+`vitre*` = verre.
+
+1. ✅ **Cargo et yacht**
+   - *Santa Chatarra* (`models/ships/cargo.glb`, 12 000 triangles) : coque à couples avec
+     bulbe, tonture et gaillard d'avant, antifouling, ligne noire, liston, coulures de rouille,
+     marques de tirant d'eau, ancres ; pavois, garde-corps (ouvert à la passerelle), bittes,
+     guindeaux, mât de misaine et feux, ponts de saisissage jaunes entre les baies, panneaux de
+     cale, grue de bord ; château à quatre étages (hublots allumés la nuit sur les quatre faces,
+     coursives et escaliers extérieurs, canots orange dans leurs bossoirs, bouées), passerelle
+     vitrée à ailerons et feux de route, mât radar, cheminée ovale au logo doré.
+     Collisions : la coque, plus le gaillard d'avant qui remonte, la grue ; conteneurs posés sur
+     les panneaux de cale.
+   - *La Dolce Mafia* (`models/ships/dolce_mafia.glb`, 3 800 triangles) : coque bleu nuit à
+     étrave élancée, liston et bande de flottaison dorés, hublots de cabines allumés, feux
+     sous-marins bleus, porte du garage à annexe ; trois ponts aux fronts inclinés, bandeaux de
+     vitres fumées, casquettes débordantes soulignées de lumière dorée ; plage avant (bains de
+     soleil, annexe sur ses berceaux), jacuzzi, transats et bar sur le pont supérieur, fly
+     (poste de pilotage, arceau radar doré, radômes), pavillon italien. Collisions : les trois
+     ponts (on ne traverse plus la superstructure).
+   - Tests : `test_models.gd` (cotes, baies et passerelle libres, hélistation et échelle de
+     poupe libres).
 
 ## J7 : avancement
 

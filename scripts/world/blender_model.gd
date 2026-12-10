@@ -1,0 +1,107 @@
+class_name BlenderModel
+extends RefCounted
+## Modèles faits dans Blender (`models/**/*.glb`, sources dans `models/sources/`),
+## recopiés triangle par triangle dans des MeshKit : ils se fusionnent avec le reste
+## du morceau d'île (un seul appel de dessin par partie) et prennent nos shaders.
+##
+## Chaque matériau Blender donne la couleur de ses triangles (couleur de base,
+## convertie en linéaire comme les constantes Color() du code). Son nom choisit la
+## partie : « lumiere* » = allumé la nuit, « vitre* » = verre, le reste = principal.
+## Les triangles d'un fichier sont lus une fois puis gardés en cache.
+
+const MAIN := &"main"
+const LIGHTS := &"lights"
+const GLASS := &"glass"
+
+## Chemin → Array de surfaces {part, color, verts: PackedVector3Array (3 par triangle)}.
+static var _cache := {}
+
+
+## Ajoute le modèle `path`, placé par `xform`, aux MeshKit de `kits` (clés MAIN,
+## LIGHTS, GLASS ; une partie absente va dans MAIN). Renvoie faux si le fichier
+## manque.
+static func add(path: String, xform: Transform3D, kits: Dictionary) -> bool:
+	var surfaces := surfaces_of(path)
+	if surfaces.is_empty():
+		return false
+	var main: MeshKit = kits[MAIN]
+	for s: Dictionary in surfaces:
+		var kit: MeshKit = kits.get(s["part"], main)
+		var verts: PackedVector3Array = s["verts"]
+		var color: Color = s["color"]
+		for i in range(0, verts.size(), 3):
+			kit.add_triangle(xform * verts[i], xform * verts[i + 1], xform * verts[i + 2], color)
+	return true
+
+
+## Les surfaces du modèle (lues une fois). Vide si le fichier manque.
+static func surfaces_of(path: String) -> Array:
+	if _cache.has(path):
+		return _cache[path]
+	var out: Array = []
+	var scene := load(path) as PackedScene
+	if scene == null:
+		push_warning("Modèle introuvable : %s" % path)
+		return out
+	var root := scene.instantiate()
+	_collect(root, Transform3D.IDENTITY, out)
+	root.free()
+	_cache[path] = out
+	return out
+
+
+## Boîte englobante du modèle (repère du fichier).
+static func bounds(path: String) -> AABB:
+	var box := AABB()
+	var first := true
+	for s: Dictionary in surfaces_of(path):
+		for v: Vector3 in s["verts"]:
+			if first:
+				box = AABB(v, Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(v)
+	return box
+
+
+static func triangle_count(path: String) -> int:
+	var n := 0
+	for s: Dictionary in surfaces_of(path):
+		n += (s["verts"] as PackedVector3Array).size() / 3
+	return n
+
+
+static func part_of(material_name: String) -> StringName:
+	var label := material_name.to_lower()
+	if label.begins_with("lumiere"):
+		return LIGHTS
+	if label.begins_with("vitre"):
+		return GLASS
+	return MAIN
+
+
+static func _collect(node: Node, xform: Transform3D, out: Array) -> void:
+	var here := xform
+	if node is Node3D:
+		here = xform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh:
+		var mesh := (node as MeshInstance3D).mesh
+		for si in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(si)
+			var color := Color.WHITE
+			if mat is BaseMaterial3D:
+				# Les couleurs des sommets sont prises telles quelles par nos shaders.
+				color = (mat as BaseMaterial3D).albedo_color.srgb_to_linear()
+			var arrays := mesh.surface_get_arrays(si)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if indices.is_empty():
+				for i in verts.size():
+					indices.append(i)
+			var tris := PackedVector3Array()
+			tris.resize(indices.size() - indices.size() % 3)
+			for i in tris.size():
+				tris[i] = here * verts[indices[i]]
+			out.append({"part": part_of(mat.resource_name if mat else ""), "color": color, "verts": tris})
+	for child in node.get_children():
+		_collect(child, here, out)
