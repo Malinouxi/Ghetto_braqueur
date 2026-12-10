@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 9 décembre 2026
+## État au 10 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -16,16 +16,15 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| Modèles (refonte dans Blender) | en cours (voir « Modèles : avancement ») |
+| Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J7 (6/6) : activités et fin du jalon », puis un correctif (jeu en pause
-derrière « MISSION RATÉE »). 407 tests, 0 échec.
+Dernier commit : « Modèles (6/6) : mobilier, palmiers et fin du jalon ». 420 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur les listes « À tester (J7) », « À tester
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester (Modèles) », « À tester (J7) », « À tester
 (J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
 la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
-(missions du Capitaine Morue, port et mer), en jalon à part ; avant lui, remplacer le cargo
-et *La Dolce Mafia* (procéduraux) par les modèles Blender, quand son PC sera branché.
+(missions du Capitaine Morue, port et mer), en jalon à part. Les personnages (nouveau modèle
+Blender, même animation par shader) restent à refaire, plus tard, comme le joueur l'a choisi.
 
 ## Modèles : avancement
 
@@ -169,6 +168,25 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      spots de l'auvent) ; stand (`_stand_details` : ardoise sur chevalet, glacière, gobelets
      et pailles, guirlande d'ampoules allumée la nuit, poubelle).
    - Capture : `--near=service[,distance]` (dans la rue devant un bâtiment public).
+   - Commit `c8325b1`.
+6. ✅ **Mobilier, palmiers et fin du jalon**
+   - `PropMeshes` : lampadaire (socle à collerette et trappe, fût effilé à bague, crosse en
+     trois coudes, tête « cobra » ; la lampe est à −1,8 m au lieu de −1,75), banc (pieds en
+     fonte, dossier à trois lattes, accoudoirs), cabine (soubassement, vitres à petits bois,
+     clavier, combiné et fil, annuaire, affiche, plafonnier), abribus (bandeau jaune, banc à
+     lattes, panneau publicitaire allumé la nuit, plan des lignes, horaires), poubelle
+     (bandes, couvercle à fente, étiquette), bouche d'incendie (chapeau à écrou, bouchons et
+     chaîne), serviette (franges, tong, livre), parasol (lambrequin, baleines, pointe),
+     épave (montants, sièges calcinés, volant, pare-chocs pendant, jantes). Collisions et
+     cotes utilisées ailleurs (`SIGNAL_ARM`, `POLE_WIRES`) inchangées.
+   - Palmiers (`IslandBuilder.palm_mesh`) : tronc courbé en huit tronçons annelés, pied
+     évasé, collerette de palmes sèches, noix de coco, neuf palmes en trois segments pliées
+     en V qui retombent, trois jeunes palmes dressées.
+   - Triangles des objets : 64 → 240 (poubelle), 76 → 300 (bouche d'incendie), 108 → 264
+     (banc), 156 → 432 (cabine) ; palmier environ 75 → 400.
+   - Mesures (`--bench=10`, fin du jalon) : planque 283 appels de dessin, 724 000 triangles ;
+     centre-ville 521 et 872 000 ; plage 369 et 463 000 ; Les Hauts 365 et 480 000 ; port 299
+     et 407 000. Appels de dessin inchangés depuis le J7, temps de jeu 2,3 à 3,0 ms.
 
 ## J7 : avancement
 
@@ -418,6 +436,40 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
    - Tests : `test_races_sea_air` (parcours en eau profonde, anneaux franchissables et
      décollage possible, passage dans l'anneau seulement, déroulé des deux courses, tremplins
      en eau profonde, saut d'un vrai jet-ski, récompenses).
+
+## À tester sur le téléphone (Modèles)
+
+Menu Debug : « Téléporter » et « Véhicule » pour aller vite. À chaque point : est-ce plus
+beau, est-ce que ça tient toujours **60 FPS** (le jeu dessine 1,3 fois plus de triangles au
+centre-ville) ?
+
+1. Au port : le cargo *Santa Chatarra* (coque, château, grue, canots) et, à la marina, le
+   yacht *La Dolce Mafia* ; monter sur le cargo par la passerelle, se poser en hélicoptère
+   sur la poupe du yacht.
+2. Les huit voitures (Grosso, Sedanita, Vendetta, Mulo, Furgón, Grúa, Rayo, taxi) et la
+   voiture de police (« POLICÍA » sur les portières) : formes, roues selon la richesse
+   (tôle, enjoliveurs, jantes à cinq branches), phares et feux allumés la nuit, repeinte au
+   garage qui change bien la couleur.
+3. Moto, cross, scooter, quad (et celui de la police de la plage), buggy, voiturette du
+   golf : Marisol est bien assise, mains au guidon ou au volant.
+4. Les bateaux : jet-ski, cigarette (et la vedette de police), chalutier, cruiser ; la coque
+   suit la houle sans que le pont ou Marisol passent sous l'eau.
+5. Les hélicoptères (Colibrí, Ángel de Urgencias sur le toit de l'hôpital, Il Padrino sur le
+   yacht, l'hélicoptère de police) et les trois avionnettes : cabine, livrée, rotors et
+   hélice bien placés, Marisol assise aux commandes, feux la nuit.
+6. Les immeubles : bandeaux, soubassement, appuis sous les fenêtres (et encadrements dans
+   Les Hauts) ; rien qui flotte ni ne clignote quand on s'approche ou s'éloigne (au-delà de
+   110 m, les appuis disparaissent : ça se voit ?).
+7. Les vitrines : porte vitrée, marchandises sur les étagères, spots de l'enseigne allumés la
+   nuit.
+8. Le commissariat et l'hôpital (vus de la rue et du toit de l'hôpital, où l'hélicoptère se
+   pose toujours sans rien toucher), la supérette, la station-service et les stands.
+9. Le mobilier : lampadaires, bancs, cabines, abribus (panneau publicitaire allumé la nuit),
+   poubelles, bouches d'incendie, parasols et serviettes de la plage, épaves du ghetto. Les
+   casser marche toujours.
+10. Les palmiers (boulevard de la plage, Les Hauts, golf) : de près, et vus d'hélicoptère.
+11. Une partie de 20 minutes partout sur l'île (ville, plage, vol au-dessus du centre) : le
+    téléphone chauffe-t-il plus qu'avant ? Des saccades ?
 
 ## À tester sur le téléphone (J7)
 

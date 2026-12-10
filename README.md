@@ -20,7 +20,20 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : J7 « Mer et air »
+## Dernier jalon : « Modèles » (refonte en low-poly détaillé)
+
+- **Navires** : le cargo *Santa Chatarra* et le yacht *La Dolce Mafia*, refaits dans Blender,
+  bien plus détaillés.
+- **Véhicules** : les voitures, deux-roues, petits engins, bateaux, hélicoptères et avions
+  sont tous refaits (formes galbées, intérieurs, calandres, phares, livrées ; jantes selon la
+  richesse ; « POLICÍA » sur la voiture de patrouille).
+- **Bâtiments** : façades en relief (bandeaux, soubassements, appuis et encadrements de
+  fenêtres), vitrines garnies (marchandises, porte vitrée, spots), commissariat, hôpital,
+  supérettes, stations-service et stands détaillés.
+- **Mobilier et décor** : lampadaires, bancs, cabines, abribus, poubelles, bouches
+  d'incendie, parasols, épaves et palmiers refaits.
+
+## Jalon précédent : J7 « Mer et air »
 
 - **La mer et la nage** : houle calme près des côtes, forte au large ; Marisol nage, plonge,
   se hisse sur les pontons et remonte par les échelles ; les voitures flottent un moment puis
@@ -44,7 +57,7 @@ golf, Palmiers, météo) et J5 « Missions et économie » (planque et sauvegard
 missions, garage de Tío Fredo, taxi et livraisons). Prochain jalon : l'**acte 2** (missions
 du Capitaine Morue, voir [`docs/SUIVI.md`](docs/SUIVI.md)).
 
-## Ce qu'il y a dans la version actuelle (jalon J7)
+## Ce qu'il y a dans la version actuelle (jalon J7, modèles refaits)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).

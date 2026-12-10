@@ -423,6 +423,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   décor), 295 en avion à 120 m au-dessus du centre ; J7 (5/6) : en bateau de nuit à la plage,
   80 appels et 2,3 ms de physique au calme, 108 à 116 et 4,2 à 5,6 ms à quatre étoiles (deux
   vedettes et l'hélicoptère).
+  Fin du jalon « Modèles » : 283 appels et 724 000 triangles à la planque, 521 et 872 000 au
+  centre-ville, 369 et 463 000 à la plage (les triangles ont augmenté d'un tiers, pas les
+  appels de dessin).
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

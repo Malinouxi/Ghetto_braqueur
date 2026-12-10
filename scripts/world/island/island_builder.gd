@@ -968,30 +968,66 @@ func _build_light_pools(parent: Node3D) -> void:
 
 ## Palmier low-poly (tronc courbé + 7 palmes), environ 7 m de haut.
 static func palm_mesh() -> ArrayMesh:
+	# Modèles (6/6) : tronc courbé à anneaux, collerette de vieilles palmes,
+	# noix de coco, neuf palmes en trois segments pliés en V qui retombent, et
+	# trois jeunes palmes dressées au cœur.
 	var trunk := MeshKit.new()
 	var leaves := MeshKit.new()
 	var bark := Color(0.47, 0.35, 0.23)
 	var y := 0.0
 	var top := Vector3.ZERO
-	for k in 4:
-		var h := 1.8
-		var r0 := lerpf(0.3, 0.17, k / 4.0)
-		var r1 := lerpf(0.3, 0.17, (k + 1) / 4.0)
-		var x := 0.06 * k * k
-		var shade := 1.0 if k % 2 == 0 else 0.85
-		trunk.add_cylinder(r0, r1, h, 6, Transform3D(Basis.IDENTITY, Vector3(x, y + h * 0.5, 0)),
+	var segments := 8
+	for k in segments:
+		var h := 7.2 / segments
+		var r0 := lerpf(0.3, 0.17, float(k) / segments)
+		var r1 := lerpf(0.3, 0.17, float(k + 1) / segments)
+		var x := 0.06 * pow(k * 4.0 / segments, 2.0)
+		var shade := 1.0 if k % 2 == 0 else 0.88
+		trunk.add_cylinder(r0, r1, h, 7, Transform3D(Basis.IDENTITY, Vector3(x, y + h * 0.5, 0)),
 				Color(bark.r * shade, bark.g * shade, bark.b * shade), false)
+		# Anneau de l'écorce (cicatrice de palme).
+		trunk.add_cylinder(r1 + 0.025, r1 + 0.025, 0.06, 7, Transform3D(Basis.IDENTITY, Vector3(x, y + h - 0.03, 0)),
+				bark.darkened(0.3), false)
 		y += h
 		top = Vector3(x, y, 0)
-	for k in 7:
-		var b := Basis(Vector3.UP, TAU * k / 7.0 + 0.3)
-		var green := Color(0.18, 0.5 + 0.06 * (k % 3), 0.2)
-		var base := top
-		var mid := top + b * Vector3(1.6, 0.35, 0)
-		var tip := top + b * Vector3(3.1, -1.1, 0)
-		var side := b * Vector3(0, 0, 0.5)
-		leaves.add_triangle(base, mid - side, mid + side, green)
-		leaves.add_triangle(mid - side, tip, mid + side, green)
+	trunk.add_cylinder(0.32, 0.3, 0.25, 7, Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), bark.darkened(0.15), false)
+	# Collerette brune de vieilles palmes sèches sous la couronne.
+	for k in 6:
+		var b := Basis(Vector3.UP, TAU * k / 6.0)
+		var dry := Color(0.5, 0.4, 0.22)
+		var from := top + Vector3(0, -0.25, 0)
+		var to := top + b * Vector3(0.9, -1.2, 0)
+		var side := b * Vector3(0, 0, 0.18)
+		leaves.add_triangle(from - side, to, from + side, dry)
+	# Noix de coco.
+	for k in 4:
+		var b := Basis(Vector3.UP, TAU * k / 4.0 + 0.5)
+		trunk.add_cylinder(0.13, 0.1, 0.22, 6, Transform3D(Basis.IDENTITY, top + b * Vector3(0.22, -0.2, 0)),
+				Color(0.36, 0.26, 0.12))
+	# Palmes : nervure en trois segments, deux pans pliés en V, pointe qui retombe.
+	var fronds := 9
+	for k in fronds:
+		var b := Basis(Vector3.UP, TAU * k / fronds + 0.3)
+		var lift := 0.15 * float(k % 3)
+		var green := Color(0.17, 0.48 + 0.06 * (k % 3), 0.2)
+		var dark := green.darkened(0.25)
+		var spine: Array[Vector3] = [top, top + b * Vector3(1.1, 0.45 + lift, 0), top + b * Vector3(2.2, 0.15 + lift, 0),
+				top + b * Vector3(3.1, -0.9 + lift, 0)]
+		var widths: Array[float] = [0.08, 0.55, 0.45, 0.0]
+		for i in 3:
+			var a := spine[i]
+			var c := spine[i + 1]
+			var wa := b * Vector3(0, -0.12 * widths[i], widths[i])
+			var wc := b * Vector3(0, -0.12 * widths[i + 1], widths[i + 1])
+			var droop := Vector3(0, -0.12, 0)
+			# Pan gauche et pan droit (double face : matériau sans culling).
+			leaves.add_quad(a, c, c + wc + droop, a + wa + droop, green)
+			leaves.add_quad(a, a - wa + droop, c - wc + droop, c, dark)
+	for k in 3:
+		var b := Basis(Vector3.UP, TAU * k / 3.0 + 1.0)
+		var tip := top + b * Vector3(0.6, 1.6, 0)
+		var side := b * Vector3(0, 0, 0.16)
+		leaves.add_triangle(top - side, tip, top + side, Color(0.35, 0.62, 0.22))
 	var mesh := trunk.commit(MeshKit.vertex_color_material(0.9))
 	return leaves.commit(MeshKit.vertex_color_material(0.8, false, true), mesh)
 
