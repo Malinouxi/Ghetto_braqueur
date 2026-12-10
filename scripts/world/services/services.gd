@@ -69,6 +69,8 @@ func _build(svc: IslandMap.Service, variant: int) -> void:
 		root.add_child(label)
 	if svc.kind == LandmarkModel.BANQUE:
 		add_child(BankVault.create(svc.transform()))
+	if svc.kind == LandmarkModel.BANQUE or svc.kind == LandmarkModel.BIJOUTERIE:
+		add_child(HeistSite.create(svc))
 	for spot in ServiceModel.parking_spots(svc.kind):
 		var xf := svc.transform() * spot
 		var at := xf.origin

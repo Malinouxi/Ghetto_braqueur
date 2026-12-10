@@ -25,6 +25,8 @@ const PATHS: Array[String] = [
 	"res://data/missions/morue_7.tres",
 	"res://data/missions/morue_8.tres",
 	"res://data/missions/chucho_4.tres",
+	# Acte 3 : les braquages (J8).
+	"res://data/missions/chucho_5.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].
@@ -62,6 +64,8 @@ const SPEAKERS := {
 	&"client": {"name": "Client", "color": Color(0.85, 0.85, 0.8)},
 	# Acte 2 : la chef des Barracudas, par radio.
 	&"barracuda": {"name": "La Barracuda", "color": Color(0.25, 0.9, 0.85)},
+	# Acte 3 : le vieux bijoutier de la Joyería Oro Puro.
+	&"bijoutier": {"name": "Señor Ortega", "color": Color(1.0, 0.85, 0.4)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

@@ -305,6 +305,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `STALL_HEALTH`, `can_be_carjacked`/`carjacked` pour l'abordage), `StepBoatChase`,
   `StepGoTo.chasers`.
   Capture d'une mission à une étape donnée : `--mission=<id>,<n° d'étape>`.
+- Braquages (J8) : `LandmarkModel.BANQUE`/`BIJOUTERIE` (intérieurs, `floor_rect` → plancher
+  dans `ground_at`), `BankVault` (porte ronde), `HeistSite` (vitrines `JewelCase`, caméras
+  `SecurityCamera`, cibles seulement `armed`), `StepHeist` (butin marqué `run.vars["butin"]`,
+  alarme), `StepFence` (receleur Don Chatarra, commission). Voir `docs/SUIVI.md`.
 - Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
   bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
   (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté

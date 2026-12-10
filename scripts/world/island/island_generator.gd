@@ -1133,6 +1133,7 @@ func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> b
 	svc.zone_index = zid
 	svc.position = Vector3(origin.x, highest + 0.08, origin.y)
 	svc.foundation = svc.position.y - lowest + 0.3
+	svc.floor_rect = LandmarkModel.floor_rect(kind)
 	var exit_local := ServiceModel.exit_local(kind)
 	var exit := origin + u * exit_local.x + v * exit_local.z
 	svc.exit = Vector3(exit.x, map.height_at(exit.x, exit.y), exit.y)

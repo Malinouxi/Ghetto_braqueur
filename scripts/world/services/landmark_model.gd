@@ -776,6 +776,46 @@ static func jewel_safe() -> Vector3:
 	return Vector3(-s.x * 0.5 + 1.6, 0.0, s.z * 0.5 - 1.2)
 
 
+## Plancher où l'on marche (x, z locaux), perron compris ; vide : on n'entre
+## pas (IslandMap.Service.floor_rect).
+static func floor_rect(kind: StringName) -> Rect2:
+	if kind != BANQUE and kind != BIJOUTERIE:
+		return Rect2()
+	var s := size_of(kind)
+	var front := facade_z(kind) - (1.6 if kind == BANQUE else 0.0)
+	return Rect2(-s.x * 0.5, front, s.x, s.z * 0.5 - front)
+
+
+## Caméras de surveillance au plafond : [position locale, cap (objectif vers
+## −Z tourné de ce cap)].
+static func heist_cameras(kind: StringName) -> Array:
+	var s := size_of(kind)
+	var fz := facade_z(kind)
+	var hx := s.x * 0.5 - WALL - 0.3
+	if kind == BIJOUTERIE:
+		var y := JEWEL_CEILING - 0.35
+		# Coins de la façade, tournées vers le fond ; une au-dessus du comptoir vers la porte.
+		return [[Vector3(-hx, y, fz + 0.6), PI - 0.6], [Vector3(hx, y, fz + 0.6), PI + 0.6],
+				[Vector3(0.0, y, JEWEL_PARTITION - 0.5), 0.0]]
+	if kind == BANQUE:
+		var y := BANK_CEILING - 0.4
+		return [[Vector3(-hx, y, fz + 0.8), PI - 0.7], [Vector3(hx, y, fz + 0.8), PI + 0.7],
+				[Vector3(0.0, y, BANK_PARTITION - 0.6), 0.0],
+				[Vector3((VAULT_OPENING.x + VAULT_OPENING.y) * 0.5, 2.8, size_of(BANQUE).z * 0.5 - WALL - 0.4), 0.0]]
+	return []
+
+
+## Postes des vigiles à l'intérieur : [position locale, cap].
+static func heist_guards(kind: StringName) -> Array:
+	var fz := facade_z(kind)
+	if kind == BIJOUTERIE:
+		return [[Vector3(2.2, 0.0, fz + 1.2), 0.0]]
+	if kind == BANQUE:
+		return [[Vector3(-3.2, 0.0, fz + 1.8), 0.0], [Vector3(3.2, 0.0, fz + 1.8), 0.0],
+				[Vector3(9.4, 0.0, BANK_PARTITION - 1.2), 0.0]]
+	return []
+
+
 static func jewel_points() -> Array:
 	var fz := facade_z(BIJOUTERIE)
 	return [
@@ -832,13 +872,11 @@ static func _build_bijouterie(parts: Dictionary) -> void:
 	_box(kit, Vector3(2.4, 0.2, 1.4), Vector3(0, 2.95, fz - 0.7), black)
 	_box(kit, Vector3(2.2, 0.25, 0.08), Vector3(0, 2.8, fz - 0.15), GOLD)
 	_steps(parts, 2.4, fz)
-	# Vitrines intérieures (bijoux sous verre, sur velours).
+	# Vitrines intérieures : le meuble et son velours (le verre et les bijoux
+	# sont des JewelCase, qu'on casse).
 	for at: Vector3 in jewel_cases():
 		_solid(parts, Vector3(1.6, 0.9, 0.8), at + Vector3(0, 0.45, 0), black)
 		_box(kit, Vector3(1.5, 0.04, 0.7), at + Vector3(0, 0.92, 0), VELVET)
-		for k in 4:
-			lights.add_box(Vector3(0.12, 0.05, 0.12), Transform3D(Basis.IDENTITY, at + Vector3(-0.5 + k * 0.33, 0.96, 0.05 * (k % 2))), GOLD if k % 2 == 0 else Color(0.7, 0.9, 1.0))
-		glass.add_box(Vector3(1.6, 0.4, 0.8), Transform3D(Basis.IDENTITY, at + Vector3(0, 1.12, 0)), GLASS)
 	# Comptoir du bijoutier, miroir, horloge de parquet.
 	_solid(parts, Vector3(5.0, 1.0, 0.7), Vector3(-0.8, 0.5, JEWEL_PARTITION - 2.2), black)
 	_box(kit, Vector3(5.0, 0.04, 0.75), Vector3(-0.8, 1.02, JEWEL_PARTITION - 2.2), GOLD)

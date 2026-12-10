@@ -1,11 +1,24 @@
 extends TestSuite
 ## Braquages (J8) : la Banque Centrale et la bijouterie Oro Puro, placées au
 ## centre-ville, où l'on entre par la porte ; employés et clients à
-## l'intérieur ; la porte de la chambre forte qui bloque puis s'ouvre.
+## l'intérieur ; la porte de la chambre forte qui bloque puis s'ouvre ;
+## vitrines à casser, caméras, alarme, butin marqué revendu chez Don Chatarra.
 
 const IslandTests := preload("res://tests/unit/test_island.gd")
 const L := preload("res://scripts/world/island/island_layout.gd")
 const BANK_KINDS: Array[StringName] = [&"banque", &"bijouterie"]
+
+
+var _world: IslandWorld
+
+
+func cleanup() -> void:
+	if _world and is_instance_valid(_world):
+		_world.free()
+	_world = null
+	SaveGame.erase()
+	GameState.new_game()
+	super()
 
 
 static func _map() -> IslandMap:
@@ -133,3 +146,150 @@ func _bodies(map: IslandMap) -> PhysicsDirectSpaceState3D:
 		add_node(body)
 	await physics_frames(2)
 	return tree.root.world_3d.direct_space_state
+
+
+func test_floor_inside_is_the_building_floor() -> void:
+	var map := _map()
+	for kind in BANK_KINDS:
+		var svc := _service(map, kind)
+		var xf := svc.transform()
+		var fz := LandmarkModel.facade_z(kind)
+		for local: Vector3 in [Vector3(0, 0, fz + 2.0), Vector3(-3.0, 0, 1.0), Vector3(2.0, 0, LandmarkModel.size_of(kind).z * 0.5 - 1.0)]:
+			var p := xf * local
+			assert_almost(map.ground_at(p.x, p.z), svc.position.y, 0.01, "%s : plancher en %s" % [svc.name, local])
+		var out := xf * Vector3(0, 0, fz - 8.0)
+		assert_true(absf(map.ground_at(out.x, out.z) - map.height_at(out.x, out.z)) < 2.0 or map.road_clearance_at(out.x, out.z).x <= 0.0,
+				"%s : dehors, le terrain" % svc.name)
+
+
+func test_cases_break_only_during_a_heist() -> void:
+	var map := _map()
+	var site := HeistSite.create(_service(map, &"bijouterie"))
+	add_node(site)
+	assert_eq(site.cases.size(), LandmarkModel.jewel_cases().size(), "une vitrine par meuble")
+	assert_eq(site.cameras.size(), 3, "trois caméras")
+	var c := site.cases[0]
+	assert_false(c.is_target_valid(), "hors braquage, ce n'est pas une cible")
+	site.arm(true)
+	assert_true(c.is_target_valid(), "pendant le braquage, oui")
+	assert_false(c.take_hit(5.0, Vector3.ZERO, Vector3.FORWARD, null), "une vitrine ne meurt pas")
+	assert_true(c.broken, "un coup la casse")
+	assert_eq(site.broken_cases(), 1, "comptée")
+	assert_false(c.is_target_valid(), "cassée : plus une cible")
+	site.repair()
+	assert_eq(site.broken_cases(), 0, "réparée")
+
+
+func test_camera_films_what_is_in_front() -> void:
+	var map := _map()
+	var space := await _bodies(map)
+	assert_true(space != null, "monde")
+	var site := HeistSite.create(_service(map, &"bijouterie"))
+	add_node(site)
+	await physics_frames(2)
+	var fz := LandmarkModel.facade_z(&"bijouterie")
+	var shop_floor := site.global_transform * Vector3(0, 0, fz + 3.5)
+	assert_true(site.filmed(shop_floor), "au milieu de la boutique, elle est filmée")
+	var street := site.global_transform * Vector3(0, 0, fz - 12.0)
+	assert_false(site.filmed(street), "dans la rue, non (les murs)")
+	for cam in site.cameras:
+		cam.armed = true
+		cam.take_hit(1.0, Vector3.ZERO, Vector3.FORWARD, null)
+	assert_false(site.filmed(shop_floor), "caméras cassées : plus filmée")
+	assert_eq(site.working_cameras(), 0, "aucune en état")
+
+
+## Le casse de la bijouterie, du début à la revente chez Don Chatarra.
+func test_jewel_heist_and_fence() -> void:
+	var missions := _missions()
+	var map := _world.map
+	var site := HeistSite.create(_service(map, &"bijouterie"))
+	add_node(site)
+	var data := MissionData.new()
+	data.id = &"test_bijoux"
+	var heist := StepHeist.new()
+	heist.building = "Bijouterie Oro Puro"
+	heist.need = 3
+	heist.guards = false
+	heist.text = "Casse"
+	var fence := StepFence.new()
+	fence.text = "Écoule"
+	data.steps = [heist, fence]
+	var inside := site.global_transform * Vector3(0, 0, LandmarkModel.facade_z(&"bijouterie") + 3.5)
+	_place(inside + Vector3.UP * 0.1)
+	missions.start(data)
+	await physics_frames(2)
+	assert_true(site.cases[0].is_target_valid(), "vitrines armées")
+	for i in 3:
+		site.cases[i].smash()
+	await physics_frames(2)
+	var run := missions.run
+	assert_eq(int(run.vars["butin"]), 3 * JewelCase.VALUE, "trois vitrines dans le sac")
+	assert_true(bool(run.vars["alarme"]), "l'alarme sonne")
+	assert_true(GameState.wanted.stars >= heist.alarm_stars, "la police arrive")
+	assert_eq(run.step, 0, "pas fini tant qu'elle est dedans")
+	assert_true(heist.objective(run).begins_with(heist.out_text), "consigne : sors")
+	_place(site.global_transform * Vector3(0, 0, -30.0))
+	await physics_frames(2)
+	assert_eq(run.step, 1, "dehors avec le sac : place au receleur")
+	assert_false(site.cases[3].is_target_valid(), "vitrines désarmées après le casse")
+	var spot := fence.spot(run)
+	_place(spot)
+	await physics_frames(2)
+	assert_true(missions.is_running(), "recherchée : Don Chatarra ne reçoit pas")
+	assert_eq(fence.objective(run), fence.wanted_text, "consigne : sème les flics")
+	GameState.wanted.clear(&"test")
+	var money := GameState.money
+	await physics_frames(2)
+	assert_false(missions.is_running(), "butin écoulé")
+	assert_eq(GameState.money - money, roundi(3 * JewelCase.VALUE * 0.7), "moins 30 % de commission")
+
+
+func test_jewel_heist_follows_the_port() -> void:
+	var missions := _missions()
+	for data in MissionCatalog.load_all():
+		if data.act <= 2:
+			GameState.flags[data.flag()] = true
+	GameState.flags.erase("mission_chucho_4")
+	missions._update_givers()
+	var offered := missions.available_for(&"chucho")
+	assert_true(offered == null or offered.id != &"chucho_5", "pas avant le cargo")
+	GameState.flags["mission_chucho_4"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"chucho")
+	assert_true(offered != null and offered.id == &"chucho_5", "après le cargo : Oro Puro")
+	var steps: Array = offered.steps
+	assert_true(steps.any(func(st: Variant) -> bool: return st is StepHeist), "un casse")
+	assert_true(steps.back() is StepFence, "fini chez le receleur")
+
+
+## Un monde réduit (comme test_missions) : carte, héroïne, GPS, missions.
+func _missions() -> Missions:
+	GameState.new_game()
+	_world = IslandWorld.new()
+	_world.map = _map()
+	_world.player = (load("res://scenes/actors/player.tscn") as PackedScene).instantiate() as Player
+	add_node(_world.player)
+	_world.gps = Gps.new()
+	_world.gps.map = _map()
+	_world.gps.tracked = _world.actor_position
+	add_node(_world.gps)
+	_world.parked_cars = ParkedCars.new()
+	_world.parked_cars.map = _map()
+	_world.parked_cars.process_mode = Node.PROCESS_MODE_DISABLED
+	add_node(_world.parked_cars)
+	_world.is_ready = true
+	var missions := Missions.new()
+	missions.world = _world
+	add_node(missions)
+	DayNight.clock = 12.0
+	return missions
+
+
+func _place(at: Vector3) -> void:
+	var p := _world.player
+	if p.vehicle:
+		p.vehicle.global_position = at
+	else:
+		p.global_position = at
+	p.velocity = Vector3.ZERO

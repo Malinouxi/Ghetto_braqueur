@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_heist.gd" id="3_heist"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fence.gd" id="5_fence"]
+
+[sub_resource type="Resource" id="go"]
+script = ExtResource("2_goto")
+place = "Bijouterie Oro Puro"
+radius = 3.0
+no_wanted = true
+wanted_text = "Sème les flics avant le casse : on ne braque pas avec une escorte."
+text = "Va à la bijouterie Oro Puro, au centre-ville."
+lines = PackedStringArray("chucho|Le vieux Ortega ferme à vingt heures, mais ses vitrines ne ferment jamais vraiment.")
+
+[sub_resource type="Resource" id="heist"]
+script = ExtResource("3_heist")
+building = "Bijouterie Oro Puro"
+need = 6
+text = "Casse les vitrines et rafle les bijoux"
+lines = PackedStringArray("marisol|Mesdames, messieurs, ceci est un braquage. Souriez, vous êtes filmés.", "bijoutier|Pas les montres suisses ! Elles sont fausses, mais j'y tiens !")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("4_lose")
+text = "Sème la police avec le sac de bijoux."
+lines = PackedStringArray("chucho|Les bijoux sont gravés, poinçonnés, fichés. Personne ne te les achètera... sauf un.")
+
+[sub_resource type="Resource" id="fence"]
+script = ExtResource("5_fence")
+text = "Écoule le butin marqué chez Don Chatarra, à la casse"
+lines = PackedStringArray("chatarra|Apporte, apporte. Chez moi, un collier volé, c'est juste de la ferraille qui brille.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_5"
+title = "Les vitrines d'Oro Puro"
+giver = &"chucho"
+act = 3
+pitch = "Le port te rapporte, mais un port, ça se partage avec les mouettes. Je veux voir plus grand : la Joyería Oro Puro, au centre-ville. Huit vitrines, un vigile, des caméras qui datent de la guerre. Tu casses, tu prends, tu cours. Les bijoux sont marqués : seul Don Chatarra saura les écouler, et il prend sa part."
+intro = PackedStringArray("marisol|Et ma part à moi ?", "chucho|Ce qui reste après Chatarra. Pense aux caméras : casse-les d'abord, ou tu passeras au journal de vingt heures.")
+outro = PackedStringArray("chatarra|Trente pour cent. Le prix de la discrétion. Et du chalumeau.", "chucho|La police cherche une femme armée d'un sac. Ça fait la moitié de l'île. Prochaine étape : plus gros.")
+steps = [SubResource("go"), SubResource("heist"), SubResource("lose"), SubResource("fence")]
+requires = Array[StringName]([&"chucho_4"])

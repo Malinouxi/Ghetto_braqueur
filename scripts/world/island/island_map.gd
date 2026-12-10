@@ -439,6 +439,9 @@ class Service:
 	var zone_index := 0
 	## Dans la cour, devant la porte : c'est là qu'on ressort (on regarde la rue).
 	var exit := Vector3.ZERO
+	## Plancher où l'on marche (x, z locaux ; vide : on n'entre pas). Banque,
+	## bijouterie (J8).
+	var floor_rect := Rect2()
 
 	func transform() -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, yaw), position)
@@ -735,9 +738,38 @@ func ground_at(x: float, z: float) -> float:
 	var floor_y := shop_floor_at(x, z)
 	if not is_nan(floor_y):
 		return floor_y
+	floor_y = building_floor_at(x, z)
+	if not is_nan(floor_y):
+		return floor_y
 	var h := height_at(x, z)
 	var road := road_clearance_at(x, z)
 	return maxf(h, road.y) if road.x <= 0.0 else h
+
+
+## Altitude du plancher d'un bâtiment où l'on entre (banque, bijouterie) en
+## (x, z), ou NAN dehors.
+func building_floor_at(x: float, z: float) -> float:
+	if _floors.is_empty() and not services.is_empty():
+		_floors.append(null)
+		for svc in services:
+			if svc.floor_rect.size.x > 0.0:
+				_floors.append(svc)
+	for i in range(1, _floors.size()):
+		var svc: Service = _floors[i]
+		var dx := x - svc.position.x
+		var dz := z - svc.position.z
+		if dx * dx + dz * dz > 900.0:
+			continue
+		var c := cos(svc.yaw)
+		var s := sin(svc.yaw)
+		# Repère du bâtiment : x' = x·cos − z·sin, z' = x·sin + z·cos.
+		var local := Vector2(dx * c - dz * s, dx * s + dz * c)
+		if svc.floor_rect.has_point(local):
+			return svc.position.y
+	return NAN
+
+
+var _floors: Array = []
 
 
 ## Altitude du plancher de la supérette en (x, z), ou NAN dehors.

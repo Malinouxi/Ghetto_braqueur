@@ -18,9 +18,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
-| J8 Braquages | 🚧 en cours (1/6) |
+| J8 Braquages | 🚧 en cours (2/6) |
 
-Dernier commit : « J8 (1/6) : la Banque Centrale et la bijouterie Oro Puro ». 442 tests, 0 échec.
+Dernier commit : « J8 (2/6) : le casse de la bijouterie, Don Chatarra receleur ». 447 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
@@ -46,7 +46,18 @@ risqué).
    `_wall_x` (avec ou sans porte). Points `guichetier`, `client_banque`, `bijoutier`,
    `client_bijou` à l'intérieur (`IslandGenerator._place_heist_points`, en dernier).
    Tests : `test_heist.gd`.
-2. Cadre du braquage et bijouterie (gardes, caméras, alarme, vitrines, butin marqué, Don Chatarra).
+2. ✅ **Cadre du braquage, bijouterie** : `HeistSite` (un par bâtiment, posé par `Services`,
+   `HeistSite.named(nom)`) porte les vitrines `JewelCase` (verre et bijoux à part du bâtiment,
+   cibles du combat seulement quand `armed`, un coup les casse, `VALUE` 1 000 $) et les caméras
+   `SecurityCamera` (`sees` : champ et rayon ; cassables). Désarmé tout seul quand aucune
+   mission ne tourne. `StepHeist` (`building`, `need`, `guards` : `SiteGuards` aux postes
+   `LandmarkModel.heist_guards`) : butin marqué `run.vars["butin"]`, alarme à la première
+   vitrine ou arme sortie sous une caméra (`alarm_stars`, +1 si une caméra en état la filme),
+   fini dehors avec le sac. `StepFence` : chez le receleur (donneur `chatarra`), sans étoile,
+   payé moins `commission` (30 %), `flags["butin_ecoule"]`. Planchers où l'on marche :
+   `Service.floor_rect` lu par `IslandMap.building_floor_at` (dans `ground_at`).
+   Mission `chucho_5` « Les vitrines d'Oro Puro » (acte 3, après `chucho_4`), orateur
+   `bijoutier` (Señor Ortega). `--mission=<id>,<n>` sait aussi aller au `building` d'une étape.
 3. Fourgon blindé.
 4. Villa de nuit dans Les Hauts.
 5. La banque.
