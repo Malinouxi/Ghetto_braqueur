@@ -81,6 +81,8 @@ var gps: Gps
 var map_painter: IslandMapImage
 var map_texture: ImageTexture
 var is_ready := false
+## Musique et ambiances (J9).
+var music: MusicDirector
 ## Écran titre (J9), créé au premier affichage.
 var title_screen: TitleScreen
 
@@ -123,6 +125,10 @@ func _ready() -> void:
 	weather = Weather.new()
 	weather.name = "Meteo"
 	add_child(weather)
+	music = MusicDirector.new()
+	music.name = "Musique"
+	music.world = self
+	add_child(music)
 	parked_cars = ParkedCars.new()
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map

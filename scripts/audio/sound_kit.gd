@@ -1,0 +1,259 @@
+class_name SoundKit
+extends RefCounted
+## Ambiances et petits bruits synthétisés (J9), sans fichier : boucles
+## d'ambiance (ville, mer, jungle, grillons), pas (sol dur ou mou), portières,
+## clic des menus, petites fanfares de mission (réussite, échec).
+## Les boucles se calculent dans un fil (MusicDirector) ; les bruits courts au
+## chargement (`prepare_short`).
+
+const RATE := 22050
+const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
+const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
+		&"clic", &"reussite", &"echec"]
+
+static var _cache := {}
+static var _ui: AudioStreamPlayer
+
+
+static func prepare_short() -> void:
+	for id in SHORT:
+		get_sound(id)
+
+
+static func get_sound(id: StringName) -> AudioStreamWAV:
+	if not _cache.has(id):
+		_cache[id] = make(id)
+	return _cache[id]
+
+
+## Calcule le son `id` (sans cache : sûr dans un fil).
+static func make(id: StringName) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	match id:
+		&"ville": return _loop(_city(rng, 6.0))
+		&"mer": return _loop(_sea(rng, 11.0))
+		&"jungle": return _loop(_jungle(rng, 9.0))
+		&"grillons": return _loop(_crickets(rng, 6.0))
+		&"pas_dur": return _wav(_step(rng, 0.09, 0.55, 1400.0))
+		&"pas_mou": return _wav(_step(rng, 0.13, 0.15, 500.0))
+		&"portiere_ouvre": return _wav(_door(rng, false))
+		&"portiere_ferme": return _wav(_door(rng, true))
+		&"clic": return _wav(_click())
+		&"reussite": return _wav(_fanfare([60, 64, 67, 72, 76], 0.09, 0.6))
+		&"echec": return _wav(_fanfare([67, 63, 60, 55], 0.16, 0.7))
+	return _wav(_click())
+
+
+## Clic des menus, joué hors de la scène (pause comprise).
+static func ui(id := &"clic", volume_db := -8.0) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or DisplayServer.get_name() == "headless":
+		return
+	if not is_instance_valid(_ui):
+		_ui = AudioStreamPlayer.new()
+		_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+		tree.root.add_child.call_deferred(_ui)
+	_ui.stream = get_sound(id)
+	_ui.volume_db = volume_db
+	_ui.play.call_deferred()
+
+
+# --- Boucles d'ambiance -------------------------------------------------------------
+
+## Rumeur de la ville : grave, avec des voitures qui passent au loin.
+static func _city(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	var mid := 0.0
+	for i in n:
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.02
+		mid += (noise - mid) * 0.15
+		out[i] = low * 2.2 + (mid - low) * 0.12
+	# Trois voitures au loin : un souffle qui monte et descend.
+	for k in 3:
+		var start := rng.randi_range(0, n)
+		var length := int(RATE * rng.randf_range(2.0, 3.5))
+		var w := 0.0
+		for i in length:
+			w += (rng.randf_range(-1.0, 1.0) - w) * 0.06
+			var env := sin(PI * float(i) / length)
+			out[(start + i) % n] += w * env * env * 0.9
+	return out
+
+
+## Vagues : un ressac toutes les cinq secondes et demie environ.
+static func _sea(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	var mid := 0.0
+	for i in n:
+		var t := float(i) / n
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.04
+		mid += (noise - mid) * 0.25
+		# Deux vagues par boucle : montée lente, retombée.
+		var swell := pow(0.5 + 0.5 * sin(TAU * 2.0 * t - 1.2), 3.0)
+		out[i] = low * (0.5 + swell * 1.2) + (mid - low) * swell * 0.35
+	return out
+
+
+## Jungle de jour : oiseaux qui sifflent sur un léger souffle de feuilles.
+static func _jungle(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	for i in n:
+		low += (rng.randf_range(-1.0, 1.0) - low) * 0.1
+		out[i] = low * 0.25
+	for k in 14:
+		var start := rng.randi_range(0, n)
+		var base := rng.randf_range(1800.0, 3600.0)
+		var notes := rng.randi_range(1, 4)
+		for j in notes:
+			var length := int(RATE * rng.randf_range(0.06, 0.16))
+			var sweep := rng.randf_range(-0.4, 0.6)
+			var phase := 0.0
+			for i in length:
+				var f := float(i) / length
+				phase += base * (1.0 + sweep * f) / RATE
+				out[(start + i) % n] += sin(TAU * phase) * sin(PI * f) * 0.22
+			start += length + int(RATE * 0.05)
+	return out
+
+
+## Grillons la nuit : trilles aiguës, chaque grillon à son rythme.
+static func _crickets(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for k in 4:
+		var hz := rng.randf_range(4200.0, 5200.0)
+		var chirp := rng.randf_range(0.35, 0.8)
+		var offset := rng.randf()
+		var gain := rng.randf_range(0.08, 0.16)
+		for i in n:
+			var t := float(i) / RATE
+			var cycle := fmod(t / chirp + offset, 1.0)
+			if cycle > 0.3:
+				continue
+			# Trois impulsions par trille.
+			var pulse := sin(PI * fmod(cycle / 0.1, 1.0))
+			out[i] += sin(TAU * hz * t) * pulse * gain
+	return out
+
+
+# --- Bruits courts ------------------------------------------------------------------
+
+## Un pas : choc bref, plus aigu et sec sur le dur, étouffé sur l'herbe ou le sable.
+static func _step(rng: RandomNumberGenerator, length: float, crisp: float, hz: float) -> PackedFloat32Array:
+	var n := int(RATE * length)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * (0.08 + crisp * 0.3)
+		var tap := sin(TAU * hz * 0.1 * t) * exp(-t * 60.0)
+		out[i] = (low * 1.5 + tap * 0.6 + noise * crisp * 0.2) * exp(-t * (40.0 + crisp * 30.0)) * 0.6
+	return out
+
+
+## Portière : déclic de la poignée (ouvrir) ou claquement sourd (fermer).
+static func _door(rng: RandomNumberGenerator, slam: bool) -> PackedFloat32Array:
+	var n := int(RATE * (0.32 if slam else 0.2))
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.18
+		var v := 0.0
+		if slam:
+			v = (sin(TAU * 85.0 * t) * 0.9 + low * 1.2) * exp(-t * 18.0)
+			v += noise * exp(-t * 90.0) * 0.3
+		else:
+			# Deux déclics métalliques.
+			for at in [0.0, 0.07]:
+				if t >= at:
+					v += sin(TAU * 2300.0 * (t - at)) * exp(-(t - at) * 140.0) * 0.6
+			v += low * exp(-t * 25.0) * 0.4
+		out[i] = v * 0.8
+	return out
+
+
+static func _click() -> PackedFloat32Array:
+	var n := int(RATE * 0.04)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		out[i] = sin(TAU * 1500.0 * t) * exp(-t * 120.0) * 0.5
+	return out
+
+
+## Petite fanfare de synthé : notes MIDI enchaînées, la dernière tenue.
+static func _fanfare(notes: Array, note_len: float, tail: float) -> PackedFloat32Array:
+	var total := note_len * (notes.size() - 1) + tail
+	var n := int(RATE * total)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for k in notes.size():
+		var hz := MusicSynth.midi_hz(notes[k])
+		var start := int(RATE * note_len * k)
+		var length := int(RATE * (tail if k == notes.size() - 1 else note_len * 1.3))
+		var phase := 0.0
+		for i in length:
+			if start + i >= n:
+				break
+			phase = fmod(phase + hz / RATE, 1.0)
+			var square := (1.0 if phase < 0.5 else -1.0) * 0.5 + sin(TAU * phase) * 0.5
+			var env := minf(i / 100.0, 1.0) * exp(-float(i) / length * 2.5)
+			out[start + i] += square * env * 0.35
+	return out
+
+
+# --- Encodage -----------------------------------------------------------------------
+
+## Boucle : la fin se fond dans le début (pas de claquement).
+static func _loop(raw: PackedFloat32Array) -> AudioStreamWAV:
+	var fade := mini(RATE / 4, raw.size() / 4)
+	var n := raw.size() - fade
+	var samples := raw.slice(0, n)
+	for i in fade:
+		var f := float(i) / fade
+		samples[i] = raw[i] * f + raw[n + i] * (1.0 - f)
+	_normalize(samples, 0.7)
+	var wav := _wav(samples, false)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = n
+	return wav
+
+
+static func _normalize(samples: PackedFloat32Array, peak: float) -> void:
+	var top := 0.0
+	for v in samples:
+		top = maxf(top, absf(v))
+	if top > 0.0:
+		for i in samples.size():
+			samples[i] *= peak / top
+
+
+static func _wav(samples: PackedFloat32Array, clamp_only := true) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = data
+	return wav

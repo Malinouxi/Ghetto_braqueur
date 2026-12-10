@@ -47,6 +47,10 @@ func _ready() -> void:
 		func() -> void: Settings.fly_scheme = (Settings.fly_scheme + 1) % Settings.FLY_SCHEMES.size())
 	_add(grid, func() -> String: return "Volume : %s" % Settings.volume_label(Settings.master_volume),
 		func() -> void: Settings.master_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.master_volume))
+	_add(grid, func() -> String: return "Musique : %s" % Settings.volume_label(Settings.music_volume),
+		func() -> void: Settings.music_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.music_volume))
+	_add(grid, func() -> String: return "Ambiance : %s" % Settings.volume_label(Settings.ambience_volume),
+		func() -> void: Settings.ambience_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.ambience_volume))
 	_add(grid, func() -> String: return "Véhicules : %s" % Settings.volume_label(Settings.vehicle_volume),
 		func() -> void: Settings.vehicle_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.vehicle_volume))
 	_add(grid, func() -> String: return "Sang : %s" % _on_off(Settings.blood),

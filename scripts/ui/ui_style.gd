@@ -53,6 +53,7 @@ static func button(text: String, color := BUTTON_COLOR, width := 420.0) -> Butto
 	b.custom_minimum_size = Vector2(width, 60)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(SoundKit.ui)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var sb := StyleBoxFlat.new()
 		match state:

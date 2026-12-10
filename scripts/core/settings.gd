@@ -17,6 +17,8 @@ enum FlyScheme { ONE_STICK, TWO_STICKS }
 const VOLUME_STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
 ## Bus audio créés au démarrage (le volume de chacun est réglable).
 const VEHICLE_BUS := &"Vehicules"
+const MUSIC_BUS := &"Musique"
+const AMBIENCE_BUS := &"Ambiance"
 ## Préréglages graphiques (J9) : résolution 3D, ombres, anti-aliasing. « Perso »
 ## dès qu'on touche à l'un des trois à la main.
 const QUALITY_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Perso"]
@@ -50,6 +52,9 @@ var fly_scheme: int = FlyScheme.ONE_STICK
 var vehicle_volume: float = 0.5
 ## Volume général (bus Master), de 0 à 1.
 var master_volume: float = 1.0
+## Musique d'ambiance (J9) et bruits d'ambiance (ville, mer...), de 0 à 1.
+var music_volume: float = 0.75
+var ambience_volume: float = 0.75
 ## Préréglage graphique (voir Quality).
 var quality: int = Quality.MEDIUM
 ## Outils de test : bouton « Debug » (menu de triche) en haut à droite.
@@ -79,6 +84,8 @@ func sanitize() -> void:
 	fly_scheme = clampi(fly_scheme, 0, FLY_SCHEMES.size() - 1)
 	vehicle_volume = clampf(vehicle_volume, 0.0, 1.0)
 	master_volume = clampf(master_volume, 0.0, 1.0)
+	music_volume = clampf(music_volume, 0.0, 1.0)
+	ambience_volume = clampf(ambience_volume, 0.0, 1.0)
 	quality = clampi(quality, 0, QUALITY_LABELS.size() - 1)
 	if quality != Quality.CUSTOM and not matches_preset(quality):
 		quality = Quality.CUSTOM
@@ -95,6 +102,8 @@ func apply() -> void:
 	Engine.max_fps = max_fps
 	get_tree().set_group(&"sun", &"shadow_enabled", shadows)
 	set_bus_volume(VEHICLE_BUS, vehicle_volume)
+	set_bus_volume(MUSIC_BUS, music_volume)
+	set_bus_volume(AMBIENCE_BUS, ambience_volume)
 	AudioServer.set_bus_mute(0, master_volume <= 0.0)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.001)))
 	EventBus.settings_changed.emit()
@@ -149,7 +158,7 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
-		"master_volume", "quality", "debug_tools",
+		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume",
 	])
 
 

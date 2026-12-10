@@ -151,6 +151,11 @@ var loot_bags := 0
 const BAG_SLOW := 0.12
 var _bag_nodes: Array[MeshInstance3D] = []
 static var _bag_mesh: ArrayMesh
+## Bruits de pas et de portières (J9).
+var foley: AudioStreamPlayer3D
+## Pas joués (un par demi-foulée de l'animation).
+var steps := 0
+var _step_half := 0
 ## Marisol, animée par le shader des personnages.
 var visual: CharacterVisual
 ## Ses armes et ses coups.
@@ -165,6 +170,11 @@ func _ready() -> void:
 	visual.name = "Marisol"
 	model.add_child(visual)
 	visual.setup(CharacterLook.marisol(), CharacterModel.PLAYER_ROW)
+	foley = AudioStreamPlayer3D.new()
+	foley.name = "Bruits"
+	foley.unit_size = 4.0
+	foley.max_distance = 40.0
+	add_child(foley)
 	combat = Combat.new()
 	combat.name = "Combat"
 	add_child(combat)
@@ -314,6 +324,7 @@ func enter_vehicle(target: Vehicle) -> void:
 	InputRouter.calibrate_tilt()
 	_set_hint("")
 	EventBus.vehicle_entered.emit(target)
+	_door_sound(target, &"portiere_ferme")
 	if target is Helicopter and (target as Helicopter).landed:
 		EventBus.toast_requested.emit("%s : le rotor se lance... « Monter » pour décoller." % target.data.display_name)
 	elif target is Airplane and (target as Airplane).landed:
@@ -349,6 +360,7 @@ func exit_vehicle() -> void:
 			global_position.y = surface + SWIM_RISE
 			_start_swimming()
 	EventBus.vehicle_exited.emit(target)
+	_door_sound(target, &"portiere_ouvre")
 
 
 func _drive() -> void:
@@ -692,6 +704,7 @@ func _animate(delta: float, on_floor: bool) -> void:
 	visual.set_pose(pose, false, airborne or upper != CharacterVisual.Pose.NONE)
 	visual.blend_speed = blend
 	visual.animate(delta, speed)
+	_footsteps(on_floor and not airborne, speed)
 
 
 # --- Nage (J7) ----------------------------------------------------------------------
@@ -1217,3 +1230,45 @@ static func bag_mesh() -> ArrayMesh:
 	kit.add_box(Vector3(0.12, 0.14, 0.01), Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0.135)), Color(0.95, 0.85, 0.3))
 	_bag_mesh = kit.commit(MeshKit.vertex_color_material())
 	return _bag_mesh
+
+
+# --- Bruits de pas et portières (J9) --------------------------------------------------
+
+## Un pas à chaque demi-foulée de l'animation, sur un sol dur ou mou.
+func _footsteps(grounded: bool, speed: float) -> void:
+	var half := int(visual.phase / PI)
+	if half == _step_half:
+		return
+	_step_half = half
+	if not grounded or speed < 0.8 or _swimming or vehicle != null:
+		return
+	steps += 1
+	foley.stream = SoundKit.get_sound(&"pas_dur" if hard_ground() else &"pas_mou")
+	foley.volume_db = -16.0 + minf(speed / run_speed, 1.6) * 5.0
+	foley.pitch_scale = randf_range(0.9, 1.1)
+	foley.play()
+
+
+## Sol dur sous ses pieds : route, trottoir, béton, plancher, bois ; ou en ville.
+func hard_ground() -> bool:
+	var world := IslandWorld.current
+	if not is_instance_valid(world) or world.map == null:
+		return true
+	var p := global_position
+	if not is_nan(world.map.building_floor_at(p.x, p.z)):
+		return true
+	var surface := world.map.surface_at(p.x, p.z)
+	if surface in [Surfaces.Type.ASPHALT, Surfaces.Type.CONCRETE, Surfaces.Type.WOOD]:
+		return true
+	var zone := world.map.zone_at(p.x, p.z)
+	return zone != null and zone.pedestrian_density >= 1.0 and surface != Surfaces.Type.SAND
+
+
+## Portière d'une voiture fermée (pas d'une moto, d'un bateau ou d'un jet-ski).
+func _door_sound(car: Vehicle, id: StringName) -> void:
+	if car == null or car.data == null or car.data.is_open():
+		return
+	foley.stream = SoundKit.get_sound(id)
+	foley.volume_db = -6.0
+	foley.pitch_scale = randf_range(0.95, 1.05)
+	foley.play()

@@ -19,9 +19,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
-| J9 Finitions → v1.0 | 🚧 en cours (1/6) |
+| J9 Finitions → v1.0 | 🚧 en cours (2/6) |
 
-Dernier commit : « J9 (1/6) : écran titre, pause et réglages ». 460 tests, 0 échec.
+Dernier commit : « J9 (2/6) : musique, ambiances et bruitages ». 464 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 , « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
@@ -46,7 +46,18 @@ exploser ; tutoriel en bulles dans l'acte 1 (désactivables) ; personnages refai
    `QUALITY_PRESETS`, `set_quality`, `matches_preset`), `master_volume`, `debug_tools`
    (bouton Debug, décalé à gauche de la pause). Style commun : `UiStyle`. Captures :
    `--pause`, `--reglages`.
-2. Audio : musique d'ambiance, ambiances, sons manquants, mixage.
+2. ✅ **Audio** : `MusicSynth` (`audio/music_synth.gd` : boucles de huit mesures, basse,
+   nappe, arpège, mélodie, boîte à rythmes ; humeurs `calme`, `mission`, `poursuite` dans
+   `SONGS`), `SoundKit` (`audio/sound_kit.gd` : ambiances `ville`, `mer`, `jungle`,
+   `grillons` ; pas `pas_dur`/`pas_mou`, portières, `clic` des boutons `UiStyle`, fanfares
+   `reussite`/`echec`). `MusicDirector` (`audio/music_director.gd`, nœud « Musique » de
+   l'île) : boucles calculées dans des fils (`WorkerThreadPool`, 2 s sur le PC, attendues
+   à la sortie), humeur `mood_for` (poursuite tenue `CHASE_HOLD` s après les étoiles),
+   fondu `FADE`, ambiances `ambience_mix` (rivage, densité de passants du quartier, nuit,
+   en voiture), fanfares qui coupent la musique `DUCK_TIME`. Bus `Musique` et `Ambiance`
+   (`Settings.music_volume`, `ambience_volume`). Joueur : `foley` (pas à chaque
+   demi-foulée de `CharacterVisual.phase`, `hard_ground()`, portières des voitures
+   fermées). À écouter sur le téléphone : je ne peux pas entendre le résultat.
 3. Dégâts visibles des voitures.
 4. Effets visuels.
 5. Tutoriel et équilibrage.
