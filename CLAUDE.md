@@ -19,7 +19,7 @@ modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus n
 la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
 cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,
 générées par `models/sources/cars.py` et `bikes.py` depuis les cotes des `.tres`, bateaux
-`models/boats/` par `boats.py`), chargées par
+`models/boats/` par `boats.py`, aéronefs `models/aircraft/` par `aircraft.py`), chargées par
 `VehicleModel.model_path` ; matériau `peinture*` = couleur de la voiture). Chaque modèle est un script Python de
 `models/sources/` (outils communs `lowpoly.py` : `Builder`, `mat()`, `export_glb()` ; repère
 Blender +Y = avant = −Z dans Godot ; `.gdignore` : Godot ne les importe pas), lancé dans

@@ -197,3 +197,31 @@ func test_boats_have_their_blender_models() -> void:
 		var tris := _triangles(model)
 		assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous le pilote" % data.display_name)
 		assert_true(_blocked(tris, Vector3(0, 0.5, 0), Vector3(0, -2.0, 0)), "%s : une coque sous la flottaison" % data.display_name)
+
+
+func test_aircraft_have_their_blender_models() -> void:
+	for path in VehicleCatalog.AIR_PATHS:
+		var data := load(path) as VehicleData
+		var model := VehicleModel.model_path(data)
+		assert_false(model.is_empty(), "%s : un modèle Blender" % data.display_name)
+		if model.is_empty():
+			continue
+		var tris := _triangles(model)
+		var box := BlenderModel.bounds(model)
+		var parts := {}
+		for surface: Dictionary in BlenderModel.surfaces_of(model):
+			parts[surface["part"]] = true
+		assert_true(parts.has(BlenderModel.GLASS), "%s : une verrière" % data.display_name)
+		assert_true(parts.has(BlenderModel.LIGHTS), "%s : des feux" % data.display_name)
+		assert_almost(box.position.y, 0.0, 0.05, "%s : posé au sol (patins ou roues)" % data.display_name)
+		if data.is_heli():
+			var seat := HeliModel.seat(data)
+			assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous la pilote" % data.display_name)
+			# Le rotor tourne au-dessus de tout (sauf son mât) et le rotor de queue à côté de la dérive.
+			assert_true(box.end.y < HeliModel.hub(data).y + 0.05, "%s : rien au-dessus du moyeu" % data.display_name)
+			assert_false(_blocked(tris, HeliModel.TAIL_ROTOR + Vector3(-0.05, 0.4, 0), HeliModel.TAIL_ROTOR + Vector3(-0.05, 0.6, 0)), "%s : place pour le rotor de queue" % data.display_name)
+		else:
+			var seat := PlaneModel.seat(data)
+			assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous la pilote" % data.display_name)
+			assert_almost(box.size.x, data.wingspan, 0.3, "%s : envergure" % data.display_name)
+			assert_true(box.position.z > PlaneModel.PROP_HUB.z - 0.1, "%s : rien devant l'hélice" % data.display_name)

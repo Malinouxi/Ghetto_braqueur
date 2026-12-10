@@ -119,7 +119,27 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      (bateaux compris : `BoatModel` reste en secours).
    - Tests (`test_models.gd`) : une selle ou un siège sous chaque pilote, rien sur sa tête,
      coque sous la flottaison, cotes.
-   - Mesures (`--bench=10`) : 330 appels de dessin aux pontons, 359 à la plage.
+   - Mesures (`--bench=10`) : 330 appels de dessin aux pontons, 359 à la plage. Commit `8f381f2`.
+4. ✅ **Hélicoptères et avions**
+   - `models/sources/aircraft.py` → `models/aircraft/` (cotes de `HeliModel` et `PlaneModel` :
+     moyeu, rotor de queue, hélice, roues, aile et siège inchangés ; rotors et hélice restent
+     dans le jeu). Matériau « bande » = `accent_color` du `.tres`.
+   - Hélicoptère « œuf » : cabine à couples arrondis, bulle vitrée et son montant, fenêtres de
+     portière, ventre à la couleur de la bande, intérieur (deux sièges, tableau à cadrans,
+     manche) ; carénage du moteur galbé à prises d'air et grilles, échappement, mât et
+     biellettes ; poutre de queue ronde effilée, dérive, stabilisateur à plaques, patin de
+     queue ; patins en tubes, marchepieds ; feux de position et anticollision. Livrées :
+     *Colibrí* (flammes), *Ángel de Urgencias* (étoile de vie bleue, treuil, gyrophare
+     orange), *Halcón* (projecteur sous le nez, haut-parleur, antennes), *Il Padrino* (filets
+     dorés, cuir crème, rideaux rouges).
+   - Avionnette : fuselage à couples (capot, cabine vitrée, queue effilée), bande peinte,
+     montants, porte, marchepieds ; intérieur (sièges, manches, tableau) ; prises d'air et
+     échappements ; aile à profil (bord d'attaque arrondi), saumons à la couleur de la bande,
+     ailerons et volets, mâts en V et jambes de force, bouchons de réservoir, Pitot ; dérive,
+     gouverne, stabilisateur ; roues carénées, jambes à ressort ; immatriculation peinte ;
+     phare, feux, stroboscope, antenne. 1 460 à 1 940 triangles.
+   - Tests : verrière, feux, posé au sol, siège sous la pilote, rien au-dessus du moyeu, place
+     pour le rotor de queue, envergure, rien devant l'hélice.
 
 ## J7 : avancement
 
