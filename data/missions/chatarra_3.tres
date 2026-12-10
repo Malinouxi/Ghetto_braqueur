@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_villa.gd" id="3_villa"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fence.gd" id="5_fence"]
+
+[sub_resource type="Resource" id="go"]
+script = ExtResource("2_goto")
+place = "villa:juge"
+radius = 3.0
+no_wanted = true
+wanted_text = "Sème les flics : on ne cambriole pas un juge avec une escorte."
+text = "Va à la villa du juge Platino, dans Les Hauts."
+lines = PackedStringArray("chatarra|La villa avec la piscine en forme de rein. Le juge dort à vingt-deux heures, ses vigiles vers minuit.")
+
+[sub_resource type="Resource" id="villa"]
+script = ExtResource("3_villa")
+text = "Cambriole la villa"
+lines = PackedStringArray("chatarra|Trois vigiles. Ils voient devant eux, pas derrière : c'est écrit dans leur contrat.", "marisol|Et le coffre ?", "chatarra|Sur la terrasse. Le juge aime regarder son argent en prenant le petit-déjeuner.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("4_lose")
+text = "Sème la police avec le butin du juge."
+
+[sub_resource type="Resource" id="fence"]
+script = ExtResource("5_fence")
+text = "Écoule le butin du juge chez Don Chatarra"
+lines = PackedStringArray("chatarra|Un dossier « Corruption » ? Garde-le, Chispa. Un juge qui te doit un service, ça ne se revend pas : ça se garde au frais.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chatarra_3"
+title = "La villa du juge"
+giver = &"chatarra"
+act = 3
+pitch = "Le juge Platino m'a fait fermer la casse deux fois. Deux fois, il a rouvert après une « contribution ». Sa villa des Hauts a un coffre plein de contributions. Viens de nuit, ne te fais pas voir, perce le coffre. Je t'achète tout, moins ma part : la vengeance n'est pas gratuite."
+intro = PackedStringArray("marisol|De nuit, sans me faire voir. Je peux le faire.", "chatarra|Tu as cassé une bijouterie en plein jour. Ce soir, essaie la discrétion. Pour changer.")
+outro = PackedStringArray("chatarra|Le juge a porté plainte... contre X. Il n'a pas osé écrire « Chispa ».", "chucho|Bijouterie, fourgon, villa. Il reste la banque. Je réunis tout le monde.")
+steps = [SubResource("go"), SubResource("villa"), SubResource("lose"), SubResource("fence")]
+requires = Array[StringName]([&"fredo_3"])
+hours = Vector2(21, 5)

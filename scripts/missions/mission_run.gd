@@ -53,6 +53,10 @@ func actor_position() -> Vector3:
 func resolve(place: String) -> Vector3:
 	if place.is_empty():
 		return actor_position()
+	if place.begins_with("villa:") and missions.world:
+		var vi := Villas.heist_villa(missions.world.map)
+		if vi >= 0:
+			return Villas.heist_spots(missions.world.map, vi)["gate"]
 	if place.begins_with("giver:"):
 		var giver := missions.giver(StringName(place.trim_prefix("giver:")))
 		return giver.talk_spot() if giver else actor_position()

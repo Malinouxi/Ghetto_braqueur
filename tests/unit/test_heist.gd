@@ -368,6 +368,103 @@ func test_van_follows_the_jewels() -> void:
 	assert_true(offered != null and offered.id == &"fredo_3", "puis le fourgon Fortaleza")
 
 
+func test_heist_villa_is_set_up() -> void:
+	var map := _map()
+	var vi := Villas.heist_villa(map)
+	assert_true(vi >= 0, "une villa à piscine dans Les Hauts")
+	assert_eq(Villas.heist_villa(map), vi, "toujours la même")
+	var spots := Villas.heist_spots(map, vi)
+	var villa: Dictionary = map.villas[vi]
+	var frame: Transform3D = villa["frame"]
+	var garden := map.gardens[villa["garden"]]
+	var house := map.buildings[garden.building]
+	var inside := func(p: Vector3) -> bool:
+		var local := frame.affine_inverse() * p
+		return absf(local.x) < garden.half_width and local.z > house.size.z * 0.5 \
+				and local.z < house.size.z * 0.5 + garden.depth
+	var safe: Transform3D = spots["safe"]
+	var safe_front := safe * Vector3(0, 0, -HeistSafe.SIZE.z * 0.5 - 0.7)
+	var posts: Array = spots["posts"]
+	assert_true(inside.call(posts[0]) and inside.call(posts[2]), "deux vigiles dans le jardin")
+	assert_false(inside.call(posts[1]), "un devant le portail")
+	for post: Vector3 in posts:
+		assert_true(post.distance_to(safe_front) > StepVilla.SIGHT_NIGHT + StepVilla.PACE,
+				"de nuit, le coffre est hors de vue du poste %s" % post)
+	assert_true(inside.call(safe.origin), "coffre dans le jardin")
+	assert_false(inside.call(spots["gate"]), "on arrive par la rue")
+	var pool: Transform3D = villa["pool"]
+	var size: Vector2 = villa["pool_size"]
+	var rel := pool.affine_inverse() * safe.origin
+	assert_false(absf(rel.x) < size.x * 0.5 + 0.5 and absf(rel.z) < size.y * 0.5 + 0.5, "le coffre n'est pas dans la piscine")
+	# La porte du coffre regarde le jardin (+Z du repère du jardin).
+	assert_true((-safe.basis.z).dot(frame.basis.z) > 0.9, "porte du coffre vers le jardin")
+
+
+## Le cambriolage : vu de dos, pas d'alarme ; vu de face, l'alarme ; le
+## coffre percé, le butin ; fini loin du coffre.
+func test_villa_burglary() -> void:
+	var missions := _missions()
+	DayNight.night = 1.0
+	var data := MissionData.new()
+	data.id = &"test_villa"
+	var step := StepVilla.new()
+	step.drill_time = 1.0
+	step.text = "Villa"
+	data.steps = [step]
+	missions.start(data)
+	await physics_frames(2)
+	var run := missions.run
+	var guards := step.crew(run)
+	var box := step.safe(run)
+	assert_true(guards != null and guards.members.size() == 3, "trois vigiles")
+	assert_true(box != null, "le coffre")
+	guards.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frames(2)
+	var g: Gangster = guards.members[0]
+	# Les deux autres, loin : on regarde celui-là seul.
+	for i in range(1, guards.members.size()):
+		guards.members[i].global_position += Vector3(0, 0, 200)
+	var behind := g.global_position + g.global_basis.z * 4.0
+	var front := g.global_position - g.global_basis.z * 4.0
+	var far := g.global_position - g.global_basis.z * (StepVilla.SIGHT_NIGHT + 3.0)
+	assert_false(step.spotted(run, behind), "dans son dos, il ne la voit pas")
+	assert_false(step.spotted(run, far), "trop loin dans la nuit")
+	assert_true(step.spotted(run, front), "devant lui, si")
+	_place(box.front())
+	_world.player.process_mode = Node.PROCESS_MODE_DISABLED
+	g.global_position += Vector3(0, 0, 200)
+	await physics_frames(80)
+	assert_true(box.opened, "coffre percé")
+	assert_eq(int(run.vars["butin"]), step.loot, "le butin dans le sac")
+	assert_false(bool(run.vars["alarme"]), "sans se faire voir : pas d'alarme")
+	assert_eq(GameState.wanted.stars, 0, "pas d'étoile")
+	_world.player.process_mode = Node.PROCESS_MODE_INHERIT
+	_place(box.global_position + Vector3(StepVilla.LEAVE + 5.0, 0, 0))
+	await physics_frames(2)
+	assert_false(missions.is_running(), "loin du coffre : réussi")
+	DayNight.night = 0.0
+
+
+func test_villa_alarm_when_seen() -> void:
+	var missions := _missions()
+	DayNight.night = 1.0
+	var data := MissionData.new()
+	data.id = &"test_villa_vue"
+	var step := StepVilla.new()
+	data.steps = [step]
+	missions.start(data)
+	await physics_frames(2)
+	var run := missions.run
+	var g: Gangster = step.crew(run).members[1]
+	_place(g.global_position - g.global_basis.z * 3.0)
+	_world.player.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frames(2)
+	assert_true(bool(run.vars["alarme"]), "vue : alarme")
+	assert_true(step.crew(run).hostile, "les vigiles tirent")
+	assert_true(GameState.wanted.stars >= step.alarm_stars, "la police arrive")
+	DayNight.night = 0.0
+
+
 ## La circulation (sans simulation : on la fait avancer à la main).
 func _traffic() -> Traffic:
 	var traffic := Traffic.new()

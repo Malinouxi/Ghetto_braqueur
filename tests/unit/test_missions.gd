@@ -70,7 +70,9 @@ func test_catalog_is_consistent() -> void:
 			for prop: String in ["place"]:
 				if s is StepGoTo or s is StepSteal or s is StepCollect:
 					var place: String = s.get(prop)
-					if not place.begins_with("giver:") and not place.is_empty():
+					if place.begins_with("villa:"):
+						assert_true(Villas.heist_villa(map) >= 0, "%s : une villa à cambrioler" % data.id)
+					elif not place.begins_with("giver:") and not place.is_empty():
 						assert_false(map.landmark(place).is_empty(), "%s : lieu « %s » sur la carte" % [data.id, place])
 			if s is StepSteal:
 				assert_true((s as StepSteal).model != null, "%s : voiture à voler" % data.id)

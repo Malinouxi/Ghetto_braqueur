@@ -209,6 +209,61 @@ static func _cells(frame: Transform3D, center: Vector3, size: Vector2) -> Array[
 
 
 ## Postes des vigiles de la sécurité privée (pour SiteGuards).
+## La villa du cambriolage (J8) : celle à piscine la plus proche du lieu
+## « Les Hauts » (toujours la même) ; -1 s'il n'y en a pas.
+static func heist_villa(island: IslandMap) -> int:
+	var l := island.landmark("Les Hauts")
+	var near: Vector3 = l["position"] if not l.is_empty() else Vector3.ZERO
+	var best := -1
+	var best_d := INF
+	for i in island.villas.size():
+		var villa: Dictionary = island.villas[i]
+		if not villa.has("pool"):
+			continue
+		var d := (villa["gate"] as Transform3D).origin.distance_to(near)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## Où tout se passe dans la villa du cambriolage : "gate" (dehors, devant le
+## portail), "safe" (coffre sur la terrasse, porte vers le jardin), "posts" et
+## "yaws" (vigiles de nuit : près de la piscine, derrière le portail, au coin
+## du jardin), "center" (milieu du jardin).
+static func heist_spots(island: IslandMap, index: int) -> Dictionary:
+	var villa: Dictionary = island.villas[index]
+	var garden := island.gardens[villa["garden"]]
+	var house := island.buildings[garden.building]
+	var frame: Transform3D = villa["frame"]
+	var hz := house.size.z * 0.5
+	var pool_local := frame.affine_inverse() * (villa["pool"] as Transform3D).origin
+	var side := 1.0 if pool_local.x >= 0.0 else -1.0
+	var at := func(x: float, z: float) -> Vector3:
+		var p := frame * Vector3(x, 0.0, z)
+		p.y = island.height_at(p.x, p.z)
+		return p
+	# Cap d'un vigile qui regarde la rue (+Z du jardin) : avant = −Z tourné du cap.
+	var toward_street := atan2(-frame.basis.z.x, -frame.basis.z.z)
+	# Au bout de la piscine, dehors devant le portail (il surveille la rue), au
+	# coin du jardin côté piscine : le coffre, de l'autre côté, est hors de leur
+	# vue de nuit... tant qu'ils ne font pas les cent pas par là.
+	var pool_size: Vector2 = villa["pool_size"]
+	var posts := [at.call(pool_local.x + side * (pool_size.x * 0.5 + 0.8), pool_local.z),
+			at.call(side * GUARD_OFFSET.x, hz + garden.depth + GUARD_OFFSET.y),
+			at.call(side * (garden.half_width - 1.4), hz + garden.depth - 1.4)]
+	var yaws := [toward_street, toward_street, toward_street + PI]
+	# Le coffre, dos à la façade, du côté sans piscine : sa porte (−Z) vers le jardin.
+	var safe_at: Vector3 = at.call(-side * minf(3.2, garden.half_width - 1.2), hz + 0.7)
+	return {
+		"gate": at.call(0.0, hz + garden.depth + 1.6),
+		"safe": Transform3D(frame.basis * Basis(Vector3.UP, PI), safe_at),
+		"posts": posts,
+		"yaws": yaws,
+		"center": at.call(0.0, hz + garden.depth * 0.5),
+	}
+
+
 static func guard_posts(island: IslandMap) -> Array:
 	var posts := []
 	for villa: Dictionary in island.villas:

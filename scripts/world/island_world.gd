@@ -460,6 +460,11 @@ func _debug_mission(what: String) -> void:
 					goal = data.steps[skip].get("building")
 				if goal is String and not (goal as String).is_empty():
 					player.respawn_at(Transform3D(Basis(), missions.run.resolve(goal) + Vector3.UP * 0.3))
+				else:
+					# Sinon, là où l'étape envoie (le coffre de la villa...).
+					var aim: Vector3 = data.steps[skip].target(missions.run)
+					if aim != Vector3.INF:
+						player.respawn_at(Transform3D(Basis(), aim + Vector3.UP * 0.3))
 				# Le véhicule de l'étape (le bateau en mer...) : elle est à bord.
 				var tag: Variant = data.steps[skip].get("vehicle")
 				var v := missions.run.vehicle(tag) if tag is StringName and tag != &"" else null

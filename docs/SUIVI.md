@@ -18,9 +18,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
-| J8 Braquages | 🚧 en cours (3/6) |
+| J8 Braquages | 🚧 en cours (4/6) |
 
-Dernier commit : « J8 (3/6) : le fourgon blindé Fortaleza ». 451 tests, 0 échec.
+Dernier commit : « J8 (4/6) : la villa du juge, de nuit ». 454 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
@@ -69,7 +69,15 @@ risqué).
    circulation avec la mission (`_exit_tree`). `StepArmoredVan` (alarme, `loot` dans le
    butin, semée à `ESCAPE` une fois approchée). Mission `fredo_3` « Le fourgon Fortaleza »
    (après `chucho_5`).
-4. Villa de nuit dans Les Hauts.
+4. ✅ **Villa de nuit** : `Villas.heist_villa(map)` (la villa à piscine la plus proche du lieu
+   « Les Hauts », toujours la même) et `heist_spots` (portail, coffre sur la terrasse du côté
+   sans piscine, trois postes de vigiles hors de vue du coffre de nuit). Lieu de mission
+   `villa:<nom>` (`MissionRun.resolve`). `HeistSafe` (`missions/heist_safe.gd`, coffre qu'on
+   perce à pied devant sa porte, `drill_time`, reprend où il en était). `StepVilla` : vigiles
+   `SiteGuards` de la sécurité privée qui font les cent pas (`PACE`), vue en cône
+   (`CONE`, `SIGHT_NIGHT` 9 m / `SIGHT_DAY` 18 m, rayon), alarme si vue ou délit près d'eux,
+   butin au coffre ouvert, fini à `LEAVE` m. Mission `chatarra_3` « La villa du juge »
+   (de 21 h à 5 h, après `fredo_3`). `--mission=<id>,<n>` va à la cible de l'étape faute de lieu.
 5. La banque.
 6. Histoire de l'acte 3 et fin du jalon.
 
