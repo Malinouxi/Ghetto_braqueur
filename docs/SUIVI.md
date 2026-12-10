@@ -17,12 +17,12 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| Acte 2 « Le Port » | en cours : étape 1/6 faite |
+| Acte 2 « Le Port » | en cours : étapes 1 et 2 sur 6 faites |
 
-Dernier commit : « Acte 2 (1/6) : Morue recrute, Lebœuf veut sa part ». 428 tests, 0 échec.
+Dernier commit : « Acte 2 (2/6) : contrebande en mer ». 431 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-passent avant tout. Sinon : l'étape 2 de l'acte 2 (contrebande en mer, plus bas). Les
+passent avant tout. Sinon : l'étape 3 de l'acte 2 (le port et Lebœuf, plus bas). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -50,8 +50,13 @@ Découpage :
    Commissaire » (voler le fourgon des pièces à conviction avant l'inventaire du fédéral
    Dupont-Smith, semer la police, le cacher chez Morue). Capture : `--mission=morue_2,2`
    (directement à l'étape 3, à son lieu).
-2. **Contrebande en mer** : repêcher des caisses larguées, le rhum de l'Îlot sous le nez des
-   garde-côtes.
+2. ✅ **Contrebande en mer** : `StepSteal` avec un bateau (`model.is_boat()`) le met à flot
+   dans l'eau la plus proche du lieu (`MissionRun.spawn_afloat`) ; `StepCollect.wanted_stars`
+   (et sa réplique) quand la dernière caisse est prise. Missions `morue_3` « Tombé du cargo »
+   (le Delfín de Morue, cinq caisses de cigares larguées au large du port, flottant sur la
+   houle, ramenées au pied du quai) et `morue_4` « Le rhum de l'Îlot » (traversée jusqu'au
+   ponton de l'Îlot, quatre caisses à pied, deux étoiles : les garde-côtes ; les semer, puis
+   rentrer). Morue soupçonne une nouvelle bande (étape 4).
 3. **Le port et Lebœuf** : électronique japonaise dans les conteneurs, Lebœuf dans les
    missions.
 4. **Poursuites en hors-bord** : la bande rivale, à rattraper ou à semer en mer.

@@ -26,6 +26,9 @@ const SIZE := Vector3(0.9, 0.55, 0.6)
 @export var vehicle: StringName
 ## Nom au pluriel dans la consigne (« caisses de rhum »).
 @export var noun := "caisses"
+## Étoiles quand la dernière caisse est prise (quelqu'un a parlé) ; 0 : rien.
+@export var wanted_stars := 0
+@export var wanted_toast := ""
 
 static var _mesh: ArrayMesh
 
@@ -123,6 +126,10 @@ func finish(run: MissionRun) -> void:
 	for c: Node3D in remaining(run):
 		c.queue_free()
 	run.vars.erase(_key(run))
+	for i in wanted_stars:
+		GameState.wanted.add_star(run.actor_position())
+	if wanted_stars > 0 and wanted_toast != "":
+		EventBus.toast_requested.emit(wanted_toast)
 
 
 ## Caisse de bois cerclée de fer, marquée au pochoir (une seule, partagée).

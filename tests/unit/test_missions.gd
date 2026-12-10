@@ -729,6 +729,96 @@ func test_floating_crates_ride_the_swell() -> void:
 	assert_false(missions.is_running(), "en bateau, elle la prend de 4 m")
 
 
+## Après Lebœuf, Morue envoie en mer : « Tombé du cargo » puis « Le rhum de
+## l'Îlot ».
+func test_act2_sea_chain() -> void:
+	var missions := _missions()
+	for id in [&"chucho_3", &"morue_2", &"leboeuf_1"]:
+		GameState.flags["mission_%s" % id] = true
+	missions._update_givers()
+	var offered := missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_3", "Tombé du cargo")
+	GameState.flags["mission_morue_3"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_4", "puis le rhum de l'Îlot")
+
+
+## Les rendez-vous en bateau sont dans l'eau (assez profonde), le hors-bord de
+## Morue attend à flot près du port.
+func test_sea_missions_meet_on_water() -> void:
+	var map := _map()
+	Sea.setup(map)
+	for data in MissionCatalog.load_all():
+		var by_boat := {}
+		for s: Variant in data.steps:
+			var steal := s as StepSteal
+			if steal and steal.model.is_boat():
+				by_boat[steal.tag] = true
+		for s: Variant in data.steps:
+			var go := s as StepGoTo
+			if go == null or not by_boat.has(go.vehicle):
+				continue
+			var goal: Vector3 = map.landmark(go.place)["position"] + go.offset
+			var deep := 0.0
+			for k in 8:
+				var p := goal + Vector3(go.radius * 0.6, 0, 0).rotated(Vector3.UP, k * TAU / 8.0)
+				deep = maxf(deep, Sea.depth_at(p.x, p.z))
+			assert_true(deep > 1.5, "%s : %s (%.0f, %.0f) dans l'eau (%.1f m)" % [data.id, go.place, goal.x, goal.z, deep])
+	var missions := _missions()
+	Sea.setup(map)
+	GameState.flags["mission_leboeuf_1"] = true
+	missions.start(load("res://data/missions/morue_3.tres"))
+	var boat := missions.run.vehicle(&"bateau")
+	assert_true(boat is Boat, "un vrai bateau")
+	var at := boat.global_position
+	assert_true(Sea.depth_at(at.x, at.z) > 2.0, "à flot")
+	var port: Vector3 = map.landmark("Port")["position"]
+	assert_true(Vector2(at.x - port.x, at.z - port.z).length() < 200.0, "près du port (%.0f m)" % Vector2(at.x - port.x, at.z - port.z).length())
+	missions.abandon()
+	Sea.reset()
+
+
+## « Le rhum de l'Îlot » : l'aller en bateau, les caisses à pied sur l'Îlot,
+## les garde-côtes (deux étoiles), le retour une fois semés.
+func test_rum_from_the_islet() -> void:
+	var map := _map()
+	var missions := _missions()
+	Sea.setup(map)
+	GameState.flags["mission_morue_3"] = true
+	var data: MissionData = load("res://data/missions/morue_4.tres")
+	missions.start(data)
+	var boat := missions.run.vehicle(&"bateau")
+	boat.freeze = true
+	_world.player.enter_vehicle(boat)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "à la barre : cap sur l'Îlot")
+	var jetty: Vector3 = map.landmark("Îlot des Contrebandiers")["position"] + Vector3(-34, 0, 0)
+	_place(Vector3(jetty.x, 0.0, jetty.z))
+	await physics_frames(3)
+	assert_eq(missions.run.step, 2, "accostée : les caisses")
+	var step := data.steps[2] as StepCollect
+	var crates := step.remaining(missions.run)
+	assert_eq(crates.size(), 4, "quatre caisses sur l'Îlot")
+	_world.player.exit_vehicle()
+	await physics_frames(1)
+	for c: Node3D in crates:
+		_place(c.global_position + Vector3(0.8, 0.2, 0.0))
+		await physics_frames(2)
+	assert_eq(missions.run.step, 3, "chargées : il faut semer")
+	assert_eq(GameState.wanted.stars, 2, "les garde-côtes arrivent")
+	GameState.wanted.clear(&"semee")
+	await physics_frames(3)
+	await physics_frames(140)
+	assert_eq(missions.run.step, 4, "semés : le retour")
+	_world.player.enter_vehicle(boat)
+	_place(map.landmark("Port")["position"] + Vector3(-126, -2.8, -6))
+	await physics_frames(3)
+	assert_false(missions.is_running(), "rentrée")
+	assert_true(data.is_done(), "réussie")
+	Sea.reset()
+
+
 ## Le pot-de-vin : seulement après Lebœuf, recherchée, devant une cabine qui
 ## marche ; de plus en plus cher ; refusé sans l'argent.
 func test_bribe_at_a_phone_booth() -> void:

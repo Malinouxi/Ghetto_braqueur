@@ -1,0 +1,70 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_collect.gd" id="4_collect"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="5_lose"]
+[ext_resource type="Resource" path="res://data/boats/delfin_900.tres" id="6_boat"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("6_boat")
+place = "Port"
+paint = Color(0.12, 0.2, 0.35, 1)
+tag = &"bateau"
+text = "Monte dans le hors-bord de Morue."
+lines = PackedStringArray("morue|Les contrebandiers de l'Îlot ont mon rhum. Payé d'avance. Va le chercher.")
+checkpoint = true
+
+[sub_resource type="Resource" id="cross"]
+script = ExtResource("3_goto")
+place = "Îlot des Contrebandiers"
+offset = Vector3(-34, 0, 0)
+radius = 10.0
+vehicle = &"bateau"
+direct = true
+text = "Accoste au ponton de l'Îlot des Contrebandiers."
+lines = PackedStringArray("marisol|L'Îlot. La dernière fois, j'y ai trouvé un magot dans une cabane.", "morue|Ne touche à rien d'autre que mon rhum. Ils ont des fusils et pas d'humour.")
+
+[sub_resource type="Resource" id="load"]
+script = ExtResource("4_collect")
+place = "Îlot des Contrebandiers"
+points = PackedVector3Array(10, 0, -20, 18, 0, -8, 14, 0, 8, 4, 0, 10)
+noun = "caisses de rhum"
+wanted_stars = 2
+wanted_toast = "Un projecteur au large : les garde-côtes ! Quelqu'un a parlé."
+text = "Ramasse les caisses de rhum sur l'Îlot"
+lines = PackedStringArray("morue|Quatre caisses, sur l'Îlot. Ramasse-les et file.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("5_lose")
+wait = 2.0
+text = "Sème les garde-côtes."
+lines = PackedStringArray("morue|Les garde-côtes ? Ce n'est pas Lebœuf, ceux-là, ils ne prennent pas les chèques. Sème-les !")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "Port"
+offset = Vector3(-126, 0, -6)
+radius = 10.0
+vehicle = &"bateau"
+direct = true
+no_wanted = true
+min_health = 0.2
+text = "Ramène le rhum au pied du quai."
+lines = PackedStringArray("marisol|Quelqu'un les a prévenus. Les contrebandiers ? Lebœuf ?", "morue|Ou quelqu'un d'autre. On dit qu'une nouvelle bande rôde en mer. Garde l'œil ouvert.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_4"
+title = "Le rhum de l'Îlot"
+giver = &"morue"
+act = 2
+pitch = "Le rhum de Santiago arrive par l'Îlot des Contrebandiers : un phare, une cabane, des types qui tirent d'abord. Ma commande est payée, il suffit de la charger et de rentrer. Simple. Sauf si quelqu'un parle. Personne ne parle, sur cette île. Presque personne."
+intro = PackedStringArray("marisol|« Presque personne », ça fait combien de gens ?", "morue|Moins que de garde-côtes, j'espère.")
+outro = PackedStringArray("morue|Tout le rhum, et le Delfín sans un trou. Tu as semé les garde-côtes ?", "marisol|Ils doivent encore tourner autour de l'Îlot.", "morue|Quelqu'un les a appelés. Je n'aime pas ça. Je vais poser des questions. Avec un harpon.")
+steps = [SubResource("take"), SubResource("cross"), SubResource("load"), SubResource("lose"), SubResource("back")]
+reward = 1500
+requires = Array[StringName]([&"morue_3"])

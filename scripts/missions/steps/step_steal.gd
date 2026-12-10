@@ -3,6 +3,7 @@ extends MissionStep
 ## Voler une voiture précise : elle est garée sur une place de parking à
 ## environ `distance` m du lieu `place`, peinte en `paint`. Fini quand
 ## l'héroïne est au volant. Le véhicule est retenu sous le nom `tag`.
+## Un bateau (`model.is_boat()`) attend à flot dans l'eau la plus proche du lieu.
 
 @export var model: VehicleData
 @export var place := ""
@@ -18,7 +19,11 @@ extends MissionStep
 func begin(run: MissionRun) -> void:
 	if run.vehicles.has(tag) and is_instance_valid(run.vehicles[tag]):
 		return
-	var v := run.spawn_parked(tag, model, run.resolve(place), distance, paint)
+	var v: Vehicle
+	if model.is_boat():
+		v = run.spawn_afloat(tag, model, run.resolve(place), paint)
+	else:
+		v = run.spawn_parked(tag, model, run.resolve(place), distance, paint)
 	if guards > 0:
 		run.spawn_crew(&"gardes_%s" % tag, v.global_position, guards, false, 3.5)
 

@@ -127,8 +127,20 @@ func spawn_parked(tag: StringName, model: VehicleData, near: Vector3, distance: 
 	return spawn_vehicle(tag, model, paint, xform)
 
 
+## Un bateau de mission à flot dans l'eau profonde la plus proche de `near`,
+## proue vers le large.
+func spawn_afloat(tag: StringName, model: VehicleData, near: Vector3, paint: Color) -> Vehicle:
+	var water := missions.world.water_near(near) if missions.world else Vector3.INF
+	if water == Vector3.INF:
+		water = Vector3(near.x, 0.0, near.z)
+	var gx := Sea.depth_at(water.x + 6.0, water.z) - Sea.depth_at(water.x - 6.0, water.z)
+	var gz := Sea.depth_at(water.x, water.z + 6.0) - Sea.depth_at(water.x, water.z - 6.0)
+	var yaw := atan2(-gx, -gz) if Vector2(gx, gz).length() > 0.01 else 0.0
+	return spawn_vehicle(tag, model, paint, Transform3D(Basis(Vector3.UP, yaw), water))
+
+
 func spawn_vehicle(tag: StringName, model: VehicleData, paint: Color, xform: Transform3D) -> Vehicle:
-	var v := Vehicle.create(model)
+	var v := VehicleCatalog.instantiate(model)
 	if paint.a > 0.0:
 		v.paint = paint
 	v.transform = xform

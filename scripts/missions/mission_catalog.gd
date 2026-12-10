@@ -17,6 +17,8 @@ const PATHS: Array[String] = [
 	# Acte 2 : le port.
 	"res://data/missions/morue_2.tres",
 	"res://data/missions/leboeuf_1.tres",
+	"res://data/missions/morue_3.tres",
+	"res://data/missions/morue_4.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].

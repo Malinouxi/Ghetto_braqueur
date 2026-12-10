@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_collect.gd" id="4_collect"]
+[ext_resource type="Resource" path="res://data/boats/delfin_900.tres" id="5_boat"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("5_boat")
+place = "Port"
+paint = Color(0.12, 0.2, 0.35, 1)
+tag = &"bateau"
+text = "Monte dans le hors-bord de Morue, au bout du quai."
+lines = PackedStringArray("morue|Le Delfín bleu nuit, au pied du quai. Il ne craint ni les vagues ni les questions.")
+checkpoint = true
+
+[sub_resource type="Resource" id="fish"]
+script = ExtResource("4_collect")
+place = "Port"
+points = PackedVector3Array(-215, 0, -70, -275, 0, -25, -300, 0, 55, -245, 0, 95, -205, 0, 25)
+at_sea = true
+vehicle = &"bateau"
+noun = "caisses larguées"
+text = "Repêche les caisses larguées au large"
+lines = PackedStringArray("morue|Un cargo panaméen a « perdu » cinq caisses par-dessus bord en passant. Quelle maladresse.", "morue|Passe dessus en douceur, elles flottent. Si tu les coules, je les retiens sur ta paie.")
+checkpoint = true
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "Port"
+offset = Vector3(-126, 0, -6)
+radius = 10.0
+vehicle = &"bateau"
+direct = true
+no_wanted = true
+min_health = 0.3
+text = "Ramène les caisses au pied du quai."
+lines = PackedStringArray("marisol|Cinq caisses de cigares cubains. Le bateau sent le Havane.", "morue|Le bateau sent le poisson. On en a déjà parlé.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_3"
+title = "Tombé du cargo"
+giver = &"morue"
+act = 2
+pitch = "Soldat Vega ! Un cargo panaméen croise au large, et son équipage a les mains qui glissent : des caisses vont tomber à l'eau, comme par accident, juste devant le port. Prends mon Delfín et repêche-les avant les mouettes. Les mouettes, et les douaniers."
+intro = PackedStringArray("marisol|Et si les douaniers me voient repêcher des caisses ?", "morue|Tu fais du nettoyage des océans. C'est écologique. On te donnera une médaille.")
+outro = PackedStringArray("morue|Cinq sur cinq ! Les cigares sont secs ?", "marisol|Plus secs que ton humour.", "morue|Parfait. Le Havane se vend mieux que le poisson. Même le poisson se vend moins bien que le Havane.")
+steps = [SubResource("take"), SubResource("fish"), SubResource("back")]
+reward = 1200
+requires = Array[StringName]([&"leboeuf_1"])
