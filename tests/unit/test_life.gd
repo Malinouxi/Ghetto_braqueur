@@ -10,6 +10,32 @@ static func _map() -> IslandMap:
 	return IslandTests._map()
 
 
+# --- Quartiers ------------------------------------------------------------------
+
+## J6 : à la frontière, une partie des gens vient d'à côté ; au cœur d'un
+## quartier, personne.
+func test_neighbours_mix_at_borders() -> void:
+	var map := _map()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	# Frontière ghetto | Palmiers (moyen) à x = -390.
+	var border := Vector2(-395.0, -100.0)
+	assert_eq(map.zone_at(border.x, border.y).id, &"ghetto")
+	var from_next := 0
+	for i in 400:
+		var zone := map.mixed_zone_at(border.x, border.y, rng)
+		assert_true(zone != null)
+		if zone and zone.id != &"ghetto":
+			from_next += 1
+	print("      à la frontière ghetto | Palmiers : %d %% viennent d'à côté" % roundi(from_next / 4.0))
+	assert_between(from_next / 400.0, 0.2, 0.6, "mélange à la frontière")
+	# Au cœur du centre-ville : à plus de MIX_RADIUS de toute frontière.
+	var heart := Vector2(-50.0, 430.0)
+	for i in 200:
+		assert_eq(map.mixed_zone_at(heart.x, heart.y, rng).id, &"centre")
+	assert_true(map.mixed_zone_at(-1500.0, 1400.0, rng) == null, "en mer : personne")
+
+
 # --- Personnages ------------------------------------------------------------------
 
 func test_character_meshes_are_well_formed() -> void:
@@ -98,6 +124,13 @@ func test_scenario_points_sit_on_their_furniture() -> void:
 		props[cell] = list
 	var orphans := 0
 	for point in map.scenario_points:
+		if point.kind in Docks.WORK_POINTS or point.kind in Seaside.POINT_KINDS or point.kind in GolfCourse.POINT_KINDS \
+				or point.kind in Villas.POINT_KINDS or point.kind in LandmarkModel.POINT_KINDS:
+			# Dockers et mécanos : debout sur le quai (voir test_port) ;
+			# sauveteurs, paillotes, marins (voir test_seaside) ; golfeurs,
+			# transats, bords de piscine, clients de la galerie (voir
+			# test_uptown).
+			continue
 		if point.shop >= 0:
 			# Client d'une boutique : au comptoir du stand ou dans la supérette.
 			var shop := map.shops[point.shop]

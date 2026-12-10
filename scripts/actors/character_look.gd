@@ -57,6 +57,9 @@ const PLAIN: Array[Color] = [
 	Color(0.75, 0.68, 0.5),
 ]
 const DENIM: Array[Color] = [Color(0.22, 0.32, 0.58), Color(0.35, 0.45, 0.68), Color(0.15, 0.2, 0.35)]
+## Tenues de travail (dockers, mécanos).
+const WORK_TOPS: Array[Color] = [Color(0.9, 0.45, 0.08), Color(0.2, 0.3, 0.55), Color(0.85, 0.82, 0.75), Color(0.55, 0.15, 0.1)]
+const WORK_PANTS: Array[Color] = [Color(0.18, 0.25, 0.45), Color(0.25, 0.28, 0.3)]
 const DARK_PANTS: Array[Color] = [Color(0.12, 0.12, 0.14), Color(0.3, 0.3, 0.33), Color(0.32, 0.24, 0.16), Color(0.75, 0.68, 0.5)]
 const SHOE_COLORS: Array[Color] = [
 	Color(0.95, 0.95, 0.95), Color(0.1, 0.08, 0.07), Color(0.4, 0.25, 0.14), Color(0.9, 0.9, 0.88),
@@ -153,6 +156,49 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 			if rng.randf() < 0.25:
 				l.hat = &"casquette" if rng.randf() < 0.6 else &"panama"
 				l.colors[Slot.HAT] = _pick(rng, NEON)
+		&"docker":
+			# Dockers et mécanos : bleu de travail, débardeur, casquette.
+			l.top = _pick_name(rng, [&"debardeur", &"tshirt", &"tshirt"])
+			l.bottom = &"pantalon"
+			l.colors[Slot.TOP] = _pick(rng, WORK_TOPS)
+			l.colors[Slot.BOTTOM] = _pick(rng, WORK_PANTS)
+			l.colors[Slot.SHOES] = Color(0.25, 0.18, 0.1)
+			if rng.randf() < 0.5:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = _pick(rng, WORK_TOPS)
+		&"sauveteur":
+			# Maîtres-nageurs : tout en rouge, lunettes de soleil.
+			l.top = &"debardeur" if female else _pick_name(rng, [&"nu", &"nu", &"debardeur"])
+			l.bottom = &"short"
+			l.colors[Slot.TOP] = Color(0.88, 0.1, 0.08)
+			l.colors[Slot.BOTTOM] = Color(0.88, 0.1, 0.08)
+			l.colors[Slot.SHOES] = l.colors[Slot.SKIN].darkened(0.1)
+			l.glasses = rng.randf() < 0.8
+			if rng.randf() < 0.4:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.95, 0.8, 0.1)
+		&"golfeur":
+			# Golfeurs : polo pastel, pantalon criard, casquette ou visière blanche.
+			l.top = &"tshirt" if rng.randf() < 0.6 else &"chemise"
+			l.bottom = &"jupe" if female and rng.randf() < 0.4 else (&"short" if rng.randf() < 0.25 else &"pantalon")
+			l.colors[Slot.TOP] = _pick(rng, PASTEL + [Color(0.98, 0.98, 0.96)])
+			l.colors[Slot.BOTTOM] = _pick(rng, [Color(0.95, 0.55, 0.15), Color(0.9, 0.2, 0.25), Color(0.35, 0.75, 0.4),
+					Color(0.98, 0.85, 0.3), Color(0.95, 0.94, 0.9), Color(0.55, 0.7, 0.95)])
+			l.colors[Slot.SHOES] = Color(0.97, 0.97, 0.95)
+			l.glasses = rng.randf() < 0.35
+			if rng.randf() < 0.7:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.97, 0.97, 0.95) if rng.randf() < 0.6 else _pick(rng, PASTEL)
+		&"marin":
+			# Marins de la marina : blanc et bleu marine, casquette de capitaine.
+			l.top = _pick_name(rng, [&"tshirt", &"chemise", &"debardeur"])
+			l.bottom = _pick_name(rng, [&"short", &"pantalon"])
+			l.colors[Slot.TOP] = _pick(rng, [Color(0.95, 0.95, 0.93), Color(0.95, 0.95, 0.93), Color(0.1, 0.15, 0.35)])
+			l.colors[Slot.BOTTOM] = _pick(rng, [Color(0.1, 0.15, 0.35), Color(0.95, 0.95, 0.93)])
+			l.colors[Slot.SHOES] = Color(0.9, 0.9, 0.88)
+			if rng.randf() < 0.5:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.95, 0.95, 0.93)
 		&"affaires":
 			l.top = _pick_name(rng, [&"chemise", &"chemise", &"veste"])
 			l.bottom = &"jupe" if female and rng.randf() < 0.5 else &"pantalon"

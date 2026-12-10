@@ -23,7 +23,10 @@ func test_every_shop_file_is_valid() -> void:
 		assert_true(data.items.size() >= 3, "%s : au moins 3 articles" % spec["id"])
 		for item in data.items:
 			assert_true(item.price >= 1, "%s : prix" % item.display_name)
-			assert_true(item.heal > 0.0 or item.energy_s > 0.0, "%s : ça sert à quelque chose" % item.display_name)
+			var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+			assert_true(item.heal > 0.0 or item.energy_s > 0.0 or weapon != null, "%s : ça sert à quelque chose" % item.display_name)
+			if weapon:
+				assert_eq(item.price, weapon.price, "%s : même prix que l'arme" % item.display_name)
 			assert_false(item.quip.is_empty(), "%s : une petite phrase" % item.display_name)
 	assert_true(ShopData.find(&"super24").is_open(3.0), "la supérette ne ferme jamais")
 	var stand := ShopData.find(&"tacos_loco")
@@ -48,6 +51,30 @@ func test_shops_are_placed_near_their_landmarks() -> void:
 		if shop.landmark == IslandWorld.SPAWN and shop.kind == ShopModel.SUPERETTE:
 			near_home = true
 	assert_true(near_home, "une supérette près de la planque")
+	var stations := map.shops.filter(func(s: IslandMap.Shop) -> bool: return s.kind == ShopModel.STATION)
+	assert_eq(stations.size(), 3, "trois stations-service (dont celle du volcan)")
+	assert_true(ShopData.find(&"flamingo").can_be_robbed(), "on braque la station-service")
+
+
+## J6 : une boutique dans chaque quartier où l'on vit (pas l'îlot ni la
+## campagne), et celles qui ont un quartier imposé y sont.
+func test_every_district_has_a_shop() -> void:
+	var map := _map()
+	var with_shop := {}
+	for i in map.shops.size():
+		var zone := map.zones[map.shops[i].zone_index - 1]
+		with_shop[zone.id] = true
+		var spec: Dictionary = L.SHOPS[i]
+		if spec.has("zone"):
+			assert_eq(zone.id, spec["zone"], "%s dans son quartier" % spec["id"])
+	for zone in map.zones:
+		if zone.id in [&"campagne", &"ilot"]:
+			continue
+		assert_true(with_shop.has(zone.id), "une boutique : %s" % zone.id)
+	for id: StringName in [&"morue", &"caviar", &"dix_neuf", &"piste", &"volcan"]:
+		var data := ShopData.find(id)
+		assert_true(data.can_be_robbed(), "%s se braque" % id)
+		assert_false(data.items.is_empty(), "%s vend quelque chose" % id)
 
 
 func test_shops_stay_off_roads_and_buildings() -> void:
@@ -55,14 +82,18 @@ func test_shops_stay_off_roads_and_buildings() -> void:
 	var buildings := _building_grid(map)
 	for shop in map.shops:
 		var size := ShopModel.size_of(shop.kind)
-		var center_z := 0.0 if shop.kind == ShopModel.SUPERETTE else ShopModel.STAND_CENTER_Z
-		var min_clearance := 2.5 if shop.kind == ShopModel.SUPERETTE else 1.8
+		var store := ShopModel.has_store(shop.kind)
+		var center_z := 0.0 if store else ShopModel.STAND_CENTER_Z
+		var min_clearance := 2.5 if store else 1.8
+		# Station-service : l'aire des pompes devant le magasin compte aussi.
+		var court := ShopModel.FORECOURT if shop.kind == ShopModel.STATION else 0.0
 		var xf := shop.transform()
 		var bad_road := 0
 		var bad_building := 0
 		for i in 7:
 			for j in 7:
-				var local := Vector3((i / 6.0 - 0.5) * size.x, 0.0, center_z + (j / 6.0 - 0.5) * size.z)
+				var local := Vector3((i / 6.0 - 0.5) * size.x, 0.0,
+						center_z - court * 0.5 + (j / 6.0 - 0.5) * (size.z + court))
 				var p := xf * local
 				if map.road_clearance_at(p.x, p.z).x < min_clearance:
 					bad_road += 1
@@ -71,7 +102,7 @@ func test_shops_stay_off_roads_and_buildings() -> void:
 		assert_eq(bad_road, 0, "%s (%s) : pas sur la chaussée ni le trottoir" % [shop.id, shop.landmark])
 		assert_eq(bad_building, 0, "%s (%s) : pas dans un immeuble" % [shop.id, shop.landmark])
 		# La façade donne sur la rue : la chaussée est devant (-Z).
-		var front := xf * Vector3(0.0, 0.0, -size.z * 0.5 - 4.0)
+		var front := xf * Vector3(0.0, 0.0, -size.z * 0.5 - court - 4.0)
 		var back := xf * Vector3(0.0, 0.0, size.z * 0.5 + 4.0)
 		assert_true(map.road_clearance_at(front.x, front.z).x < map.road_clearance_at(back.x, back.z).x,
 				"%s : la façade regarde la rue" % shop.id)
@@ -285,8 +316,17 @@ func test_run_over_passer_by_drops_cash() -> void:
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	await physics_frames(2)
 	assert_eq(pickups.count(), 1, "pas ramassés de loin")
-	player.global_position = at + Vector3(0.3, 0.2, 0.2)
-	await physics_frames(2)
+	assert_true(player.get_tree().get_first_node_in_group(&"player") == player, "c'est elle qui ramasse")
+	assert_false(player.get_tree().paused, "le jeu n'est pas en pause")
+	# Sur les billets eux-mêmes : ils tombent jusqu'à 0,8 m du passant, au
+	# hasard (posée à côté du passant, elle les ratait parfois de 20 cm).
+	var base: Vector3 = pickups._items[0]["base"]
+	assert_true(Vector2(base.x - at.x, base.z - at.z).length() < 1.2, "tombés près du passant")
+	player.global_position = base + Vector3(0.3, 0.2, 0.2)
+	for i in 10:
+		await physics_frames(1)
+		if pickups.count() == 0:
+			break
 	assert_eq(pickups.count(), 0, "ramassés en passant dessus")
 	assert_eq(GameState.money, GameState.START_MONEY + amount, "dans la poche")
 	GameState.new_game()

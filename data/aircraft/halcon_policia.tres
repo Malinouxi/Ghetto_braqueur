@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Halcón de la Policía"
+wealth_tier = 2
+body_style = &"heli"
+body_color = Color(0.93, 0.94, 0.95, 1)
+livery = true
+police = true
+body_size = Vector3(1.9, 1.75, 3.3)
+ground_clearance = 0.5
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 1300.0
+center_of_mass_height = 1.2
+power_kw = 300.0
+top_speed_kmh = 190.0
+idle_rpm = 400.0
+redline_rpm = 1000.0
+cylinders = 2
+turn_rate = 1.5
+accent_color = Color(0.1, 0.2, 0.52, 1)

@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="2_give"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_eliminate.gd" id="3_kill"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("2_give")
+weapon = &"pistolet"
+ammo = 36
+text = "Écoute Chucho."
+lines = PackedStringArray("chucho|Des munitions. Je les ai achetées au même type que mes montres, alors vise bien : la moitié sont peut-être en chocolat.")
+checkpoint = true
+
+[sub_resource type="Resource" id="kill"]
+script = ExtResource("3_kill")
+place = "Planque (Ghetto)"
+offset = Vector3(40, 0, 0)
+count = 3
+text = "Chasse les Requins du quartier"
+lines = PackedStringArray("chucho|Ils sont au bout de la rue. Moi je reste ici. Je surveille... le linge.")
+provoke_lines = PackedStringArray("marisol|La laverie est sous ma protection. Dites-le à votre Kévin.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "giver:chucho"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir Chucho."
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_2"
+title = "Racket à la laverie"
+giver = &"chucho"
+act = 1
+pitch = "Les Requins du Bitume sont passés à la laverie : ils veulent « une participation ». Trois types en blouson attendent leur argent au bout de la rue. Va leur expliquer que la laverie est sous ta protection. Avec des arguments en plomb."
+intro = PackedStringArray("chucho|Ils ont dit « participation », cousine. Moi j'ai entendu « on revient avec des battes ».", "marisol|Ils viennent pour des battes ? Je viens avec un pistolet.")
+outro = PackedStringArray("chucho|Partis ! Enfin, couchés. Le linge est sauvé !", "chucho|Mais le Grand Kévin ne va pas aimer ça. Il n'aime rien, d'ailleurs. Surtout pas les escabeaux.")
+steps = [SubResource("give"), SubResource("kill"), SubResource("back")]
+reward = 300
+requires = Array[StringName]([&"fredo_2"])

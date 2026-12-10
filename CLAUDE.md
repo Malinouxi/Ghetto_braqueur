@@ -14,12 +14,16 @@ semaine, et répond à une liste numérotée de points à vérifier.
 ## Outils
 
 Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset externe : maillages
-procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders.
+procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : les grands
+monuments (mairie, église) sont modélisés dans Blender (MCP Blender sur le PC du joueur) et
+exportés en `models/buildings/*.glb` ; les sources `.blend` sont dans `models/sources/`
+(`.gdignore` : Godot ne les importe pas). `LandmarkModel` relit le `.glb` et refait des
+surfaces `MeshKit` (couleurs des matériaux passées en linéaire avec `srgb_to_linear`).
 
 ```bash
 tools/godot.sh --version                       # télécharge Godot la première fois si besoin
 tools/test.sh                                  # tous les tests (doit finir par « 0 échec(s) »)
-tools/test.sh --only=test_shops                # un seul fichier de tests
+tools/test.sh --only=test_shops                # un seul fichier de tests (--only=a,b : plusieurs)
 tools/godot.sh --headless --path . --import    # après l'ajout d'un class_name
 tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville --hour=21.5
 ```
@@ -28,12 +32,36 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Captures : Xvfb + lavapipe, **les FPS affichés ne veulent rien dire**. Plusieurs captures
   peuvent tourner en parallèle (`( ... &)`). Regarder l'image avec l'outil Read.
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
-  `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Les Hauts »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
-  `--map`, `--overview=x,y,z,yaw,pitch`, `--near=<type>[,distance]` (mobilier, `vitrine`...),
-  `--shop=N[,back[,menu]]`, `--watch-traffic`, `--quit-after-ready=N` (test de fumée),
+  `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
+  « Pontons », « Les Hauts », « Îlot des Contrebandiers »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
+  `--map`, `--overview=x,z,hauteur,cap,inclinaison[,délai]` (caméra fixe, tout affiché à toute
+  distance : ses appels de dessin ne veulent rien dire ; avec un délai, elle ne prend la main
+  qu'après), `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement), `--near=<type>[,distance]` (type de mobilier comme
+  `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
+  (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
+  `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
+  (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
+  (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
+  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital)), `--boat=<fichier>` (à bord d'un
+  bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
+  large le plus proche), `--heli=<fichier>[,altitude]` (aux commandes d'un hélicoptère de
+  `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude), `--avion=<fichier>[,altitude]`
+  (aux commandes d'un avion de `data/aircraft` : au bout de la piste, dans l'axe, ou en vol
+  devant elle à cette altitude, à sa vitesse de croisière),
+  `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
+  proche, d'un style donné : `tow`, `moto`...),
+  `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
+  `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
+  appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
-  `--touch` (commandes tactiles sur PC), `--no-shadows`.
-- Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`).
+  `--touch` (commandes tactiles sur PC), `--no-shadows`, `--weather=pluie|brouillard|beau`
+  (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
+  ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
+  temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
+  (elle marche toute seule, joystick tenu : `0,-1` = tout droit).
+- Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
+  `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
+  vu de près).
   Galerie de personnages : `scripts/test/character_gallery.gd` (`--pose=`, `--style=`, `--walk`).
 
 ## CI et livraison
@@ -44,6 +72,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Vérifier la CI avec `gh api` (REST seulement) :
   `gh api "repos/Malinouxi/Ghetto_braqueur/actions/runs?head_sha=$(git rev-parse HEAD)"`.
 - `ci/debug.keystore` est une clé de debug **volontairement publique** (mot de passe « android »).
+- `tools/test.sh` a un chien de garde : bloqués plus de `TEST_TIMEOUT` s (300), les tests sont
+  arrêtés par SIGSEGV et le journal donne la pile GDScript (code de sortie 124).
 - Commits en français, par étapes d'un jalon : « J4 (1/3) : ... », avec une liste à puces de ce
   qui change pour le joueur. En fin de jalon : README (« Ce qu'il y a dans la version
   actuelle »), tableau des jalons du PLAN, `docs/SUIVI.md`, puis une liste numérotée de points à
@@ -51,23 +81,289 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 
 ## Architecture
 
-- Autoloads : `EventBus` (signaux globaux), `GameState` (argent, vie, énergie), `InputRouter`,
-  `Settings`, `DebugOverlay` (menu Debug, F1).
+- Autoloads : `EventBus` (signaux globaux), `GameState` (argent, vie, énergie, `arsenal`,
+  `wanted`, `day`, `flags` = progression sauvegardée), `InputRouter`, `Settings`, `DebugOverlay` (menu Debug, F1).
 - Scène principale `scenes/world/island.tscn` → `scripts/world/island_world.gd` : génère l'île
   (`island/island_generator.gd` → `IslandMap`, plan fixe dans `island_layout.gd`), la construit
   (`island/island_builder.gd`), puis crée la vie : `life/pedestrians.gd`, `life/traffic.gd`,
-  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`.
+  `parked_cars.gd`, `shops/shops.gd`, `pickups.gd`, la police (`scripts/police/police.gd`) et
+  la casse (`breakables.gd`).
+- Construction : `BuildingDetails` (toits, balcons, escaliers de secours... en MultiMesh d'un
+  cube et d'un cylindre unitaires), `LandmarkModel` et `ServiceModel` (`world/services/`),
+  `StreetInfra` (génération : feux, passages piétons, lignes électriques, pubs, parkings,
+  clôtures) et `StreetInfraBuilder` (leur construction). Collisions du décor : un corps
+  statique par morceau d'île (`IslandBuilder.chunk_body`), formes ajoutées au serveur
+  physique. Feux tricolores : `life/traffic_signals.gd` (cycle commun, lampes animées par
+  `traffic_light.gdshader`), respectés par `Traffic.red_light`.
+- Tout-terrain (J6) : `Wilds` (génération, dernière passe, `L.SEED + 83`) remplit
+  `IslandMap.wild_spots` (cratère, carrière, cascade, cabane, départ du rallye), `plants`,
+  `rocks`, `jumps` (tremplins) et `rally_gates` ; `WildsBuilder` les construit (MultiMesh par
+  type et par morceau, troncs et rochers solides, fumée en `GPUParticles3D` préparées au
+  chargement avec `shaders/smoke.gdshader`). Relief : `volcano_height` (cuvette du cratère),
+  `quarry_height`. Sols du volcan par altitude (`JUNGLE_UP_TO`, `VOLCANIC_ROCK_FROM`).
+  En jeu : `StuntJumps` (sauts uniques, `flags["saut_<n>"]`), `Rally` (`missions/rally.gd`,
+  bouton du HUD au départ, `StepGoTo.shared_clock`, `flags["record_rallye"]`), magot de la
+  cabane (`Pickups.place_stash`, `flags["cabane_trouvee"]`).
+- Port et aérodrome (J6) : `Docks` (`reserve()` juste après la grille d'occupation : terre-plein
+  du quai et aire des avions libres ; `place()` en dernier, `L.SEED + 89`) remplit
+  `IslandMap.boxes` (conteneurs, caisses : `Box`), `port` (grues, cargo, passerelle, export,
+  postes des vigiles...) et `airfield` (avions, tour, balises) ; points de scénario `docker` et
+  `mecano` (tenue `docker`, `Pedestrians.POINT_STYLES`). Relief : `Docks.port_flatten`
+  (terre-plein à `PORT_LEVEL`, impasse comprise), `straight_coast` (pas de bruit sur la côte le
+  long du quai), `in_port_water` (fond à `QUAY_DEPTH`). `DocksBuilder` construit (MeshKit par
+  morceau et par partie, collisions par pile de conteneurs). En jeu : `SiteGuards` (`GangCrew`
+  postée : arme à la main près d'eux, délit ou coup de feu à côté → ils tirent ; calmes quand
+  elle est loin, morts remplacés), `ExportList` (`missions/export_list.gd` : trois modèles par
+  jour tirés de `GameState.day`, livrés arrêtés sur l'emplacement « EXPORT » ;
+  `flags["export_jour"|"export_faits"|"export_total"]`).
+- Plage et marina (J6) : `Seaside` (`reserve()` après celle des `Docks` : promenade = axe du
+  boulevard du front de mer décalé de `PROMENADE_OFFSET` côté mer, postes de maîtres-nageurs,
+  paillotes, boucle du quad et son couloir sans serviettes, esplanade de la marina ; `place()`
+  après le port : mobilier de la promenade, points `sauveteur`/`barman`/`paillote`/`marin`/
+  `plaisancier`, quai, pontons, bateaux, capitainerie, places, *La Dolce Mafia*) remplit
+  `IslandMap.beach` et `marina`. Tirages locaux au sel `Seaside.SALT` (103). Relief :
+  `marina_flatten` (esplanade à `MARINA_LEVEL`), `marina_road_flatten` (rampe du « Quai des
+  Yachts », rue nue), `straight_coast`, `in_marina_water`. `SeasideBuilder` construit (mêmes
+  parties que `DocksBuilder`, collisions `Mer_collisions_*`). Policier à quad : `BeachPatrol`
+  (`PoliceCar` en physique sans route, `road` = −1, seul sur sa selle) créé par
+  `PoliceUnits._maintain_beach_patrol` (le jour, elle à moins de `BEACH_RANGE` de la boucle)
+  via `Traffic.add_free_car` ; il parcourt `beach["patrol"]`, poursuit comme une voiture et y
+  revient (`end_pursuit`). Véhicules de police : `VehicleData.is_police()` (`police` ou style
+  `police`) : gyrophare, jamais à l'export ni au garage. Lieux « Grande Plage », « Pontons ».
+- Golf, Les Hauts, Palmiers (J6) : `GolfCourse` (`reserve()` après celle de `Seaside` : départs,
+  greens et club-house aplanis (`_flatten`), fairways et bunkers réservés ; `place()` après la
+  plage : points `golfeur`, palmiers le long des fairways, voiturettes du club
+  (`ParkingSpot.model`)) remplit `IslandMap.golf` (trous `L.GOLF_HOLES`, club-house
+  `L.GOLF_CLUBHOUSE`), sel 109 ; fairway clair dans `IslandBuilder._ground_color`
+  (`GolfCourse.fairway_weight`) ; `GolfBuilder` construit. Jardins clos : notés par
+  `StreetInfra._place_garden_walls` dans `IslandMap.gardens` (`Garden.frame()` : +Z vers la
+  rue). `Villas` (après le golf, sel 113) : villas des Hauts (`map.villas` : portail à
+  lanternes, piscine, transats, points `transat`/`piscine` en `indoor` qui ressortent par le
+  portail, poste du vigile) et pavillons des Palmiers (`map.pavilions` : boîte aux lettres,
+  flamants en plastique) ; `VillasBuilder` construit. `PartsBuilder` : base commune de
+  `GolfBuilder` et `VillasBuilder` (kits par morceau et partie, collisions, étiquettes).
+  Sécurité privée : `SiteGuards.create_site(monde, nom, postes, caps, &"securite")` (tenue
+  sable, lunettes, cent pas de 0,4 m). Alarmes : `VehicleData.alarm` (Vendetta Turbo) ; monter
+  dans une sportive garée déclenche `CarAlarm` (sirène `alarme_auto`, feux qui clignotent via
+  `Vehicle.flashing`, délit `vol_voiture` entendu sans être vu : `Police.HEARD`). Centre
+  commercial : `LandmarkModel.CENTRE` (« Plaza Las Palmeras », dernier de `L.SERVICES`) ; son
+  parking (`map.lots`), ses places et ses clients (points `galerie`) viennent en dernier
+  (`IslandGenerator._place_mall`, sel 127) pour ne pas renuméroter les places de l'île (chaque
+  place garde sa voiture : graine = numéro de place).
+- Météo (J6) : `Weather` (nœud « Meteo » de l'île, créé après la sauvegarde ; état en statiques
+  lues comme `DayNight.night` : `Weather.rain`, `wet`, `fog`, `mode`, remis à zéro par
+  `reset()` à la sortie et dans `cleanup()` des tests). Prévision par jour `forecast(day)`
+  (sel 131, jour 1 toujours beau) : averse de 3 à 5 h de jeu un jour sur trois, brouillard du
+  matin trois fois sur dix ; menu Debug : auto, pluie, brouillard, beau temps forcés. Gouttes
+  = `GPUParticles3D` qui suivent la caméra (`shaders/rain.gdshader`, préparées sous l'écran
+  de chargement par `warm_up()`), bruit de pluie synthétisé. Globale de shader `wetness`
+  (`project.godot`) : routes sombres et luisantes avec flaques (`road.gdshader`), dessus
+  des surfaces plus sombres (`vertex_color*.gdshader`), reflets des lampadaires
+  (`light_pool.gdshader`). `DayNight._apply` : ciel couvert, brouillard (`fog_distances`),
+  soleil voilé. En jeu : adhérence (`Vehicle`, `Weather.wet`), phares (`gloomy()`),
+  circulation plus lente et moins dense (`caution()`), passants plus rares et pressés
+  (`hurry()`, `Pedestrians.RAIN_SHY_POINTS`, `_shelter`), vue des témoins et de la police
+  × `sight()`.
+- Mer (J7) : `Sea` (nœud « Mer », `Sea.create(map, heights)` dans `IslandBuilder._build_water`) :
+  houle = somme de sinusoïdes verticales (`Sea.WAVES` : trois houles, un clapot), calculée
+  pareil par `height_at(x, z)` (physique) et par `water.gdshader` (paramètres de
+  `shader_waves()`, phases `shader_phases(Sea.time)`, horloge qui avance avec la physique).
+  Calme au bord, houle au large : `swell_at` (texture R8, un octet par sommet de la grille,
+  tirée de `map.coast`). Maillage qui suit la caméra (`build_grid_mesh` : mailles de 1,6 m qui
+  grossissent, chaque vague effacée avant que les mailles soient trop grandes pour elle,
+  anneau plat jusqu'à `FAR`). `floor_at` (terrain, plus profond dans les bassins au pied des
+  quais : `map.basins`, la grille de 8 m y fait une pente), `depth_at`, `current_at` (courant
+  au-delà de la grille + `CURRENT_MARGIN`), `splash()` (gerbe : matériau des fumées de roues,
+  « plouf » synthétisé). Statiques remises à zéro par `reset()` (sortie, `cleanup()` des
+  tests). Nage : `Player` (`is_swimming`, `is_diving`, `is_climbing` ; `SWIM_DEPTH`,
+  `STAND_DEPTH` ; plongée au bouton Saut ; `find_ledge`/`hoist` sur un bord bas ; échelles
+  `map.ladders` (port, marina, poupe de *La Dolce Mafia*) : `Sea.ladder_near`,
+  `climb_ladder`, dessinées par `DocksBuilder.ladder_mesh`). Ni arrestation à la nage ni sur
+  l'échelle ; policiers et gangsters attendent au bord (`Cop.WADE_DEPTH`). Caméra jamais
+  sous l'eau (`CameraRig._pitch_above_water`). Voitures : `Vehicle._update_water` (poussée et
+  traînée aux coins du bas de caisse, de `FLOAT_START` à `FLOAT_END` en `SINK_TIME`, moteur
+  noyé = épave, le conducteur sort par `bail_out`), `Vehicle.submerged`.
+- Bateaux (J7) : `Boat` (`vehicles/boat.gd`, hérite de `Vehicle`, sans roues ; origine à la
+  flottaison, proue −Z) : six points de coque en ressorts amortis sur `Sea.height_at`,
+  traînée réglée pour la vitesse de pointe (`_thrust_drag`, `_linear_drag`, plus forte gaz
+  coupés), quille (`side_grip`, « carve »), hélice seulement si elle trempe, lacet arcade
+  (`turn_rate`), gîte (`bank`), déjaugeage (`planing`), sauts sur les crêtes (`_ride_waves`),
+  figures en l'air (`tricks` : jet-ski, payées à l'arrivée), chavire → `bail_out`, épave qui
+  coule ; sans pilote et arrêté, il « mouille » (`moor()` : figé, posé sur la houle). Données
+  `data/boats/*.tres` (`VehicleCatalog.BOAT_PATHS`, `boat(file)`, `instantiate()`), styles
+  `VehicleData.BOAT_STYLES`, maillages `BoatModel` (coque à couples). `Moorings` (« Amarres »
+  de l'île) : bateaux de la marina (`Seaside.DRIVABLE`), jet-skis de la location
+  (`map.beach["rental"]`, meta `rental_price` : payé ou volé, délit `vol_voiture`), hors-bord
+  des contrebandiers ; copies en MultiMesh de loin, vrai `Boat` à moins de `ACTIVE_RADIUS`.
+  `SeaTraffic` (« BateauxAuLarge ») : flotte `FLEET` sur la boucle `L.SEA_ROUTE` (lissée,
+  une voie à droite par sens), sur rails ; `SeaSkipper` (le patron) s'arrête devant elle,
+  `can_be_carjacked`/`carjacked` : il saute à l'eau, sa place est reprise loin d'elle.
+  `Player` : `boat_near(reach)`, `boat_hint`, `board(other)` (« Aborder », d'un bateau à
+  l'autre, sous `BOARD_SPEED`).
+- Îlot des Contrebandiers (J7) : `Islet` (dernière passe du générateur, sel 137 ; relief
+  `hill_height` ; crique = encoche de `L.COAST[1]`) remplit `IslandMap.islet` (ponton,
+  hors-bord, cabane, magot `Islet.STASH_FLAG`, caisses, phare, gardes) ; `IsletBuilder`
+  construit (faisceau du phare : `shaders/lighthouse_beam.gdshader`, tourne dans le shader) ;
+  gardes `SiteGuards` en tenue `&"contrebandier"`. Lieu « Îlot des Contrebandiers ».
+- Ce qui vole (J7) : `Aircraft` (`vehicles/aircraft.gd`, hérite de `Vehicle`) : commandes
+  (`input_move` à plat dans le monde, `input_climb`, `input_yaw`, `auto_yaw`), sonde du sol
+  (`landed`, `ground_gap` jusqu'à `PROBE_RANGE`, l'eau compte), chocs et crash
+  (`_check_air_impact`, `crash` : épave, pilote éjectée), `_torque_for`, turbulences au-delà
+  de la grille de l'île (`Sea.beyond_island`, `turbulence`, `home` : secousses ; poussé vers
+  l'île, ou l'avion qui y vire). Dans le joueur, `Aircraft` = ce qui vole (caméra lointaine,
+  disposition tactile de vol, sortie en vol, messages de crash).
+- Hélicoptère (J7) : `Helicopter` (`vehicles/helicopter.gd`, hérite d'`Aircraft`, sans roues ;
+  origine sous les patins, nez −Z) : rotor qui se lance (`rotor`, 3 s) et porte au-delà de
+  `LIFT_FROM` ; portance qui suit une vitesse verticale visée (`input_climb`, arrondi près du
+  sol), force horizontale vers `input_move` (monde, à plat) bornée par `max_accel`, assiette
+  ramenée vers « haut penché de l'accélération » (PD), lacet automatique vers où il va
+  (`auto_yaw`, un joystick) ou `input_yaw` (deux joysticks : `Settings.fly_scheme`, menu
+  Debug) ; posé (`landed`, sonde vers le bas, l'eau compte) : il ne glisse pas. Pales :
+  `_check_strikes` (rayons sur le disque : choc, dégâts, rebond) et `_check_blades` (cibles de
+  `Combat.TARGET_GROUP` dont la capsule traverse la tranche du disque : `blade_crosses`).
+  Épave : chute, la pilote éjectée (`thrown_off`, `CRASH_MESSAGES`). En vol, « Sortir » la
+  pose à côté de la porte (elle tombe). Données `data/aircraft/*.tres`
+  (`VehicleCatalog.AIR_PATHS`, `aircraft(file)`, `VehicleData.is_aircraft()`/`is_heli()`,
+  groupe « Aéronef » : `climb_rate`, `max_tilt`, `max_accel`, `rotor_radius`...), maillage
+  `HeliModel` (disque du rotor : matériau du verre, préparé au chargement), son `RotorSynth`.
+  Commandes : `InputRouter.get_fly_climb()` (Monter/Descendre), `touch_tilt` (joystick
+  droit), dispositions `TouchControls.layout_for(..., is_flying, fly_scheme)` ; caméra
+  `CameraRig` en mode hélico (plus loin, plus haut, `HELI_FAR`). Hélistations : `Helipads`
+  (dernière passe du générateur, sans tirage : aérodrome, toit de l'hôpital avec son échelle
+  de façade `site` = `&"toit"` dans `map.ladders`, poupe de *La Dolce Mafia*) remplit
+  `map.helipads` ; `HelipadsBuilder` construit ; `AircraftSpots` (« Aeronefs ») pose un
+  hélicoptère sur chaque aire et une avionnette sur chaque place de l'aérodrome qui a un
+  fichier (`Docks.PLANES`, clé `plane` de `map.airfield["planes"]`), et remet chacun en
+  place quand elle est loin (`spots`, `crafts`).
+- Avion léger (J7) : `Airplane` (`vehicles/airplane.gd`, hérite d'`Aircraft` ; origine au
+  sol sous les roues, nez −Z) : train à trois rayons (ressorts amortis, adhérence de côté,
+  roulement ou freins gaz coupés, roulette avant qui braque moins en vitesse :
+  `_nose_wheel_angle`) ; gaz `input_power` (0 = croisière en l'air, freins au sol ;
+  `throttle` réel), poussée et traînée en v² (vitesse de pointe à plein gaz) ; portance
+  verticale qui suit la montée voulue (trim automatique), plafonnée en (vitesse /
+  `stall_speed_kmh`)² (`stalled` : le nez tombe) ; la pente rend ou prend de la vitesse
+  (`ENERGY`, seulement ce que l'aile porte) ; virage par force centripète (`turn_error` vers
+  `input_move` ou manche `input_roll`), dérive (`KEEL`), assiette PD vers la trajectoire
+  (bornée : `MAX_DIVE`, `MAX_CLIMB`) penchée de `turn × max_tilt` ; arrondi près du sol et
+  gaz coupés au joystick en descendant (`LANDING_IDLE_BELOW`) ; atterrissage dur
+  (`HARD_LANDING`, `hard_landings`) ou crash (`CRASH_LANDING`) ; garé, il s'endort
+  (`_settle`). Données `data/aircraft` (style `avion`, `is_plane()`, `stall_speed_kmh`,
+  `wingspan`), maillages `PlaneModel` (cabine vitrée, hélice à part et son disque), son
+  `EngineSynth`. Joueur : `Player._pilot` (un joystick : direction et gaz = poussée ; deux :
+  gauche gaz et palonnier, droit manche) ; caméra `plane_distance`... ; HUD : « DÉCROCHAGE »
+  (`Hud.air_speedo_text`).
+- Quartiers simplifiés vus de loin (J7) : `FarDistricts` (`IslandBuilder.far`, nœud
+  « Lointain ») : par carré de 2 × 2 morceaux, un sol à mailles de 16 m (rubans des routes
+  posés dessus, jupes sur les bords) et une copie de ses immeubles (même boîte, même
+  matériau, mêmes données) et des bâtiments publics (boîtes) ; dessiné au-delà de
+  `FAR_FROM` du centre du carré (`custom_aabb` commune) ; les morceaux détaillés (sol,
+  routes, immeubles, `Services`) y sont reliés par `visibility_parent` (`attach`,
+  `attach_at`) et ne se dessinent qu'en deçà. Caméra en hélicoptère jusqu'à
+  `CameraRig.HELI_FAR` (6 km), mer jusqu'à `Sea.FAR`, ciel sous l'horizon teinté comme la mer
+  (`DayNight.SEA_HAZE`).
+- Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
+  quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
+  `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
+  quartier d'un passant ou d'une voiture de la circulation : mélange aux frontières.
+- Casse (`Breakables`) : lampadaires, feux, cabines et bouches d'incendie sont des instances
+  des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
+  zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
+  `Vehicle.shatter_glass`, `ShopSite.shatter`, uniform d'instance `shatter` de
+  `glass.gdshader`. Cabine démolie : `Breakables.point_broken(idx)`.
+- Sauvegarde (`core/save_game.gd`) : un emplacement JSON `user://partie.json`, versionné
+  (`SaveGame.VERSION`, `migrate()` à compléter à chaque changement de format), écrit via un
+  fichier temporaire. Relue une fois au lancement (`IslandWorld._load_save`), on réapparaît
+  devant la planque. Planque = `Hideout` devant la porte du bâtiment `LandmarkModel.PLANQUE`
+  (laverie de Chucho, le lieu « Planque (Ghetto) » est déplacé devant sa porte) : dormir fait
+  passer le temps, soigne et sauvegarde. Les tests écrivent dans `user://test_partie.json`.
+- Missions (`scripts/missions/`) : `MissionData` (`data/missions/*.tres`, listées dans
+  `MissionCatalog.PATHS`, étapes en sous-ressources `MissionStep` : `StepGoTo`, `StepSteal`,
+  `StepLoseWanted`, `StepTalk`, `StepGive` (arme, argent), `StepRob` (braquer une boutique,
+  `ShopSite.times_robbed`), `StepRepaint` (atelier)...), répliques « qui|texte ». Chrono :
+  `StepGoTo.time_limit`. Un donneur apparaît sur la carte dès qu'il a une mission pour elle. `Missions` (enfant de l'île) place
+  les donneurs (`MissionCatalog.GIVERS`, `MissionGiver` : icône, halo, « Parler à... »), fait
+  tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
+  (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
+  Échec (mort, arrestation, voiture perdue ou épave) : `MissionHud` propose Réessayer / Abandonner.
+- Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
+  bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
+  (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté
+  (`MissionRun.adopt`, jamais retiré). `StepPickup` (client), `StepGoTo.point`/`stop`. Record :
+  `GameState.flags["record_<job>"]`.
+- Courses (J7) : `Race` (`missions/race.gd`, base commune, `Race.all`) : départ (`start_point`,
+  `start_radius`, `start_height`), véhicule accepté (`accepts`), bouton du HUD
+  (`Race.button_for`), parcours construit à la volée (`Race.compose` : une `StepGoTo` par
+  porte, `shared_clock`, chrono = longueur / allure + marge), récompense et record
+  (`flags["record_<job>"]`), drapeau à damier sur la carte (`map_label()`, vide pour le
+  rallye). `Rally` (terre, `Rally.build_for(map)`), `BoatRace` (« TourDeLIle » :
+  `L.BOAT_RACE`, bouées qui suivent la houle, `AHEAD` portes affichées), `AirRace`
+  (« CircuitDesAnneaux » : `L.AIR_RACE` en (x, hauteur au-dessus de l'obstacle, z),
+  `floor_under`, anneaux en MultiMesh émissif du groupe `STREET_LIGHTS`, l'anneau visé
+  à part). `StepGoTo.direct` (GPS en ligne droite, sans routes) et `ring` (distance 3D, pas
+  de repère au sol) ; `MissionStep.shows_marker`/`flies_there`. GPS : `set_target(point,
+  hold, straight)` (`held` : pas de « Vous êtes arrivée » ni d'effacement à l'arrivée).
+  Tremplins flottants : `SeaJumps` (« TremplinsFlottants », `L.SEA_JUMPS`, `ramps` en
+  statique, `surface_at` lu par `Boat` en plus de la houle, `_ride_ramp` ; saut suivi comme
+  `StuntJumps`, `flags["saut_mer_<n>"]`). `Boat._hold_pitch`/`_hold_roll` : gaz, frein ou
+  direction tenus au décollage ignorés en l'air jusqu'au relâchement.
+- Gangs (`scripts/gangs/`) : `GangCrew` (une bande créée par une étape : `StepEliminate`,
+  `StepSteal.guards`, gardée par nom dans `MissionRun.crews`) place des `Gangster` sur les
+  trottoirs (`free_spots`), les rend hostiles (approche, coup reçu, coup de feu proche), tire
+  pour eux (`MAX_SHOOTERS` à la fois). Le chef = `boss_look()` (le Grand Kévin). Mission réussie :
+  `release()`, la bande disparaît quand elle est loin. Repaire : lieu « QG des Requins ».
+- État des voitures : `Vehicle.health` (1 = neuve), baisse aux chocs (`_check_impact` :
+  variation de vitesse d'une image au-delà de `IMPACT_FROM`) et aux balles ; fumée sous
+  `SMOKE_BELOW`, moteur affaibli puis épave (`engine_factor()`). Après une téléportation,
+  appeler `forget_impacts()`. Garage : `Workshop` (`world/workshop.gd`, emplacement bleu devant
+  l'atelier) ouvre `ui/workshop_menu.gd` (réparer, repeindre = perdre la police si elle ne
+  voit pas, revendre `SALES_PER_DAY` voitures par jour). Capture : `--atelier`.
 - Données en `.tres` : `data/vehicles`, `data/zones` (`ZoneData` : richesse, styles, voitures,
   argent en poche, habillage), `data/shops`.
 - Événements : `EventBus.stimulus_emitted(kind, position, radius, source)` fait réagir les
-  passants (`accident`, `mort`, `agression`) ; `EventBus.crime_committed(kind, position,
-  severity, offender)` est déjà émis (`braquage_voiture`, `pieton_renverse`) mais **personne ne
-  l'écoute encore** : c'est l'entrée de la future police (J4).
+  passants (`accident`, `mort`, `agression`, `coup_de_feu`, `racket`) ;
+  `EventBus.crime_committed(kind, position, severity, offender)` est écouté par `Police` : les
+  passants qui voient (ou entendent) un délit de l'héroïne courent à une cabine ; un appel
+  abouti appelle `GameState.wanted.report()` (`police/wanted.gd` : chaleur, étoiles, zone de
+  recherche). Barème des délits : `Wanted.CRIMES`.
+- Police (`scripts/police/`) : `Police` (témoins, appels) crée `PoliceUnits` (voitures
+  `PoliceCar` = `TrafficCar` avec une tâche PATROL/PURSUIT/PARKED/BLOCK, agents `Cop`, barrages,
+  vue, arrestation, « coincée en voiture » ; `BeachPatrol` : le quad de la plage).
+  Commissariat et hôpital : `world/services/`.
+  Sons synthétisés (sirène, alarme, rotor) : `police_sounds.gd`, tous préparés au chargement
+  par `PoliceSounds.prepare()` (la sirène coûte 25 ms à synthétiser).
+- Police en mer et dans les airs (J7) : `CoastGuard` (vedette `vedette_policia`, pilote et
+  tireur : `SEA_UNITS` selon les étoiles quand `PoliceUnits.heroine_at_sea()`, apparition au
+  large hors de vue, sonde du fond `clear_heading`/`deepest_heading`, attente au rivage,
+  éperonnage à `RAM_STARS`) ; `PoliceHeli` (enfant de son `Helicopter` `halcon_policia`,
+  pilote et cible du combat : orbite, montée devant les obstacles, projecteur la nuit avec
+  le pinceau `beam_mesh()` du phare, rafales ; `take_hit` abîme l'hélicoptère ; abattu →
+  `heli_wrecks`, répit `HELI_COOLDOWN`). Tirs de la police : `PoliceUnits.fire_at(bouche,
+  cible, source, portée, précision, corps à ignorer)` (jamais quand elle plonge :
+  `heroine_hidden()` ; balle perdue arrêtée par l'eau). Combat : cible `is_airborne()`
+  (optionnel) = visée sans limite verticale, portée × `AIR_REACH`, coque tolérée `AIR_HULL`.
+  Cinq étoiles : `SEALS` (barrages de `build_roadblock(..., site)` au port et à
+  l'aérodrome, hors de vue, jamais à moins de `SEAL_NEAR`), hors du compte des barrages
+  ordinaires.
+- Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
+  cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
+- Boutiques (`scripts/world/shops/`) : `ShopSite` (une par boutique, comptoir, vendeur
+  `ShopClerk` qui est une cible) ; braquage express = `Holdup` (jauge d'intimidation, sac,
+  alarme), affiché par `ui/holdup_hud.gd`. `ShopSite.robbing` = le braquage en cours (le
+  joueur s'en sert pour le bouton « Crier »).
+- Souris (PC) : pas dans la table des actions ; `InputRouter.mouse_button()` ne reçoit que les
+  clics que l'interface n'a pas pris.
 - Personnages : un seul maillage low-poly animé **par shader** (pas de squelette),
   `CharacterVisual` + poses (`CharacterVisual.Pose`), look par quartier (`character_look.gd`).
 - Véhicules : physique à rayons maison (`vehicles/vehicle.gd`), surfaces dans `surfaces.gd`.
   Les voitures de la circulation roulent **sur rails** (cinématique, presque gratuit) et
-  repassent en physique au choc (`life/traffic_car.gd`).
+  repassent en physique au choc (`life/traffic_car.gd`). Deux-roues (`VehicleData.two_wheels()`) :
+  la physique reste droite, seul `Vehicle.seat_parent()` (modèle, roues, pilote) penche ; un
+  conducteur peut avoir `thrown_off(vehicle, velocity, impact)` (éjecté au gros choc). `VehicleData.drivable` (la moto est un
+  décor), `livery` (garde ses couleurs). Dépanneuse : `TowHitch` (enfant « Attelage »),
+  `Generic6DOFJoint3D` en physique, remorque qui suit sur rails dans la circulation.
+- Poses : `CharacterVisual.Pose` = les `special_pose(id)` de `character.gdshader` ; les poses
+  du haut du corps vont de `FIRST_UPPER_POSE` à `LAST_UPPER_POSE` (15 à 18), `RIDE` (19, à
+  moto) est une pose entière. Ajouter une pose = l'ajouter aux deux endroits.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
@@ -77,27 +373,83 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   parodique (années 80, humour noir).
 - Une fonctionnalité = des tests (placement, comportement, cas limites). Ne jamais désactiver un
   test pour passer.
-- Matériaux : `MeshKit.vertex_color_material(roughness, emissive, double_sided)`. Les surfaces
+- Matériaux : `MeshKit.vertex_color_material(roughness, emissive, double_sided)` (le
+  double face n'a pas d'émission : pour un objet allumé vu des deux côtés, prendre le simple
+  face émissif et ajouter les deux enroulements, comme les anneaux d'`AirRace`). Les surfaces
   émissives ne brillent qu'avec l'uniform d'instance `lights_on` ; le groupe `STREET_LIGHTS` est
   allumé la nuit par `DayNight`. Éclairage commun : `shaders/include/lighting.gdshaderinc`.
 - Générateur :
-  - un **RNG séparé par nouvelle passe** (`L.SEED + 31`, `+47`, `+53`, `+59` déjà pris) pour ne
+  - un **RNG séparé par nouvelle passe** (`L.SEED + 1`, `+31`, `+47`, `+53`, `+59`, `+61`,
+    `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
+    de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
+    couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
+    131 météo, 137 `Islet`) pour ne
     pas décaler le reste de l'île ;
+  - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
+    de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
+    a, b, c)`, `spot_seed(passe, position)`) ; ajouter quelque chose ne change l'île qu'autour
+    (le port : 13 immeubles). Garder ce principe dans toute nouvelle passe. Une route
+    `"bare": true` (l'impasse du port) n'a ni immeubles, ni mobilier, ni boutique ;
   - grille d'occupation `OCC_CELL` 2 m (`OCC_ROAD`, `OCC_SOLID`, `OCC_FURNITURE`) ;
-  - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m.
+  - `road_clearance_at(x, z).x` = distance au bord de l'asphalte, trottoir `SIDEWALK` = 2 m ;
+  - `coast_distance_at`, `surface_at`, `is_land` lisent le **sommet le plus proche** de la
+    grille de 8 m (en escalier, jusqu'à 4 m d'écart) : interpoler `map.coast` pour placer
+    quelque chose à une distance précise du rivage (`Seaside._coast`). Un sommet pile sur le
+    trait de côte peut tomber à l'eau : faire passer la côte d'un quai sous sa dalle ;
+  - aplanissement sous les routes (`_flatten_segment`) : à poids plein, la route la plus
+    proche l'emporte (sans ça, deux rues voisines faisaient des marches dans le terrain).
 - Orientations : bâtiment `yaw = atan2(-t.y, t.x)` (X local le long de la route, +Z local à
   droite) ; mobilier `atan2(out.x, out.y)` (−Z face à la route) ; un `Label3D` regarde +Z, le
   tourner de PI pour qu'il regarde −Z.
 - Performances (Poco F5) : `visibility_range_end` sur tout ce qui est petit, pas d'ombres pour
-  les petits objets, maillages fusionnés par chunk. Repères : environ 280 draw calls dans le
-  ghetto ; île générée en environ 1,7 s et construite en 1,2 s (machine de dev).
+  les petits objets, maillages fusionnés par chunk. Repères (`--bench=10`, machine de dev) :
+  environ 300 appels de dessin et 3,2 ms de physique au ghetto (planque), 500 et 5,3 ms au
+  centre-ville, 150 et 2,6 ms au port (île redistribuée au J6 (3/6)), 295 et 4,5 ms à la
+  plage, 235 et 3,7 ms aux pontons (J6 (4/6)) ; fin du J6 : 293 appels à la planque, 535 au
+  centre-ville, 300 au port, 389 à la plage, 382 dans Les Hauts, 196 au sommet du volcan ;
+  J7 (3/6) : 299 à la planque, 504 au centre-ville, 305 au port, 323 à la plage, 307 dans
+  Les Hauts ; en hélicoptère au-dessus du centre (toute l'île visible) 454 à 40 m, 334 à
+  120 m, 308 à 250 m ; J7 (4/6) : 280 à l'aérodrome (268 avant, avec les avionnettes en
+  décor), 295 en avion à 120 m au-dessus du centre ; J7 (5/6) : en bateau de nuit à la plage,
+  80 appels et 2,3 ms de physique au calme, 108 à 116 et 4,2 à 5,6 ms à quatre étoiles (deux
+  vedettes et l'hélicoptère).
+  Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
+  précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
+  Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.
+- Pas de nouveau `StandardMaterial3D` (ni de nouveau shader) créé en cours de partie : sa
+  compilation fige le jeu (30 ms mesurées). Le préparer au chargement ou réutiliser un
+  matériau existant (`MeshKit.vertex_color_material`, `CombatFx._glow_material`).
 
 ## Pièges déjà rencontrés (Godot 4.7)
 
 - Les tableaux `const` imbriqués typés sont buggés : utiliser des tableaux non typés.
 - Pas de lambda dans une coroutine appelée depuis un thread (crash).
+- Un `AudioStreamGenerator` ne doit jamais être libéré tant qu'une de ses lectures peut tourner
+  (même en fondu d'arrêt) : la lecture garde un pointeur nu vers lui, le fil audio mixe alors
+  sans fin et le jeu se fige au prochain verrou audio (`AudioStreamWAV.data`...). Un seul
+  générateur partagé : `VehicleAudio.shared_generator()`.
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
+- Héroïne : son corps (`Player`) reste **sans rotation** ; seul `model` tourne, avec des angles
+  du monde. La poser avec `Player.place(xform)` (ou `respawn_at`), jamais `global_transform =`
+  avec une rotation (elle marchait de travers). Où elle regarde : `Player.facing()`.
 - `set_anchors_preset()` seul laisse une taille nulle : utiliser
   `set_anchors_and_offsets_preset()` pour un Control plein écran.
 - Un signal d'autoload connecté à une lambda dans un Control : préférer une méthode.
 - Après un nouveau `class_name`, relancer l'import avant les tests.
+- Dans un test, une voiture de la circulation créée par `Traffic.add_car` roule déjà
+  (`speed = cruise * 0.8`) : la mettre à 0 si le scénario la veut à l'arrêt. `Traffic._spawn`
+  peut tirer une moto ou une dépanneuse : filtrer avec `VehicleCatalog.is_car()`.
+- `signal` est un mot-clé : pas de variable ni de paramètre de ce nom.
+- `PackedStringArray` n'a pas de `.any()` : `Array(args).any(...)`.
+- Jolt reconstruit la forme composée d'un corps à chaque forme ajoutée : des milliers de formes
+  dans un seul corps, c'est quadratique (des secondes au chargement). Un corps par morceau.
+- `Generic6DOFJoint3D` (Jolt) : les repères sont pris quand `node_a`/`node_b` sont posés dans
+  l'arbre ; limites linéaires verrouillées par défaut ; vider `node_a`/`node_b` détache.
+- Paramètre d'instance (`lights_on`...) posé pendant les premières images : Godot le perd
+  parfois (la planque restait éteinte la nuit) et ignore ensuite une valeur identique.
+  `DayNight.refresh_lights()` repasse par l'autre valeur, une seconde après le chargement.
+- Dans un test, un corps statique déplacé juste après son entrée dans la scène est encore vu
+  à l'origine par la physique pendant la première image : lui donner sa position avant
+  `add_node`.
+- En test (sans écran), le serveur de rendu est factice : `MultiMesh.get_instance_transform()`
+  et `get_instance_custom_data()` ne relisent rien. Garder ses propres copies.

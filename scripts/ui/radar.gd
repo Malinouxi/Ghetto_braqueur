@@ -4,6 +4,9 @@ extends Control
 ## au centre (flèche), l'itinéraire GPS est en rose, la planque et la
 ## destination restent accrochées au bord quand elles sont loin.
 ## Le zoom s'élargit avec la vitesse. Toucher le radar ouvre la carte.
+## Recherchée par la police : zone de recherche en rouge et bleu, témoins qui
+## courent appeler en points jaunes. Voitures de police (carrés) et policiers
+## à pied (points) en bleu, qui clignotent en rouge pendant une poursuite.
 
 const SIZE := 220.0
 const MARGIN := 14.0
@@ -15,8 +18,24 @@ const ARROW_COLOR := Color(1, 1, 1)
 const OUTLINE := Color(0.05, 0.03, 0.08)
 const HOME_COLOR := Color(0.3, 0.95, 0.5)
 const NORTH_COLOR := Color(1.0, 0.85, 0.3)
+const CALLER_COLOR := Color(1.0, 0.84, 0.15)
+const POLICE_BLUE := Color(0.3, 0.55, 1.0)
+const POLICE_RED := Color(1.0, 0.2, 0.2)
+## Donneurs de missions : montrés à moins de cette distance (m), avec un fondu.
+const GIVER_RANGE := 250.0
+const GIVER_FADE := 50.0
 
 signal opened
+
+## Services montrés sur le radar (les autres seulement sur la carte).
+const RADAR_SERVICES: Array[StringName] = [&"commissariat", &"hopital", &"garage"]
+## Couleur de l'icône des bâtiments publics et industriels.
+const SERVICE_COLORS := {
+	&"mairie": Color(0.95, 0.78, 0.3), &"eglise": Color(0.7, 0.5, 0.9), &"caserne": Color(0.9, 0.2, 0.15),
+	&"poste": Color(1.0, 0.85, 0.15), &"ecole": Color(0.3, 0.75, 0.4), &"garage": Color(1.0, 0.55, 0.1),
+	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
+	&"hangar": Color(0.5, 0.7, 0.95),
+}
 
 var world: IslandWorld
 var radius_m := RADIUS_FOOT
@@ -72,6 +91,11 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter(&"center", _center)
 	_material.set_shader_parameter(&"angle", angle)
 	_material.set_shader_parameter(&"radius_m", radius_m)
+	var wanted := GameState.wanted
+	_material.set_shader_parameter(&"zone_radius", wanted.zone_radius if wanted.is_wanted() else 0.0)
+	_material.set_shader_parameter(&"zone_center", Vector2(wanted.zone_center.x, wanted.zone_center.z))
+	# Gyrophare : rouge, puis bleu.
+	_material.set_shader_parameter(&"zone_blink", float(int(Time.get_ticks_msec() / 400) % 2))
 	_overlay.queue_redraw()
 
 
@@ -111,7 +135,22 @@ func _draw_overlay() -> void:
 	for shop in world.map.shops:
 		var sp := to_radar(Vector2(shop.position.x, shop.position.z))
 		if sp.length() < r - 8.0:
-			draw_shop_icon(_overlay, c + sp, shop.kind == ShopModel.SUPERETTE, 0.85)
+			draw_shop(_overlay, c + sp, shop, 0.85)
+	for svc in world.map.services:
+		if not RADAR_SERVICES.has(svc.kind):
+			continue
+		var vp := to_radar(Vector2(svc.position.x, svc.position.z))
+		if vp.length() < r - 8.0:
+			draw_service(_overlay, c + vp, svc.kind, 0.85)
+	_draw_police(c, r)
+	# Témoins qui courent appeler la police (clignotent).
+	if world.police and int(Time.get_ticks_msec() / 250) % 2 == 0:
+		for caller: Array in world.police.callers():
+			var at: Vector3 = caller[0]
+			var cp := to_radar(Vector2(at.x, at.z))
+			if cp.length() < r - 6.0:
+				draw_caller(_overlay, c + cp, 1.0)
+	_draw_givers(c, r)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -174,6 +213,84 @@ static func _circle_hits(a: Vector2, b: Vector2, r: float) -> PackedVector2Array
 	return hits
 
 
+## Icône d'une boutique de l'île : pistolet pour le marchand d'armes, sinon
+## sac de courses ou hamburger.
+static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale := 1.0) -> void:
+	if ShopData.find(shop.id).items.any(func(item: ShopItem) -> bool: return item.weapon != &""):
+		draw_gun_icon(ci, at, scale)
+	else:
+		if shop.kind == ShopModel.STATION:
+			draw_station_icon(ci, at, scale)
+		else:
+			draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
+
+
+## Témoin qui appelle la police : point jaune cerclé de noir.
+## Policiers proches : voitures en carrés, agents à pied en points.
+func _draw_police(c: Vector2, r: float) -> void:
+	if world.police == null or world.police.units == null:
+		return
+	var chase := GameState.wanted.is_wanted()
+	var flash := int(Time.get_ticks_msec() / 300) % 2 == 0
+	var color := POLICE_RED if chase and flash else POLICE_BLUE
+	for blip: Array in world.police.units.blips():
+		var at: Vector3 = blip[0]
+		var p := to_radar(Vector2(at.x, at.z))
+		if p.length() > r - 5.0:
+			continue
+		if blip[1]:
+			_overlay.draw_rect(Rect2(c + p - Vector2(5.5, 5.5), Vector2(11, 11)), OUTLINE)
+			_overlay.draw_rect(Rect2(c + p - Vector2(4, 4), Vector2(8, 8)), color)
+		else:
+			_overlay.draw_circle(c + p, 4.5, OUTLINE)
+			_overlay.draw_circle(c + p, 3.0, color)
+
+
+## Commissariat (insigne bleu) ou hôpital (croix rouge).
+static func draw_service(ci: CanvasItem, at: Vector2, kind: StringName, scale := 1.0) -> void:
+	var r := 9.5 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	if LandmarkModel.has_kind(kind):
+		# Bâtiment public ou industriel : un rond de sa couleur, un carré blanc.
+		ci.draw_circle(at, r, SERVICE_COLORS.get(kind, Color(0.7, 0.7, 0.7)))
+		ci.draw_rect(Rect2(at - Vector2(3.0, 3.0) * scale, Vector2(6.0, 6.0) * scale), Color(1, 1, 1))
+	elif kind == ServiceModel.HOPITAL:
+		ci.draw_circle(at, r, Color(0.97, 0.97, 0.97))
+		ci.draw_rect(Rect2(at - Vector2(5.5, 1.8) * scale, Vector2(11.0, 3.6) * scale), Color(0.9, 0.1, 0.1))
+		ci.draw_rect(Rect2(at - Vector2(1.8, 5.5) * scale, Vector2(3.6, 11.0) * scale), Color(0.9, 0.1, 0.1))
+	else:
+		ci.draw_circle(at, r, Color(0.15, 0.3, 0.75))
+		ci.draw_colored_polygon(WantedHud.star_points(at, 6.5 * scale), Color(1.0, 0.85, 0.3))
+
+
+static func draw_caller(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	ci.draw_circle(at, 6.5 * scale, OUTLINE)
+	ci.draw_circle(at, 4.5 * scale, CALLER_COLOR)
+
+
+## Icône du marchand d'armes : un pistolet sur fond rouge.
+static func draw_gun_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Color(1.0, 0.25, 0.2))
+	ci.draw_rect(Rect2(at + Vector2(-5.5, -3.5) * scale, Vector2(11.0, 3.5) * scale), OUTLINE)
+	ci.draw_colored_polygon(PackedVector2Array([
+		at + Vector2(-5.5, -0.5) * scale, at + Vector2(-1.5, -0.5) * scale,
+		at + Vector2(-2.5, 5.0) * scale, at + Vector2(-6.0, 5.0) * scale,
+	]), OUTLINE)
+
+
+## Icône de station-service : une pompe sur fond rose.
+static func draw_station_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Color(1.0, 0.4, 0.65))
+	ci.draw_rect(Rect2(at + Vector2(-4.5, -5.0) * scale, Vector2(6.0, 10.0) * scale), OUTLINE)
+	ci.draw_rect(Rect2(at + Vector2(-3.3, -3.8) * scale, Vector2(3.6, 2.6) * scale), Color(1.0, 0.85, 0.9))
+	ci.draw_line(at + Vector2(1.5, -3.0) * scale, at + Vector2(4.5, -1.0) * scale, OUTLINE, 1.6 * scale)
+	ci.draw_line(at + Vector2(4.5, -1.0) * scale, at + Vector2(4.5, 3.5) * scale, OUTLINE, 1.6 * scale)
+
+
 ## Icône de boutique : sac de courses (supérette) ou hamburger (stand).
 static func draw_shop_icon(ci: CanvasItem, at: Vector2, superette: bool, scale := 1.0) -> void:
 	var r := 9.0 * scale
@@ -189,6 +306,40 @@ static func draw_shop_icon(ci: CanvasItem, at: Vector2, superette: bool, scale :
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -4.5 * scale), Vector2(w, 3.0 * scale)), Color(1.0, 0.85, 0.45))
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, -1.2 * scale), Vector2(w, 2.4 * scale)), Color(0.35, 0.15, 0.08))
 		ci.draw_rect(Rect2(at + Vector2(-w * 0.5, 1.6 * scale), Vector2(w, 2.6 * scale)), Color(1.0, 0.85, 0.45))
+
+
+## Donneurs qui ont une mission, à moins de GIVER_RANGE : collés au bord
+## quand ils sont hors du radar ; ils apparaissent en fondu.
+func _draw_givers(c: Vector2, r: float) -> void:
+	if world.missions == null:
+		return
+	var me := world.actor_position()
+	for g: MissionGiver in world.missions.givers.values():
+		if not g.available:
+			continue
+		var distance := g.global_position.distance_to(me)
+		if distance > GIVER_RANGE:
+			continue
+		var p := to_radar(Vector2(g.global_position.x, g.global_position.z))
+		if p.length() > r - 8.0:
+			p = p.normalized() * (r - 8.0)
+		var alpha := clampf((GIVER_RANGE - distance) / GIVER_FADE, 0.0, 1.0)
+		draw_giver(_overlay, c + p, g.color, 0.9, alpha)
+
+
+## Icône d'un donneur de missions : losange à sa couleur, point d'exclamation.
+static func draw_giver(ci: CanvasItem, at: Vector2, color: Color, scale := 1.0, alpha := 1.0) -> void:
+	var s := 11.0 * scale
+	var outline := PackedVector2Array([at + Vector2(0, -s - 3), at + Vector2(s * 0.85 + 3, 0), at + Vector2(0, s + 3), at + Vector2(-s * 0.85 - 3, 0)])
+	var fill := PackedVector2Array([at + Vector2(0, -s), at + Vector2(s * 0.85, 0), at + Vector2(0, s), at + Vector2(-s * 0.85, 0)])
+	var o := OUTLINE
+	o.a *= alpha
+	var c := color
+	c.a *= alpha
+	ci.draw_colored_polygon(outline, o)
+	ci.draw_colored_polygon(fill, c)
+	ci.draw_rect(Rect2(at + Vector2(-1.4, -6.0) * scale, Vector2(2.8, 7.0) * scale), o)
+	ci.draw_rect(Rect2(at + Vector2(-1.4, 2.6) * scale, Vector2(2.8, 2.6) * scale), o)
 
 
 ## Icône ronde ; collée au bord si elle est hors du radar.

@@ -92,6 +92,7 @@ Pose rest() {
 
 // Poses du haut du corps (viser, frapper) : les jambes gardent la marche.
 const int FIRST_UPPER_POSE = 15;
+const int LAST_UPPER_POSE = 18;
 
 Pose mix_upper(Pose a, Pose b, float t) {
 	Pose p = a;
@@ -309,6 +310,16 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.bends.x = 0.5;
 		p.torso = vec2(-0.15, 0.85);
 		p.head.y = -0.7;
+	} else if (id == 19) {
+		// À moto : à califourchon, penché vers le guidon, la tête relevée.
+		p.lift = vec3(0.0, -0.3, 0.0);
+		p.hip_l = vec2(0.95, 0.28);
+		p.hip_r = vec2(0.95, 0.28);
+		p.bends = vec4(0.45, 0.45, -1.55, -1.55);
+		p.arm_l = vec2(1.05, 0.22);
+		p.arm_r = vec2(1.05, 0.22);
+		p.torso.x = -0.3;
+		p.head.x = 0.25;
 	} else if (id == 13) {
 		// Projeté en l'air : tout s'agite.
 		float f = t * 13.0 + seed * 9.0;
@@ -337,7 +348,8 @@ void vertex() {
 	if (anim.w > 0.001) {
 		int id = int(anim.z + 0.5);
 		Pose s = special_pose(id, anim.x, TIME, seed);
-		p = id >= FIRST_UPPER_POSE ? mix_upper(p, s, anim.w) : mix_pose(p, s, anim.w);
+		bool upper = id >= FIRST_UPPER_POSE && id <= LAST_UPPER_POSE;
+		p = upper ? mix_upper(p, s, anim.w) : mix_pose(p, s, anim.w);
 	}
 
 	vec3 v = VERTEX;

@@ -1,14 +1,65 @@
 shader_type spatial;
-// Vitres teintées des voitures : on voit le conducteur à travers.
+// Vitres teintées (voitures, vitrines des supérettes) : on voit au travers.
+// Brisées autour d'un point (`shatter` : centre dans le repère du maillage et
+// rayon, voir Vehicle.shatter_glass et ShopSite.shatter) : un trou au milieu,
+// des éclats fendillés de blanc sur les bords.
 render_mode blend_mix, depth_draw_opaque, cull_back;
 
 uniform float opacity = 0.45;
+instance uniform vec4 shatter = vec4(0.0, 0.0, 0.0, -1.0);
+
+varying vec3 v_local;
+
+void vertex() {
+	v_local = VERTEX;
+}
+
+vec3 hash3(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
 
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ALPHA = opacity;
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.6;
+	if (shatter.w > 0.0) {
+		float d = distance(v_local, shatter.xyz) / shatter.w;
+		if (d < 1.0) {
+			// Éclats : cellules de Voronoï d'une douzaine de centimètres.
+			vec3 p = v_local * 7.0;
+			vec3 cell = floor(p);
+			float best = 8.0;
+			float second = 8.0;
+			vec3 id = cell;
+			for (int x = -1; x <= 1; x++) {
+				for (int y = -1; y <= 1; y++) {
+					for (int z = -1; z <= 1; z++) {
+						vec3 c = cell + vec3(float(x), float(y), float(z));
+						float dd = length(p - c - hash3(c));
+						if (dd < best) {
+							second = best;
+							best = dd;
+							id = c;
+						} else if (dd < second) {
+							second = dd;
+						}
+					}
+				}
+			}
+			// Près de l'impact presque tout est tombé ; au bord, il en reste.
+			if (hash3(id + 17.0).x > smoothstep(0.25, 1.0, d)) {
+				discard;
+			}
+			if (second - best < 0.09) {
+				ALBEDO = vec3(0.9, 0.93, 0.95);
+				ALPHA = 0.9;
+			} else {
+				ALPHA = opacity + 0.15;
+			}
+		}
+	}
 }
 
 #include "res://shaders/include/lighting.gdshaderinc"

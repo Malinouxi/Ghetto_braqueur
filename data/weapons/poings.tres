@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"poings"
+display_name = "Poings"
+short_name = "POINGS"
+melee = true
+damage = 12.0
+reach = 1.5
+interval = 0.42
+pose = 17
+noise_radius = 10.0
+knockdown = 0.25
+knockback = 2.5
+sound = &"poing"

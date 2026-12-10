@@ -22,11 +22,19 @@ building_gap = Vector2(6, 14)
 building_setback = 5.0
 building_colors = PackedColorArray(1, 1, 1, 1, 0.7, 0.85, 0.98, 1, 0.98, 0.95, 0.85, 1)
 window_size = 0.7
+pitched_roof_chance = 0.4
+roof_colors = PackedColorArray(0.72, 0.36, 0.24, 1, 0.85, 0.85, 0.82, 1)
+parapet_chance = 0.7
+balcony_chance = 0.6
+roof_clutter = 0.2
 parking_chance = 0.25
 vehicle_weights = {
-"mulo_4x4": 20,
-"sedanita": 20,
-"vendetta_turbo": 60
+"mulo_4x4": 18,
+"sedanita": 18,
+"vendetta_turbo": 54,
+"rayo_250": 10,
+"mosquito_50": 6,
+"pulga_playera": 5
 }
 vehicle_colors = PackedColorArray(1, 1, 1, 1, 0.1, 0.15, 0.4, 1, 0.85, 0.05, 0.05, 1, 1, 0.85, 0.1, 1)
 palm_chance = 0.6
@@ -35,8 +43,17 @@ pedestrian_styles = PackedStringArray("riche", "plage")
 night_life = 0.4
 traffic_density = 0.6
 furniture = 0.7
-police_response_s = 20.0
+police_response_s = 6.0
+police_patrols = 1
+police_foot = 0
 pocket_money = Vector2i(10, 40)
 storefront_chance = 0.3
 storefront_names = PackedStringArray("SURF SHOP", "BIKINI BOUTIQUE", "GLACES", "LOCATION DE PÉDALOS", "COCKTAIL BAR", "CRÈME SOLAIRE", "SOUVENIRS", "YACHT CLUB", "POISSONNERIE", "BAR DE LA PLAGE", "HOTEL FLAMINGO", "DISCO INFERNO", "CASINO PALMERA", "ARCADE 2000")
 grime = 0
+power_lines = 0.2
+billboards = 0.3
+parking_lots = 0.6
+fences = 0.1
+garden_walls = 0.5
+wall_height = 1.2
+wall_colors = PackedColorArray(0.98, 0.97, 0.94, 1, 0.9, 0.88, 0.82, 1)

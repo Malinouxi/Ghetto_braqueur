@@ -12,11 +12,30 @@ extends RefCounted
 
 ## Index de quartier réservé à la mer.
 const SEA := 0
+## Rayon du mélange des quartiers à leurs frontières (mixed_zone_at), en m.
+const MIX_RADIUS := 90.0
 ## Cases de l'index des chaussées (m) et marge autour de chaque segment.
 const ROAD_CELL := 16.0
 const ROAD_MARGIN := 3.0
 ## La chaussée affichée est un peu au-dessus de son tracé (voir IslandBuilder).
 const ROAD_LIFT := 0.02
+
+## Toits des bâtiments.
+const ROOF_FLAT := 0
+const ROOF_PARAPET := 1
+const ROOF_PITCHED := 2
+## Détails d'un bâtiment (Building.details).
+const DETAIL_BALCONIES := 1
+const DETAIL_FIRE_ESCAPE := 2
+const DETAIL_WALL_AC := 4
+const DETAIL_ROOF_AC := 8
+const DETAIL_WATER_TANK := 16
+const DETAIL_ANTENNA := 32
+const DETAIL_STAIRWELL := 64
+const DETAIL_DISH := 128
+## Grille des fenêtres dessinées par shaders/building.gdshader (à garder égales).
+const FLOOR_HEIGHT := 3.2
+const WINDOW_SPACING := 3.6
 
 var origin := Vector2.ZERO
 var cell := 8.0
@@ -44,8 +63,60 @@ var scenario_points: Array[ScenarioPoint] = []
 var landmarks: Array[Dictionary] = []
 ## Supérettes et stands de nourriture.
 var shops: Array[Shop] = []
+## Commissariat, hôpital.
+var services: Array[Service] = []
 ## Boutiques de décor au rez-de-chaussée des immeubles (vitrine, auvent, enseigne).
 var storefronts: Array[Storefront] = []
+## Équipements de la rue (voir StreetInfra) : passages piétons, câbles
+## électriques, panneaux publicitaires, parkings, grillages et murets.
+var crossings: Array[Crossing] = []
+var cables: Array[Cable] = []
+var billboards: Array[Billboard] = []
+var lots: Array[ParkingLot] = []
+var fences: Array[Fence] = []
+## Tout-terrain (J6, Wilds) : végétation, rochers, tremplins des sauts uniques,
+## lieux (WILD_* : position, cap) et portes du rallye.
+var plants: Array[Plant] = []
+var rocks: Array[Rock] = []
+var jumps: Array[Jump] = []
+var wild_spots := {}
+var rally_gates: Array[RallyGate] = []
+## Variation du sol par sommet (0 à 255 : herbe sèche, mousse...), tirée d'un bruit.
+var tint := PackedByteArray()
+## Port et aérodrome (J6, voir Docks) : boîtes posées (conteneurs, caisses),
+## et le reste par lieu dans `port` / `airfield` (grues, cargo, avions...).
+var boxes: Array[Box] = []
+var port := {}
+var airfield := {}
+## Plage et marina (J6, voir Seaside) : promenade, postes de maîtres-nageurs,
+## paillotes, boucle des policiers à quad ; quai, pontons, bateaux amarrés,
+## capitainerie, La Dolce Mafia.
+var beach := {}
+var marina := {}
+## Golf du Flamant Rose (J6, GolfCourse) : trous (départ, green, drapeau,
+## bunkers), club-house.
+var golf := {}
+## L'Îlot des Contrebandiers (J7, Islet) : "jetty" {from, to, width}, "boat"
+## {position, yaw, file}, "shack" {position, yaw}, "stash", "crates" (Box),
+## "lighthouse" {position}, "guards", "guard_yaws".
+var islet := {}
+## Hélistations (J7, Helipads) : {"site", "position", "yaw", "radius", "heli",
+## "painted"}.
+var helipads: Array[Dictionary] = []
+## Jardins de devant clos d'un muret (StreetInfra) et villas des Hauts (Villas :
+## piscine, transats, portail, vigile).
+var gardens: Array[Garden] = []
+var villas: Array[Dictionary] = []
+## Pavillons des Palmiers (Villas) : boîte aux lettres, flamants en plastique.
+var pavilions: Array[Dictionary] = []
+## Échelles pour sortir de la mer (J7) : quais du port et de la marina, poupe
+## de La Dolce Mafia. {"position" : haut, au bord ; "out" : vers l'eau ;
+## "bottom" : altitude du pied}.
+var ladders: Array[Dictionary] = []
+## Bassins au pied des quais (J7) : {"rect" : Rect2 (x, z), "depth" : fond}.
+## La grille de 8 m du terrain y fait une pente là où il y a un mur : la nage
+## et la flottaison y lisent ce fond-là (Sea.floor_at).
+var basins: Array[Dictionary] = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
@@ -69,9 +140,16 @@ class Road:
 	var trim_end := 0.0
 	var from_node: StringName
 	var to_node: StringName
+	## Route nue (l'impasse du port) : ni immeubles, ni mobilier, ni poteaux le
+	## long, et les boutiques et services ne s'y installent pas.
+	var bare := false
 
 	func length() -> float:
 		return distances[distances.size() - 1] if distances.size() > 0 else 0.0
+
+	## Identifiant stable du tronçon (graine des tirages faits le long).
+	func key() -> int:
+		return ("%s|%s|%s" % [name, from_node, to_node]).hash()
 
 
 class Junction:
@@ -79,6 +157,18 @@ class Junction:
 	var node: StringName
 	var position := Vector3.ZERO
 	var radius := 6.0
+	## Feux tricolores (TrafficSignals) : décalage du cycle (< 0 : pas de feux),
+	## axe des voies du groupe 0, et feux en panne (orange clignotant).
+	var signal_offset := -1.0
+	var signal_axis := Vector2.RIGHT
+	var signal_broken := false
+
+	func has_signals() -> bool:
+		return signal_offset >= 0.0
+
+	## Groupe de feux d'une branche (`away` : direction qui s'éloigne du carrefour).
+	func signal_group(away: Vector2) -> int:
+		return 0 if absf(away.dot(signal_axis)) > 0.7 else 1
 
 
 class Building:
@@ -93,6 +183,19 @@ class Building:
 	var zone_index := 0
 	## Côté de la façade sur rue : +1 (Z local), -1 (-Z local), 0 si inconnu.
 	var front := 0.0
+	## 0 : donne sur la rue ; 1, 2... : rangées derrière (au fond des ruelles).
+	var row := 0
+	## Toit : ROOF_FLAT, ROOF_PARAPET (rebord, toit-terrasse) ou ROOF_PITCHED (tuiles, tôle).
+	var roof := ROOF_FLAT
+	var roof_color := Color(0.6, 0.3, 0.22)
+	## Détails construits avec le bâtiment (DETAIL_*, combinables).
+	var details := 0
+	## Graine des détails (position des climatiseurs, des réservoirs...).
+	var detail_seed := 0
+
+	## Nombre d'étages complets au-dessus du rez-de-chaussée (fenêtres du shader).
+	func floors() -> int:
+		return maxi(int((size.y - 1.0 - FLOOR_HEIGHT * 0.85) / FLOOR_HEIGHT), 0)
 
 	func transform() -> Transform3D:
 		var r := Basis(Vector3.UP, yaw)
@@ -109,6 +212,169 @@ class Prop:
 	## Le « devant » de l'objet est son axe -Z (un banc regarde la rue).
 	var yaw := 0.0
 	var zone_index := 0
+	## Feu tricolore : (décalage du cycle, groupe) ; groupe 2 = en panne.
+	var traffic_signal := Vector2.ZERO
+	## Feu tricolore : son carrefour (index dans `junctions`), ou -1.
+	var junction := -1
+
+
+## Passage piéton en travers d'une branche de carrefour (bandes blanches) et
+## ligne d'arrêt sur la voie qui arrive. Repère : milieu du passage, au niveau
+## de la chaussée ; `along` = direction de la route (qui s'éloigne du carrefour).
+class Crossing:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var along := Vector2.RIGHT
+	var half_width := 4.0
+	var depth := 3.0
+	## Pente de la chaussée le long de `along` (m par m).
+	var slope := 0.0
+	## Ligne d'arrêt : distance au milieu du passage (côté opposé au carrefour).
+	var stop_line := 2.0
+
+
+## Fil électrique ou téléphonique tendu entre deux points, avec sa flèche (m).
+class Cable:
+	extends RefCounted
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	var sag := 0.6
+	var thick := false
+
+
+## Panneau publicitaire sur deux pieds. Repère : sol entre les pieds, l'affiche
+## regarde -Z (la rue).
+class Billboard:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Hauteur du bas de l'affiche au-dessus du sol (le plus haut des deux pieds).
+	var lift := 3.0
+	## Affiche : index dans StreetInfra.ADS.
+	var ad := 0
+	## Profondeur des pieds sous `position` (terrain en pente).
+	var drop := 0.3
+	var zone_index := 0
+
+
+## Parking à ciel ouvert : asphalte posé sur le terrain, places marquées au
+## fond. Repère : centre, l'entrée (sans clôture) du côté -Z, face à la rue.
+class ParkingLot:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Largeur (le long de la rue) et profondeur.
+	var size := Vector2(24, 15)
+	var name := ""
+	var zone_index := 0
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position)
+
+
+## Clôture ou muret en ligne droite, posé sur le terrain de `a` à `b`.
+class Fence:
+	extends RefCounted
+	## grillage, barbele (grillage surmonté de barbelés), muret.
+	var kind: StringName = &"grillage"
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	var height := 2.2
+	var color := Color(0.85, 0.82, 0.74)
+
+
+## Jardin de devant clos d'un muret avec portillon (StreetInfra).
+class Garden:
+	extends RefCounted
+	## La maison (index dans `buildings`).
+	var building := -1
+	## Milieu du portillon, au sol.
+	var gate := Vector3.ZERO
+	## Profondeur (de la façade au muret) et demi-largeur (m).
+	var depth := 0.0
+	var half_width := 0.0
+	var wall_height := 1.8
+	var wall_color := Color.WHITE
+
+	## Repère du jardin : origine au centre de la maison (au niveau du sol),
+	## X le long de la rue, +Z vers la rue (la façade en z = demi-profondeur
+	## de la maison, le muret en z = demi-profondeur + `depth`).
+	func frame(house: Building) -> Transform3D:
+		var basis := Basis(Vector3.UP, house.yaw + (PI if house.front < 0.0 else 0.0))
+		return Transform3D(basis, Vector3(house.position.x, 0.0, house.position.z))
+
+
+## Plante hors des villes (Wilds) : arbre, buisson, fougère, arbuste, herbes.
+class Plant:
+	extends RefCounted
+	var kind: StringName
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	var scale := 1.0
+
+
+## Rocher (boule low-poly enfoncée dans le sol, collision convexe).
+class Rock:
+	extends RefCounted
+	## Centre de la sphère (sous le sol d'une partie du rayon).
+	var position := Vector3.ZERO
+	var radius := 1.0
+	var yaw := 0.0
+	## Aplatissement (hauteur / rayon).
+	var squash := 0.7
+
+
+## Tremplin d'un saut unique : un plan incliné en bois posé sur le terrain.
+## Repère : milieu du bord haut (la lèvre) ; on y monte dans le sens `forward`.
+class Jump:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var forward := Vector3.FORWARD
+	var length := 7.0
+	var width := 3.6
+	var height := 1.5
+	## Altitude du terrain sous les quatre coins : arrière gauche, arrière
+	## droit, avant gauche, avant droit (le plan incliné suit le relief).
+	var ground := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var zone_index := 0
+
+	func right() -> Vector3:
+		return Vector3(-forward.z, 0.0, forward.x)
+
+	## Les six coins du coin de bois : [arrière gauche, arrière droit (au sol),
+	## avant gauche, avant droit (au sol), lèvre gauche, lèvre droite].
+	func corners() -> PackedVector3Array:
+		var r := right() * width * 0.5
+		var back := position - forward * length
+		return PackedVector3Array([
+			Vector3(back.x - r.x, ground[0], back.z - r.z), Vector3(back.x + r.x, ground[1], back.z + r.z),
+			Vector3(position.x - r.x, ground[2], position.z - r.z), Vector3(position.x + r.x, ground[3], position.z + r.z),
+			Vector3(position.x - r.x, ground[2] + height, position.z - r.z),
+			Vector3(position.x + r.x, ground[3] + height, position.z + r.z)])
+
+
+## Boîte posée (conteneur, caisse) : `position` = milieu de la face du bas.
+class Box:
+	extends RefCounted
+	var kind: StringName
+	var position := Vector3.ZERO
+	var size := Vector3.ONE
+	var yaw := 0.0
+	var color := Color.WHITE
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position + Vector3.UP * size.y * 0.5)
+
+	func top() -> float:
+		return position.y + size.y
+
+
+## Porte du rallye : au milieu de la piste, `along` = sens de la course.
+class RallyGate:
+	extends RefCounted
+	var position := Vector3.ZERO
+	var along := Vector3.FORWARD
+	var half_width := 3.0
 
 
 ## Place qu'un PNJ peut occuper : il s'y tient (pieds à `position`, regard
@@ -150,13 +416,36 @@ class Shop:
 	func transform() -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, yaw), position)
 
-	## Le point (x, z) est-il sur son plancher (supérette) ?
+	## Le point (x, z) est-il sur son plancher (supérette, station) ?
 	func covers(x: float, z: float) -> bool:
-		if kind != &"superette":
+		if not ShopModel.has_store(kind):
 			return false
 		var local := transform().affine_inverse() * Vector3(x, position.y, z)
 		var half := ShopModel.SUPERETTE_SIZE * 0.5
 		return absf(local.x) <= half.x and absf(local.z) <= half.z
+
+
+## Service public (commissariat, hôpital) : un bâtiment au fond, une cour
+## devant (sur le terrain) qui donne sur la rue. Repère : centre de l'emprise,
+## plancher du bâtiment en y = 0, la rue vers -Z.
+class Service:
+	extends RefCounted
+	var kind: StringName
+	var name := ""
+	var position := Vector3.ZERO
+	var yaw := 0.0
+	## Profondeur du soubassement sous le plancher (terrain en pente).
+	var foundation := 0.3
+	var zone_index := 0
+	## Dans la cour, devant la porte : c'est là qu'on ressort (on regarde la rue).
+	var exit := Vector3.ZERO
+
+	func transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), position)
+
+	## Où l'on réapparaît : devant la porte, face à la rue.
+	func exit_transform() -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, yaw), exit)
 
 
 ## Vitrine de décor au pied d'un immeuble. Repère : sol au milieu de la vitrine,
@@ -179,6 +468,11 @@ class ParkingSpot:
 	var position := Vector3.ZERO
 	var yaw := 0.0
 	var zone_index := 0
+	## Longueur de la place (m) : le long du trottoir, il y a de la marge ; une
+	## case de parking est trop courte pour une dépanneuse.
+	var length := 8.0
+	## Modèle imposé (voiturettes du golf), sinon tiré dans le quartier.
+	var model := &""
 
 
 ## Graphe routier pour le GPS : les carrefours sont les points, chaque tronçon
@@ -373,6 +667,21 @@ func zone_at(x: float, z: float) -> ZoneData:
 	return zones[id - 1] if id > 0 else null
 
 
+## D'où vient quelqu'un qu'on croise ici (J6) : près d'une frontière, une
+## partie des passants et des voitures vient du quartier voisin. On prend le
+## quartier d'un point tiré au hasard à moins de MIX_RADIUS m : à la frontière,
+## une personne sur deux environ vient d'à côté, plus du tout à MIX_RADIUS m.
+## En mer, ou si le voisin n'a ni passants ni voitures, c'est le quartier d'ici.
+func mixed_zone_at(x: float, z: float, rng: RandomNumberGenerator) -> ZoneData:
+	var here := zone_at(x, z)
+	var angle := rng.randf() * TAU
+	var r := sqrt(rng.randf()) * MIX_RADIUS
+	var other := zone_at(x + cos(angle) * r, z + sin(angle) * r)
+	if here == null or other == null or other.pedestrian_styles.is_empty() or other.vehicle_weights.is_empty():
+		return here
+	return other
+
+
 func surface_at(x: float, z: float) -> Surfaces.Type:
 	return surfaces[_nearest(x, z)] as Surfaces.Type
 
@@ -383,6 +692,14 @@ func coast_distance_at(x: float, z: float) -> float:
 
 func is_land(x: float, z: float) -> bool:
 	return coast_distance_at(x, z) > 0.0
+
+
+## Le service de ce genre (&"commissariat", &"hopital"), ou null.
+func service(kind: StringName) -> Service:
+	for svc in services:
+		if svc.kind == kind:
+			return svc
+	return null
 
 
 func landmark(name: String) -> Dictionary:

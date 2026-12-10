@@ -4,8 +4,9 @@ extends Resource
 ## Les fichiers sont dans data/shops/ (un par enseigne) ; l'île en place
 ## plusieurs exemplaires (voir IslandLayout.SHOPS).
 
-## Supérette (petit magasin de plain-pied) ou stand de nourriture (sur le trottoir).
-@export_enum("superette", "stand") var kind := "stand"
+## Supérette (petit magasin de plain-pied), stand de nourriture (sur le
+## trottoir) ou station-service (la supérette avec des pompes devant).
+@export_enum("superette", "stand", "station") var kind := "stand"
 @export var display_name := ""
 ## Texte de l'enseigne lumineuse.
 @export var sign_text := ""
@@ -17,6 +18,15 @@ extends Resource
 ## Ce que dit le vendeur quand on arrive.
 @export var greeting := ""
 @export var items: Array[ShopItem] = []
+## Braquage express : ce qu'il y a dans la caisse ($, avant le bonus du
+## quartier). (0, 0) : on ne braque pas cette boutique.
+@export var robbery_cash := Vector2i(0, 0)
+## Ce que dit le vendeur qu'on ne braque pas, quand on le vise.
+@export var refuse_line := ""
+
+
+func can_be_robbed() -> bool:
+	return robbery_cash.y > 0
 
 
 func is_open(hour: float) -> bool:

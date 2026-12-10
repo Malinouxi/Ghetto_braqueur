@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Grúa Paco"
+wealth_tier = 3
+body_style = &"tow"
+body_color = Color(0.95, 0.6, 0.08, 1)
+livery = true
+body_size = Vector3(2.0, 0.78, 5.6)
+ground_clearance = 0.45
+cabin_size = Vector3(1.96, 1.0, 1.7)
+cabin_offset_z = -0.55
+mass = 3000.0
+center_of_mass_height = 0.85
+power_kw = 150.0
+max_drive_force = 16000.0
+top_speed_kmh = 130.0
+reverse_speed_kmh = 25.0
+drivetrain = 1
+gear_count = 4
+idle_rpm = 650.0
+redline_rpm = 4200.0
+cylinders = 8
+engine_brake = 1800.0
+brake_force = 32000.0
+handbrake_force = 12000.0
+max_steer_deg = 36.0
+steer_rate = 2.6
+high_speed_steer = 0.45
+wheel_radius = 0.42
+wheel_width = 0.3
+wheelbase = 3.3
+track_width = 1.72
+suspension_rest = 0.3
+suspension_frequency = 1.6
+suspension_damping = 0.5
+anti_roll = 32000.0
+grip = 1.15
+lateral_response = 0.5
+handbrake_grip = 0.35
+stability = 0.7
+downforce = 0.2

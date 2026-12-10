@@ -20,6 +20,8 @@ var world: IslandWorld
 var _canvas: Control
 var _info: Label
 var _clear_button: Button
+## Zoom (pixels par mètre) à partir duquel on lit le nom des bâtiments publics.
+const NAMES_ZOOM := 0.75
 var _zoom := 0.3
 var _view_center := Vector2.ZERO
 ## Doigts posés : index → position.
@@ -277,6 +279,7 @@ func _draw_map() -> void:
 	var painter := world.map_painter
 	var rect := Rect2(to_screen(painter.origin), painter.size_m * _zoom)
 	_canvas.draw_texture_rect(world.map_texture, rect, false)
+	_draw_search_zone()
 	var font := ThemeDB.fallback_font
 	var gps := world.gps
 	if gps.route.size() >= 2:
@@ -289,20 +292,74 @@ func _draw_map() -> void:
 		var lp: Vector3 = l["position"]
 		var at := to_screen(Vector2(lp.x, lp.z))
 		var home: bool = l["name"] == IslandWorld.SPAWN
-		_canvas.draw_circle(at, 7.0, OUTLINE)
-		_canvas.draw_circle(at, 5.0, HOME_COLOR if home else Color(1.0, 0.85, 0.3))
+		var svc := _service_named(l["name"])
+		if svc:
+			Radar.draw_service(_canvas, at, svc.kind, 1.1)
+		else:
+			_canvas.draw_circle(at, 7.0, OUTLINE)
+			_canvas.draw_circle(at, 5.0, HOME_COLOR if home else Color(1.0, 0.85, 0.3))
+		# Les noms des bâtiments publics n'apparaissent qu'en zoomant.
+		if svc and LandmarkModel.has_kind(svc.kind) and _zoom < NAMES_ZOOM:
+			continue
 		var text: String = l["name"]
-		var pos := at + Vector2(10, 6)
+		var pos := at + Vector2(15.0 if svc else 10.0, 6.0)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
+	# Départs des courses en mer et dans les airs : un damier.
+	for race in Race.all:
+		var label := race.map_label()
+		var start := race.start_point()
+		if label.is_empty() or start == Vector3.INF:
+			continue
+		var at := to_screen(Vector2(start.x, start.z))
+		_canvas.draw_rect(Rect2(at - Vector2(8, 8), Vector2(16, 16)), OUTLINE)
+		for k in 4:
+			_canvas.draw_rect(Rect2(at - Vector2(6, 6) + Vector2(k % 2, k / 2) * 6.0, Vector2(6, 6)),
+					Color.WHITE if (k % 2 + k / 2) % 2 == 0 else Color(0.1, 0.1, 0.1))
+		# Sous le damier, centré : un lieu voisin (l'aérodrome) a son nom à droite.
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var pos := at + Vector2(-width * 0.5, 28.0)
+		_canvas.draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+		_canvas.draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
-		Radar.draw_shop_icon(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop.kind == ShopModel.SUPERETTE, 1.1)
+		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
+	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.
+	if world.missions:
+		for g: MissionGiver in world.missions.givers.values():
+			if g.discovered:
+				var gp := to_screen(Vector2(g.global_position.x, g.global_position.z))
+				Radar.draw_giver(_canvas, gp, g.color, 1.2, 1.0 if g.available else 0.45)
+				if _zoom >= NAMES_ZOOM:
+					_canvas.draw_string_outline(font, gp + Vector2(16, 6), g.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+					_canvas.draw_string(font, gp + Vector2(16, 6), g.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, g.color)
 	if gps.has_target():
 		var t := to_screen(gps.target)
 		var diamond := PackedVector2Array([t + Vector2(0, -14), t + Vector2(11, 0), t + Vector2(0, 14), t + Vector2(-11, 0)])
 		_canvas.draw_colored_polygon(diamond, OUTLINE)
 		_canvas.draw_colored_polygon(PackedVector2Array([t + Vector2(0, -10), t + Vector2(7, 0), t + Vector2(0, 10), t + Vector2(-7, 0)]), ROUTE_COLOR)
 	_draw_player()
+
+
+func _service_named(landmark_name: String) -> IslandMap.Service:
+	for svc in world.map.services:
+		if svc.name == landmark_name:
+			return svc
+	return null
+
+
+## Zone de recherche de la police (rouge et bleu) et témoins qui appellent.
+func _draw_search_zone() -> void:
+	var wanted := GameState.wanted
+	if wanted.is_wanted():
+		var zc := to_screen(Vector2(wanted.zone_center.x, wanted.zone_center.z))
+		var color := Color(1.0, 0.12, 0.18)
+		var radius := wanted.zone_radius * _zoom
+		_canvas.draw_circle(zc, radius, Color(color, 0.25))
+		_canvas.draw_arc(zc, radius, 0.0, TAU, 64, color, 3.0, true)
+	if world.police:
+		for caller: Array in world.police.callers():
+			var at: Vector3 = caller[0]
+			Radar.draw_caller(_canvas, to_screen(Vector2(at.x, at.z)), 1.3)
 
 
 func _draw_player() -> void:

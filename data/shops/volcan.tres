@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Soda Magma"
+price = 2
+heal = 8.0
+energy_s = 20.0
+quip = "Piquant. On ne sait pas pourquoi. On ne demande pas."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Jerrican de café"
+price = 5
+heal = 5.0
+energy_s = 150.0
+quip = "Cinq litres. Le cœur suit, ou pas."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Saucisson du volcan"
+price = 4
+heal = 25.0
+energy_s = 0.0
+quip = "Fumé à la cheminée du cratère."
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+display_name = "Trousse de secours"
+price = 12
+heal = 60.0
+energy_s = 0.0
+quip = "Pour les brûlures. Et pour le reste."
+
+[resource]
+script = ExtResource("1_data")
+kind = "station"
+display_name = "Gasolina El Volcán"
+sign_text = "EL VOLCÁN"
+sign_color = Color(1, 0.5, 0.15, 1)
+color = Color(0.55, 0.3, 0.25, 1)
+hours = Vector2(6, 23)
+greeting = "« Dernière station avant la lave. Faites le plein, on ne sait jamais. »"
+robbery_cash = Vector2i(120, 220)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")])

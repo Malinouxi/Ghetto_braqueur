@@ -11,7 +11,7 @@ map_color = Color(0.33, 0.5, 0.3, 1)
 base_height = 14.0
 beach_width = 50.0
 relief = 8.0
-ground = 2
+ground = 4
 ground_color = Color(0.35, 0.47, 0.24, 1)
 building_chance = 0.05
 building_width = Vector2(6, 9)
@@ -21,9 +21,16 @@ building_gap = Vector2(40, 90)
 building_setback = 6.0
 building_colors = PackedColorArray(0.5, 0.38, 0.26, 1, 0.42, 0.45, 0.4, 1)
 window_size = 0.3
+pitched_roof_chance = 0.85
+roof_colors = PackedColorArray(0.5, 0.35, 0.25, 1, 0.45, 0.4, 0.3, 1)
+parapet_chance = 0.0
+roof_clutter = 0.1
 parking_chance = 0.08
 vehicle_weights = {
-"mulo_4x4": 100
+"mulo_4x4": 50,
+"rayo_250": 5,
+"toro_350": 25,
+"cabra_125": 20
 }
 vehicle_colors = PackedColorArray(0.3, 0.45, 0.25, 1, 0.8, 0.7, 0.5, 1, 0.9, 0.5, 0.1, 1)
 palm_chance = 0.4
@@ -32,4 +39,10 @@ pedestrian_styles = PackedStringArray("moyen")
 night_life = 0.0
 traffic_density = 0.15
 furniture = 0.0
-police_response_s = 150.0
+police_response_s = 25.0
+police_patrols = 0
+police_foot = 0
+power_lines = 0.3
+billboards = 0.15
+garden_walls = 0.2
+wall_height = 1.0

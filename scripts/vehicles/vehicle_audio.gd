@@ -9,18 +9,30 @@ extends AudioStreamPlayer3D
 const MIX_RATE := 22050.0
 const BUS := &"Vehicules"
 
+## Un seul générateur pour tous les véhicules, jamais libéré. La lecture garde
+## un simple pointeur vers son générateur (moteur Godot) et le relit encore pendant
+## le fondu d'arrêt, sur le fil audio : libéré avec la voiture, il donnait un débit
+## délirant, le mixage tournait sans fin en gardant le verrou audio, et le jeu se
+## figeait au premier son créé ensuite (tests bloqués dans la CI pendant le J6).
+static var _generator: AudioStreamGenerator
+
 var _vehicle: Vehicle
 var _synth: EngineSynth
 var _playback: AudioStreamGeneratorPlayback
 var _buffer := PackedVector2Array()
 
 
+static func shared_generator() -> AudioStreamGenerator:
+	if _generator == null:
+		_generator = AudioStreamGenerator.new()
+		_generator.mix_rate = MIX_RATE
+		_generator.buffer_length = 0.12
+	return _generator
+
+
 func _ready() -> void:
 	_vehicle = get_parent() as Vehicle
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = MIX_RATE
-	generator.buffer_length = 0.12
-	stream = generator
+	stream = shared_generator()
 	bus = BUS if AudioServer.get_bus_index(BUS) >= 0 else &"Master"
 	unit_size = 10.0
 	max_distance = 60.0
@@ -28,7 +40,20 @@ func _ready() -> void:
 	position = Vector3(0, 0.6, -1.0)
 	if _vehicle:
 		var d := _vehicle.data
-		_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+		if _vehicle is Helicopter:
+			# Le rotor s'entend de loin.
+			_synth = RotorSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+			unit_size = 18.0
+			max_distance = 140.0
+			position = HeliModel.hub(d)
+		elif _vehicle is Airplane:
+			# Le moteur et l'hélice, à l'avant ; on l'entend de loin.
+			_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
+			unit_size = 16.0
+			max_distance = 120.0
+			position = PlaneModel.PROP_HUB
+		else:
+			_synth = EngineSynth.new(MIX_RATE, d.cylinders, d.idle_rpm, _vehicle.get_instance_id())
 		_vehicle.driver_changed.connect(_on_driver_changed)
 
 
@@ -55,6 +80,8 @@ func _process(_delta: float) -> void:
 		return
 	_synth.rpm = lerpf(_synth.rpm, _vehicle.rpm, 0.25)
 	_synth.throttle = lerpf(_synth.throttle, _vehicle.input_throttle, 0.15)
+	if _synth is RotorSynth:
+		(_synth as RotorSynth).spin = (_vehicle as Helicopter).rotor
 	_update_tires()
 	var frames := _playback.get_frames_available()
 	if frames <= 0:

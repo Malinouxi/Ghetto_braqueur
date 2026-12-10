@@ -16,6 +16,7 @@ var _items: Array[Dictionary] = []
 var _timer := 0.0
 var _spawn_index := 0
 var _teleport_index := 0
+var _shop_index := 0
 
 
 func _ready() -> void:
@@ -138,6 +139,8 @@ func _stats_text() -> String:
 		lines.append("Passants %d · %.2f ms" % [island.pedestrians.active_count(), island.pedestrians.cost_ms])
 	if island and island.traffic:
 		lines.append("Trafic %d · %.2f ms" % [island.traffic.car_count(), island.traffic.cost_ms])
+	if island and island.police and island.police.units:
+		lines.append(island.police.units.debug_text())
 	return "\n".join(lines)
 
 
@@ -152,7 +155,7 @@ func _build_menu() -> void:
 	box.add_child(title)
 
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
@@ -177,12 +180,14 @@ func _build_menu() -> void:
 			InputRouter.calibrate_tilt())
 	_add_item(grid, func() -> String: return "Inclinaison inversée : %s" % _on_off(Settings.tilt_invert),
 		func() -> void: Settings.tilt_invert = not Settings.tilt_invert)
+	_add_item(grid, func() -> String: return "Vol : %s" % Settings.FLY_SCHEMES[Settings.fly_scheme],
+		func() -> void: Settings.fly_scheme = (Settings.fly_scheme + 1) % Settings.FLY_SCHEMES.size())
 	_add_item(grid, func() -> String: return "Son des véhicules : %s" % Settings.volume_label(Settings.vehicle_volume),
 		func() -> void: Settings.vehicle_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.vehicle_volume))
 	_add_item(grid, func() -> String: return "Véhicule : %s" % _next_vehicle_name(),
 		func() -> void:
 			EventBus.vehicle_spawn_requested.emit(_spawn_index)
-			_spawn_index = (_spawn_index + 1) % VehicleCatalog.PATHS.size())
+			_spawn_index = (_spawn_index + 1) % VehicleCatalog.debug_paths().size())
 	_add_item(grid, func() -> String: return "Téléporter : %s" % _next_landmark_name(),
 		_teleport_next)
 	_add_item(grid, func() -> String: return "Heure : %s (+2 h)" % _hour_label(),
@@ -196,6 +201,11 @@ func _build_menu() -> void:
 			if world:
 				var scales := DayNight.TIME_SCALES
 				world.day_night.time_scale = scales[(scales.find(world.day_night.time_scale) + 1) % scales.size()])
+	_add_item(grid, func() -> String: return "Météo : %s" % _weather_label(),
+		func() -> void:
+			var world := _island()
+			if world:
+				world.weather.next_mode())
 	_add_item(grid, func() -> String: return "Aller au circuit d'essai" if _island() else "Aller sur l'île",
 		func() -> void:
 			_menu.visible = false
@@ -210,8 +220,61 @@ func _build_menu() -> void:
 		func() -> void: GameState.add_money(100))
 	_add_item(grid, func() -> String: return "Vie : %d (soigner)" % roundi(GameState.health),
 		func() -> void: GameState.heal(GameState.MAX_HEALTH))
+	_add_item(grid, func() -> String: return "Armes : tout donner",
+		_give_all_weapons)
+	_add_item(grid, func() -> String: return "Étoiles : %d (+1)" % GameState.wanted.stars,
+		func() -> void:
+			var world := _island()
+			GameState.wanted.add_star(world.actor_position() if world else Vector3.ZERO))
+	_add_item(grid, func() -> String: return "Étoiles : effacer",
+		func() -> void: GameState.wanted.clear(&"debug"))
+	_add_item(grid, func() -> String: return "Police : une patrouille",
+		_spawn_patrol)
+	_add_item(grid, func() -> String: return "Boutique : %s" % _next_shop_name(),
+		_go_to_next_shop)
+	_add_item(grid, func() -> String: return "Nouvelle partie (efface la sauvegarde)",
+		func() -> void:
+			var world := _island()
+			if world:
+				_menu.visible = false
+				get_tree().paused = false
+				world.new_game())
 	_add_item(grid, func() -> String: return "Fermer",
 		func() -> void: _menu.visible = false)
+
+
+func _next_shop_name() -> String:
+	var world := _island()
+	if world == null or world.map.shops.is_empty():
+		return "(sur l'île)"
+	var shop := world.map.shops[_shop_index % world.map.shops.size()]
+	return "%s · %s" % [ShopData.find(shop.id).display_name, shop.landmark]
+
+
+## Au comptoir de la boutique suivante (pour tester un achat, un braquage).
+func _go_to_next_shop() -> void:
+	var world := _island()
+	if world == null or world.map.shops.is_empty():
+		return
+	world.go_to_shop(_shop_index % world.map.shops.size())
+	_shop_index = (_shop_index + 1) % world.map.shops.size()
+	_menu.visible = false
+
+
+## Une voiture de police en patrouille, sur une route proche (hors de vue).
+func _spawn_patrol() -> void:
+	var world := _island()
+	if world == null or world.police == null or world.police.units == null:
+		return
+	if world.police.units.spawn_car(false, 30.0, 90.0):
+		EventBus.toast_requested.emit("Une patrouille dans le coin. Souris, tu es filmée... ah non, pas encore.")
+
+
+## Toutes les armes, avec de quoi tirer (pour tester).
+func _give_all_weapons() -> void:
+	for data in WeaponCatalog.load_all():
+		GameState.arsenal.give(data.id, data.ammo_pack * 3, false)
+	EventBus.toast_requested.emit("Arsenal complet. « Pour l'autodéfense, bien sûr. »")
 
 
 func _add_item(parent: Control, label_fn: Callable, action: Callable) -> void:
@@ -267,6 +330,11 @@ func _hour_label() -> String:
 	return DayNight.format_hour(world.day_night.hour) if world else "-"
 
 
+func _weather_label() -> String:
+	var world := _island()
+	return Weather.describe(GameState.day, world.day_night.hour) if world else "-"
+
+
 func _time_scale_label() -> String:
 	var world := _island()
 	if world == null:
@@ -276,7 +344,7 @@ func _time_scale_label() -> String:
 
 
 func _next_vehicle_name() -> String:
-	var data := load(VehicleCatalog.PATHS[_spawn_index]) as VehicleData
+	var data := load(VehicleCatalog.debug_paths()[_spawn_index]) as VehicleData
 	return data.display_name if data else "?"
 
 

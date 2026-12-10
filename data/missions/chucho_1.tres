@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="2_give"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_rob.gd" id="3_rob"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="5_goto"]
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("2_give")
+weapon = &"pistolet"
+ammo = 24
+text = "Écoute Chucho."
+lines = PackedStringArray("chucho|Tiens, mon pistolet. Il est chargé, je crois. Ne vise pas tes pieds, c'est tout ce que je sais.", "chucho|Pour braquer : tu vises le caissier, il lève les mains et remplit le sac. Crie pour qu'il se presse, et reste près du comptoir.", "chucho|Et ne tire sur personne ! Un caissier mort, ça ne remplit pas de sac.")
+checkpoint = true
+
+[sub_resource type="Resource" id="rob"]
+script = ExtResource("3_rob")
+place = "Planque (Ghetto)"
+text = "Braque la supérette du quartier : vise le caissier."
+lines = PackedStringArray("marisol|Une supérette. Mon premier braquage. Maman serait fière. Non. Maman serait furieuse.")
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("4_lose")
+wait = 8.0
+text = "Il a appelé la police : sème-la !"
+lines = PackedStringArray("marisol|Les sirènes ! Il avait promis de ne rien dire. Enfin, il n'avait rien promis.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("5_goto")
+place = "giver:chucho"
+radius = 3.0
+no_wanted = true
+text = "Rapporte le loyer à Chucho."
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_1"
+title = "Fin de mois"
+giver = &"chucho"
+act = 1
+pitch = "Le proprio de la laverie veut le loyer, et le loyer veut de l'argent. La supérette du coin a une caisse bien grasse. Je te prête mon pistolet... Garde-le, en fait, il me fait peur."
+intro = PackedStringArray("chucho|Cousine ! Tu as vu les voitures de Fredo, c'est bien. Mais Fredo paie en retard, et le proprio, lui, ne patiente jamais.", "marisol|Combien ?", "chucho|Tout. Il veut tout. C'est un proprio.")
+outro = PackedStringArray("chucho|Le loyer ! Et même de quoi acheter une montre. Une vraie, pas une des miennes.", "chucho|Au fait, Don Chatarra, le ferrailleur près du port, cherche une chauffeuse. Il paie en liquide. Et en pièces détachées.")
+steps = [SubResource("give"), SubResource("rob"), SubResource("lose"), SubResource("back")]
+reward = 150
+requires = Array[StringName]([&"fredo_1"])

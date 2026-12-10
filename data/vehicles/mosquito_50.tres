@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Mosquito 50"
+wealth_tier = 0
+body_style = &"scooter"
+body_color = Color(0.55, 0.85, 0.75, 1)
+body_size = Vector3(0.45, 0.4, 1.75)
+ground_clearance = 0.22
+cabin_size = Vector3(0.4, 0.3, 0.6)
+cabin_offset_z = 0.25
+mass = 95.0
+center_of_mass_height = 0.48
+power_kw = 3.5
+max_drive_force = 520.0
+top_speed_kmh = 65.0
+reverse_speed_kmh = 5.0
+drivetrain = 1
+gear_count = 2
+idle_rpm = 1800.0
+redline_rpm = 8500.0
+cylinders = 1
+engine_brake = 120.0
+brake_force = 1700.0
+handbrake_force = 600.0
+max_steer_deg = 34.0
+steer_rate = 4.0
+high_speed_steer = 0.5
+wheel_radius = 0.2
+wheel_width = 0.1
+wheelbase = 1.25
+track_width = 0.42
+suspension_rest = 0.1
+suspension_frequency = 2.0
+suspension_damping = 0.5
+anti_roll = 1500.0
+grip = 1.15
+lateral_response = 0.55
+handbrake_grip = 0.35
+stability = 0.6
+downforce = 0.0

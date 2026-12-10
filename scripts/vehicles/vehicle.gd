@@ -12,6 +12,8 @@ extends RigidBody3D
 ## Un conducteur (joueur ou IA) écrit dans `input_*` à chaque image physique.
 
 signal driver_changed(driver: Node)
+## L'état de la voiture a changé (chocs, balles, réparation).
+signal health_changed(health: float)
 
 const GROUP := &"vehicles"
 const LAYER_VEHICLES := 1 << 2
@@ -30,6 +32,14 @@ const FLIP_DELAY := 1.5
 const REST_DELAY := 1.0
 ## Les phares s'allument au-delà de ce niveau de nuit (0 à 1).
 const HEADLIGHTS_NIGHT := 0.35
+## Deux-roues : inclinaison maximale dans les virages (rad, environ 42°).
+const MAX_LEAN := 0.73
+## Deux-roues : variation brusque de vitesse (m/s) qui fait passer le pilote
+## par-dessus le guidon (un mur à 30 km/h environ).
+const THROW_IMPACT := 7.5
+## Deux-roues : couché sur le flanc avec son pilote plus longtemps que ça (s) :
+## il tombe.
+const THROW_TILT_TIME := 0.35
 
 @export var data: VehicleData
 ## Couleur de carrosserie à la place de celle des données (r < 0 : aucune).
@@ -66,6 +76,8 @@ var _flip_timer := 0.0
 var _rest_time := 0.0
 var _headlights: SpotLight3D
 var _lights_on := false
+## Alarme (CarAlarm) : les feux s'allument par-dessus les phares.
+var flashing := false
 var _drag := 0.0
 var _spring := 0.0
 var _damper := 0.0
@@ -73,9 +85,65 @@ var _yaw_inertia := 1.0
 var _pitch_inertia := 1.0
 var _ray_query := PhysicsRayQueryParameters3D.new()
 var _visual: Node3D
+## Sirène et gyrophares (voitures de police).
+var siren_on := false
+## Dépanneuse : son attelage (null pour les autres véhicules).
+var tow: TowHitch
+## Remorquée par cette dépanneuse (null sinon) : roues libres, pas de frein à main.
+var towed_by: Vehicle
+var _siren: AudioStreamPlayer3D
 var _skid_marks: SkidMarks
 ## Centre de roue le plus haut affiché (la roue ne traverse pas l'aile).
 var _max_wheel_y := INF
+## Moto sans pilote heurtée : elle se couche (et ne se relève pas toute seule).
+var _knocked := false
+## Vitres brisées : centre (repère du véhicule) et rayon, ou rayon < 0.
+var glass_shatter := Vector4(0, 0, 0, -1)
+## Deux-roues : inclinaison affichée (rad, négative = penché à droite). La
+## physique reste droite (aide arcade) ; seuls le modèle et le pilote penchent.
+var lean := 0.0
+## Deux-roues : nœud qui penche (modèle, roues, pilote).
+var _lean_pivot: Node3D
+## Hauteur (m, au-dessus du contact) où s'appliquent les forces des pneus d'un
+## deux-roues : au niveau du centre de gravité, elles ne le couchent pas.
+var _force_lift := 0.0
+var _tilt_time := 0.0
+
+## État (J5) : 1 neuve, 0 épave. Les chocs (variation brusque de vitesse) et
+## les balles l'abîment ; fumée blanche sous SMOKE_BELOW, noire et moteur
+## affaibli sous WEAK_BELOW, plus de moteur du tout à 0.
+var health := 1.0
+## Variation de vitesse en une image (m/s) en dessous de laquelle rien ne s'abîme.
+const IMPACT_FROM := 4.0
+## Usure par m/s au-delà (choc frontal à 60 km/h contre un mur : environ 0,3).
+const IMPACT_DAMAGE := 0.022
+const SMOKE_BELOW := 0.45
+const WEAK_BELOW := 0.2
+const BULLET_DAMAGE := 0.025
+var _last_velocity := Vector3.ZERO
+var _impact_cooldown := 0.0
+var _smoke: CPUParticles3D
+## Mer (J7) : une voiture tombée à l'eau flotte (poussée FLOAT_START fois son
+## poids, tout immergée : à moitié dans l'eau) puis prend l'eau en SINK_TIME s
+## (FLOAT_END) et coule. L'eau freine (WATER_DRAG à plat, WATER_DRAG_UP en
+## hauteur : elle ne plonge pas loin).
+## Moteur sous l'eau FLOOD_TIME s : épave. L'habitacle sous l'eau : le
+## conducteur sort à la nage (`bail_out`, s'il sait nager).
+const FLOAT_START := 2.0
+const FLOAT_END := 0.35
+const SINK_TIME := 10.0
+const WATER_DRAG := 1.2
+const WATER_DRAG_UP := 3.0
+const FLOOD_TIME := 1.5
+const BAIL_TIME := 0.6
+## Coulée au-delà du fond de l'île : on ne la calcule plus.
+const SUNK_LIMIT := -35.0
+## Part immergée (0 à 1), secondes à l'eau, moteur et habitacle sous l'eau.
+var submerged := 0.0
+static var _gravity_value: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _water_time := 0.0
+var _flood_time := 0.0
+var _cabin_time := 0.0
 
 
 ## État d'une roue.
@@ -139,9 +207,18 @@ func _ready() -> void:
 	_ray_query.exclude = [get_rid()]
 
 	_build_collision()
-	_visual = VehicleModel.build(data, paint)
-	add_child(_visual)
+	_visual = VehicleModel.build(data, Color(-1, 0, 0) if data.livery else paint)
+	if data.two_wheels():
+		_lean_pivot = Node3D.new()
+		_lean_pivot.name = "Inclinaison"
+		add_child(_lean_pivot)
+		_force_lift = maxf(data.center_of_mass_height - rest_compression(), 0.0)
+	seat_parent().add_child(_visual)
 	_build_wheels()
+	if data.body_style == &"tow":
+		tow = TowHitch.new()
+		tow.name = "Attelage"
+		add_child(tow)
 	add_child(VehicleAudio.new())
 	set_driver(null)
 
@@ -151,14 +228,49 @@ func set_driver(new_driver: Node) -> void:
 	input_throttle = 0.0
 	input_brake = 0.0
 	input_steer = 0.0
-	# Sans conducteur, le frein à main est serré.
-	input_handbrake = new_driver == null
+	# Sans conducteur, le frein à main est serré (sauf en remorque).
+	input_handbrake = new_driver == null and towed_by == null
 	if new_driver:
 		sleeping = false
+		# Une moto couchée : on la relève avant de monter dessus.
+		if data.two_wheels() and (_knocked or global_basis.y.dot(Vector3.UP) < 0.8):
+			flip_upright()
+		_knocked = false
+		_tilt_time = 0.0
 	# Conduit, il heurte aussi la circulation sur rails.
 	if not on_rails:
 		collision_mask = BODY_MASK | LAYER_TRAFFIC if new_driver else BODY_MASK
 	driver_changed.emit(new_driver)
+
+
+## Gyrophares et sirène (seulement les voitures qui en ont : la police).
+func set_siren(on: bool) -> void:
+	siren_on = on
+	var bar := _visual.get_node_or_null(^"Gyrophare") as GeometryInstance3D if _visual else null
+	if bar == null:
+		return
+	bar.set_instance_shader_parameter(&"active", 1.0 if on else 0.0)
+	bar.set_instance_shader_parameter(&"phase", float(get_instance_id() % 97) / 97.0)
+	if on and _siren == null:
+		_siren = AudioStreamPlayer3D.new()
+		_siren.name = "Sirene"
+		_siren.stream = PoliceSounds.get_sound(&"sirene")
+		_siren.unit_size = 16.0
+		_siren.max_distance = 260.0
+		_siren.volume_db = -4.0
+		_siren.attenuation_filter_cutoff_hz = 7000.0
+		add_child(_siren)
+	if _siren:
+		if on and not _siren.playing:
+			_siren.pitch_scale = randf_range(0.96, 1.04)
+			_siren.play(randf() * 2.5)
+		elif not on:
+			_siren.stop()
+
+
+## Nœud auquel accrocher le conducteur (il penche avec un deux-roues).
+func seat_parent() -> Node3D:
+	return _lean_pivot if _lean_pivot else self
 
 
 ## Conduit par l'héroïne ?
@@ -187,6 +299,9 @@ func set_on_rails(on: bool, velocity := Vector3.ZERO) -> void:
 		sleeping = false
 		linear_velocity = velocity
 		angular_velocity = Vector3.ZERO
+		_last_velocity = velocity
+	if tow:
+		tow.rails_changed(on, velocity)
 
 
 ## Enfoncement des suspensions à l'arrêt (m) : l'origine du véhicule est
@@ -202,6 +317,12 @@ func rail_move(xform: Transform3D, rail_speed: float, steer_angle: float) -> voi
 	_steer_angle = steer_angle
 	for w in wheels:
 		w.spin_speed = rail_speed / data.wheel_radius
+	if _lean_pivot:
+		# Lacet d'un vélo qui braque de cet angle : ω = v·tan(δ)/empattement.
+		var yaw_rate := rail_speed * tan(steer_angle) / data.wheelbase
+		_set_lean(lerpf(lean, lean_for(rail_speed, yaw_rate), 0.15))
+	if tow:
+		tow.follow_rails()
 
 
 func get_speed_kmh() -> float:
@@ -238,12 +359,20 @@ func _physics_process(delta: float) -> void:
 	var com := xform * center_of_mass
 	speed = linear_velocity.dot(forward)
 
+	if data.two_wheels():
+		_update_moto_fall(forward, up)
+	_check_impact(delta)
+	if data.two_wheels() and driver != null:
+		_check_tilt(delta, up)
 	_update_steering(delta)
 	_update_suspension(delta, xform, up)
 	_apply_anti_roll(up, xform)
 	_apply_tire_forces(delta, xform, com)
 	_apply_aero(up)
+	_update_water(delta, xform)
 	_apply_assists(delta, xform, up)
+	if _lean_pivot:
+		_update_lean(delta, forward, up)
 	_update_engine()
 	_update_wheel_visuals(delta)
 	_update_effects()
@@ -251,10 +380,11 @@ func _physics_process(delta: float) -> void:
 	_update_rest(delta)
 
 
-## Phares allumés la nuit dès qu'il y a un conducteur. Une vraie lumière
-## seulement pour l'héroïne (une par voiture coûterait trop cher sur téléphone).
+## Phares allumés la nuit dès qu'il y a un conducteur (et quand l'alarme les
+## fait clignoter). Une vraie lumière seulement pour l'héroïne (une par
+## voiture coûterait trop cher sur téléphone).
 func _update_headlights() -> void:
-	var on := driver != null and DayNight.night > HEADLIGHTS_NIGHT
+	var on := (driver != null and (DayNight.night > HEADLIGHTS_NIGHT or Weather.gloomy())) or flashing
 	if on and _headlights == null and is_player_driven():
 		_headlights = SpotLight3D.new()
 		_headlights.name = "Phares"
@@ -274,9 +404,235 @@ func _update_headlights() -> void:
 		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
 
 
+## Les feux tout de suite (voiture endormie comprise).
+func refresh_lights() -> void:
+	_update_headlights()
+
+
+func lights_lit() -> bool:
+	return _lights_on
+
+
+## Moto sans pilote : debout sur sa béquille tant qu'on n'y touche pas ; un
+## choc (ou une bousculade) et elle se couche sur le flanc.
+func _update_moto_fall(forward: Vector3, up: Vector3) -> void:
+	if driver != null:
+		return
+	# Vitesse horizontale seulement : posée un peu en l'air, elle tombe sur ses roues.
+	if not _knocked and Vector2(linear_velocity.x, linear_velocity.z).length_squared() > 1.0:
+		_knocked = true
+	if _knocked and up.dot(Vector3.UP) > 0.35:
+		var side := 1.0 if get_instance_id() % 2 == 0 else -1.0
+		apply_torque(forward * side * mass * 3.0)
+
+
+## Une balle touche le véhicule en `at` : si c'est à hauteur des vitres, elles
+## éclatent autour (vrai). Plusieurs balles agrandissent le trou.
+func shatter_glass(at: Vector3) -> bool:
+	if data.is_open():
+		return false
+	var local := to_local(at)
+	var top := data.ground_clearance + data.body_size.y
+	if local.y < top - 0.08 or local.y > top + data.cabin_size.y + 0.1:
+		return false
+	glass_shatter = merge_shatter(glass_shatter, local, 1.1)
+	_visual.set_instance_shader_parameter(&"shatter", glass_shatter)
+	return true
+
+
+## Zone brisée (centre, rayon) agrandie pour couvrir aussi `point`.
+static func merge_shatter(zone: Vector4, point: Vector3, radius: float) -> Vector4:
+	if zone.w <= 0.0:
+		return Vector4(point.x, point.y, point.z, radius)
+	var center := Vector3(zone.x, zone.y, zone.z)
+	var d := center.distance_to(point)
+	if d + radius <= zone.w:
+		return zone
+	if d + zone.w <= radius:
+		return Vector4(point.x, point.y, point.z, radius)
+	var r := (d + zone.w + radius) * 0.5
+	var c := center + (point - center) / d * (r - zone.w)
+	return Vector4(c.x, c.y, c.z, r)
+
+
+## Un choc : variation brusque de vitesse (le vertical compte moitié, pour
+## les réceptions de saut). Sur un deux-roues, un gros choc éjecte le pilote.
+func _check_impact(delta: float) -> void:
+	var before := _last_velocity
+	var change := linear_velocity - _last_velocity
+	_last_velocity = linear_velocity
+	_impact_cooldown -= delta
+	change.y *= 0.5
+	var dv := change.length()
+	if dv > IMPACT_FROM and _impact_cooldown <= 0.0:
+		_impact_cooldown = 0.15
+		damage((dv - IMPACT_FROM) * IMPACT_DAMAGE)
+	if dv > THROW_IMPACT and data.two_wheels() and driver != null:
+		throw_rider(before, dv)
+
+
+## Deux-roues couché avec son pilote (dans une pente, un saut raté) : il tombe.
+func _check_tilt(delta: float, up: Vector3) -> void:
+	_tilt_time = _tilt_time + delta if up.dot(Vector3.UP) < 0.35 else 0.0
+	if _tilt_time > THROW_TILT_TIME:
+		throw_rider(linear_velocity, THROW_IMPACT)
+
+
+## Le pilote passe par-dessus le guidon avec la vitesse `velocity` (celle
+## d'avant le choc) ; la moto se couche. Le pilote décide de sa chute
+## (`thrown_off(vehicle, velocity, impact)`, s'il sait tomber).
+func throw_rider(velocity: Vector3, impact: float) -> void:
+	var rider := driver
+	if rider == null:
+		return
+	if rider.has_method(&"thrown_off"):
+		rider.call(&"thrown_off", self, velocity, impact)
+	if driver == null:
+		knock_over()
+
+
+## Couche un deux-roues sans pilote sur le flanc (il ne se relève pas seul).
+func knock_over() -> void:
+	if driver == null and data.two_wheels():
+		_knocked = true
+		sleeping = false
+
+
+## Après une téléportation (vitesse remise à zéro) : ce n'est pas un choc.
+func forget_impacts() -> void:
+	_last_velocity = linear_velocity
+
+
+func damage(amount: float) -> void:
+	if amount <= 0.0 or health <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	_update_smoke()
+	health_changed.emit(health)
+
+
+## Comme neuve (moteur, fumée, vitres).
+func repair() -> void:
+	health = 1.0
+	glass_shatter = Vector4(0, 0, 0, -1)
+	if _visual:
+		_visual.set_instance_shader_parameter(&"shatter", glass_shatter)
+	_update_smoke()
+	health_changed.emit(health)
+
+
+## Une épave : le moteur ne tourne plus.
+func is_wrecked() -> bool:
+	return health <= 0.0
+
+
+## Puissance du moteur selon l'état.
+func engine_factor() -> float:
+	if health <= 0.0:
+		return 0.0
+	return 0.55 if health < WEAK_BELOW else 1.0
+
+
+## Nouvelle couleur de carrosserie (sauf les livrées : police, dépanneuse).
+func repaint(color: Color) -> bool:
+	if data.livery or not (_visual is MeshInstance3D):
+		return false
+	paint = color
+	(_visual as MeshInstance3D).mesh = VehicleModel.body_mesh(data, color)
+	return true
+
+
+## Fumée du capot : blanche puis noire. Créée au premier dégât sérieux (même
+## matériau que la fumée des roues : rien à compiler).
+func _update_smoke() -> void:
+	if health >= SMOKE_BELOW:
+		if _smoke:
+			_smoke.emitting = false
+		return
+	if _smoke == null:
+		_smoke = VehicleModel.build_wheel_particles()
+		_smoke.name = "FumeeMoteur"
+		_smoke.local_coords = false
+		_smoke.amount = 14
+		_smoke.lifetime = 1.6
+		_smoke.gravity = Vector3(0, 1.2, 0)
+		_smoke.spread = 25.0
+		_smoke.position = Vector3(0.0, data.ground_clearance + data.body_size.y + 0.1, -data.body_size.z * 0.36)
+		add_child(_smoke)
+	_smoke.emitting = true
+	var dark := health < WEAK_BELOW
+	_smoke.color = Color(0.12, 0.12, 0.12) if dark else Color(0.85, 0.85, 0.85)
+	_smoke.amount = 22 if dark else 12
+
+
+## À l'eau (J7) : poussée et traînée à chaque coin du bas de caisse (l'avant,
+## avec le moteur, flotte moins : elle pique du nez), puis elle coule.
+func _update_water(delta: float, xform: Transform3D) -> void:
+	var p := xform.origin
+	if not Sea.active() or p.y > Sea.MAX_HEIGHT + 0.5 or Sea.floor_at(p.x, p.z) > Sea.MAX_HEIGHT:
+		if submerged > 0.0:
+			_leave_water()
+		return
+	if p.y < SUNK_LIMIT:
+		freeze = true
+		return
+	var half := data.body_size * 0.5
+	var tall := data.body_size.y + data.cabin_size.y * 0.6
+	var buoy := lerpf(FLOAT_START, FLOAT_END, clampf(_water_time / SINK_TIME, 0.0, 1.0))
+	var weight := mass * _gravity_value
+	var com := xform * center_of_mass
+	var wet := 0.0
+	for c in 4:
+		var local := Vector3(half.x * (0.8 if c & 1 else -0.8), data.ground_clearance, half.z * (0.8 if c & 2 else -0.8))
+		var point := xform * local
+		var depth := clampf((Sea.height_at(point.x, point.z) - point.y) / tall, 0.0, 1.0)
+		if depth <= 0.0:
+			continue
+		wet += depth * 0.25
+		var lift := weight * buoy * depth * 0.25 * (0.85 if local.z < 0.0 else 1.0)
+		var flow := linear_velocity + angular_velocity.cross(point - com)
+		var drag := Vector3(flow.x * WATER_DRAG, flow.y * WATER_DRAG_UP, flow.z * WATER_DRAG)
+		apply_force(Vector3.UP * lift - drag * (mass * depth * 0.25), point - p)
+	if wet > 0.0 and submerged <= 0.0:
+		var fall := -linear_velocity.y + linear_velocity.length() * 0.3
+		if fall > 3.0:
+			Sea.splash(p, clampf(fall / 4.0, 1.0, 3.0))
+	submerged = wet
+	if wet <= 0.0:
+		_leave_water()
+		return
+	angular_damp = 0.3 + 2.5 * wet
+	if wet > 0.25:
+		_water_time += delta
+	# Moteur (à l'avant, à mi-hauteur) noyé : épave.
+	var engine := xform * Vector3(0.0, data.ground_clearance + half.y, -half.z * 0.6)
+	_flood_time = _flood_time + delta if engine.y < Sea.height_at(engine.x, engine.z) else 0.0
+	if _flood_time > FLOOD_TIME and health > 0.0:
+		damage(health)
+	# Habitacle sous l'eau : le conducteur sort par la fenêtre.
+	var cabin := xform * Vector3(0.0, data.ground_clearance + data.body_size.y + data.cabin_size.y * 0.4, 0.0)
+	_cabin_time = _cabin_time + delta if cabin.y < Sea.height_at(cabin.x, cabin.z) else 0.0
+	if _cabin_time > BAIL_TIME and driver != null and driver.has_method(&"bail_out"):
+		driver.call(&"bail_out", self)
+
+
+func _leave_water() -> void:
+	submerged = 0.0
+	_water_time = 0.0
+	_flood_time = 0.0
+	_cabin_time = 0.0
+	angular_damp = 0.3
+
+
+## Moto couchée (elle ne se relève pas toute seule).
+func is_knocked_down() -> bool:
+	return _knocked
+
+
 func _update_rest(delta: float) -> void:
 	var still := linear_velocity.length_squared() < 0.02 and angular_velocity.length_squared() < 0.02
-	if driver == null and still and grounded_wheels == wheels.size():
+	var settled := grounded_wheels == wheels.size() or (_knocked and grounded_wheels == 0)
+	if driver == null and towed_by == null and still and settled:
 		_rest_time += delta
 		if _rest_time >= REST_DELAY:
 			_rest_time = 0.0
@@ -289,6 +645,10 @@ func _update_rest(delta: float) -> void:
 
 func _update_steering(delta: float) -> void:
 	var max_angle := deg_to_rad(data.max_steer_deg) * VehicleMath.steer_factor(speed, data.high_speed_steer)
+	# Deux-roues (empattement court, il braquerait trop fort) : guidon à fond
+	# = le virage le plus serré que les pneus tiennent, sans glisser.
+	if data.two_wheels():
+		max_angle = minf(max_angle, VehicleMath.grip_steer_limit(speed, data.wheelbase, data.grip * 9.8 * 0.85))
 	# Angle positif = roues tournées vers la gauche (rotation autour de +Y).
 	var target := -clampf(input_steer, -1.0, 1.0) * max_angle
 	_steer_angle = move_toward(_steer_angle, target, data.steer_rate * delta)
@@ -350,10 +710,11 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 	if drive < 0.0 and -speed > data.reverse_speed_kmh / 3.6:
 		drive = 0.0
 	var reverse_factor := 0.6 if drive < 0.0 else 1.0
-	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor
+	var engine := VehicleMath.engine_force(data.power_kw * 1000.0, data.max_drive_force, speed) * drive * reverse_factor * engine_factor()
 	var driven_count := 4 if data.drivetrain == VehicleData.Drivetrain.AWD else 2
-	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de glissade).
-	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0
+	# Sans aucune commande et presque arrêté : on retient le véhicule (pas de
+	# glissade), sauf en remorque (roues libres).
+	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0 and towed_by == null
 
 	var mass_share := mass / 4.0
 	var slip_total := 0.0
@@ -395,7 +756,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 			lateral *= data.handbrake_grip
 		var f_lat := -v_lat * mass_share / delta * lateral
 
-		var mu := Surfaces.grip(w.surface, data.tire, wetness) * data.grip
+		var mu := Surfaces.grip(w.surface, data.tire, maxf(wetness, Weather.wet)) * data.grip
 		var max_force := mu * w.load
 		if input_handbrake and not w.front:
 			max_force *= data.handbrake_grip + 0.4
@@ -406,7 +767,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 			w.slip = maxf(w.slip, 0.6)
 		w.spin_speed = v_long / data.wheel_radius
 		slip_total += w.slip
-		apply_force(fwd * clamped.x + right * clamped.y, w.contact - xform.origin)
+		apply_force(fwd * clamped.x + right * clamped.y, w.contact + n * _force_lift - xform.origin)
 	skid_amount = slip_total / grounded if grounded > 0 else 0.0
 
 
@@ -432,13 +793,53 @@ func _apply_assists(delta: float, xform: Transform3D, up: Vector3) -> void:
 		var torque := xform.basis.x * (-pitch) * _pitch_inertia + up * (-input_steer) * _yaw_inertia
 		apply_torque(torque * data.air_control * 2.0 - angular_velocity * _yaw_inertia * 0.8)
 
-	# Sur le toit ou sur le côté et presque arrêté : on se remet sur ses roues.
-	if up.dot(Vector3.UP) < 0.3 and linear_velocity.length() < 2.0:
+	# Deux-roues piloté : tenu debout (aide arcade, au sol comme en l'air).
+	if data.two_wheels() and driver != null:
+		_keep_upright(xform, up)
+
+	# Sur le toit ou sur le côté et presque arrêté : on se remet sur ses roues
+	# (pas une moto couchée sans pilote).
+	if up.dot(Vector3.UP) < 0.3 and linear_velocity.length() < 2.0 and not _knocked:
 		_flip_timer += delta
 		if _flip_timer > FLIP_DELAY:
 			flip_upright()
 	else:
 		_flip_timer = 0.0
+
+
+## Ramène le roulis d'un deux-roues piloté vers zéro (ressort amorti autour
+## de l'axe avant). La moto « penche » seulement à l'affichage (voir lean).
+func _keep_upright(xform: Transform3D, up: Vector3) -> void:
+	var forward := -xform.basis.z
+	var roll := xform.basis.x.dot(Vector3.UP)
+	var roll_rate := angular_velocity.dot(forward)
+	var s := data.body_size
+	var inertia := data.mass * (s.x * s.x + s.y * s.y) / 12.0
+	var strength := 1.0 if grounded_wheels > 0 else 0.6
+	apply_torque(forward * (roll * 900.0 - roll_rate * 55.0) * inertia * strength)
+
+
+## Inclinaison d'un deux-roues qui roule à `v` m/s en tournant à `yaw_rate`
+## rad/s : tan(angle) = v·ω/g, bornée. Négative = penché à droite.
+static func lean_for(v: float, yaw_rate: float) -> float:
+	return clampf(atan(v * yaw_rate / 9.8), -MAX_LEAN, MAX_LEAN)
+
+
+func _update_lean(delta: float, forward: Vector3, up: Vector3) -> void:
+	var target := 0.0
+	if driver != null and not _knocked:
+		target = lean_for(speed, angular_velocity.dot(up))
+		if grounded_wheels == 0:
+			target *= 0.3
+	_set_lean(lerpf(lean, target, 1.0 - exp(-9.0 * delta)))
+
+
+## Penche le modèle, les roues et le pilote autour de la ligne de contact au sol.
+func _set_lean(angle: float) -> void:
+	lean = angle
+	var pivot := Vector3(0.0, rest_compression(), 0.0)
+	var b := Basis(Vector3.BACK, angle)
+	_lean_pivot.transform = Transform3D(b, pivot - b * pivot)
 
 
 func _update_engine() -> void:
@@ -476,6 +877,8 @@ func _build_wheels() -> void:
 	var half_base := data.wheelbase * 0.5
 	var mount_y := data.wheel_radius + data.suspension_rest
 	_max_wheel_y = VehicleModel.max_wheel_center(data)
+	# Deux-roues : quatre rayons (stable comme sur une béquille), deux roues au milieu.
+	var moto := data.two_wheels()
 	# Ordre : avant gauche, avant droite, arrière gauche, arrière droite.
 	for i in 4:
 		var w := Wheel.new()
@@ -491,11 +894,15 @@ func _build_wheels() -> void:
 				w.driven = true
 		w.pivot = Node3D.new()
 		w.pivot.position = w.mount - Vector3(0.0, data.suspension_rest, 0.0)
-		w.tire_mesh = VehicleModel.build_wheel(data, w.left)
-		w.pivot.add_child(w.tire_mesh)
 		w.particles = VehicleModel.build_wheel_particles()
-		add_child(w.pivot)
+		seat_parent().add_child(w.pivot)
 		add_child(w.particles)
+		if moto:
+			w.pivot.position.x = 0.0
+			w.tire_mesh = VehicleModel.build_wheel(data, true) if w.left else Node3D.new()
+		else:
+			w.tire_mesh = VehicleModel.build_wheel(data, w.left)
+		w.pivot.add_child(w.tire_mesh)
 		wheels.append(w)
 
 

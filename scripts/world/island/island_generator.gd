@@ -47,6 +47,10 @@ const CURB_OFFSET := 0.25
 const BENCH_OFFSET := 2.75
 const ZONE_BLUR_RADIUS := 6
 const ZONE_BLUR_PASSES := 3
+## Volcan : la jungle monte jusqu'à cette altitude (m), la roche volcanique
+## commence à celle-ci ; entre les deux, broussailles et terre.
+const JUNGLE_UP_TO := 75.0
+const VOLCANIC_ROCK_FROM := 112.0
 
 var map := IslandMap.new()
 ## Durée de chaque étape (ms), pour suivre les performances.
@@ -103,7 +107,14 @@ func generate() -> IslandMap:
 	_compute_surfaces()
 	_lap("sols")
 	_init_occupancy()
+	var docks := Docks.new()
+	docks.reserve(self)
+	var seaside := Seaside.new()
+	seaside.reserve(self)
+	var golf := GolfCourse.new()
+	golf.reserve(self)
 	_place_shops()
+	_place_services()
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -113,10 +124,45 @@ func generate() -> IslandMap:
 	_place_storefronts()
 	_place_grime()
 	_lap("mobilier")
+	_place_back_rows()
+	_lap("arrière-cours")
+	_fill_blocks()
+	_lap("cœurs d'îlots")
+	_dress_buildings()
+	_lap("toits")
+	StreetInfra.new().place(self)
+	_lap("équipements")
 	_build_graph()
 	_place_landmarks()
 	_lap("graphe")
+	Wilds.new().place(self)
+	_lap("tout-terrain")
+	docks.place(self)
+	_lap("port")
+	seaside.place(self)
+	_lap("plage et marina")
+	golf.place(self)
+	_lap("golf")
+	Villas.new().place(self)
+	_lap("villas")
+	_place_mall()
+	_lap("centre commercial")
+	Islet.new().place(self)
+	_lap("îlot")
+	Helipads.place(self)
 	return map
+
+
+## Graine d'un tirage local (une route, un immeuble, un bout de la grille) :
+## chaque passe repart de là, si bien qu'un ajout quelque part sur l'île ne
+## décale pas ce qui est tiré ailleurs.
+static func local_seed(salt: int, a: int, b: int = 0, c: int = 0) -> int:
+	return hash(Vector4i(L.SEED + salt, a, b, c))
+
+
+## Graine propre à un point du plan (au huitième de mètre).
+static func spot_seed(salt: int, p: Vector3, extra: int = 0) -> int:
+	return local_seed(salt, roundi(p.x * 8.0), roundi(p.z * 8.0), extra)
 
 
 func _lap(step: String) -> void:
@@ -231,7 +277,9 @@ func _distance_field() -> void:
 					var t := clampf((dist[k] - (EXACT_COAST_CELLS - 2.0)) / 2.0, 0.0, 1.0)
 					meters = lerpf(exact, meters, t)
 			var signed := meters * (1.0 if _land[k] else -1.0)
-			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0
+			# Les quais (port, marina) sont droits : pas de bruit le long.
+			var straight := maxf(Docks.straight_coast(p), Seaside.straight_coast(p))
+			map.coast[k] = signed + _detail.get_noise_2d(p.x * 0.6, p.y * 0.6) * 10.0 * (1.0 - straight)
 
 
 ## Segments de la côte rangés par cases de COAST_GRID mètres : chaque case
@@ -344,6 +392,11 @@ func _compute_heights() -> void:
 				var shore := SHORE_HEIGHT * clampf(d / SHORE_RAMP, 0.0, 1.0)
 				h = lerpf(shore, _base[k] + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
+				h += quarry_height(p)
+				h += Islet.hill_height(p) * smoothstep(0.0, 30.0, d)
+				# Terre-plein du port, esplanade de la marina : plats, au niveau du quai.
+				h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(p))
+				h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_flatten(p))
 			else:
 				# Fonds marins : pente douce devant une plage, chute rapide de
 				# 5 m au pied d'une falaise ou d'un quai.
@@ -353,6 +406,11 @@ func _compute_heights() -> void:
 				else:
 					h = -depth * 0.12
 				h = maxf(h, -30.0)
+				# Au pied du quai, l'eau est profonde (le cargo y mouille).
+				if Docks.in_port_water(p):
+					h = minf(h, Docks.QUAY_DEPTH)
+				elif Seaside.in_marina_water(p):
+					h = minf(h, Seaside.MARINA_WATER_DEPTH)
 			map.heights[k] = h
 
 
@@ -360,9 +418,21 @@ static func volcano_height(p: Vector2) -> float:
 	var r := p.distance_to(L.VOLCANO_CENTER)
 	if r >= L.VOLCANO_RADIUS:
 		return 0.0
-	var h := L.VOLCANO_HEIGHT * pow(1.0 - r / L.VOLCANO_RADIUS, 1.4)
-	h -= L.CRATER_DEPTH * smoothstep(L.CRATER_RADIUS * 1.6, L.CRATER_RADIUS * 0.6, r)
-	return h
+	var cone := L.VOLCANO_HEIGHT * pow(1.0 - r / L.VOLCANO_RADIUS, 1.4)
+	# Cratère : une cuvette sous le bord (CRATER_RADIUS), qui rejoint le cône
+	# en arête vive. Hors du cratère, la cuvette prolongée passe au-dessus du
+	# cône : le plus bas des deux donne les deux.
+	var rim := L.VOLCANO_HEIGHT * pow(1.0 - L.CRATER_RADIUS / L.VOLCANO_RADIUS, 1.4)
+	var bowl := rim - L.CRATER_DEPTH * (1.0 - pow(r / L.CRATER_RADIUS, 2.0))
+	return minf(cone, bowl)
+
+
+## La carrière : une cuvette au fond plat, aux bords en pente roulable.
+static func quarry_height(p: Vector2) -> float:
+	var r := p.distance_to(L.QUARRY_CENTER)
+	if r >= L.QUARRY_RADIUS:
+		return 0.0
+	return -L.QUARRY_DEPTH * smoothstep(L.QUARRY_RADIUS, L.QUARRY_RADIUS * 0.55, r)
 
 
 ## Altitude du terrain lissée sur un petit disque (pour les routes).
@@ -444,6 +514,7 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	road.lines = spec["lines"]
 	road.from_node = nodes[0]
 	road.to_node = nodes[nodes.size() - 1]
+	road.bare = road_def.get("bare", false)
 
 	# Profil en long : altitude du terrain lissée, extrémités calées sur les carrefours.
 	var n := pts.size()
@@ -463,6 +534,10 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	for i in n:
 		var t := road.distances[i] / maxf(dist, 0.001)
 		var h := maxf(hs[i] + lerpf(start_fix, end_fix, t), ROAD_MIN_HEIGHT)
+		# Au port, l'impasse est au niveau du terre-plein qu'elle longe ; à la
+		# marina, le Quai des Yachts à celui de l'esplanade.
+		h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(pts[i]))
+		h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_road_flatten(pts[i]))
 		road.points.append(Vector3(pts[i].x, h, pts[i].y))
 	for i in range(1, n):
 		var run := road.distances[i] - road.distances[i - 1]
@@ -536,23 +611,34 @@ func _flatten_under_roads() -> void:
 	var weight := PackedFloat32Array()
 	weight.resize(n)
 	weight.fill(0.0)
+	var best := PackedFloat32Array()
+	best.resize(n)
+	best.fill(INF)
 	for road in map.roads:
 		var pts := road.points
 		var stride := 4
 		var i := 0
 		while i < pts.size() - 1:
 			var k := mini(i + stride, pts.size() - 1)
-			_flatten_segment(pts[i], pts[k], road.half_width, target, weight)
+			_flatten_segment(pts[i], pts[k], road.half_width, target, weight, best)
 			i = k
 	for j in map.junctions:
-		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight)
+		_flatten_segment(j.position, j.position + Vector3(0.01, 0, 0), j.radius, target, weight, best)
 	for k in n:
 		if weight[k] > 0.0:
+			# Le terre-plein du port et l'esplanade de la marina restent plats :
+			# les rues qui les longent n'y creusent pas.
+			var vp := map.vertex_position(k % map.width, k / map.width)
+			if Docks.in_port_apron(vp) or Seaside.in_marina_esplanade(vp):
+				continue
 			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
 
 
+## `best` : distance au tronçon retenu pour chaque sommet. Dans le cœur de
+## plusieurs tronçons, le plus proche l'emporte : le premier donnerait, au-delà
+## de son bout, la hauteur de ce bout (des marches sur une pente raide).
 func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
-		target: PackedFloat32Array, weight: PackedFloat32Array) -> void:
+		target: PackedFloat32Array, weight: PackedFloat32Array, best: PackedFloat32Array) -> void:
 	var reach := half_width + ROAD_CORE + ROAD_BLEND
 	var lo := Vector2(minf(a.x, b.x) - reach, minf(a.z, b.z) - reach)
 	var hi := Vector2(maxf(a.x, b.x) + reach, maxf(a.z, b.z) + reach)
@@ -572,19 +658,30 @@ func _flatten_segment(a: Vector3, b: Vector3, half_width: float,
 				continue
 			var w := 1.0 - smoothstep(half_width + ROAD_CORE, reach, dist)
 			var k := j * map.width + i
-			if w > weight[k] + 0.001:
+			if w > weight[k] + 0.001 or (w >= 0.999 and dist < best[k]):
 				weight[k] = w
 				target[k] = lerpf(a.y, b.y, t) - ROAD_SINK
+				best[k] = dist
 
 
 # --- 5. Sols --------------------------------------------------------------------
 
 func _compute_surfaces() -> void:
 	var w := map.width
+	# Variation du sol (herbe sèche, mousse) : un bruit à part, qui ne change
+	# rien au reste.
+	var tint := FastNoiseLite.new()
+	tint.seed = L.SEED + 83
+	tint.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	tint.frequency = 1.0 / 90.0
+	tint.fractal_octaves = 2
+	map.tint.resize(map.width * map.depth)
 	for j in map.depth:
 		for i in w:
 			var k := j * w + i
 			var zid := map.zone_ids[k]
+			var q := map.vertex_position(i, j)
+			map.tint[k] = clampi(int((tint.get_noise_2d(q.x, q.y) * 0.5 + 0.5) * 255.0), 0, 255)
 			if zid == IslandMap.SEA:
 				map.surfaces[k] = Surfaces.Type.SAND
 				continue
@@ -597,13 +694,24 @@ func _compute_surfaces() -> void:
 			if i > 0 and j > 0 and i < w - 1 and j < map.depth - 1:
 				slope = maxf(absf(map.heights[k + 1] - map.heights[k - 1]),
 						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
-			if zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
+			if Docks.in_port_apron(p) or Docks.in_airfield_apron(p) or Seaside.in_marina_esplanade(p, 2.0):
+				surface = Surfaces.Type.CONCRETE
+			elif zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
 				surface = Surfaces.Type.SAND
+			elif p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.8:
+				# La carrière : boue au fond, gravier sur les bords.
+				surface = Surfaces.Type.MUD if p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.6 or n > 0.2 \
+						else Surfaces.Type.GRAVEL
 			elif zone.id == &"volcan":
-				if h > 120.0 or (slope > 0.45 and n < -0.2):
+				# Jungle en bas (herbe du quartier), broussailles et terre à mi-pente,
+				# roche volcanique en haut, cendres dans le cratère.
+				if p.distance_to(L.VOLCANO_CENTER) < L.CRATER_RADIUS * 1.08 or h > VOLCANIC_ROCK_FROM \
+						or (slope > 0.45 and n < -0.2):
 					surface = Surfaces.Type.GRAVEL
 				elif n > 0.45 and slope < 0.15:
 					surface = Surfaces.Type.MUD
+				elif h > JUNGLE_UP_TO and n > 0.05:
+					surface = Surfaces.Type.DIRT
 			elif zone.id == &"ghetto" or zone.id == &"campagne":
 				if n > 0.4:
 					surface = Surfaces.Type.DIRT
@@ -674,31 +782,41 @@ func _place_shops() -> void:
 		if near == Vector2.INF:
 			push_warning("Boutique %s : lieu inconnu « %s »" % [spec["id"], spec["near"]])
 			continue
-		var wanted: float = spec["distance"]
-		var candidates: Array = []
-		for ri in map.roads.size():
-			var road := map.roads[ri]
-			if not L.ROAD_TYPES[road.type]["buildings"]:
-				continue
-			var s_min := road.trim_start + 8.0
-			var s_max := road.length() - road.trim_end - 8.0
-			for idx in range(1, road.points.size() - 1):
-				var s := road.distances[idx]
-				if s < s_min or s > s_max:
-					continue
-				var d := Vector2(road.points[idx].x, road.points[idx].z).distance_to(near)
-				if d < 12.0 or d > wanted + 150.0:
-					continue
-				for side: float in [1.0, -1.0]:
-					candidates.append([absf(d - wanted) + rng.randf() * 6.0, ri, idx, side])
-		candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		var placed := false
-		for c: Array in candidates:
+		for c: Array in _spots_near(near, spec["distance"], rng):
 			if _try_shop(spec, c[1], c[2], c[3]):
 				placed = true
 				break
 		if not placed:
 			push_warning("Boutique %s : pas de place près de « %s »" % [spec["id"], spec["near"]])
+
+
+## Bords de rue (avec immeubles, ou des genres `types`) autour de `near`, les
+## plus proches de la distance voulue d'abord : [écart, tronçon, point, côté].
+func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types: Array = []) -> Array:
+	var candidates: Array = []
+	for ri in map.roads.size():
+		var road := map.roads[ri]
+		if road.bare:
+			continue
+		if types.is_empty():
+			if not L.ROAD_TYPES[road.type]["buildings"]:
+				continue
+		elif not types.has(road.type):
+			continue
+		var s_min := road.trim_start + 8.0
+		var s_max := road.length() - road.trim_end - 8.0
+		for idx in range(1, road.points.size() - 1):
+			var s := road.distances[idx]
+			if s < s_min or s > s_max:
+				continue
+			var d := Vector2(road.points[idx].x, road.points[idx].z).distance_to(near)
+			if d < 12.0 or d > wanted + 150.0:
+				continue
+			for side: float in [1.0, -1.0]:
+				candidates.append([absf(d - wanted) + rng.randf() * 6.0, ri, idx, side])
+	candidates.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return candidates
 
 
 func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
@@ -709,10 +827,12 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 			- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
 	var out := Vector2(-t.y, t.x) * side
 	var size := ShopModel.size_of(kind)
-	var superette := kind == ShopModel.SUPERETTE
+	var superette := ShopModel.has_store(kind)
+	# Station-service : l'aire des pompes entre le trottoir et le magasin.
+	var court := ShopModel.FORECOURT if kind == ShopModel.STATION else 0.0
 	# Supérette : un mètre de parvis après le trottoir. Stand : au bord du
 	# trottoir, les clients mangent sur le trottoir.
-	var front := road.half_width + SIDEWALK + (1.0 if superette else 0.45)
+	var front := road.half_width + SIDEWALK + (1.0 + court if superette else 0.45)
 	var center_z := 0.0 if superette else ShopModel.STAND_CENTER_Z
 	var origin := p + out * (front + size.z * 0.5 - center_z) if superette else p + out * (front + 0.6)
 	if _near_junction(p, size.x * 0.5 + 3.0):
@@ -720,13 +840,16 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 	var zid := map.zone_index_at(origin.x, origin.y)
 	if zid == IslandMap.SEA:
 		return false
+	# Boutique d'un quartier précis (J6) : pas chez le voisin.
+	if spec.has("zone") and map.zones[zid - 1].id != spec["zone"]:
+		return false
 	# Repère de la boutique : -Z local vers la rue.
 	var yaw := atan2(out.x, out.y)
 	var basis := Basis(Vector3.UP, yaw)
 	var u := Vector2(basis.x.x, basis.x.z)
 	var v := Vector2(basis.z.x, basis.z.z)
-	var foot_center := origin + v * center_z
-	var half := Vector2(size.x, size.z) * 0.5
+	var foot_center := origin + v * (center_z - court * 0.5)
+	var half := Vector2(size.x, size.z + court) * 0.5
 	var lowest := INF
 	var highest := -INF
 	# La grille d'occupation est grossière près des routes : on y accepte les
@@ -741,7 +864,7 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 		var gh := map.height_at(q.x, q.y)
 		lowest = minf(lowest, gh)
 		highest = maxf(highest, gh)
-	if highest - lowest > (0.6 if superette else 0.5):
+	if highest - lowest > (0.6 if superette and court == 0.0 else (0.4 if superette else 0.5)):
 		return false
 	var shop := IslandMap.Shop.new()
 	shop.id = spec["id"]
@@ -779,10 +902,87 @@ func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool
 	return true
 
 
+## Commissariat et hôpital (J4), après les boutiques et avant les immeubles.
+## Tirage à part, comme les boutiques.
+func _place_services() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 61
+	for spec: Dictionary in L.SERVICES:
+		var near := Vector2.INF
+		for l: Dictionary in L.LANDMARKS:
+			if l["name"] == spec["near"]:
+				near = l["at"]
+		if near == Vector2.INF:
+			push_warning("Service %s : lieu inconnu « %s »" % [spec["kind"], spec["near"]])
+			continue
+		var placed := false
+		for c: Array in _spots_near(near, spec["distance"], rng, spec.get("roads", [])):
+			if _try_service(spec, c[1], c[2], c[3]):
+				placed = true
+				break
+		if not placed:
+			push_warning("Service %s : pas de place près de « %s »" % [spec["kind"], spec["near"]])
+
+
+func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
+	var road := map.roads[road_index]
+	var kind: StringName = spec["kind"]
+	var p := Vector2(road.points[idx].x, road.points[idx].z)
+	var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
+			- Vector2(road.points[idx - 1].x, road.points[idx - 1].z)).normalized()
+	var out := Vector2(-t.y, t.x) * side
+	var size := ServiceModel.size_of(kind)
+	var front := road.half_width + SIDEWALK + 0.4
+	var origin := p + out * (front + size.z * 0.5)
+	if _near_junction(p, size.x * 0.5 + 4.0):
+		return false
+	var zid := map.zone_index_at(origin.x, origin.y)
+	if zid == IslandMap.SEA:
+		return false
+	var yaw := atan2(out.x, out.y)
+	var basis := Basis(Vector3.UP, yaw)
+	var u := Vector2(basis.x.x, basis.x.z)
+	var v := Vector2(basis.z.x, basis.z.z)
+	var half := Vector2(size.x, size.z) * 0.5
+	var lowest := INF
+	var highest := -INF
+	# Grille d'occupation de 2 m : un point tous les 2 m suffit aux grands sites.
+	var step := 2.0 if size.x > 20.0 else 1.0
+	for q in _rect_points(origin, u, half, step):
+		var k := _occ_index(q)
+		if k < 0 or _occ[k] >= OCC_SOLID or map.coast_distance_at(q.x, q.y) < 6.0:
+			return false
+		if map.road_clearance_at(q.x, q.y).x < SIDEWALK + 0.2:
+			return false
+		var gh := map.height_at(q.x, q.y)
+		lowest = minf(lowest, gh)
+		highest = maxf(highest, gh)
+	if highest - lowest > 0.9:
+		return false
+	# Le bâtiment (au fond) sur son soubassement ; la cour reste sur le terrain.
+	var svc := IslandMap.Service.new()
+	svc.kind = kind
+	svc.name = spec["name"]
+	svc.yaw = yaw
+	svc.zone_index = zid
+	svc.position = Vector3(origin.x, highest + 0.08, origin.y)
+	svc.foundation = svc.position.y - lowest + 0.3
+	var exit_local := ServiceModel.exit_local(kind)
+	var exit := origin + u * exit_local.x + v * exit_local.z
+	svc.exit = Vector3(exit.x, map.height_at(exit.x, exit.y), exit.y)
+	for q in _rect_points(origin, u, half + Vector2(1.5, 1.5), 1.0):
+		var k := _occ_index(q)
+		if k >= 0:
+			_occ[k] = OCC_SOLID
+	map.services.append(svc)
+	return true
+
+
 func _place_buildings() -> void:
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		_rng.seed = local_seed(2, road.key())
 		var next := [road.trim_start + 6.0, road.trim_start + 6.0]
 		var end := road.length() - road.trim_end - 6.0
 		for idx in range(1, road.points.size() - 1):
@@ -821,7 +1021,10 @@ func _place_buildings() -> void:
 					next[side_i] = s + 4.0
 
 
-func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zone: ZoneData) -> bool:
+func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zone: ZoneData,
+		rng: RandomNumberGenerator = null) -> bool:
+	if rng == null:
+		rng = _rng
 	var zid := map.zone_index_at(center.x, center.y)
 	if zid == IslandMap.SEA or map.zones[zid - 1] != zone:
 		return false
@@ -844,17 +1047,173 @@ func _try_building(center: Vector2, t: Vector2, w: float, d: float, h: float, zo
 	b.position = Vector3(center.x, lowest - 0.5, center.y)
 	b.size = Vector3(w, h + (highest - lowest) + 0.5, d)
 	b.yaw = atan2(-t.y, t.x)
-	b.color = zone.building_colors[_rng.randi() % zone.building_colors.size()]
+	b.color = zone.building_colors[rng.randi() % zone.building_colors.size()]
 	b.window_size = zone.window_size
 	b.zone_index = zid
 	map.buildings.append(b)
 	return true
 
 
+## Rangées d'immeubles derrière celles qui donnent sur la rue, séparées par des
+## ruelles : le ghetto et le centre-ville ne sont plus une rangée de façades
+## devant des terrains vagues. Tirage à part (après le mobilier) : le reste de
+## l'île ne bouge pas.
+func _place_back_rows() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 67
+	var previous: Array[int] = []
+	for i in map.buildings.size():
+		if map.buildings[i].front != 0.0:
+			previous.append(i)
+	for row in range(1, 4):
+		var placed: Array[int] = []
+		for bi in previous:
+			var b := map.buildings[bi]
+			var zone := map.zones[b.zone_index - 1]
+			rng.seed = spot_seed(67, b.position, row)
+			if zone.back_rows < row or rng.randf() > zone.back_row_chance:
+				continue
+			var basis := Basis(Vector3.UP, b.yaw)
+			var back := basis.z * -b.front
+			var t := Vector2(basis.x.x, basis.x.z)
+			var away := Vector2(back.x, back.z)
+			var d := rng.randf_range(zone.building_depth.x, zone.building_depth.y)
+			var alley := rng.randf_range(zone.alley_width.x, zone.alley_width.y)
+			var h := rng.randf_range(zone.building_height.x, zone.building_height.y)
+			if rng.randf() < zone.tower_chance * 0.5:
+				h = minf(h * rng.randf_range(1.5, 2.5), 90.0)
+			var w := b.size.x * rng.randf_range(0.7, 1.0)
+			var slide := rng.randf_range(-(b.size.x - w) * 0.5, (b.size.x - w) * 0.5)
+			var center := Vector2(b.position.x, b.position.z) + away * (b.size.z * 0.5 + alley + d * 0.5) + t * slide
+			if _try_building(center, t, w, d, h, zone, rng):
+				var added: IslandMap.Building = map.buildings.back()
+				# Même orientation : la façade regarde la ruelle (et la rue au loin).
+				added.front = b.front
+				added.row = row
+				placed.append(map.buildings.size() - 1)
+		previous = placed
+
+
+## Cœur des pâtés de maisons : là où il reste de la place loin des rues, on
+## bâtit encore, orienté comme l'immeuble le plus proche (les rues du quartier
+## gardent leur alignement). Tirage à part.
+func _fill_blocks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 73
+	const STEP := 14.0
+	const BUCKET := 40.0
+	var buckets := {}
+	for i in map.buildings.size():
+		var p := map.buildings[i].position
+		var key := Vector2i(floori(p.x / BUCKET), floori(p.z / BUCKET))
+		if not buckets.has(key):
+			buckets[key] = []
+		(buckets[key] as Array).append(i)
+	var size := map.size_meters()
+	var nx := int(size.x / STEP)
+	var nz := int(size.y / STEP)
+	for gz in nz:
+		for gx in nx:
+			if gx % 8 == 0:
+				rng.seed = local_seed(73, gx, gz)
+			var p := map.origin + Vector2(gx + 0.5, gz + 0.5) * STEP
+			p += Vector2(rng.randf_range(-3.0, 3.0), rng.randf_range(-3.0, 3.0))
+			var zid := map.zone_index_at(p.x, p.y)
+			if zid == IslandMap.SEA:
+				continue
+			var zone := map.zones[zid - 1]
+			if zone.infill_chance <= 0.0 or rng.randf() > zone.infill_chance:
+				continue
+			var k := _occ_index(p)
+			if k < 0 or _occ[k] != 0:
+				continue
+			if map.road_clearance_at(p.x, p.y).x < 24.0:
+				continue
+			var near := _nearest_building(buckets, p, BUCKET)
+			if near < 0:
+				continue
+			var model := map.buildings[near]
+			var basis := Basis(Vector3.UP, model.yaw)
+			var t := Vector2(basis.x.x, basis.x.z)
+			var w := rng.randf_range(zone.building_width.x, zone.building_width.y) * 0.8
+			var d := rng.randf_range(zone.building_depth.x, zone.building_depth.y) * 0.8
+			var h := rng.randf_range(zone.building_height.x, zone.building_height.y)
+			# Coins déjà pris : inutile d'essayer (rapide, avant le test complet).
+			var n := Vector2(-t.y, t.x)
+			var blocked := false
+			for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				var c := p + t * (w * 0.5 * corner.x) + n * (d * 0.5 * corner.y)
+				var ck := _occ_index(c)
+				if ck < 0 or _occ[ck] != 0:
+					blocked = true
+					break
+			if blocked:
+				continue
+			if _try_building(p, t, w, d, h, zone, rng):
+				var added: IslandMap.Building = map.buildings.back()
+				added.front = model.front
+				added.row = 4
+				var key := Vector2i(floori(p.x / BUCKET), floori(p.y / BUCKET))
+				if not buckets.has(key):
+					buckets[key] = []
+				(buckets[key] as Array).append(map.buildings.size() - 1)
+
+
+func _nearest_building(buckets: Dictionary, p: Vector2, bucket: float) -> int:
+	var best := -1
+	var best_d := INF
+	var cell := Vector2i(floori(p.x / bucket), floori(p.y / bucket))
+	for dz in range(-2, 3):
+		for dx in range(-2, 3):
+			for i: int in buckets.get(cell + Vector2i(dx, dz), []):
+				var q := map.buildings[i].position
+				var d := Vector2(q.x - p.x, q.z - p.y).length_squared()
+				if d < best_d:
+					best_d = d
+					best = i
+	return best
+
+
+## Toits et détails de chaque bâtiment selon son quartier (tirage à part).
+func _dress_buildings() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = L.SEED + 71
+	for b in map.buildings:
+		var zone := map.zones[b.zone_index - 1]
+		rng.seed = spot_seed(71, b.position)
+		b.detail_seed = rng.randi()
+		var floors := b.floors()
+		if floors <= 2 and rng.randf() < zone.pitched_roof_chance:
+			b.roof = IslandMap.ROOF_PITCHED
+			b.roof_color = zone.roof_colors[rng.randi() % zone.roof_colors.size()]
+		elif rng.randf() < zone.parapet_chance:
+			b.roof = IslandMap.ROOF_PARAPET
+		var details := 0
+		if floors >= 1 and rng.randf() < zone.balcony_chance:
+			details |= IslandMap.DETAIL_BALCONIES
+		elif floors >= 2 and rng.randf() < zone.fire_escape_chance:
+			details |= IslandMap.DETAIL_FIRE_ESCAPE
+		if floors >= 1 and rng.randf() < zone.wall_ac_chance:
+			details |= IslandMap.DETAIL_WALL_AC
+		if b.roof != IslandMap.ROOF_PITCHED:
+			if rng.randf() < zone.roof_clutter:
+				details |= IslandMap.DETAIL_ROOF_AC
+			if b.size.x >= 8.0 and b.size.z >= 8.0 and rng.randf() < zone.water_tank_chance:
+				details |= IslandMap.DETAIL_WATER_TANK
+			if rng.randf() < zone.roof_clutter * 0.6:
+				details |= IslandMap.DETAIL_ANTENNA
+			if rng.randf() < zone.roof_clutter * (1.0 - zone.wealth) * 0.6:
+				details |= IslandMap.DETAIL_DISH
+			if b.roof == IslandMap.ROOF_PARAPET and floors >= 3 and rng.randf() < 0.6:
+				details |= IslandMap.DETAIL_STAIRWELL
+		b.details = details
+
+
 func _place_parking() -> void:
 	for road in map.roads:
-		if road.type == &"piste" or road.type == &"piste_avion":
+		if road.bare or road.type == &"piste" or road.type == &"piste_avion":
 			continue
+		_rng.seed = local_seed(3, road.key())
 		var s := road.trim_start + 12.0
 		var end := road.length() - road.trim_end - 12.0
 		var idx := 1
@@ -888,8 +1247,9 @@ func _place_parking() -> void:
 func _place_palms() -> void:
 	# Le long des routes.
 	for road in map.roads:
-		if road.type == &"piste_avion":
+		if road.bare or road.type == &"piste_avion":
 			continue
+		_rng.seed = local_seed(5, road.key())
 		var s := road.trim_start + 8.0
 		var end := road.length() - road.trim_end - 8.0
 		var idx := 1
@@ -909,6 +1269,8 @@ func _place_palms() -> void:
 	# Sur les plages et dans la jungle.
 	for j in range(0, map.depth, 2):
 		for i in range(0, map.width, 2):
+			if i % 32 == 0:
+				_rng.seed = local_seed(6, i, j)
 			var k := j * map.width + i
 			var zid := map.zone_ids[k]
 			if zid == IslandMap.SEA:
@@ -940,8 +1302,9 @@ func _place_furniture() -> void:
 	map.index_roads()
 	var pose_sit := CharacterVisual.Pose.SIT
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		_rng.seed = local_seed(7, road.key())
 		var hw := road.half_width
 		var big_road := road.type == &"avenue" or road.type == &"route"
 		var s0 := road.trim_start + 5.0
@@ -1032,6 +1395,7 @@ func _place_storefronts() -> void:
 		var zone := map.zones[b.zone_index - 1]
 		if zone.storefront_chance <= 0.0 or zone.storefront_names.is_empty() or b.size.x < 6.5:
 			continue
+		rng.seed = spot_seed(47, b.position)
 		if rng.randf() > zone.storefront_chance:
 			continue
 		var basis := Basis(Vector3.UP, b.yaw)
@@ -1075,8 +1439,9 @@ func _place_grime() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED + 53
 	for road in map.roads:
-		if not L.ROAD_TYPES[road.type]["buildings"]:
+		if road.bare or not L.ROAD_TYPES[road.type]["buildings"]:
 			continue
+		rng.seed = local_seed(53, road.key())
 		var hw := road.half_width
 		var s := road.trim_start + 6.0
 		var end := road.length() - road.trim_end - 6.0
@@ -1118,6 +1483,8 @@ func _place_grime() -> void:
 func _place_beach_spots() -> void:
 	for j in range(1, map.depth - 1):
 		for i in range(1, map.width - 1):
+			if i % 32 == 1:
+				_rng.seed = local_seed(8, i, j)
 			var k := j * map.width + i
 			var zid := map.zone_ids[k]
 			if zid == IslandMap.SEA or map.surfaces[k] != Surfaces.Type.SAND:
@@ -1200,6 +1567,43 @@ func _add_point(kind: StringName, at, yaw: float, pose: int, zid: int) -> void:
 	map.scenario_points.append(point)
 
 
+## Parking et clients du centre commercial des Palmiers (J6), en dernier : les
+## places s'ajoutent au bout de la liste (les voitures garées ailleurs ne
+## changent pas). Tirage local (sel 127).
+func _place_mall() -> void:
+	for svc in map.services:
+		if svc.kind != LandmarkModel.CENTRE:
+			continue
+		var xf := svc.transform()
+		var rect := LandmarkModel.mall_lot()
+		var center := xf * Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+		var lot := IslandMap.ParkingLot.new()
+		lot.position = Vector3(center.x, map.height_at(center.x, center.z), center.z)
+		lot.yaw = svc.yaw
+		lot.size = rect.size
+		lot.name = "PARKING PLAZA"
+		lot.zone_index = svc.zone_index
+		map.lots.append(lot)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = spot_seed(127, svc.position)
+		var lot_xf := lot.transform()
+		# Garées en marche avant, le nez vers la galerie (+Z).
+		var toward := xf.basis.z
+		for x in StreetInfra.lot_stalls(lot):
+			if rng.randf() >= 0.7:
+				continue
+			var at := lot_xf * Vector3(x, 0, lot.size.y * 0.5 - StreetInfra.STALL.y * 0.5)
+			var spot := IslandMap.ParkingSpot.new()
+			spot.length = StreetInfra.STALL.y + 0.4
+			spot.position = Vector3(at.x, map.height_at(at.x, at.z) + StreetInfra.LOT_LIFT, at.z)
+			spot.yaw = atan2(-toward.x, -toward.z)
+			spot.zone_index = svc.zone_index
+			map.parking.append(spot)
+		for p: Array in LandmarkModel.mall_points():
+			var at := xf * (p[0] as Vector3)
+			_add_point(&"galerie", Vector2(at.x, at.z), svc.yaw + float(p[1]), p[2], svc.zone_index)
+
+
 # --- 7. Graphe routier et lieux -------------------------------------------------
 
 func _build_graph() -> void:
@@ -1236,4 +1640,20 @@ func _place_landmarks() -> void:
 			"name": l["name"],
 			"position": Vector3(at.x, map.height_at(at.x, at.y) + ROAD_SINK + 0.3, at.y),
 			"yaw": atan2(-heading.x, -heading.y),
+		})
+	# Les services publics : on y réapparaît (et on s'y téléporte).
+	for svc in map.services:
+		if svc.kind == LandmarkModel.PLANQUE:
+			# La planque : devant la porte du studio, face à la rue.
+			for l in map.landmarks:
+				if l["name"] == L.LANDMARKS[0]["name"]:
+					l["position"] = Vector3(svc.exit.x, map.height_at(svc.exit.x, svc.exit.z) + ROAD_SINK + 0.3, svc.exit.z)
+					l["yaw"] = svc.yaw
+			continue
+		if svc.name.is_empty():
+			continue
+		map.landmarks.append({
+			"name": svc.name,
+			"position": Vector3(svc.exit.x, map.height_at(svc.exit.x, svc.exit.z) + ROAD_SINK + 0.3, svc.exit.z),
+			"yaw": svc.yaw,
 		})

@@ -20,11 +20,26 @@ building_gap = Vector2(1, 3)
 tower_chance = 0.25
 building_colors = PackedColorArray(0.95, 0.8, 0.82, 1, 0.7, 0.9, 0.92, 1, 0.98, 0.95, 0.85, 1, 0.85, 0.85, 0.88, 1, 0.6, 0.75, 0.95, 1, 0.95, 0.88, 0.7, 1)
 window_size = 0.6
+back_rows = 2
+back_row_chance = 0.85
+alley_width = Vector2(4, 7)
+infill_chance = 0.85
+parapet_chance = 0.85
+balcony_chance = 0.35
+fire_escape_chance = 0.3
+wall_ac_chance = 0.35
+roof_clutter = 0.7
+water_tank_chance = 0.2
 parking_chance = 0.3
 vehicle_weights = {
-"grosso_familia": 25,
-"sedanita": 55,
-"vendetta_turbo": 20
+"grosso_familia": 20,
+"taxi": 10,
+"sedanita": 45,
+"vendetta_turbo": 15,
+"furgon": 12,
+"grua_paco": 3,
+"rayo_250": 9,
+"mosquito_50": 6
 }
 vehicle_colors = PackedColorArray(0.95, 0.95, 0.92, 1, 0.06, 0.06, 0.07, 1, 0.8, 0.1, 0.1, 1, 0.85, 0.8, 0.65, 1, 0.7, 0.72, 0.75, 1, 0.95, 0.8, 0.1, 1)
 palm_chance = 0.2
@@ -33,8 +48,14 @@ pedestrian_styles = PackedStringArray("affaires", "moyen", "moyen")
 night_life = 0.4
 traffic_density = 1.6
 furniture = 1.0
-police_response_s = 25.0
+police_response_s = 6.0
+police_patrols = 2
+police_foot = 2
 pocket_money = Vector2i(5, 30)
 storefront_chance = 0.55
 storefront_names = PackedStringArray("HOTEL FLAMINGO", "DISCO INFERNO", "CASINO PALMERA", "ARCADE 2000", "PIZZERIA MAFIOSO", "BIJOUTERIE D'OR", "BANCO DEL SOL", "CAFÉ CUBANO", "NIGHT CLUB NÉON", "HI-FI & TÉLÉS", "MIAMI VOYAGES", "AVOCATS & ASSOCIÉS", "COCKTAIL BAR", "PARFUMERIE", "CINÉ ROYAL", "AÉROBIC CLUB", "STUDIO PHOTO", "TAILLEUR ITALIEN", "BOUTIQUE DISCO", "SUSHI 1985")
 grime = 0.12
+power_lines = 0.0
+billboards = 0.5
+parking_lots = 0.8
+fences = 0.2

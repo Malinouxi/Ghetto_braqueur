@@ -20,10 +20,18 @@ building_gap = Vector2(20, 60)
 building_setback = 6.0
 building_colors = PackedColorArray(0.55, 0.42, 0.3, 1, 0.62, 0.62, 0.58, 1, 0.5, 0.36, 0.26, 1)
 window_size = 0.3
+pitched_roof_chance = 0.85
+roof_colors = PackedColorArray(0.5, 0.35, 0.25, 1, 0.55, 0.55, 0.52, 1)
+parapet_chance = 0.0
+roof_clutter = 0.1
 parking_chance = 0.04
 vehicle_weights = {
-"grosso_familia": 50,
-"mulo_4x4": 50
+"grosso_familia": 30,
+"mulo_4x4": 32,
+"furgon": 8,
+"rayo_250": 6,
+"toro_350": 14,
+"cabra_125": 10
 }
 vehicle_colors = PackedColorArray(0.45, 0.35, 0.25, 1, 0.35, 0.42, 0.3, 1, 0.6, 0.55, 0.45, 1)
 palm_chance = 0.15
@@ -32,8 +40,18 @@ pedestrian_styles = PackedStringArray("moyen", "ghetto")
 night_life = 0.05
 traffic_density = 0.4
 furniture = 0.1
-police_response_s = 120.0
+police_response_s = 22.0
+police_patrols = 0
+police_foot = 0
 pocket_money = Vector2i(1, 6)
 storefront_chance = 0.1
 storefront_names = PackedStringArray("BODEGA CHUCHO", "BARBERÍA EL GALLO", "BOTÁNICA", "PRÊTS RAPIDES", "MONT-DE-PIÉTÉ", "LAVERIE LAVA-LAVA", "LOTERÍA", "BAR EL TIBURÓN", "PELUQUERÍA LOLA", "TATOUAGES", "VIDÉO CLUB", "CHÈQUES ENCAISSÉS", "COMIDA CHINA", "BILLARD", "RÉPARATIONS TV", "CERVEZA FRÍA", "SALSA CLUB", "DENTISTE PAS CHER", "PAWN SHOP", "ÉPICERIE MAMI")
 grime = 0.3
+power_lines = 0.6
+billboards = 0.4
+parking_lots = 0.1
+fences = 0.3
+barbed_wire = true
+garden_walls = 0.3
+wall_height = 0.9
+wall_colors = PackedColorArray(0.88, 0.84, 0.74, 1, 0.82, 0.78, 0.7, 1)

@@ -19,3 +19,5 @@ night_life = 0.0
 traffic_density = 0.0
 furniture = 0.0
 police_response_s = 999.0
+police_patrols = 0
+police_foot = 0

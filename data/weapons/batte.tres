@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"batte"
+display_name = "Batte de base-ball"
+short_name = "BATTE"
+melee = true
+damage = 34.0
+reach = 2.1
+interval = 0.68
+pose = 18
+noise_radius = 12.0
+knockdown = 1.0
+knockback = 4.5
+sound = &"batte"

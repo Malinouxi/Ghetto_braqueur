@@ -21,11 +21,19 @@ building_gap = Vector2(18, 35)
 building_setback = 12.0
 building_colors = PackedColorArray(1, 1, 0.98, 1, 0.98, 0.92, 0.82, 1, 0.98, 0.8, 0.7, 1, 0.85, 0.95, 0.95, 1)
 window_size = 0.8
+pitched_roof_chance = 0.55
+roof_colors = PackedColorArray(0.72, 0.36, 0.24, 1, 0.4, 0.45, 0.5, 1)
+parapet_chance = 0.6
+balcony_chance = 0.55
+wall_ac_chance = 0.05
+roof_clutter = 0.15
 parking_chance = 0.2
 vehicle_weights = {
 "mulo_4x4": 20,
 "sedanita": 10,
-"vendetta_turbo": 70
+"vendetta_turbo": 65,
+"rayo_250": 5,
+"birdie_royal": 5
 }
 vehicle_colors = PackedColorArray(0.85, 0.05, 0.05, 1, 1, 1, 1, 1, 0.05, 0.05, 0.05, 1, 1, 0.85, 0.1, 1, 0.95, 0.5, 0.7, 1, 0.1, 0.3, 0.7, 1)
 palm_chance = 0.7
@@ -34,5 +42,14 @@ pedestrian_styles = PackedStringArray("riche")
 night_life = 0.15
 traffic_density = 0.5
 furniture = 0.4
-police_response_s = 15.0
+police_response_s = 4.0
+police_patrols = 2
+police_foot = 0
 pocket_money = Vector2i(15, 50)
+power_lines = 0.0
+billboards = 0.1
+parking_lots = 0.2
+fences = 0.0
+garden_walls = 0.9
+wall_height = 1.8
+wall_colors = PackedColorArray(0.98, 0.97, 0.94, 1, 0.92, 0.82, 0.62, 1, 0.95, 0.88, 0.8, 1)

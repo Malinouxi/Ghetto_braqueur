@@ -10,11 +10,23 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var display_name := "Véhicule"
 ## 0 = pauvre, 1 = moyen, 2 = riche, 3 = spécial (tout-terrain, service...).
 @export_range(0, 3) var wealth_tier := 1
+## Faux : décor seulement, l'héroïne ne peut pas le prendre.
+@export var drivable := true
 
 @export_group("Carrosserie")
-## Style du modèle provisoire : sedan, wagon, sport, offroad.
+## Style du modèle : sedan, wagon, sport, offroad, police, van (camionnette),
+## tow (dépanneuse, qui remorque), taxi ; deux-roues : moto, cross
+## (moto-cross), scooter ; engins ouverts : quad, buggy, golfcart (voiturette).
 @export var body_style: StringName = &"sedan"
 @export var body_color := Color(0.8, 0.8, 0.8)
+## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
+@export var livery := false
+## Engin de la police sans être une voiture de police (le quad de la plage) :
+## gyrophare, ni revendu ni repeint, ni demandé à l'export.
+@export var police := false
+## Sportive de riche : volée sur sa place de parking, elle hurle et fait
+## clignoter ses feux (CarAlarm).
+@export var alarm := false
 ## Largeur, hauteur, longueur de la caisse (m).
 @export var body_size := Vector3(1.75, 0.62, 4.5)
 @export var ground_clearance := 0.3
@@ -79,3 +91,88 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var air_control := 1.0
 ## Appui aérodynamique (colle à la route à haute vitesse).
 @export var downforce := 0.5
+
+@export_group("Bateau")
+## Bateaux (J7, voir Boat) : l'origine est à la ligne de flottaison ; la coque
+## descend à `ground_clearance` (négatif : le tirant d'eau), le pont est à
+## `ground_clearance + body_size.y`. `max_drive_force` = poussée de l'hélice.
+## Vitesse de lacet à fond de barre (rad/s), atteinte vers TURN_FULL_SPEED.
+@export var turn_rate := 1.0
+## Le nez se lève en prenant de la vitesse (0 à 1 : coque qui déjauge).
+@export var planing := 0.5
+## Dérive : vitesse de côté gommée par seconde (grand = sur des rails).
+@export var side_grip := 2.0
+## Gîte dans les virages (rad au plus).
+@export var bank := 0.3
+## Figures en l'air (jet-ski) : tonneaux et saltos comptés à l'arrivée.
+@export var tricks := false
+
+@export_group("Aéronef")
+## Hélicoptères et avions (J7, voir Helicopter et Airplane) : l'origine est au
+## sol sous l'appareil (patins, roues), la cabine commence à
+## `ground_clearance`. `top_speed_kmh` : vitesse de pointe à plat ;
+## `turn_rate` : vitesse de lacet au plus (rad/s).
+## Vitesse de montée (m/s) ; la descente en prend 80 % (hélicoptère).
+@export var climb_rate := 8.0
+## Inclinaison au plus (rad) : l'hélicoptère penche là où il accélère, l'avion
+## dans les virages.
+@export var max_tilt := 0.38
+## Accélération à plat au plus (m/s²) ; l'avion : la poussée à plein gaz.
+@export var max_accel := 7.0
+## Avion : vitesse de décrochage (km/h ; en dessous, l'aile ne porte plus son
+## poids) et envergure (m).
+@export var stall_speed_kmh := 80.0
+@export var wingspan := 11.0
+## Rayon du rotor principal (m) et hauteur de son moyeu au-dessus des patins.
+@export var rotor_radius := 4.0
+@export var rotor_height := 2.75
+## Couleur des bandes et du dessous (la peinture est `body_color`).
+@export var accent_color := Color(0.1, 0.1, 0.12)
+
+
+## Deux-roues : moto, moto-cross, scooter (penchés dans les virages, le
+## pilote passe par-dessus le guidon au gros choc).
+const TWO_WHEELS: Array[StringName] = [&"moto", &"cross", &"scooter"]
+## Engins sans habitacle ni vitres : on voit (et on éjecte) le pilote.
+const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]
+## Bateaux (J7) : jet-ski, hors-bord « cigarette », bateau de pêche, vedette.
+const BOAT_STYLES: Array[StringName] = [&"jetski", &"cigarette", &"fishing", &"cruiser"]
+## Aéronefs (J7) : l'hélicoptère et l'avion léger.
+const AIR_STYLES: Array[StringName] = [&"heli", &"avion"]
+
+
+## Un véhicule de la police (voiture de patrouille ou quad de la plage).
+func is_police() -> bool:
+	return police or body_style == &"police"
+
+
+func two_wheels() -> bool:
+	return body_style in TWO_WHEELS
+
+
+## À califourchon (pose RIDE) : les deux-roues, le quad et le jet-ski.
+func straddled() -> bool:
+	return two_wheels() or body_style == &"quad" or body_style == &"jetski"
+
+
+## Sans carrosserie fermée ni vitres (les bateaux aussi : on voit le pilote).
+func is_open() -> bool:
+	return body_style in OPEN_STYLES or is_boat()
+
+
+## Un bateau (J7) : il flotte, ne roule pas (voir Boat).
+func is_boat() -> bool:
+	return body_style in BOAT_STYLES
+
+
+## Un aéronef (J7) : il vole (voir Helicopter).
+func is_aircraft() -> bool:
+	return body_style in AIR_STYLES
+
+
+func is_heli() -> bool:
+	return body_style == &"heli"
+
+
+func is_plane() -> bool:
+	return body_style == &"avion"

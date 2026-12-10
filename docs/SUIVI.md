@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 7 décembre 2026
+## État au 9 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -11,9 +11,775 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J1 Conduite | ✅ validé |
 | J2 L'île | ✅ validé |
 | J3 Ghetto + Centre-ville vivants | ✅ validé sur le téléphone (voir retours ci-dessous) |
-| **J4 Crime et police** | **prochaine étape** |
+| J4 Crime et police | ✅ validé sur le téléphone (« nickel sur portable ») |
+| Ville dense (graphismes, densité, véhicules, casse) | ✅ validé sur le téléphone (« Tout va bien dans le jeu ») |
+| J5 Missions et économie | ✅ terminé, à tester sur le téléphone (liste plus bas) |
+| J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
+| J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc. 92 tests, 0 échec.
+Dernier commit : « J7 (6/6) : activités et fin du jalon », puis un correctif (jeu en pause
+derrière « MISSION RATÉE »). 407 tests, 0 échec.
+
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester (J7) », « À tester
+(J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
+la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
+(missions du Capitaine Morue, port et mer), en jalon à part ; avant lui, remplacer le cargo
+et *La Dolce Mafia* (procéduraux) par les modèles Blender, quand son PC sera branché.
+
+## J7 : avancement
+
+Découpage validé par le joueur le 9 décembre (« OK pour tout »). Un push et un APK par étape,
+enchaînés. Ses choix :
+
+- ordre : la **mer d'abord** (nage, bateaux), puis l'air (hélicoptère, avion) ;
+- commandes de l'hélicoptère et de l'avion : **un joystick** (il penche et avance là où on
+  pousse, il tourne tout seul dans cette direction) et des boutons **Monter / Descendre** par
+  défaut ; deux joysticks (gauche : monter, descendre, tourner ; droite : pencher) au choix
+  dans le menu Debug ;
+- l'**acte 2** (missions de Morue) en **jalon à part**, juste après le J7 ;
+- mer **calme près des côtes, houle plus forte au large** (gros sauts en hors-bord).
+
+Constat de départ : mer plate (vaguelettes dessinées dans le shader `water.gdshader`),
+Marisol ne sait pas nager (`IslandWorld._check_water` la ramène sur la terre ferme : « Plouf !
+»), les bateaux de la marina et les avions de l'aérodrome sont du décor, l'Îlot des
+Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
+
+1. ✅ **La mer et la nage** (`89905d8`)
+   - Houle : `Sea` (`scripts/world/sea.gd`), somme de quatre sinusoïdes verticales (houles de
+     64, 41 et 26 m, clapot de 11 m), calculée par `Sea.height_at` pour la physique et par
+     `water.gdshader` pour l'image avec les mêmes paramètres (test qui refait le calcul du
+     shader). Calme au bord (12 % de la houle, la moitié du clapot), pleine houle à 350 m du
+     rivage : crêtes jusqu'à 1,5 m au-dessus du niveau moyen au large, moins de 30 cm près de
+     la plage, bassins du port et de la marina calmes. Maillage qui suit la caméra : 131 × 131 sommets, mailles de
+     1,6 m sous elle qui grossissent jusqu'à 500 m, anneau plat jusqu'à 3 km ; chaque vague
+     s'efface avant que les mailles soient trop grandes pour elle. Écume sur les crêtes du
+     large.
+   - Nage : au-delà de 1,35 m d'eau, Marisol nage le crawl à fleur d'eau (2,6 m/s, 4 en
+     sprint), plonge 2,2 s au bouton Saut (« Plonger » à l'écran), se hisse sur un bord bas
+     (ponton, bateau : « Hisser ») et remonte par les échelles (« Monter ») : quatre au port
+     (pas le long du cargo, collé au quai), deux sur le quai de la marina, une à la poupe de
+     *La Dolce Mafia*. Elle a pied sous 1,15 m. Plus de « Plouf ! » : elle ne se fait plus mal
+     en tombant dans l'eau, même de haut. Gerbe d'eau et « plouf » synthétisé.
+   - Courant : à 150 m au-delà de la grille de l'île, il monte jusqu'à 5 m/s vers l'île (plus
+     fort qu'elle à la nage) ; un message le dit une fois.
+   - Voitures à l'eau : elles flottent à moitié immergées, piquent du nez (le moteur), prennent
+     l'eau en 10 s et coulent ; moteur noyé en 1,5 s (épave : une mission échoue) ; quand
+     l'habitacle passe sous l'eau, Marisol sort par la fenêtre et remonte à la nage.
+   - Police et gangs : pas d'arrestation à la nage ni sur l'échelle ; policiers et gangsters
+     attendent au bord (ils n'entrent pas dans plus de 80 cm d'eau). Passants qui nagent sur
+     la houle. Caméra jamais sous l'eau.
+   - Fond au pied des quais : la grille de 8 m du terrain y fait une pente (50 cm d'eau au pied
+     du quai de la marina) ; la nage lit le vrai fond des bassins (`map.basins`).
+   - Test instable des billets ramassés : trouvé (voir « Bugs connus »).
+   - Mesures (`--bench=10`, machine de dev, avant → après sur la même machine) : appels de
+     dessin 299 → 311 à la Grande Plage, 243 → 245 aux Pontons, 304 → 298 au port, 513 → 508
+     au centre-ville ; environ 35 000 triangles de plus (la grille de la mer) ; physique
+     inchangée (7,0 → 6,9 ms à la plage, 5,3 → 5,3 au port, 6,8 → 6,5 au centre-ville).
+   - Captures : `--near=echelle[,distance]` (dans l'eau, au pied de l'échelle la plus proche).
+2. ✅ **Bateaux** (`71f9400`)
+   - Physique (`Boat`, hérite de `Vehicle`) : six points de coque en ressorts amortis sur la
+     houle, hélice qui ne pousse que si elle trempe (rien à terre), barre arcade, gîte dans
+     les virages, nez qui se lève en vitesse, quille qui « carve » ; sur les crêtes du large,
+     un bateau rapide décolle. Retourné : le pilote tombe à l'eau, le bateau se redresse.
+     Épave : il coule en 14 s, elle sort à la nage. Sans pilote et arrêté, il mouille sur
+     place (posé sur la houle, sans physique).
+   - Quatre bateaux (`data/boats`) : jet-ski Delfín 900 (95 km/h, figures en l'air :
+     tonneaux et saltos, 50 $ × figures² à l'arrivée), hors-bord Cigarro Veloz (130 km/h),
+     chalutier Pescadora (28 km/h), vedette Bling Bling 32 (75 km/h, poste de pilotage sur le
+     toit).
+   - Marina : les hors-bords et les vedettes amarrés sont de vrais bateaux à moins de 35 m
+     d'elle (`Moorings` ; plus loin, des copies en MultiMesh qui suivent la houle) : on monte,
+     on part, la place reste vide tant qu'elle est dans le coin.
+   - Location de jet-skis à la Grande Plage : stand « LOCATION JET-SKI · 40 $ », un loueur,
+     trois jet-skis dans l'eau. « Louer » (40 $) ou, sans l'argent, « Voler » (délit
+     « vol_bateau » : le loueur appelle la police).
+   - Au large (`SeaTraffic`) : trois chalutiers, deux vedettes et un hors-bord font le tour de
+     l'île sur une boucle à plus de 90 m des côtes (une voie à droite dans chaque sens), sur
+     rails, posés sur la houle. Ils s'arrêtent devant elle ; « Braquer » : le patron saute à
+     l'eau (délit « braquage_bateau »), un autre bateau reprend sa place 90 s plus tard, loin
+     d'elle. D'un bateau à l'autre, presque arrêtée : « Aborder ».
+   - Îlot des Contrebandiers (`Islet`, sel 137) : colline de 20 m coiffée d'un phare rayé
+     rouge et blanc (lanterne et faisceau tournant la nuit), crique à l'ouest avec un ponton
+     bas en bois (on s'y hisse depuis l'eau), hors-bord noir des contrebandiers amarré à côté,
+     cabane « FERMÉ (surtout pour la police) », caisses de « PLÁTANOS », panneau « PLÁTANOS
+     S.A. », trois contrebandiers armés (comme les vigiles du port), 2 500 $ dans la cabane.
+     Lieu « Îlot des Contrebandiers » (menu Debug ; le GPS mène au bout de route le plus
+     proche, puis à vol d'oiseau).
+   - Mesures (`--bench=10`, machine de dev, avant → après, deux passes) : appels de dessin
+     308/315 → 316/315 à la Grande Plage, 243/242 → 254/253 aux Pontons, 309/314 → 301/318 au
+     port, 512/503 → 507/527 au centre-ville, 105 sur l'îlot ; physique 4,2/3,8 → 4,6/4,2 ms à
+     la plage, 3,3/3,4 → 3,7/3,2 aux Pontons, 4,7/3,2 → 3,5/3,0 au port, 4,3/4,3 → 5,2/5,1 au
+     centre-ville (sans rendu : 4,4/4,6 → 5,2/5,2 ; sans les bateaux au large 5,8/5,2, donc
+     pas eux ; les contrebandiers ne tournent pas de loin : bruit à surveiller), 2,0 sur
+     l'îlot.
+   - Captures : `--boat=<fichier>` (à bord, dans l'eau la plus proche), `--large` (en jet-ski
+     à côté du bateau au large le plus proche), `--near=location|bateau`.
+3. ✅ **Hélicoptère** (`9fc2f19`)
+   - Pilotage (`Helicopter`, hérite de `Vehicle`) : le rotor se lance en 3 s avant de porter
+     (« le rotor se lance... « Monter » pour décoller ») ; en l'air, il tient son altitude
+     tout seul, va là où on pousse le joystick en penchant le nez et s'y tourne tout seul,
+     s'arrête et se remet à plat quand on lâche. Boutons « Monter », « Descendre », « Sortir »
+     (PC : Espace ou Page haut, C ou Page bas). Menu Debug « Vol : Deux joysticks » : gauche
+     pour monter, descendre et tourner, droite pour pencher (glisser de côté sans tourner).
+     Compteur « km/h · ALT m ». Phare d'atterrissage la nuit. Son synthétisé : claquement
+     des pales et sifflement de la turbine.
+   - Se poser n'importe où : il ralentit en approchant du sol (arrondi) et, posé, ne glisse
+     plus ; toits, routes, plage. Pales : contre un mur, elles tapent, l'abîment et le
+     repoussent ; un passant dans le disque est fauché (meurtre si elle pilote), on passe
+     dessous sans danger. Épave : il tombe, Marisol est éjectée et blessée (« Crash !
+     L'hélico est en miettes. Toi, presque. »). « Sortir » en vol : elle saute à côté de la
+     porte.
+   - Trois hélicoptères (`data/aircraft`) : Colibrí 500 (orange, 200 km/h) sur l'aire de
+     l'aérodrome, Ángel de Urgencias (blanc et rouge, 190 km/h) sur le toit de l'hôpital,
+     Il Padrino (noir et or, 230 km/h) à la poupe de *La Dolce Mafia*. Aires peintes (H
+     jaune, balises vertes) ; le toit de l'hôpital s'atteint par une échelle de façade
+     depuis la cour (« Grimper sur le toit », « Descendre l'échelle »). Un hélicoptère
+     déplacé ou abîmé revient sur son aire quand elle est à plus de 350 m des deux.
+   - Quartiers simplifiés vus de loin (`FarDistricts`) : par carré de 512 m, au-delà de
+     1 km, un sol à mailles de 16 m avec les routes en rubans et les mêmes immeubles (même
+     matériau : fenêtres allumées la nuit), les bâtiments publics en boîtes ; plus près, le
+     détail. En hélicoptère, la caméra voit à 6 km : toute l'île et la mer jusqu'à l'horizon
+     (avant, l'île s'arrêtait à 1,5 km sur une bande grise).
+   - Mesures (`--bench=10`, machine de dev, avant → après) : appels de dessin 507/527 → 504
+     au centre-ville, 301/318 → 305 au port, 316 → 323 à la Grande Plage, 254 → 255 aux
+     Pontons, 299 à la planque, 307 dans Les Hauts (382 à la fin du J6 : les carrés lointains
+     remplacent le détail) ; en hélicoptère au-dessus du centre, avant → après (toute l'île
+     visible) : 440 → 454 à 40 m, 352 → 334 à 120 m, 317 → 308 à 250 m ; 172 au-dessus du
+     port à 150 m. Physique : 6,6 ms au centre-ville, 2,5 ms en l'air à 250 m.
+   - Captures : `--heli=<fichier>[,altitude]`, `--near=helistation|echelle_toit`.
+4. ✅ **Avion léger** (`b230d6d`)
+   - Pilotage (`Airplane`, base commune `Aircraft` avec l'hélicoptère) : un joystick, on
+     pousse pour rouler (plus on pousse, plus de gaz) et il tourne vers où on pousse ;
+     « Monter » passé sa vitesse de décollage (message en montant à bord : « pousse pour
+     rouler, « Monter » passé 80 km/h pour décoller ») ; en l'air, il garde son altitude
+     tout seul (lâcher = croisière), vire en s'inclinant là où on pousse, « Monter » et
+     « Descendre » pour l'altitude. Menu Debug « Vol : Deux joysticks » : gauche = gaz (haut)
+     et palonnier (côtés), droit = manche (côtés : il s'incline, tiré : il monte, poussé :
+     il descend).
+   - Décrochage : trop lent, l'aile ne le porte plus : « DÉCROCHAGE » au compteur, « Pique du
+     nez pour reprendre de la vitesse », le nez tombe et il repart en piquant. Monter coûte
+     de la vitesse, descendre en donne.
+   - Atterrissage simplifié : en descendant près du sol, il arrondit tout seul et, au
+     joystick, les gaz se coupent sous 25 m ; au sol, joystick lâché = freins. Posé trop
+     fort : abîmé ; beaucoup trop fort, ou sur le nez : épave, Marisol éjectée et blessée.
+     « Sortir » en vol : elle saute.
+   - Les trois avionnettes de l'aérodrome (avant, des décors) : Gaviota 152 (blanche, bande
+     rouge, 230 km/h, décolle à 80), Tucán Turbo (jaune, bande verte, 260 km/h, à 88),
+     Pelícano Lento (bleu ciel, 190 km/h, à 70). Cabine vitrée (on voit Marisol aux
+     commandes), hélice qui tourne, phare d'atterrissage, feux de position. Remises à leur
+     place quand elle est loin (comme les hélicoptères). Le bimoteur reste un décor.
+   - Turbulences au bord de la carte (hélicoptère et avion) : à 60 m au-delà de l'île,
+     pleines 300 m plus loin, l'appareil est secoué ; l'hélicoptère est repoussé vers l'île,
+     l'avion y vire tout seul (« Turbulences ! Rien que de l'eau et des trous d'air par là :
+     demi-tour. »).
+   - Caméra plus loin derrière l'avion (16 m), regard moins plongeant, vue à 6 km.
+   - Mesures (`--bench=10`, machine de dev) : 268 → 280 appels de dessin à l'aérodrome (les
+     trois avions ne sont plus fusionnés dans le décor), physique 2,9 → 2,8 ms (garés, ils
+     dorment) ; en avion à 120 m au-dessus du centre : 295 appels, 4,1 ms de physique.
+   - Captures : `--avion=<fichier>[,altitude]` (au bout de la piste, ou en vol),
+     `--near=avion`.
+   - À surveiller : pendant les tests, Jolt écrit parfois « job system exceeded the maximum
+     number of jobs » (il attend, rien n'échoue ; pas à chaque fois, jamais vu en jeu).
+5. ✅ **Police en mer et dans les airs** (`62eeb86`)
+   - Garde-côtes (`CoastGuard`) : recherchée en mer (en bateau, ou à la nage là où elle n'a
+     plus pied), la police met à l'eau des vedettes « Vedette de la Policía » (blanches,
+     bande bleue, gyrophare sur l'arceau, 115 km/h) : une à une et deux étoiles, deux à
+     trois et quatre, trois à cinq, une de plus toutes les 8 s au besoin. Elles arrivent du
+     large, hors de vue, à 150-230 m, la rejoignent et la serrent à 12 m ; à partir de trois
+     étoiles, elles l'éperonnent. Un tireur debout à l'arrière fait feu à partir de deux
+     étoiles (70 m). Elles sondent le fond devant elles (jusqu'à 65 m) et contournent les
+     hauts-fonds ; bloquées, marche arrière. Elle à terre : la vedette attend au plus près du
+     rivage ; recherche finie, elle repart au large. On ne peut pas la voler. Coulée (balles,
+     chocs) : un policier tué de plus.
+   - Hélicoptère de police (`PoliceHeli`, « Halcón de la Policía », blanc à bande bleue) : à
+     quatre étoiles, il arrive de loin et tourne au-dessus d'elle (32 m plus haut, cercle de
+     28 m ; 10 m au-dessus d'elle si elle vole), monte devant ce qui dépasse. Il la voit de
+     haut et de loin (170 m ; pas sous un toit) : tant qu'il la voit, la zone de recherche
+     la suit. La nuit, un projecteur (vraie lumière et pinceau) la suit. Son tireur, à la
+     porte, lâche des rafales de cinq coups (110 m). À pied, elle peut l'abattre (une
+     vingtaine de balles de pistolet ; la visée vise vers le haut et plus loin, les tirs
+     passent la carlingue) : il tombe en épave, policier tué, et il n'en revient un que 45 s
+     plus tard. Sous quatre étoiles, ou recherche finie, il s'en va.
+   - Cinq étoiles : le port et l'aérodrome bouclés. Trois barrages de police (entrée de
+     l'impasse du Cargo, chemin de l'Aérodrome, piste d'envol : deux, deux et trois
+     voitures, un policier par voiture), posés hors de sa vue et jamais à moins de 80 m
+     d'elle ; ils restent tant qu'elle a cinq étoiles, puis partent quand elle est loin ou ne
+     les voit pas. Ils ne comptent pas dans les barrages ordinaires.
+   - Plonger pour semer : sous l'eau (bouton « Plonger »), personne ne la voit ni ne la
+     touche ; les balles qui la ratent s'arrêtent à la surface.
+   - Témoins en mer et dans les airs : les garde-côtes voient ses délits à 70 m, l'hélicoptère
+     à 110 m.
+   - Sirène, alarmes et bruit du rotor préparés au chargement : la première vedette causait
+     un à-coup de 28 ms (sirène synthétisée à la première utilisation) ; pire image de
+     physique 36 → 11-14 ms. Avertissement de Godot sur les bateaux amarrés en MultiMesh
+     (interpolation physique) corrigé.
+   - Mesures (`--bench=10`, machine de dev, en bateau de nuit à la Grande Plage) : mer
+     calme, physique 2,3-2,4 ms, 80 appels de dessin ; à quatre étoiles (deux vedettes et
+     l'hélicoptère) : physique 4,2-5,6 ms (pire 11-14), 108-116 appels de dessin ; une vedette
+     coûte environ 1 ms à son apparition, l'hélicoptère 3 ms.
+   - Captures : `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement),
+     `--overview=x,z,hauteur,cap,inclinaison,délai` (la caméra fixe ne prend la main qu'après
+     ce délai : les barrages se posent hors de sa vue).
+6. ✅ **Activités et fin du jalon** (`07c07a6`)
+   - **Tour de l'île** (`BoatRace`) : départ à la sortie de la marina (bouées à damier,
+     panneau « TOUR DE L'ÎLE · DÉPART », drapeau à damier sur la carte) ; au volant d'un
+     bateau, le bouton du HUD lance la course : 32 portes de deux bouées (28 m de large) puis
+     l'arrivée, à une centaine de mètres de la côte, dans le sens inverse des aiguilles d'une
+     montre : 8,7 km, en pleine houle sur la côte nord. Les quatre portes suivantes sont
+     affichées, les bouées suivent la houle. Chrono de 10 min 40 s (54 km/h de moyenne).
+     Parcours vérifié par un test : toujours plus de 2,5 m d'eau, à plus de 30 m des côtes et
+     du yacht du parrain, bouées en eau profonde.
+   - **Circuit des Anneaux** (`AirRace`) : départ au bout de la piste de l'aérodrome ; aux
+     commandes d'un avion ou d'un hélicoptère, 16 anneaux dorés de 24 m (anneau visé plus
+     clair et un peu plus grand ; allumés la nuit) : le long de la côte nord, le port, le
+     centre-ville entre les tours, la marina, la plage, le volcan, retour au nord de la piste.
+     Chaque anneau est posé 15 à 30 m au-dessus de ce qu'il y a dessous (relief, immeubles,
+     bâtiments publics) ; il faut passer dedans (à 13 m du centre au plus, en 3D). Chrono de
+     5 min 30 s ; 8 km.
+   - Les deux courses et le rallye ont maintenant une base commune (`Race`) : 300 $ la
+     première fois, 100 $ ensuite, 100 $ de plus par record battu ; « Abandonner la course ».
+     En mer et dans les airs, la flèche du GPS va droit à la porte ou à l'anneau suivant (pas
+     par les routes) ; pas de repère au sol pour un anneau.
+   - **Tremplins flottants** (`SeaJumps`) : six rampes de 12 m (rayures jaunes et noires,
+     bidons bleus, drapeaux rouges) au large de la Grande Plage (trois), de la côte nord, de
+     la côte est et près de l'îlot. En jet-ski à fond : 1,5 s en l'air, 31 m, 4,6 m de haut.
+     Comptent à partir de 40 km/h, 0,8 s en l'air et 15 m : ralenti, « SAUT EN MER ! n/6 ·
+     distance », 200 $ la première fois. En bateau aussi.
+   - Bateaux : gaz, frein ou direction tenus au moment du décollage ne font plus de salto
+     involontaire (ignorés en l'air jusqu'à ce qu'on les relâche ; on peut toujours faire des
+     figures en appuyant de nouveau).
+   - Corrigé : près du but d'une mission, « Vous êtes arrivée » s'affichait à chaque image
+     (le GPS recalculait l'itinéraire) ; un bateau dans le creux d'une vague comptait comme
+     coulé (« au fond de l'eau ») ; trouvé par le test d'endurance : une mission arrêtée
+     pendant que « MISSION RATÉE » était affiché laissait le jeu en pause pour toujours
+     (le panneau se ferme maintenant à la fin de la mission, quelle qu'elle soit ;
+     `696ee79`).
+   - Mesures (`--bench=10`, machine de dev, avant → après) : Grande Plage 323 → 319 appels
+     de dessin, aérodrome 280 → 281, en avion à 120 m au-dessus du centre 295 → 296 ; au
+     départ du tour de l'île en course 130, au départ des anneaux en course 314, à côté d'un
+     tremplin 278. Physique de 1,9 à 3,8 ms partout.
+   - **Test d'endurance de 30 minutes** (`--endurance=30`, sans rendu, temps × 10) : il
+     passe maintenant aussi en mer et dans les airs (une étape sur six : une course gaz à
+     fond, le tour de l'île puis les anneaux ; une sur six : hélicoptère ou avion à 150 m ;
+     recherchée à quatre étoiles deux fois sur trois : vedettes, hélicoptère de police), et
+     écrit une ligne pour chacune de ces étapes. 45 lieux, 13 jours de jeu, toutes les
+     météos, quinze étapes en mer ou dans les airs (une vedette à chaque tour de l'île à
+     quatre étoiles, l'hélicoptère de police dix fois) : aucune erreur, aucun nœud orphelin,
+     ressources stables (288 → 289), objets 34 300 → 34 400 (35 400 au plus). Mémoire 303 →
+     322 Mo, de moins en moins vite (+12 Mo les 10 premières minutes, +2 puis +5) : la même
+     courbe qu'au J6 (réserve de passants), 20 Mo plus haut (mer, bateaux, aéronefs). Pas
+     de fuite trouvée. Il a trouvé un vrai blocage (corrigé : voir plus haut).
+   - Captures : `--course=tour[,bateau]|anneaux[,aéronef]` (au départ, dans l'axe, course
+     lancée), `--tremplin=N[,vitesse]` (en jet-ski lancé vers le tremplin N).
+   - Tests : `test_races_sea_air` (parcours en eau profonde, anneaux franchissables et
+     décollage possible, passage dans l'anneau seulement, déroulé des deux courses, tremplins
+     en eau profonde, saut d'un vrai jet-ski, récompenses).
+
+## À tester sur le téléphone (J7)
+
+Menu Debug : « Téléporter » emmène aux lieux (Marina, Pontons, Grande Plage, Aérodrome, Îlot
+des Contrebandiers...), « Véhicule » fait apparaître chaque engin devant soi (bateaux et
+aéronefs compris), « Vol » passe à deux joysticks, « Stats » affiche les FPS.
+
+Mer et nage :
+
+1. Depuis la Grande Plage, entrer dans la mer : elle nage quand elle n'a plus pied, « Plonger »
+   la fait passer sous l'eau. Ressortir par un ponton (« Hisser ») ou une échelle du port
+   (« Monter »). Agréable ? Trop lent ?
+2. La mer : calme au bord, houle au large. Jolie ? FPS au bord de l'eau et en pleine mer ?
+3. Rouler dans l'eau depuis un quai : la voiture flotte, coule, Marisol en sort.
+
+Bateaux :
+
+4. « Pontons » : voler un hors-bord (Cigarro Veloz) ou un yacht. Conduite au joystick, vitesse,
+   sauts sur la houle au large : trop glissant, trop raide ? Un bateau qui chavire ?
+5. Stand de location des jet-skis à la Grande Plage : louer (ou voler) un Delfín 900, faire des
+   figures en l'air (payées à l'arrivée).
+6. Au large, un bateau s'arrête devant elle : le braquer (le patron saute à l'eau) ;
+   « Aborder » pour passer d'un bateau à l'autre.
+7. Îlot des Contrebandiers : y aller en bateau, phare la nuit, gardes, magot de la cabane.
+
+Hélicoptère et avion :
+
+8. Colibrí 500 à l'aérodrome : décoller, voler au joystick avec « Monter » / « Descendre »,
+   se poser sur le toit de l'hôpital. Facile ? Essayer aussi deux joysticks (menu Debug) :
+   lequel est le plus agréable ?
+9. Avionnette (Gaviota 152, Tucán Turbo, Pelícano Lento) : décoller de la piste, virer,
+   atterrir. Trop dur ? Le décrochage (« DÉCROCHAGE ») se comprend-il ?
+10. Vol au-dessus du centre-ville, bas puis très haut (toute l'île visible) : FPS ? Quartiers
+    lointains assez beaux ?
+
+Police :
+
+11. Recherchée en mer : vedettes des garde-côtes (tirs à partir de deux étoiles, éperonnage à
+    trois) ; plonger pour semer. Trop facile, trop dur ?
+12. Quatre étoiles : l'hélicoptère de police (la nuit, son projecteur) ; l'abattre au
+    pistolet. Cinq étoiles : port et aérodrome bouclés.
+
+Courses et sauts :
+
+13. **Tour de l'île** (drapeau à damier à la sortie de la marina, au volant d'un bateau) :
+    bouées faciles à suivre ? Chrono trop serré, trop large ? Trop long (8,7 km) ?
+14. **Circuit des Anneaux** (drapeau au bout de la piste, en avion ou en hélicoptère) :
+    anneaux faciles à voir et à traverser ? La flèche du GPS aide-t-elle ? Et de nuit ?
+15. **Tremplins flottants** (six, au large de la Grande Plage et des côtes) en jet-ski lancé :
+    ralenti, distance ; retombe-t-on bien ? Faciles à trouver ?
+
+Endurance :
+
+16. Une partie de 30 minutes en mer et dans les airs : FPS au début et à la fin, téléphone
+    qui chauffe, saccades, plantage ?
+
+## Retours du joueur sur le J6
+
+- 9 décembre : « Marisol n'est pas orientée correctement par rapport au sens de sa marche,
+  elle est toujours de travers. » **Corrigé** : posée à un endroit tourné (devant la planque,
+  sortie de l'hôpital, reprise d'une mission...), son corps gardait la rotation de l'endroit,
+  et le modèle recevait des angles du monde comme s'ils étaient les siens : elle marchait avec
+  le décalage de l'endroit (90° devant la planque). Le corps reste maintenant sans rotation
+  (`Player.place`), seul le modèle tourne. Test `test_heroine_faces_where_she_walks`,
+  capture `--walk=x,y` (elle marche toute seule).
+
+## J6 : avancement
+
+Découpage validé par le joueur le 8 décembre (« OK pour tout »). Un push et un APK par étape,
+enchaînés. Ses choix :
+
+- ordre : les engins d'abord (jouables partout), puis le tout-terrain ;
+- moto **arcade** : elle tient debout toute seule, penche dans les virages, ne tombe qu'aux
+  gros chocs (Marisol passe par-dessus le guidon) ;
+- des **activités** au J6 (liste d'export, sauts uniques, rallye) ; les donneurs annexes de
+  l'histoire (Mamie Paulette, le Caddie...) viendront plus tard ;
+- **pluie** : une averse de 3 à 5 minutes environ un jour sur trois, à forcer ou couper dans le
+  menu Debug ;
+- tout en procédural, sauf le **cargo** et le **yacht du parrain** (Blender), qui resserviront
+  dans l'histoire (actes 2 et 4).
+
+Constat de départ (captures du 8 décembre) : hors du ghetto et du centre-ville, les quartiers
+n'ont rien qui les distingue. Port sans quais ni grues, marina sans bateaux, aérodrome sans
+avions ni passants ni voitures, golf sans trous, volcan sans jungle (piste de terre sur des
+pentes couleur sable), Les Hauts sans piscines ni gardes. La moto existe mais en décor
+(`drivable = false`) ; `Vehicle.wetness` et `Surfaces.WET_PENALTY` existent mais rien ne fait
+pleuvoir.
+
+1. ✅ **Nouveaux engins** (`30f27cd`)
+   - Rayo 250 pilotable ; Cabra 125 (moto-cross), Mosquito 50 (scooter), Toro 350 (quad,
+     4 roues motrices), Pulga Playera (buggy), Birdie Royal (voiturette, 30 km/h). Styles
+     `cross`, `scooter`, `quad`, `buggy`, `golfcart` ; `VehicleData.two_wheels()`,
+     `straddled()` (pose RIDE), `is_open()` (pas de vitres).
+   - Deux-roues arcade (`Vehicle`) : la physique reste droite (`_keep_upright`, forces des
+     pneus appliquées à hauteur du centre de gravité, `_force_lift`) ; seul le nœud
+     `Inclinaison` (`seat_parent()` : modèle, roues, pilote) penche, `lean_for()` =
+     atan(v·ω/g), 42° au plus, aussi sur rails. Braquage borné par l'adhérence
+     (`VehicleMath.grip_steer_limit`) : guidon à fond sans glisser.
+   - Gros choc (`THROW_IMPACT` 7,5 m/s, ou couché 0,35 s) : `throw_rider()` appelle
+     `thrown_off()` du pilote (`Player` : vol plané, blessure `thrown_damage()`, mortelle vers
+     110 km/h ; `TrafficCar` : passant projeté), la moto se couche (`knock_over()`). Monter sur
+     une moto couchée la relève.
+   - Modèles : `VehicleModel._build_cross_mesh`, `_scooter`, `_quad`, `_buggy`, `_cart` ;
+     selles `straddle_seat()`, sièges `open_seat()` ; `uses_body_parts()` (voiturette : caisse
+     découpée comme les voitures).
+   - Tables des quartiers : scooters (ghetto, centre, plage, marina, Palmiers), buggies
+     (plage, marina), quads et motos-cross (brousse, volcan), voiturettes (golf, Les Hauts,
+     aérodrome). Circulation : croisière bornée par la vitesse de l'engin
+     (`Traffic.cruise_speed`).
+   - Force motrice des deux-roues ramenée à l'adhérence (sinon fumée de patinage jusqu'à
+     55 km/h). Circuit d'essai : `--demo-moto`.
+2. ✅ **Tout-terrain** (volcan, jungle, brousse) (`ae07981`)
+   - Génération : `Wilds` (`scripts/world/island/wilds.gd`, `L.SEED + 83`, dernière passe
+     d'`IslandGenerator`). Lieux (`IslandMap.wild_spots`) : cratère (cuvette dans
+     `volcano_height`), carrière (`quarry_height`, boue et gravier), cascade (falaise adossée
+     à la pente, bassin), cabane de l'ermite (magot dans la caisse) ; lieux nommés
+     « Carrière », « Cascade », « Rallye du Volcan ». Sols du volcan par altitude
+     (jungle sous 75 m, broussailles, roche au-dessus de 112 m), plaques sèches dans la
+     brousse (`IslandMap.tint`).
+   - Végétation : `IslandMap.plants` (arbre, buisson, fougère, arbuste, herbes, acacia :
+     environ 4 400) et `rocks` ; tirages toujours faits, réservés sur la grille d'occupation.
+   - Construction : `WildsBuilder` (MultiMesh par type et par morceau, troncs et rochers
+     solides, panache de fumée en particules préparées au chargement,
+     `shaders/smoke.gdshader` et `shaders/waterfall.gdshader` assombris la nuit, lave dans le
+     groupe `STREET_LIGHTS`). 28 ms au chargement.
+   - **Sauts uniques** : 10 tremplins (`IslandMap.jumps`) à 7 m du bord des routes, piste
+     d'atterrissage dégagée. `StuntJumps` : armé sur le tremplin au-dessus de 10 m/s, réussi
+     avec 0,8 s en l'air, 15 m et sur ses roues ; 150 $ la première fois, ralenti, compteur
+     (`flags["saut_<n>"]`).
+   - **Rallye du Volcan** : 15 portes le long des pistes (`L.RALLY_ROUTE`), `Rally` (bouton du
+     HUD au départ, n'importe quel véhicule), `StepGoTo.shared_clock` (un chrono pour toute la
+     course), record dans `flags["record_rallye"]` ; 300 $ la première fois, puis 100 $
+     (+100 $ par record battu).
+   - Magot de la cabane : `Pickups.place_stash` (750 $, `flags["cabane_trouvee"]`).
+   - Captures : `--near=saut`, `--near=cabane`, `--rallye[=véhicule]`.
+3. ✅ **Port et aérodrome** (`89422c7`)
+   - Génération : `Docks` (`L.SEED + 89`). Le terre-plein du quai (x −1050 → −996,
+     z −198 → −8) et l'aire des avions sont réservés avant les immeubles ; terre-plein aplani à
+     2,6 m (`port_flatten`, impasse comprise), côte droite le long du quai (`straight_coast` :
+     pas de bruit), 8 m d'eau au pied du mur. Nouvelle rue « Impasse du Cargo », lieu
+     « Quai du cargo ».
+   - Port (`DocksBuilder`) : dalle et mur du quai, deux grues portiques (pieds solides), parc
+     de conteneurs empilés de 1 à 3 (collision par pile), un escalier de caisses jusqu'en haut
+     d'une pile de trois, cargo **Santa Chatarra** à quai (procédural : pont praticable,
+     passerelle, château et hublots allumés la nuit, conteneurs sur le pont), chariot
+     élévateur, bittes, mâts d'éclairage, guérite.
+   - Aérodrome : trois avionnettes et un bimoteur « Air Ghetto », tour de contrôle (vigie
+     allumée la nuit), manche à air, balises le long de la piste.
+   - Dockers et mécanos : points de scénario `docker` et `mecano` (bleu de travail,
+     `Pedestrians.POINT_STYLES`, les passants ne s'y arrêtent pas).
+   - **Vigiles** : `SiteGuards` (4 au port, 2 à l'aérodrome), une `GangCrew` postée. Ils
+     sortent le pistolet si elle approche à 12 m arme à la main, tire ou commet un délit à
+     35 m ; ils se calment quand elle est à 120 m ou invisible 25 s ; les morts sont remplacés
+     quand elle est loin.
+   - **Liste d'export** de Don Chatarra (`ExportList`) : trois modèles par jour (tirés du
+     jour, jamais la police), panneau sur le quai, livraison en s'arrêtant sur l'emplacement
+     « EXPORT » : la moitié de la valeur selon l'état, 500 $ de prime pour les trois. Refus :
+     modèle pas sur la liste, déjà livré, voiture de mission, épave, police aux trousses.
+     Message en montant dans un modèle de la liste.
+   - **Tirages locaux** : le décor (immeubles, arrière-cours, toits, vitrines, mobilier,
+     parkings, palmiers, poteaux, grillages, tremplins) repart d'une graine propre à chaque
+     tronçon de route, immeuble ou bout de grille (`IslandGenerator.local_seed`,
+     `spot_seed`, `Road.key()`). Avant, la moindre case prise au port décalait les immeubles
+     de toute l'île (et la planque avait changé de trottoir). L'île a été redistribuée une
+     dernière fois : lieux, routes, boutiques, bâtiments publics et planque n'ont pas bougé ;
+     désormais le port ne change que 13 immeubles autour de lui. L'impasse du Cargo est
+     « nue » (`bare` : ni immeubles, ni mobilier, ni boutique).
+   - Lignes électriques : plus aucun câble à moins de 4,8 m du sol (`MIN_WIRE_CLEARANCE`) ;
+     un décalage des poteaux avait fait descendre deux câbles du volcan à 4,4 m.
+   - Mesures (`--bench=10`, PC de développement) : port 145 appels de dessin, physique
+     2,6 ms ; aérodrome 231 et 2,7 ms ; planque 302 et 3,2 ms (287 avant) ; centre-ville
+     environ 505 et 5,3 ms (445 avant : plus de voitures garées et de vitrines dans le champ
+     après la redistribution). Génération de l'île inchangée (2,3 à 2,6 s).
+   - Le cargo est procédural en attendant le modèle Blender (le PC du joueur n'était pas
+     branché) : à remplacer avant l'acte 2.
+   - Captures : `--at="Quai du cargo"`, `--near=export`, `--near=conteneurs`.
+4. ✅ **Plage et marina** (`2850187`)
+   - Génération : `Seaside` (`reserve()` après celle des `Docks`, `place()` après le port ;
+     tirages locaux au sel 103). Promenade en planches de 1,45 km le long de la Grande Plage
+     (l'axe du boulevard du front de mer décalé de 57 m côté mer, au-dessus du sable),
+     lampadaires côté mer, bancs, poubelles et palmiers côté ville.
+   - Plage : 6 postes de maîtres-nageurs (cabine, vigie, rampe, drapeau, bouée) face à la
+     mer, chacun avec son sauveteur (tenue rouge) ; 4 paillotes (Chez Pepito, El Mojito Loco,
+     Le Naufragé, Coco Bandido) : toit de paille, comptoir, bouteilles, tabourets et tables
+     basses, un barman et 7 clients assis.
+   - **Policier à quad** : `BeachPatrol` sur un Toro Policía (`toro_policia.tres`, gyrophare
+     sur un mât, coffre, bandes bleues). Un seul, le jour, quand elle est à moins de 230 m de
+     la plage ; il apparaît hors de vue et fait des allers-retours au bord de l'eau
+     (`beach["patrol"]` : à 3,5 m de l'eau à l'aller, 6 m au retour). Il poursuit comme une
+     voiture de police et retourne sur sa boucle ensuite. Les serviettes restent à 2,5 m de
+     son tracé (sinon il attendrait derrière une baigneuse). `VehicleData.is_police()` : ni
+     export, ni garage.
+   - **Marina** : rue « Quai des Yachts » (nue) qui descend jusqu'à l'esplanade (béton, à
+     3 m), lieu « Pontons ». Quai droit (le mur ouest du bassin passe maintenant sous la
+     dalle, à x 884 : un sommet de la grille tombait à l'eau et creusait l'esplanade), bittes,
+     défenses, lampadaires ; trois pontons de 96 m avec catways, passerelles et bornes
+     lumineuses ; 37 bateaux amarrés (13 voiliers, 13 vedettes, 4 hors-bords, 7 yachts aux
+     noms parodiques : Narco Polo, Évasion Fiscale...) ; capitainerie (vigie vitrée, drapeau) ;
+     8 places de parking ; 3 marins et 2 plaisanciers. Décor jusqu'au J7 (pas encore de
+     navigation).
+   - ***La Dolce Mafia*** au large (540 m à l'est des pontons) : 48 m, trois ponts allumés la
+     nuit, héliport, nom en lettres d'or. Procédural en attendant le modèle Blender (comme le
+     cargo).
+   - Correction générale : sous deux routes voisines, l'aplanissement du terrain faisait des
+     marches (la dernière route traitée l'emportait) ; à poids plein, la plus proche gagne
+     maintenant (`_flatten_segment`). Points de route recouverts par le terrain : 328 (pire
+     1,86 m) → 3 (pire 0,96 m).
+   - Mesures (`--bench=10`, PC de développement, très bruitées ce jour-là : ±1 ms sur la
+     physique pour une même version) : plage 294 appels de dessin, physique 4,5 ms ; pontons
+     235 et 3,7 ms ; planque 290 à 300 appels, physique sans rendu identique à l'étape 3
+     (3,5 à 4,7 ms pour les deux versions).
+   - Captures : `--at="Grande Plage"`, `--at=Pontons`, `--demo-profiles=14` (le quad).
+5. ✅ **Les Hauts, golf, Palmiers** (`233f63a`)
+   - **Golf du Flamant Rose** (`GolfCourse`, sel 109 ; `GolfBuilder`) : six trous au sud de
+     l'Avenue du Flamant Rose (de 110 à 135 m : cinq par 3, un par 4), départs et greens aplanis,
+     fairways plus clairs que le rough (couleur du terrain), 1 à 3 bunkers par trou, drapeau
+     rose, panneau du trou, banc et sac de golf au départ ; palmiers le long des fairways ;
+     4 golfeurs par trou (tenue `golfeur` : polo pastel, casquette, chaussures blanches).
+     Club-house rose à deux étages (porche, enseigne au néon, terrasse côté parcours, flamant
+     géant devant), quatre voiturettes Birdie Royal garées à côté (`ParkingSpot.model`).
+   - **Villas des Hauts** (`Villas`, sel 113 ; `VillasBuilder`) : les jardins clos du quartier
+     riche (49) ont un portail en fer forgé à pointes dorées entre deux piliers à lanterne ;
+     38 ont une piscine (margelle, eau turquoise éclairée la nuit, échelle, parfois une bouée
+     flamant rose) et 2 à 4 transats où bronzent des gens en maillot (points `transat`,
+     seulement au soleil) ; parfois quelqu'un au bord de l'eau (point `piscine`).
+   - **Sécurité privée** : un vigile devant le portail d'une villa sur trois environ
+     (19, `SiteGuards` en tenue `securite` : chemise sable, lunettes noires), plaque
+     « PROPIEDAD PRIVADA · RESPUESTA ARMADA ». Arme à la main près de lui, délit ou coup de feu
+     à côté : il tire (comme les vigiles du port).
+   - **Alarmes des sportives** : monter dans une Vendetta Turbo garée déclenche l'alarme
+     (`CarAlarm` : sirène synthétisée 14 s, feux qui clignotent) ; c'est un délit
+     (`vol_voiture`, une étoile) que les passants **entendent** sans le voir, et que la
+     sécurité privée voisine n'aime pas du tout.
+   - **Palmiers** : les pavillons ont une boîte aux lettres devant le muret (drapeau rouge
+     levé) et souvent des flamants roses en plastique sur la pelouse (134 pavillons, 150
+     flamants). Centre commercial **Plaza Las Palmeras** (`LandmarkModel.CENTRE`, lieu du
+     GPS) : galerie crème à bandeaux rose et turquoise, fronton vitré, six boutiques (Videoclub
+     Betamax, Modas Lola, Arcade 2000...) avec néons, auvent, pylône d'enseigne, abri à
+     chariots, parking de 17 places avec lampadaires, des clients devant les vitrines.
+   - Outils : `PartsBuilder` (base commune de `GolfBuilder` et `VillasBuilder`),
+     `IslandMap.gardens` (jardins clos notés par `StreetInfra`), captures `--near=villa`,
+     `--near=pavillon`, `--at=Golf`, `--at="Plaza Las Palmeras"`.
+   - Mesures (`--bench=10`, PC de développement, avant → après l'étape) : golf 271 → 321
+     appels de dessin (parcours, club-house, golfeurs), physique 3,0 → 3,3 ms ; Les Hauts 338 →
+     353 et 3,0 → 3,7 ms (pire image isolée) ; Palmiers 386 → 392, physique 4,1 → 3,6 ms
+     (bruit). Génération de l'île : +25 ms (villas).
+6. ✅ **Météo et cohérence** (`6f6bbfc`)
+   - **Météo** (`Weather`, nœud « Meteo » de l'île, sel 131) : prévision tirée du jour
+     (`forecast(day)`, toujours dans le même ordre, jour 1 toujours beau). Une averse un jour
+     sur trois (107 jours sur 300), de 3 à 5 h de jeu (3 à 5 minutes), qui commence entre 7 h et
+     21 h, montée et descente en 20 minutes de jeu ; une averse du soir déborde sur le lendemain.
+     Brouillard du matin trois fois sur dix : de 3 h 30, épais de 5 h à 7 h, levé entre 8 h 30
+     et 10 h. Les routes mouillent en 36 minutes de jeu et sèchent en 2 h 30. Menu Debug
+     « Météo » : auto, pluie forcée, brouillard forcé, beau temps forcé (avec la prévision du
+     jour) ; capture `--weather=pluie|brouillard|beau`. Un message annonce l'averse et le
+     brouillard (pas au chargement).
+   - Rendu : 2 000 gouttes (`GPUParticles3D`, `shaders/rain.gdshader` : traits verticaux
+     tournés vers la caméra, plus sombres la nuit, effacés de près et de loin) dans une boîte
+     de 44 × 44 m qui suit la caméra (en avance sur la voiture), préparées sous l'écran de
+     chargement ; bruit de pluie synthétisé (bruit filtré en boucle de 2 s, fondu). Globale
+     de shader `wetness` : routes plus sombres, luisantes (reflet du ciel), flaques plus
+     lisses, pistes de terre moins brillantes ; dessus des toits, trottoirs et voitures plus
+     sombres et brillants ; reflet des lampadaires sur la route mouillée la nuit. Ciel
+     couvert, brouillard en profondeur (25 à 420 m sous la pluie, 4 à 140 m dans le
+     brouillard épais), soleil voilé.
+   - Jeu : adhérence des pneus sur route mouillée (Sedanita, de 90 à 0 km/h : 26 m au sec,
+     36 m mouillé), phares allumés par temps gris même le jour, circulation 20 % plus lente
+     (`caution()`) et moins dense, passants moins nombreux (35 %) et plus pressés ; plages,
+     transats, bancs, golf, piscines, stands et paillotes se vident (`RAIN_SHY_POINTS`,
+     `_shelter` : ceux qui sont hors de vue s'en vont). Témoins et police voient moins loin
+     (× 0,8 sous la pluie, × 0,55 dans le brouillard), mais entendent pareil.
+   - **Une boutique par quartier** (sauf la brousse et l'îlot) : Beignets de Morue (port),
+     Caviar & Co (supérette des Hauts), Le 19e Trou (golf), Snack de la Piste (aérodrome),
+     station Gasolina El Volcán. Clé `zone` dans `L.SHOPS` (le quartier exigé) ; ajoutées
+     en fin de liste, les autres boutiques n'ont pas bougé.
+   - **Mélange aux frontières** : `IslandMap.mixed_zone_at` tire le quartier d'un passant ou
+     d'une voiture de la circulation dans un disque de 90 m (un point à la frontière du
+     ghetto et du centre-ville : 20 à 60 % du voisin ; en plein centre : jamais).
+   - Outil : `--endurance=<minutes>` (temps × 10, tour de l'île toutes les 40 s, météo et
+     véhicules qui changent, une ligne de mesures par minute, bilan).
+   - Mesures de toute l'île (`--bench=10`, PC de développement, avant → après l'étape) :
+     appels de dessin planque 298 → 293, centre-ville 517 → 535, port 307 → 300, Grande Plage
+     371 → 389, pontons 311 → 327, Les Hauts 353 → 382 (Caviar & Co), golf 311 → 336 (Le
+     19e Trou), Palmiers 402 → 399, aérodrome 246 → 247, sommet du volcan 196 → 196. Physique
+     et temps de jeu identiques, à la précision près (sans rendu, onze mesures au
+     centre-ville : physique de 5 à 12 ms d'une mesure à l'autre pour une même version, jeu
+     2,1 à 2,5 ms). La pluie ne coûte rien de visible : centre-ville 509 appels sous la pluie,
+     514 au sec (moins de passants et de voitures pour 2 000 gouttes).
+   - **Test d'endurance de 30 minutes** (`--endurance=30`, sans rendu, temps × 10, soit
+     13 jours de jeu, 45 lieux, toutes les météos, véhicules pris et laissés) : aucune erreur,
+     aucun nœud orphelin, ressources stables (251). Objets 33 600 → 34 600 et mémoire 281 →
+     299 Mo, de moins en moins vite (+10 Mo les 10 premières minutes, +4 Mo les 10
+     dernières) : c'est la réserve de passants qui se remplit (gardés pour resservir, 44 au
+     plus) ; pas de fuite trouvée. À confirmer sur le téléphone (point 19 plus bas).
+   - Météo : les gouttes ne sont plus renvoyées au serveur de rendu à chaque image par beau
+     temps (seulement quand elles apparaissent ou disparaissent).
+
+Plus tard, comme prévu : voler et naviguer (J7), acte 2 (J7), bijouterie et banque (J8).
+
+## À tester sur le téléphone (J6)
+
+Après la liste du J5 (ou en même temps). Menu Debug : « Téléporter » emmène aux lieux,
+« Véhicule » fait apparaître chaque engin devant soi, « Météo » force la pluie ou le
+brouillard, « Stats » affiche les FPS.
+
+Engins :
+
+1. Moto **Rayo 250** (garée en ville, ou « Véhicule » dans le menu Debug) : elle tient debout,
+   penche dans les virages. Agréable au joystick ? À l'inclinaison ? Un gros choc (un mur à
+   60 km/h) envoie Marisol par-dessus le guidon ; monter sur la moto couchée la relève.
+2. Scooter, moto-cross, quad, buggy, voiturette de golf : chacun a-t-il son caractère ? Le quad
+   et la moto-cross dans la boue de la carrière ?
+
+Tout-terrain :
+
+3. « Téléporter : Rallye du Volcan », bouton du rallye : 15 portes, chrono. Trop long ? Trop
+   dur ? Portes faciles à voir ?
+4. Un saut unique (dix tremplins de terre au bord des routes de l'île) : ralenti, 150 $.
+5. Volcan : jungle, cratère qui fume, carrière, cascade (« Téléporter : Cascade ») ; FPS dans
+   la jungle dense ? Trouver la cabane de l'ermite et son magot.
+
+Port, aérodrome :
+
+6. « Quai du cargo » : monter sur les conteneurs par l'escalier de caisses, sur le cargo par la
+   passerelle. Sortir une arme près des vigiles : ils tirent ?
+7. Liste d'export (panneau sur le quai) : livrer un des modèles du jour sur l'emplacement
+   « EXPORT ».
+8. Aérodrome : avions, tour de contrôle, mécanos, Snack de la Piste.
+
+Plage, marina :
+
+9. « Grande Plage » le jour : promenade, maîtres-nageurs, paillotes, policier à quad. Un délit
+   sous ses yeux : il poursuit sur le sable ?
+10. « Pontons » : bateaux, capitainerie, *La Dolce Mafia* au large ; FPS ?
+
+Les Hauts, golf, Palmiers :
+
+11. Les Hauts : villas, piscines, vigiles devant certains portails ; voler une Vendetta Turbo
+    garée : alarme, une étoile.
+12. Golf : trous, golfeurs, club-house, voiturettes ; Palmiers : flamants roses, Plaza Las
+    Palmeras et ses clients.
+
+Météo et cohérence :
+
+13. « Météo : pluie forcée » : gouttes, bruit de pluie, ciel gris, routes luisantes et flaques ;
+    la nuit, reflets des lampadaires. Joli ? Les FPS tiennent-ils (surtout au centre-ville) ?
+14. Sous la pluie : la voiture glisse-t-elle et freine-t-elle plus long sans être pénible ?
+    Les rues et la plage se vident-elles ?
+15. « Météo : brouillard forcé » : trop épais, pas assez ?
+16. Retour en « auto » : la pluie s'arrête, les routes sèchent peu à peu. En jouant, une
+    averse environ un jour sur trois (message à l'écran) : trop souvent, pas assez ?
+17. Nouvelles boutiques : Beignets de Morue (port), Caviar & Co (Les Hauts), Le 19e Trou
+    (golf), Snack de la Piste (aérodrome), Gasolina El Volcán (route du volcan) : acheter,
+    braquer. « Boutique » dans le menu Debug y emmène.
+18. Aux frontières (ghetto et centre-ville, par exemple), passants et voitures des deux
+    quartiers mélangés : naturel ?
+
+Endurance :
+
+19. Une partie de 30 minutes en traversant toute l'île : FPS au début et à la fin, téléphone
+    qui chauffe, saccades, plantage ? Noter les endroits où les FPS passent sous 50.
+
+## J5 : avancement
+
+Découpage validé par le joueur (un push et un APK par étape, enchaînés). Ses choix : échec =
+« Réessayer au point de reprise » ; sauvegarde = automatique après chaque mission + la planque,
+un seul emplacement.
+
+1. ✅ **Planque et sauvegarde** (`abc6b44`)
+   - `SaveGame` (`user://partie.json`, version 1, écriture via un fichier temporaire) :
+     jour, heure, argent, vie, armes, `GameState.flags`. Relue une fois au lancement
+     (`--new-game` l'ignore), « Nouvelle partie » dans le menu Debug.
+   - `Hideout` devant la laverie Burbujas (`LandmarkModel.PLANQUE`) : dormir = fondu, matin,
+     soin, sauvegarde. `DayNight` compte les jours ; horloge dans le HUD.
+   - Piège : paramètre d'instance `lights_on` perdu au chargement (`DayNight.refresh_lights`).
+2. ✅ **Moteur de missions** (`ff538da`)
+   - `MissionData` (`data/missions/*.tres`) + étapes `MissionStep` ; `Missions` (donneurs,
+     dialogues, GPS, repère, réussite, échec, reprise) ; `MissionHud` (consigne, dialogues,
+     proposition, échec).
+3. ✅ **Garage de Tío Fredo** (`0ed68e1`)
+   - `Vehicle.health` (chocs, balles), fumée, `engine_factor`, épave. `Workshop` +
+     `WorkshopMenu` : réparer, repeindre (efface les étoiles si la police ne la voit pas),
+     revendre (3 par jour).
+4. ✅ **Acte 1, première partie** (`bc0cefd`)
+   - Missions `fredo_1`, `chucho_1`, `chatarra_1`, `fredo_2`. Étapes `StepGive`, `StepRob`
+     (`ShopSite.times_robbed`), `StepRepaint`, chrono `StepGoTo.time_limit`,
+     `StepLoseWanted.wait`, `StepSteal.wanted_stars`. Nouveau donneur : Don Chatarra.
+5. ✅ **Acte 1, les Requins du Bitume** (`77c7ddc`)
+   - `GangCrew` + `Gangster` (`scripts/gangs/`, sur le modèle de `Cop`), `StepEliminate`,
+     `StepSteal.guards`. Lieu « QG des Requins » (-720, 280). Missions `chucho_2`,
+     `chatarra_2`, `morue_1`, `chucho_3` (finale). Donneur : Capitaine Morue (port).
+   - Équilibrage : `GangCrew.MAX_SHOOTERS` = 3 tireurs à la fois, 7 points par balle ;
+     Kévin 3,2 fois plus solide.
+6. ✅ **Jobs** (`2ca4b68`)
+   - `taxi.tres` (`body_style` `taxi`, enseigne lumineuse), `Jobs` (niveaux construits à la
+     volée), `StepPickup`, `StepGoTo.point`/`stop`, `MissionRun.adopt` (le taxi reste à elle).
+
+Mesures (PC de développement) : la bande de la finale coûte moins de 2 ms par image (une
+image à 6,5 ms au déclenchement). Taxi au centre-ville : 458 appels de dessin.
+
+Mesures du J6 (`--bench=10`, PC de développement) : cascade (jungle dense) 234 appels de
+dessin, 264k triangles, physique 2,9 ms ; départ du rallye 144 appels ; carrière 164 ; ghetto
+289.
+
+## À tester sur le téléphone (J5)
+
+Sauvegarde et planque :
+
+1. Lancer le jeu : départ devant la planque (laverie Burbujas, de nuit les machines sont
+   éclairées). Horloge « Jour 1 · ... » en haut à droite.
+2. « Dormir (et sauvegarder) » devant la porte : fondu, réveil, vie pleine, « Partie
+   sauvegardée ». Refusé avec des étoiles.
+3. Fermer complètement le jeu et le relancer : « Partie reprise », même argent, mêmes armes,
+   même jour.
+
+Missions (dans l'ordre) :
+
+4. Tío Fredo devant le garage (icône « ! », aussi sur le radar et la carte), « Parler »,
+   « Commande spéciale » : voler la Vendetta rouge, la ramener sans étoiles et pas trop
+   abîmée.
+5. Rater exprès (se faire arrêter, ou détruire la voiture) puis « Réessayer » : on repart
+   au point de reprise, au volant.
+6. « Fin de mois » (Chucho) : il prête son pistolet, braquer la supérette, semer la police,
+   revenir. Les explications du braquage sont-elles claires ?
+7. « Tombées du camion » (Don Chatarra, casse près du port) : le chrono de 2 min 30 est-il
+   trop serré, ou trop large ?
+8. « Peinture fraîche » (Fredo) : la 4x4 au QG des Requins, deux étoiles, la faire repeindre
+   à l'atelier (offert).
+9. « Racket à la laverie » (Chucho) : trois Requins au bout de la rue.
+10. « Ferraille et plomb » (Don Chatarra) : la dépanneuse gardée par quatre Requins.
+11. « Poisson pas frais » (Capitaine Morue, au port) : livraison en 3 min.
+12. Finale « Le Grand Kévin » (Chucho) : la mitraillette, sept ennemis dont Kévin. Trop dur ?
+    Trop facile ? FPS pendant la fusillade ?
+13. Combien de temps pour tout l'acte 1 (objectif : environ une heure) ?
+
+Garage et jobs :
+
+14. Jauge d'état au-dessus du compteur ; foncer dans des murs : fumée, moteur qui faiblit,
+    épave.
+15. Atelier (emplacement bleu devant le garage, s'arrêter, bouton « Atelier de Tío Fredo ») :
+    réparer, repeindre avec des étoiles quand la police ne te voit pas, revendre une voiture
+    volée (3 par jour).
+16. Trouver un taxi jaune (centre-ville surtout), « Faire le taxi » : prendre le client, le
+    déposer à temps, enchaîner quelques courses, « Fin du service ».
+17. Au volant d'un fourgon : « Livraisons express ».
+
+## Ville dense : avancement
+
+Demandé par le joueur après le J4 : « revoir un peu les graphismes », plus de détails
+(mairie, déchetterie, hangar, garage, bâtiments municipaux, infrastructures urbaines), plus
+de densité, des véhicules variés (dépanneuse, camionnette, moto) et la casse des petits
+objets. Ses choix : modèles procéduraux, plus Blender pour les deux grands monuments ; moto
+en décor pour l'instant ; la dépanneuse remorque vraiment ; casse : cabines (choc fort),
+lampadaires et feux pliés, bouches d'incendie, vitres qui éclatent (pas de mobilier qui
+vole). Une étape = un push et un APK.
+
+1. ✅ **Bâtiments et densité** (`e25a210`)
+   - Rangées d'immeubles derrière ceux de la rue (`_place_back_rows`, `L.SEED + 67`) et cœurs
+     de pâtés (`_fill_blocks`, `+73`) : environ 2 650 bâtiments. `Building.row`.
+   - Toits et détails (`_dress_buildings`, `+71`) construits par `BuildingDetails` : un cube et
+     un cylindre unitaires en MultiMesh par morceau d'île, une couleur par instance.
+   - Collisions des immeubles par carrés de 64 m (`COLLISION_CELL`). Option `--bench=<s>`.
+2. ✅ **Bâtiments publics et industriels** (`2f865ef`)
+   - `LandmarkModel` (`scripts/world/services/`) : mairie et église chargées depuis
+     `models/buildings/*.glb` (sources Blender dans `models/sources/`, ignorées par Godot),
+     couleurs des matériaux converties en linéaire (`srgb_to_linear`) ; le reste en boîtes.
+     Placés avec les services du J4 (`_place_services`, `+61`).
+   - Stations-service Gas Flamingo : boutiques de type `station` (`ShopModel`, auvent).
+3. ✅ **Infrastructures urbaines** (`7051c92`)
+   - `StreetInfra` (génération, `+79`) et `StreetInfraBuilder` (construction) : feux,
+     passages piétons, lignes électriques, panneaux, parkings, clôtures
+     (`shaders/chain_link.gdshader`).
+   - `TrafficSignals` : cycle commun, lampes animées par `shaders/traffic_light.gdshader`
+     (données par instance : décalage, groupe ; groupe 2 = orange clignotant). La
+     circulation s'arrête au rouge (`Traffic.red_light`). Feux du ghetto en panne
+     (`ZoneData.broken_signals`).
+   - Collisions du mobilier : un corps statique par morceau d'île (`chunk_body`).
+4. ✅ **Véhicules** (`70f2450`)
+   - `furgon.tres` (camionnette), `grua_paco.tres` (dépanneuse, `livery`), `rayo_250.tres`
+     (moto, `drivable = false`, pose `RIDE`). `VehicleCatalog.is_car()`.
+   - `TowHitch` : attelage par `Generic6DOFJoint3D` (avant soulevé ou arrière), ou sur rails
+     pour la circulation (remorque qui suit). Bouton tactile « Remorquer », touche T.
+   - Moto couchée au choc (`Vehicle.is_knocked_down`).
+5. ✅ **Destructibilité** (`7274c3e`)
+   - `Breakables` (`scripts/world/breakables.gd`, nœud de l'île) : les objets sont des
+     instances des MultiMesh du mobilier (`IslandBuilder.prop_slots`, `pool_slots`). Casser =
+     instance à l'échelle zéro, forme de collision coupée (`body_set_shape_disabled`), épave
+     posée à côté. Le choc est vu une image avant le contact (position, vitesse vers l'objet).
+   - Seuils : `BREAK_SPEED` (lampadaire et feu 6 m/s, cabine 9, bouche d'incendie 1,5),
+     vitrine 7 m/s. Réparation à plus de 200 m et hors du champ de la caméra.
+   - Feu plié : `Traffic.set_signals_working(j, false)`, les autres feux du carrefour en
+     groupe 2. Cabine : `Breakables.point_broken(idx)` (police et passants l'évitent).
+   - Vitres : `EventBus.bullet_hit` (émis par `Combat`), `Vehicle.shatter_glass`,
+     `ShopSite.shatter` ; `shaders/glass.gdshader` a un uniform d'instance `shatter`
+     (centre, rayon) : éclats de Voronoï troués et fendillés. Vitrines du décor : un maillage
+     de verre brisé par-dessus.
+   - Tout ce qui sert au choc est préparé au chargement (sons, maillages) : un nouveau
+     `StandardMaterial3D` posé au moment du choc coûtait 30 ms de compilation.
+   - `--casse[=rayon]` : tout casser autour de l'héroïne (captures).
+
+Mesures (`--bench=10`, PC de développement) : ghetto 344 appels de dessin, physique 2,3 ms ;
+centre-ville 443 appels, physique 4,3 ms ; port 224 appels, 2,2 ms.
+
+## Retours du joueur sur « Ville dense »
+
+« Tout va bien dans le jeu » : la liste de tests de « Ville dense » est validée.
 
 ## Retours du joueur sur le J3 (Poco F5)
 
@@ -24,37 +790,114 @@ Dernier commit du J3 : vitrines, tags et épaves (« J3 (3/3b) »), puis la doc.
   seront retravaillés à la fin, une fois le gameplay bon. Ne pas passer de temps sur le visuel
   pendant le J4, sauf pour la lisibilité (étoiles, cibles, sang).
 
-## Bugs connus (à traiter au début de la prochaine session)
+## Bugs connus
 
-1. **Braquer une voiture de la circulation ne marche pas sur le téléphone.** Diagnostic
-   probable, pas encore vérifié en jeu :
-   - `TrafficCar.can_be_carjacked()` (`scripts/world/life/traffic_car.gd`) exige une vitesse
-     < 2,5 m/s ;
-   - `Player._update_nearby_vehicle()` (`scripts/actors/player.gd`) exige d'être à moins de
-     `ENTER_DISTANCE` (1,6 m) de la carrosserie.
+- ~~**CI : tests bloqués**~~ **corrigé** (deux fois pendant le J6, la seconde au push de
+  l'étape 5) : le chien de garde de `tools/test.sh` a donné la pile : le jeu attendait le verrou
+  audio en créant un son. Cause (lue dans les sources de Godot, reproduite en local) : la lecture
+  d'un `AudioStreamGenerator` garde un simple pointeur vers lui et le relit pendant son fondu
+  d'arrêt ; libéré avec la voiture de l'héroïne, il donnait un débit délirant et le fil audio
+  mixait sans fin en gardant le verrou. `VehicleAudio` partage maintenant un seul générateur,
+  jamais libéré (test `test_engine_generator_outlives_the_cars`). Sur le téléphone, ça pouvait
+  couper le son, voire figer le jeu, après être descendue d'une voiture qui disparaît ensuite.
+- **Test des billets ramassés** (`test_run_over_passer_by_drops_cash`) : raté une fois sur six
+  suites complètes pendant le J6 (3/6) (billets pas ramassés), jamais seul. **Trouvé au J7
+  (1/6)** : les billets tombent au hasard jusqu'à 0,8 m du passant (en x et en z), le test
+  posait l'héroïne à un point fixe à côté ; dans le pire coin, elle était à 1,49 m, hors de
+  portée (1,3 m). Le jeu n'avait rien : le test la pose maintenant sur les billets.
 
-   Une voiture ne s'arrête qu'aux carrefours, et brièvement, ou quand l'héroïne lui barre la
-   route. Dès qu'elle s'écarte vers la portière, elle n'est plus un obstacle et la voiture
-   repart. En pratique le bouton « Braquer » n'apparaît presque jamais.
+Les deux bugs remontés après le J3 (braquer une voiture de la circulation, roues cachées par
+la carrosserie) sont corrigés et validés par le joueur.
 
-   Piste de correction :
-   - le conducteur pile quand l'héroïne s'approche à moins de 4 m environ, ou se plante
-     devant lui ;
-   - il reste arrêté tant qu'elle est près de la portière ;
-   - tolérer une vitesse un peu plus haute ;
-   - avec une arme braquée sur lui (J4), il lève les mains.
+À surveiller pendant les tests du J4 : l'équilibrage (durée d'un braquage, nombre de policiers,
+précision de leurs tirs, montant des amendes) et le comportement des voitures de police dans
+les rues étroites du ghetto.
 
-   Faire un test qui reproduit le cas réel : la voiture roule et l'héroïne vient du trottoir.
-2. **« Problème sur les roues de certains véhicules »**, sans plus de détails. Demander au
-   joueur :
-   - quels véhicules : garés, de la circulation, conduits par Marisol ? Quels modèles ?
-   - quel symptôme : roues qui flottent, qui s'enfoncent dans le sol, qui ne tournent pas, mal
-     placées, qui clignotent ?
-   
-   Pistes : le placement des voitures garées sur un sol en pente (`scripts/world/parked_cars.gd`)
-   et l'animation des roues sur rails (`Vehicle.set_on_rails`, `scripts/vehicles/vehicle.gd`).
+## J4 : avancement
 
-## J4 : crime et police (à faire)
+Choix du joueur : une **batte gratuite** posée devant la planque, les armes à feu chez un
+vendeur du ghetto (**Ferretería Paco**, à 90 m de la planque, ouvert jour et nuit), toutes
+les armes dans le menu Debug. Assets procéduraux pour le J4 (les bibliothèques du MCP Blender
+servent pour la passe visuelle finale). Les étapes s'enchaînent, avec un push et un APK à
+chacune.
+
+1. ✅ **Armes et combat** (`scripts/combat/`, 115 tests)
+   - `Arsenal` (dans `GameState`), `WeaponData` en `.tres` (`data/weapons/`), `Combat` (enfant
+     du joueur) : cible auto (cône + ligne de vue), verrouillage au toucher ou Tab, tir par
+     rayon + capsules analytiques des cibles, mêlée, munitions et rechargement.
+   - Interface commune des cibles (groupe `Combat.TARGET_GROUP`) : `is_target_valid()`,
+     `can_take_hit()`, `aim_point()`, `hit_capsule()`, `take_hit()`, `is_threat()`,
+     `aimed_at()` facultatif. Les policiers du J4 (3/4) devront la suivre (`is_threat()` vrai).
+   - Arme en main : `CharacterPoses` recopie les calculs du shader pour placer la main droite
+     (un test compare les constantes au texte du shader).
+   - Délits émis (personne ne les écoute encore) : `coups_de_feu` (2), `agression` (1),
+     `meurtre` (3), `menace` (1), `racket` (1). Stimuli : `coup_de_feu`, `racket`.
+   - Le menu Debug fait 698 px de haut sur 720 : passer à 3 colonnes avant d'y ajouter
+     des entrées (étoiles).
+2. ✅ **Témoins, chaleur et étoiles** (`scripts/police/`, 126 tests)
+   - `Wanted` (dans `GameState`) : chaleur, étoiles, zone de recherche ; barème `Wanted.CRIMES`
+     (coups de feu et meurtre : deux étoiles d'un coup, la chaleur fait monter ensuite).
+   - `Police` (nœud de l'île) : témoins dans un rayon de 30 m avec ligne de vue (45 m sans vue
+     pour les coups de feu), chance d'appeler selon la richesse du quartier, au plus 3 appels ;
+     ils courent à la cabine la plus proche (160 m, en ligne droite sans immeuble), appellent
+     5 à 8 s. Pastille jaune au-dessus d'eux (`shaders/phone_marker.gdshader`), point jaune sur
+     le radar. Un délit n'est compté qu'une fois. Témoin hors de la zone simulée : l'appel
+     aboutit quand même.
+   - Semer : sortir de la zone (70 à 190 m selon les étoiles) et y rester 10 à 30 s.
+     `Wanted.seen` (la zone suit l'héroïne) est prévu pour les policiers de l'étape 3.
+   - Morte : plus d'étoiles. Menu Debug en 3 colonnes : « Étoiles +1 », « Étoiles : effacer ».
+   - Corrigé en passant : sur PC, un clic dans un menu tirait (souris retirée de la table des
+     actions). Sur le téléphone, un toucher ne tirait pas (test ajouté).
+3. ✅ **Police** (`scripts/police/`, `scripts/world/services/`, 141 tests)
+   - Commissariat et hôpital au centre-ville (`Services`, `IslandMap.services`), deux
+     patrouilles garées devant. Mort : réveil à l'hôpital. Arrêtée : sortie du commissariat,
+     amende (`GameState.ARREST_COST` 15 %, 25 $ au moins), armes confisquées.
+   - `PoliceUnits` : patrouilles dans la circulation (`PoliceCar`, tâches PATROL, PURSUIT,
+     PARKED, BLOCK), agents à pied (`Cop`, cibles qui ripostent), renforts selon les étoiles et
+     le quartier, barrages de 2 voitures à partir de 3 étoiles, tirs à partir de 2.
+   - Poursuite : itinéraire par les routes, puis droit sur elle (`DIRECT_RANGE`), tamponnage
+     seulement si elle roule (`RAM_MIN_SPEED`) ; à pied ou presque arrêtée, la voiture pile à
+     côté d'elle et l'équipage descend. Bloquée par une autre voiture à moins de 24 m :
+     l'équipage finit à pied.
+   - Arrestation : un agent à portée remplit la jauge des menottes. En voiture, « coincée »
+     (arrêtée, une patrouille à moins de 20 m) : un agent à sa portière l'en sort en 2,4 s.
+   - Menu Debug : ligne « Police » dans les stats (voitures, poursuite, barrages, agents, la plus
+     proche) et « Police : une patrouille ».
+4. ✅ **Braquage express** (`scripts/world/shops/`, 151 tests)
+   - Vendeur = `ShopClerk` (cible du combat). Le viser lance `Holdup` : jauge d'intimidation
+     (viser la fait monter jusqu'à 0,6 ; crier +0,3 ; coup de feu en l'air +0,45), sac qui se
+     remplit en 8 à 12 s en visant seulement, moins en criant. Montant : `ShopData.robbery_cash`
+     × richesse du quartier (Super 24 : 150 à 250 $).
+   - Plus visé : la jauge baisse, il lorgne le bouton, alarme en 1 à 3 s (ou si elle s'éloigne à
+     plus de 9 m) : 2 étoiles (`braquage`), sonnerie 25 s, boutique fermée pendant l'alarme,
+     elle garde le sac. Sac plein : appel 6 s plus tard (`braquage_express`, 1 étoile), retardé
+     tant qu'elle le tient en joue. Caisse vide 5 min.
+   - Tué : la moitié de la caisse au sol, remplaçant au bout de 150 s (quand elle est loin).
+     Paco refuse (`ShopData.refuse_line`).
+   - Bouton Action → « Crier » pendant le braquage ; panneau `HoldupHud` en haut au centre.
+   - Debug : « Boutique : <nom> · <lieu> » téléporte au comptoir suivant.
+   - Vérifié en jeu (éditeur, MCP) : jauge, cri, coup de semonce, sac plein (+175 $), alarme et
+     2 étoiles.
+
+## À tester sur le téléphone (J4)
+
+Liste envoyée au joueur à la fin du J4. Réponse : « nickel sur portable », rien à corriger.
+
+1. La batte devant la planque, puis la Ferretería Paco : acheter le pistolet et des munitions.
+2. Visée auto et changement de cible au toucher ; changer d'arme en touchant le panneau.
+3. Frapper et tirer sur des passants : sang, fuite, mains en l'air, morts.
+4. Un témoin court à une cabine : pastille jaune, appel, étoiles, zone bleue sur le radar.
+5. Semer la police à 1 et 2 étoiles (sortir de la zone et attendre).
+6. Poursuite en voiture à 3 étoiles ou plus : tamponnage, barrages, lisibilité.
+7. À pied : les voitures pilent à côté, les policiers descendent et courent ; arrestation.
+8. S'arrêter en voiture près de la police : on se fait sortir de la voiture ; redémarrer à temps.
+9. Mourir : réveil à l'hôpital.
+10. Braquage du Super 24 en visant seulement, puis en criant et en tirant en l'air.
+11. Baisser l'arme pendant un braquage : alarme, 2 étoiles, sonnerie.
+12. Braquer un stand (Tacos Loco, Frita...), tenter Paco.
+13. La poursuite de 5 min : fun ? lisible ? FPS ?
+
+## J4 : crime et police (plan de départ)
 
 Extrait du plan (section 10) : armes et visée automatique, réactions des PNJ, témoins,
 chaleur et étoiles de 1 à 5, poursuites, barrages, zone de recherche, arrestation et hôpital,

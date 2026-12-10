@@ -34,8 +34,10 @@ const COAST := [
 		Vector2(1150, -660), Vector2(1290, -400), Vector2(1340, -100), Vector2(1330, 200),
 		Vector2(1260, 400),
 		# Bassin de la marina (entrée à l'est, entre deux jetées).
-		Vector2(1200, 470), Vector2(1100, 440), Vector2(950, 430), Vector2(880, 480),
-		Vector2(880, 560), Vector2(950, 610), Vector2(1150, 620), Vector2(1210, 560),
+		# (Le mur ouest du bassin passe sous la dalle du quai, à 4 m du bord de
+		# l'esplanade, et dépasse ses deux bouts : la grille de 8 m reste à terre.)
+		Vector2(1200, 470), Vector2(1100, 440), Vector2(950, 430), Vector2(884, 474),
+		Vector2(884, 566), Vector2(950, 610), Vector2(1150, 620), Vector2(1210, 560),
 		Vector2(1260, 640), Vector2(1150, 760), Vector2(900, 850), Vector2(600, 900),
 		Vector2(300, 930), Vector2(-100, 940), Vector2(-500, 910), Vector2(-850, 830),
 		Vector2(-1050, 720), Vector2(-1200, 520), Vector2(-1260, 320),
@@ -44,9 +46,12 @@ const COAST := [
 		Vector2(-1080, -290), Vector2(-1270, -280),
 		Vector2(-1320, -500), Vector2(-1320, -760),
 	],
-	# L'îlot des contrebandiers, au large du sud-est.
+	# L'îlot des contrebandiers, au large du sud-est, avec sa crique à l'ouest
+	# (J7 : le ponton y part du fond, cap à l'ouest).
 	[
 		Vector2(1840, 1120), Vector2(1800, 1210), Vector2(1700, 1260), Vector2(1590, 1230),
+		Vector2(1584, 1214), Vector2(1630, 1208), Vector2(1646, 1182), Vector2(1634, 1150),
+		Vector2(1568, 1140),
 		Vector2(1560, 1120), Vector2(1600, 1020), Vector2(1700, 980), Vector2(1800, 1030),
 	],
 ]
@@ -79,6 +84,106 @@ const VOLCANO_RADIUS := 400.0
 const VOLCANO_HEIGHT := 160.0
 const CRATER_RADIUS := 70.0
 const CRATER_DEPTH := 30.0
+
+## Tout-terrain (J6), habillé par Wilds. La carrière : une cuvette boueuse
+## dans la brousse, à l'écart de la Piste de la Brousse.
+const QUARRY_CENTER := Vector2(-620, -680)
+const QUARRY_RADIUS := 50.0
+const QUARRY_DEPTH := 7.0
+## La cascade, sur le flanc est du volcan (visible de la Piste de la Jungle),
+## et la cabane cachée de l'ermite, dans la jungle près d'une crique au nord-est.
+const WATERFALL_AT := Vector2(520, -690)
+const CABIN_AT := Vector2(650, -950)
+## Rallye du Volcan : tronçons de piste parcourus dans l'ordre (de, vers).
+## Départ au pied de la Piste du Volcan, montée jusqu'au carrefour de la
+## jungle, descente dans la jungle, arrivée par la Piste des Hauts.
+const RALLY_ROUTE := [[&"m_n2", &"v_1"], [&"v_1", &"v_2"], [&"v_2", &"v_3"], [&"v_3", &"j_1"], [&"j_1", &"m_n4"]]
+## Le départ est à cette distance du début du premier tronçon, l'arrivée à
+## celle-ci de la fin du dernier (m).
+const RALLY_TRIM := Vector2(140.0, 60.0)
+
+## Port (J6) : quai droit sur la rive est de la baie (bord à x = PORT_QUAY_X),
+## du nord au sud (PORT_QUAY_Z), terre-plein de PORT_APRON m de large derrière,
+## aplani à PORT_LEVEL. Le cargo est amarré le long du quai.
+const PORT_QUAY_X := -1050.0
+const PORT_QUAY_Z := Vector2(-198.0, -8.0)
+const PORT_APRON := 54.0
+const PORT_LEVEL := 2.6
+## Aérodrome : aire des avions au sud de la piste (x, z du coin nord-ouest, taille).
+const AIRFIELD_APRON := Rect2(-1095.0, -938.0, 115.0, 52.0)
+## Plage (J6) : promenade de bois le long du Boulevard du Front de Mer, côté
+## mer, à PROMENADE_OFFSET m de son axe (derrière les immeubles), de x =
+## PROMENADE_X.x à PROMENADE_X.y.
+const PROMENADE_ROAD := "Boulevard du Front de Mer"
+const PROMENADE_OFFSET := 57.0
+const PROMENADE_X := Vector2(-760.0, 690.0)
+## Marina (J6) : quai droit sur la rive ouest du bassin (bord à x =
+## MARINA_QUAY_X, de MARINA_QUAY_Z.x à .y), esplanade aplanie à MARINA_LEVEL
+## depuis MARINA_FROM_X ; les pontons partent du quai vers l'est. Le yacht du
+## parrain, La Dolce Mafia, mouille au large de l'entrée du bassin.
+const MARINA_QUAY_X := 880.0
+const MARINA_QUAY_Z := Vector2(482.0, 558.0)
+const MARINA_FROM_X := 842.0
+const MARINA_LEVEL := 3.0
+const MAFIA_YACHT_AT := Vector2(1420.0, 520.0)
+## L'Îlot des Contrebandiers (J7, Islet) : colline du phare (centre, rayon,
+## hauteur, rayon du plateau du sommet), fond de la crique (le ponton en part
+## vers l'ouest).
+const ISLET_HILL := Vector2(1745.0, 1095.0)
+const ISLET_HILL_RADIUS := 85.0
+const ISLET_HILL_HEIGHT := 20.0
+const ISLET_HILL_TOP := 10.0
+const ISLET_COVE := Vector2(1640.0, 1180.0)
+## Boucle des bateaux au large (J7, SeaTraffic) : à plus de 120 m des côtes,
+## à 90 m de La Dolce Mafia et à 330 m de l'Îlot (x, z ; lissée en jeu).
+const SEA_ROUTE: Array[Vector2] = [
+	Vector2(1600, -80), Vector2(1590, 130), Vector2(1560, 340), Vector2(1510, 550), Vector2(1420, 740),
+	Vector2(1290, 900), Vector2(1110, 1010), Vector2(910, 1090), Vector2(720, 1140), Vector2(530, 1170),
+	Vector2(350, 1190), Vector2(170, 1210), Vector2(0, 1210), Vector2(-170, 1210), Vector2(-350, 1190),
+	Vector2(-520, 1160), Vector2(-710, 1120), Vector2(-890, 1060), Vector2(-1070, 980), Vector2(-1240, 860),
+	Vector2(-1360, 710), Vector2(-1430, 520), Vector2(-1440, 320), Vector2(-1400, 120), Vector2(-1380, -80),
+	Vector2(-1420, -290), Vector2(-1490, -510), Vector2(-1530, -730), Vector2(-1500, -950), Vector2(-1380, -1130),
+	Vector2(-1190, -1250), Vector2(-970, -1310), Vector2(-750, -1330), Vector2(-540, -1330), Vector2(-350, -1330),
+	Vector2(-170, -1330), Vector2(0, -1330), Vector2(170, -1330), Vector2(340, -1330), Vector2(520, -1310),
+	Vector2(690, -1260), Vector2(860, -1190), Vector2(1030, -1100), Vector2(1180, -980), Vector2(1320, -840),
+	Vector2(1430, -670), Vector2(1520, -480), Vector2(1570, -280),
+]
+
+## Tour de l'île en bateau (J7, BoatRace) : portes à une centaine de mètres
+## des côtes (la baie du port et le bassin de la marina coupés), dans le sens
+## inverse des aiguilles d'une montre vu de dessus ; la première est le départ
+## et l'arrivée, à la sortie de la marina (x, z).
+const BOAT_RACE: Array[Vector2] = [
+	Vector2(1344, 586), Vector2(1237, 810), Vector2(997, 920), Vector2(738, 978), Vector2(475, 1012),
+	Vector2(210, 1032), Vector2(-56, 1038), Vector2(-322, 1023), Vector2(-585, 992), Vector2(-844, 933),
+	Vector2(-1082, 815), Vector2(-1253, 614), Vector2(-1348, 367), Vector2(-1368, 103), Vector2(-1369, -163),
+	Vector2(-1405, -426), Vector2(-1419, -690), Vector2(-1403, -956), Vector2(-1237, -1137), Vector2(-981, -1197),
+	Vector2(-716, -1203), Vector2(-450, -1184), Vector2(-186, -1211), Vector2(78, -1215), Vector2(341, -1182),
+	Vector2(601, -1123), Vector2(846, -1022), Vector2(1068, -882), Vector2(1248, -686), Vector2(1373, -452),
+	Vector2(1425, -192), Vector2(1433, 73), Vector2(1388, 333),
+]
+
+## Circuit des Anneaux (J7, AirRace) : départ au bout ouest de la piste,
+## puis les anneaux dans l'ordre (x, hauteur au-dessus du plus haut du sol et
+## des toits dessous, z) : côte nord, Les Hauts, golf, marina, au ras de la
+## Grande Plage, côte ouest, au nord de la piste pour finir (pas dessus : on
+## ne la voit pas en premier au départ).
+const AIR_RACE_START := Vector2(-1150, -960)
+const AIR_RACE: Array[Vector3] = [
+	Vector3(-380, 25, -1000), Vector3(-20, 30, -1060), Vector3(450, 30, -1120), Vector3(1000, 30, -760),
+	Vector3(1150, 30, -250), Vector3(860, 30, -85), Vector3(640, 25, 292), Vector3(980, 30, 520),
+	Vector3(600, 20, 1000), Vector3(150, 15, 860), Vector3(-400, 15, 860), Vector3(-850, 25, 650),
+	Vector3(-1150, 30, 300), Vector3(-1300, 30, -90), Vector3(-1350, 30, -600), Vector3(-1050, 20, -1050),
+]
+
+## Tremplins flottants (J7, SeaJumps) : [x, z, cap en degrés (0 : vers −Z,
+## 90 : vers +X)], là où l'eau est assez profonde devant et derrière : trois
+## devant la Grande Plage, un dans la crique de l'Îlot, un sur la côte nord, un
+## sur la côte est. (Tableau non typé : voir COAST.)
+const SEA_JUMPS := [
+	[-680.0, 918.0, 90.0], [-150.0, 970.0, 90.0], [330.0, 975.0, -90.0],
+	[1520.0, 1175.0, 0.0], [-600.0, -1140.0, -90.0], [1385.0, -100.0, 180.0],
+]
 
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
 const ROAD_TYPES := {
@@ -126,6 +231,10 @@ const NODES := {
 	&"v_3": Vector2(300, -930), &"v_4": Vector2(430, -760), &"v_5": Vector2(340, -600),
 	&"v_top": Vector2(190, -660), &"j_1": Vector2(700, -600), &"j_2": Vector2(560, -780), &"j_s": Vector2(450, -470),
 	&"j_w0": Vector2(-700, -560), &"j_w1": Vector2(-300, -720),
+	# Port (J6) : impasse le long du terre-plein du quai.
+	&"q_1": Vector2(-990, -150), &"q_2": Vector2(-990, -40),
+	# Marina (J6) : la rue qui descend de la corniche au quai des yachts.
+	&"mq_1": Vector2(846, 430), &"mq_2": Vector2(853, 474), &"mq_3": Vector2(853, 564),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -168,6 +277,10 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Piste des Hauts", "type": &"piste", "nodes": [&"m_n4", &"j_s", &"j_1"]},
 	{"name": "Piste de la Brousse", "type": &"piste", "nodes": [&"port_n", &"j_w0", &"j_w1", &"v_1"]},
 	{"name": "Piste de l'Aérodrome", "type": &"piste", "nodes": [&"aero_e", &"j_w1"]},
+	# Port (J6) : impasse nue le long du terre-plein (ni immeubles ni mobilier).
+	{"name": "Impasse du Cargo", "type": &"rue", "nodes": [&"port_m", &"q_1", &"q_2"], "bare": true},
+	# Marina (J6) : descente nue de la corniche au quai, le long de l'esplanade.
+	{"name": "Quai des Yachts", "type": &"rue", "nodes": [&"marina_n", &"mq_1", &"mq_2", &"mq_3"], "bare": true},
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).
@@ -183,6 +296,12 @@ const LANDMARKS: Array[Dictionary] = [
 	{"name": "Marina", "at": Vector2(816, 420), "heading": Vector2(0, 1)},
 	{"name": "Sommet du volcan", "at": Vector2(265, -630), "heading": Vector2(-1, 0)},
 	{"name": "Aérodrome", "at": Vector2(-1100, -960), "heading": Vector2(1, 0)},
+	## Le repaire des Requins du Bitume (acte 1), rue du ghetto.
+	{"name": "QG des Requins", "at": Vector2(-720, 280), "heading": Vector2(1, 0)},
+	## Le quai du cargo (J6) : la liste d'export de Don Chatarra.
+	{"name": "Quai du cargo", "at": Vector2(-990, -110), "heading": Vector2(-1, 0)},
+	## Les pontons de la marina (J6), au bout du Quai des Yachts.
+	{"name": "Pontons", "at": Vector2(853, 520), "heading": Vector2(1, 0)},
 ]
 
 
@@ -198,7 +317,61 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 25.0},
 	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 150.0},
 	{"id": &"paradiso", "kind": &"stand", "near": "Marina", "distance": 30.0},
+	# Marchand d'armes (J4), à la fin : les boutiques d'avant ne bougent pas.
+	{"id": &"paco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 90.0},
+	# Stations-service (Ville dense), braquables comme les supérettes.
+	{"id": &"flamingo", "kind": &"station", "near": "Quartier des Palmiers", "distance": 170.0},
+	{"id": &"flamingo", "kind": &"station", "near": "Port", "distance": 260.0},
+	# Une boutique dans chaque quartier (J6), à la fin : les autres ne bougent
+	# pas. `zone` : le quartier où elle doit être (pas chez le voisin).
+	{"id": &"morue", "kind": &"stand", "near": "Port", "distance": 40.0, "zone": &"port"},
+	{"id": &"caviar", "kind": &"superette", "near": "Les Hauts", "distance": 70.0, "zone": &"riche"},
+	{"id": &"dix_neuf", "kind": &"stand", "near": "Golf", "distance": 80.0, "zone": &"golf"},
+	{"id": &"piste", "kind": &"stand", "near": "Aérodrome", "distance": 310.0, "zone": &"aerodrome"},
+	{"id": &"volcan", "kind": &"station", "near": "Sommet du volcan", "distance": 450.0, "zone": &"volcan"},
 ]
+
+## Services publics (J4), placés comme les boutiques près d'un lieu nommé :
+## on ressort du commissariat après une arrestation et de l'hôpital après
+## être morte. `name` : nom du lieu (carte, téléportation).
+const SERVICES: Array[Dictionary] = [
+	{"kind": &"commissariat", "name": "Commissariat", "near": "Centre-ville", "distance": 95.0},
+	{"kind": &"hopital", "name": "Hôpital", "near": "Centre-ville", "distance": 170.0},
+	# Bâtiments publics et industriels (Ville dense), à la suite : le
+	# commissariat et l'hôpital ne bougent pas. Sans nom : pas un lieu du GPS.
+	{"kind": &"mairie", "name": "Mairie", "near": "Centre-ville", "distance": 140.0},
+	{"kind": &"poste", "name": "Poste", "near": "Centre-ville", "distance": 220.0},
+	{"kind": &"caserne", "name": "Caserne des pompiers", "near": "Centre-ville", "distance": 300.0},
+	{"kind": &"eglise", "name": "Église San Judas", "near": "Quartier des Palmiers", "distance": 110.0},
+	{"kind": &"ecole", "name": "École", "near": "Quartier des Palmiers", "distance": 200.0},
+	{"kind": &"garage", "name": "Garage de Tío Fredo", "near": "Planque (Ghetto)", "distance": 70.0},
+	{"kind": &"casse", "name": "Casse du Ferrailleur", "near": "Port", "distance": 180.0},
+	{"kind": &"dechetterie", "name": "Déchetterie", "near": "Port", "distance": 320.0},
+	{"kind": &"entrepot", "name": "Entrepôts", "near": "Port", "distance": 90.0},
+	{"kind": &"entrepot", "name": "", "near": "Port", "distance": 150.0},
+	{"kind": &"entrepot", "name": "", "near": "Port", "distance": 230.0},
+	# Les hangars bordent la piste d'envol (`roads` : genres de routes permis).
+	{"kind": &"hangar", "name": "Hangars", "near": "Aérodrome", "distance": 170.0, "roads": [&"piste_avion"]},
+	{"kind": &"hangar", "name": "", "near": "Aérodrome", "distance": 260.0, "roads": [&"piste_avion"]},
+	# La planque (J5) : la laverie de Chucho, au bout de la rue. Sans nom : le
+	# lieu « Planque (Ghetto) » est déplacé devant sa porte.
+	{"kind": &"planque", "name": "", "near": "Planque (Ghetto)", "distance": 12.0},
+	# Le centre commercial des Palmiers (J6), à la suite : rien ne bouge avant.
+	{"kind": &"centre_commercial", "name": "Plaza Las Palmeras", "near": "Quartier des Palmiers", "distance": 140.0},
+]
+
+## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du
+## Flamant Rose, chacun [départ, green] ; le club-house au bout de l'avenue,
+## face à elle.
+const GOLF_HOLES := [
+	[Vector2(578, 350), Vector2(478, 405)],
+	[Vector2(470, 448), Vector2(482, 568)],
+	[Vector2(515, 612), Vector2(650, 618)],
+	[Vector2(692, 596), Vector2(752, 488)],
+	[Vector2(738, 442), Vector2(652, 375)],
+	[Vector2(612, 418), Vector2(572, 528)],
+]
+const GOLF_CLUBHOUSE := Vector2(626, 326)
 
 ## Polygones de la côte, convertis.
 static func coast_polygons() -> Array[PackedVector2Array]:

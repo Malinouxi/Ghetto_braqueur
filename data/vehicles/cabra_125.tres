@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Cabra 125"
+wealth_tier = 3
+body_style = &"cross"
+body_color = Color(0.98, 0.78, 0.08, 1)
+body_size = Vector3(0.45, 0.42, 2.0)
+ground_clearance = 0.42
+cabin_size = Vector3(0.4, 0.3, 0.7)
+cabin_offset_z = 0.15
+mass = 110.0
+center_of_mass_height = 0.6
+power_kw = 20.0
+max_drive_force = 520.0
+top_speed_kmh = 115.0
+reverse_speed_kmh = 8.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 1500.0
+redline_rpm = 11000.0
+cylinders = 1
+engine_brake = 220.0
+brake_force = 2300.0
+handbrake_force = 900.0
+max_steer_deg = 32.0
+steer_rate = 3.8
+high_speed_steer = 0.4
+wheel_radius = 0.36
+wheel_width = 0.11
+wheelbase = 1.45
+track_width = 0.46
+suspension_rest = 0.28
+suspension_frequency = 1.6
+suspension_damping = 0.45
+anti_roll = 1500.0
+tire = 2
+grip = 1.15
+lateral_response = 0.55
+handbrake_grip = 0.35
+stability = 0.5
+air_control = 1.4
+downforce = 0.05

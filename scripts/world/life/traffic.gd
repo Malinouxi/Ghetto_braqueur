@@ -15,6 +15,8 @@ extends Node3D
 ## de l'heure ; les modèles, de la richesse (comme les voitures garées).
 
 const MAX_CARS := 14
+## Part des voitures gardée sous une averse (Weather.rain = 1).
+const RAIN_TRAFFIC := 0.8
 const SPAWN_NEAR := 70.0
 const SPAWN_FAR := 165.0
 const DESPAWN := 200.0
@@ -37,6 +39,8 @@ const MAX_WAIT := 9.0
 const CONTACT_MARGIN := 0.35
 ## Rayon dans lequel on cherche les obstacles devant une voiture (m).
 const OBSTACLE_RANGE := 30.0
+## Une dépanneuse sur deux emmène une voiture (en panne, en fourrière...).
+const TOW_CARRY_CHANCE := 0.5
 
 var map: IslandMap
 var pedestrians: Pedestrians
@@ -65,6 +69,10 @@ var _sample_grid := {}
 var _timer := 0.0
 var _frame := 0
 var _clock := 0.0
+## Carrefours à feux qui marchent : nœud → Junction ; groupe de feux de chaque
+## bout de tronçon (route * 2 + 1 si c'est son début).
+var _signals := {}
+var _signal_groups := {}
 var _player: Node3D
 var _player_pos := Vector3.ZERO
 
@@ -74,12 +82,14 @@ func _ready() -> void:
 	for path in VehicleCatalog.PATHS:
 		_catalog[path.get_file().get_basename()] = load(path)
 	_index_roads()
+	EventBus.stimulus_emitted.connect(_on_stimulus)
 
 
+## Voitures de la circulation ordinaire (sans la police).
 func car_count() -> int:
 	var n := 0
 	for car in _cars:
-		if car.mode != TrafficCar.Mode.GONE:
+		if car.mode != TrafficCar.Mode.GONE and not (car is PoliceCar):
 			n += 1
 	return n
 
@@ -106,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	_update_player()
 	_frame += 1
 	_clock += delta
+	TrafficSignals.set_time(_clock)
 	_timer -= delta
 	if _timer <= 0.0:
 		_timer = TICK
@@ -148,7 +159,8 @@ func _tick() -> void:
 		if not is_instance_valid(car.vehicle):
 			_cars.erase(car)
 			continue
-		if car.vehicle.is_player_driven():
+		# La police gère ses voitures (PoliceUnits).
+		if car.vehicle.is_player_driven() or car is PoliceCar:
 			continue
 		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
 			_remove(car)
@@ -162,8 +174,8 @@ func _wanted_cars() -> int:
 	for idx in _grid_near(_player_pos, SPAWN_FAR):
 		if _sample_pos[idx].distance_to(_player_pos) <= SPAWN_FAR:
 			total += _sample_weight[idx]
-	# La nuit, moins de monde sur les routes.
-	return roundi(total * lerpf(1.0, 0.45, DayNight.night))
+	# La nuit, moins de monde sur les routes ; un peu moins sous la pluie.
+	return roundi(total * lerpf(1.0, 0.45, DayNight.night) * lerpf(1.0, RAIN_TRAFFIC, Weather.rain))
 
 
 func _spawn(camera: Camera3D, near: float) -> bool:
@@ -181,7 +193,8 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		var road := _sample_road[idx]
 		if not _track_free(road, _sample_s[idx], 18.0):
 			continue
-		var zone := map.zone_at(p.x, p.z)
+		# Près d'une frontière, la voiture vient peut-être du quartier d'à côté.
+		var zone := map.mixed_zone_at(p.x, p.z, _rng)
 		if zone == null or zone.vehicle_weights.is_empty():
 			continue
 		var model := zone.pick_vehicle(_rng)
@@ -205,8 +218,120 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		car.step_rail(0.0)
 		v.reset_physics_interpolation()
 		_cars.append(car)
+		if v.tow and _rng.randf() < TOW_CARRY_CHANCE:
+			_tow_a_car(v, zone)
 		return true
 	return false
+
+
+## Un point de route pour faire apparaître une voiture : entre `near` et `far`
+## mètres de l'héroïne, hors de la vue de `camera` (si donnée), voie libre.
+## `toward` (facultatif) : on préfère les points dans cette direction.
+## Renvoie [tronçon, abscisse, position] ou [].
+func find_spawn(near: float, far: float, camera: Camera3D, toward := Vector3.ZERO) -> Array:
+	var candidates := _grid_near(_player_pos, far)
+	if candidates.is_empty():
+		return []
+	var best: Array = []
+	var best_score := -INF
+	for attempt in 14:
+		var idx := candidates[_rng.randi() % candidates.size()]
+		var p := _sample_pos[idx]
+		var d := p.distance_to(_player_pos)
+		if d < near or d > far:
+			continue
+		if camera and camera.is_position_in_frustum(p + Vector3.UP):
+			continue
+		if not _track_free(_sample_road[idx], _sample_s[idx], 14.0):
+			continue
+		var score := _rng.randf()
+		if toward != Vector3.ZERO:
+			var to := p - _player_pos
+			to.y = 0.0
+			score += to.normalized().dot(toward.normalized()) * 2.0
+		if score > best_score:
+			best_score = score
+			best = [_sample_road[idx], _sample_s[idx], p]
+	return best
+
+
+## Une dépanneuse de la circulation part avec une voiture du quartier accrochée.
+func _tow_a_car(truck: Vehicle, zone: ZoneData) -> void:
+	var data: VehicleData = null
+	for attempt in 6:
+		var candidate := _catalog.get(zone.pick_vehicle(_rng)) as VehicleData
+		if candidate and VehicleCatalog.is_car(candidate):
+			data = candidate
+			break
+	if data == null:
+		data = _catalog.get("sedanita") as VehicleData
+	if data == null:
+		return
+	var wreck := Vehicle.create(data)
+	wreck.paint = zone.pick_vehicle_color(_rng)
+	add_child(wreck)
+	truck.tow.carry(wreck)
+
+
+## Ajoute une voiture créée ailleurs (police) sur le tronçon `road`, en `at_s`,
+## dans le sens `direction`. Le conducteur `car` est prêt (setup fait ici).
+func add_car(car: TrafficCar, data: VehicleData, look: CharacterLook, road: int, at_s: float, direction: int) -> Vehicle:
+	var v := Vehicle.create(data)
+	add_child(v)
+	car.setup(self, v, look)
+	car.road = road
+	car.dir = direction
+	car.lane = 0
+	car.s = at_s
+	car.temper = 1.05
+	choose_next(car)
+	car.cruise = cruise_speed(car)
+	car.speed = car.cruise * 0.8
+	car.step_rail(0.0)
+	v.reset_physics_interpolation()
+	_cars.append(car)
+	return v
+
+
+## Un véhicule hors des routes (le quad de la police de la plage) : posé à
+## `xform`, en physique dès le départ, sans tronçon (`road` = -1). Son
+## conducteur le mène lui-même (BeachPatrol), jamais sur rails.
+func add_free_car(car: TrafficCar, data: VehicleData, look: CharacterLook, xform: Transform3D) -> Vehicle:
+	var v := Vehicle.create(data)
+	v.transform = xform
+	add_child(v)
+	car.setup(self, v, look)
+	car.road = -1
+	car.mode = TrafficCar.Mode.PHYSICS
+	car.speed = 0.0
+	v.set_on_rails(false)
+	v.reset_physics_interpolation()
+	_cars.append(car)
+	return v
+
+
+## Retire une voiture (et son véhicule).
+func remove_car(car: TrafficCar) -> void:
+	_remove(car)
+
+
+## La voie la plus proche de `p` dans le sens de `heading` :
+## Vector3i(tronçon, sens, voie), ou x = -1.
+func nearest_track(p: Vector3, heading: Vector3) -> Vector3i:
+	var best := -1
+	var best_d := INF
+	for idx in _grid_near(p, GRID):
+		var d := _sample_pos[idx].distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = idx
+	if best < 0:
+		return Vector3i(-1, 1, 0)
+	var road := _sample_road[best]
+	var at := project(road, p)
+	var forward: Vector3 = lane_pose(road, 1, 0, at)[1]
+	var direction := 1 if forward.dot(heading) >= 0.0 else -1
+	return Vector3i(road, direction, 0)
 
 
 func _remove(car: TrafficCar) -> void:
@@ -296,12 +421,56 @@ func turn_speed(car: TrafficCar) -> float:
 	return car.cruise if angle < 0.35 else lerpf(TURN_SPEED * 1.4, TURN_SPEED, clampf(angle / 1.6, 0.0, 1.0))
 
 
+## Vitesse de croisière : celle de la route, selon le caractère du conducteur,
+## sans dépasser ce que l'engin peut faire (voiturette de golf, scooter).
 func cruise_speed(car: TrafficCar) -> float:
-	return float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper
+	# Route mouillée : on lève le pied (Weather.caution).
+	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper * Weather.caution()
+	return minf(road, car.vehicle.data.top_speed_kmh / 3.6 * 0.8)
 
 
 ## Peut-on s'engager dans le carrefour au bout de la voie ? Réserve le
 ## passage quand on approche (assez tôt pour freiner en douceur sinon).
+## Heure des feux tricolores (secondes de circulation).
+func signal_time() -> float:
+	return _clock
+
+
+## Feux d'un carrefour cassés (un poteau plié) : on y passe chacun son tour,
+## comme aux feux en panne du ghetto ; réparés, ils comptent de nouveau.
+func set_signals_working(j: IslandMap.Junction, working: bool) -> void:
+	if working and j.has_signals() and not j.signal_broken:
+		_signals[j.node] = j
+	else:
+		_signals.erase(j.node)
+
+
+## Feu rouge devant la voiture (ou orange quand elle peut encore s'arrêter avant
+## la ligne). Pas pour les sirènes, ni pour qui fuit une fusillade, ni pour qui
+## a déjà passé la ligne ou s'est déjà engagé.
+func red_light(car: TrafficCar, to_end: float) -> bool:
+	if _signals.is_empty() or car.panic_time > 0.0 or car.vehicle.siren_on:
+		return false
+	var node := end_node(car.road, car.dir)
+	var j: IslandMap.Junction = _signals.get(node)
+	if j == null or (_locks.get(node, []) as Array).has(car):
+		return false
+	var before_line := to_end - car.half_length() - TrafficSignals.STOP_LINE
+	if before_line < -0.5:
+		return false
+	var at_start := car.dir < 0
+	var key := car.road * 2 + (1 if at_start else 0)
+	if not _signal_groups.has(key):
+		var away: Vector2 = TrafficSignals.arm_point(map.roads[car.road], at_start, TrafficSignals.POLE_AT)[1]
+		_signal_groups[key] = j.signal_group(away)
+	var state := TrafficSignals.state(_clock, j.signal_offset, _signal_groups[key])
+	if state == TrafficSignals.GREEN:
+		return false
+	if state == TrafficSignals.AMBER:
+		return before_line > car.speed * car.speed / (2.0 * TrafficCar.COMFORT_BRAKE)
+	return true
+
+
 func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var node := end_node(car.road, car.dir)
 	if _node_roads.get(node, []).size() < 3:
@@ -416,6 +585,16 @@ func can_rejoin(car: TrafficCar) -> bool:
 	return true
 
 
+## Coups de feu : les conducteurs tout près paniquent.
+func _on_stimulus(kind: StringName, origin: Vector3, radius: float, _source: Node) -> void:
+	if kind != &"coup_de_feu":
+		return
+	var near := minf(radius * 0.5, 30.0)
+	for car in _cars:
+		if car.mode != TrafficCar.Mode.GONE and car.vehicle.global_position.distance_to(origin) < near:
+			car.panic(origin)
+
+
 ## Un conducteur sort de sa voiture : il devient un passant (qui fuit).
 func driver_left(look: CharacterLook, at: Vector3, heading: float, danger: Vector3, thrown: bool) -> void:
 	if pedestrians:
@@ -445,13 +624,13 @@ func _find_leaders() -> void:
 			car.leader_speed = 0.0
 			if i + 1 < list.size():
 				var leader: TrafficCar = list[i + 1]
-				car.leader_gap = leader.progress() - car.progress() - leader.half_length() - car.half_length()
+				car.leader_gap = leader.progress() - car.progress() - leader.rear_length() - car.half_length()
 				car.leader_speed = leader.speed
 			elif not car.in_junction:
 				var next: Array = _by_track.get(Vector3i(car.next_road, car.next_dir, car.next_lane), [])
 				if not next.is_empty():
 					var leader: TrafficCar = next[0]
-					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.half_length() - car.half_length()
+					car.leader_gap = car.distance_to_end() + car.junction_length + leader.progress() - leader.rear_length() - car.half_length()
 					car.leader_speed = leader.speed
 
 
@@ -525,15 +704,24 @@ func _prevent_collisions(delta: float) -> void:
 	for car in _cars:
 		if car.mode != TrafficCar.Mode.RAIL:
 			continue
-		var a := car.vehicle
-		for b in movers:
-			if a.global_position.distance_squared_to(b.global_position) > 15.0 * 15.0:
-				continue
-			var rail_velocity := -a.global_basis.z * car.speed
-			var closing := (b.linear_velocity - rail_velocity).length()
-			if _boxes_touch(a, b, CONTACT_MARGIN + closing * delta * 2.0):
-				car.to_physics()
+		# Une dépanneuse et la voiture qu'elle remorque passent ensemble en physique.
+		var bodies: Array[Vehicle] = [car.vehicle]
+		if car.vehicle.tow and is_instance_valid(car.vehicle.tow.towed):
+			bodies.append(car.vehicle.tow.towed)
+		var hit := false
+		for a in bodies:
+			for b in movers:
+				if a.global_position.distance_squared_to(b.global_position) > 15.0 * 15.0:
+					continue
+				var rail_velocity := -a.global_basis.z * car.speed
+				var closing := (b.linear_velocity - rail_velocity).length()
+				if _boxes_touch(a, b, CONTACT_MARGIN + closing * delta * 2.0):
+					hit = true
+					break
+			if hit:
 				break
+		if hit:
+			car.to_physics()
 
 
 ## Les deux carrosseries (vues de dessus) sont-elles à moins de `margin` ?
@@ -572,6 +760,9 @@ func _index_roads() -> void:
 			var list: Array = _node_roads.get(node, [])
 			list.append([i, end == 0])
 			_node_roads[node] = list
+	for j in map.junctions:
+		if j.has_signals() and not j.signal_broken:
+			_signals[j.node] = j
 	# Les nœuds qui ne mènent qu'à des routes interdites (piste d'avion) sont
 	# comme des culs-de-sac : on ne garde que les routes ouvertes.
 	for node: StringName in _node_roads:

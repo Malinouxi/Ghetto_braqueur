@@ -11,3 +11,7 @@ extends Resource
 @export var energy_s := 0.0
 ## Petite phrase affichée après l'achat.
 @export var quip := ""
+## Arme vendue (WeaponCatalog), ou vide. Le prix est alors celui de l'arme
+## (WeaponData.price) ; une fois achetée, l'article ne vend plus que des
+## munitions (WeaponData.ammo_price, ammo_pack).
+@export var weapon: StringName = &""

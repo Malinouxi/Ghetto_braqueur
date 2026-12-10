@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Patrulla Interceptor"
+wealth_tier = 3
+body_style = &"police"
+body_color = Color(0.94, 0.94, 0.92, 1)
+body_size = Vector3(1.82, 0.62, 4.75)
+ground_clearance = 0.28
+cabin_size = Vector3(1.66, 0.54, 2.25)
+cabin_offset_z = 0.3
+mass = 1450.0
+center_of_mass_height = 0.42
+power_kw = 165.0
+max_drive_force = 8600.0
+top_speed_kmh = 200.0
+reverse_speed_kmh = 32.0
+drivetrain = 1
+gear_count = 4
+idle_rpm = 700.0
+redline_rpm = 5600.0
+cylinders = 8
+engine_brake = 950.0
+brake_force = 15500.0
+max_steer_deg = 35.0
+steer_rate = 3.2
+high_speed_steer = 0.38
+wheel_radius = 0.33
+wheel_width = 0.23
+wheelbase = 2.8
+track_width = 1.56
+suspension_rest = 0.29
+suspension_frequency = 1.75
+suspension_damping = 0.45
+anti_roll = 15000.0
+tire = 0
+grip = 1.3
+lateral_response = 0.55
+handbrake_grip = 0.3
+stability = 0.7
+downforce = 0.5

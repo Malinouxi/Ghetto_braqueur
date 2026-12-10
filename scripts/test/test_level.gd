@@ -31,7 +31,9 @@ func _ready() -> void:
 		_demo_drive.call_deferred(&"sport", false)
 	elif "--demo-sand" in args:
 		_demo_drive.call_deferred(&"offroad", true)
-	elif "--demo-profiles" in args:
+	elif "--demo-moto" in args:
+		_demo_drive.call_deferred(&"moto", false)
+	elif "--demo-profiles" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--demo-profiles=")):
 		_demo_profiles.call_deferred()
 
 
@@ -229,7 +231,8 @@ func _park_vehicles() -> void:
 
 ## Démonstrations pour les captures d'écran automatiques :
 ## « -- --demo-drive » : l'héroïne vole la sportive et fait un dérapage ;
-## « -- --demo-sand » : elle traverse le sable en 4x4.
+## « -- --demo-sand » : elle traverse le sable en 4x4 ;
+## « -- --demo-moto » : elle prend la moto et vire à gauche (penchée).
 ## (Et « -- --demo-profiles », plus bas.)
 func _demo_drive(style: StringName, on_sand: bool) -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -247,23 +250,56 @@ func _demo_drive(style: StringName, on_sand: bool) -> void:
 		return
 	await get_tree().create_timer(2.0).timeout
 	Input.action_press(&"steer_left", 0.8)
-	Input.action_press(&"handbrake")
+	if style != &"moto":
+		Input.action_press(&"handbrake")
 
 
 ## « -- --demo-profiles » : les véhicules garés de profil, côte à côte, vus
-## d'une caméra fixe (vérifier roues et carrosseries).
+## d'une caméra fixe (vérifier roues et carrosseries), chacun avec son
+## conducteur ; la dépanneuse remorque une berline.
 func _demo_profiles() -> void:
-	var i := 0
+	var x := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var truck: Vehicle = null
 	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := node as Vehicle
-		v.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-9.0 + i * 6.0, 0.4, -10.0))
+		var length := ParkedCars.vehicle_length(v.data)
+		# Place pour la voiture remorquée derrière la dépanneuse.
+		if v.tow:
+			x += 5.0
+		x += length * 0.5
+		v.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0.4, -10.0))
 		v.reset_physics_interpolation()
-		i += 1
+		x += length * 0.5 + 1.2
+		var driver := CharacterVisual.new()
+		v.seat_parent().add_child(driver)
+		driver.setup(CharacterLook.random(&"moyen", rng))
+		driver.set_pose(TrafficCar.seated_pose(v.data), true)
+		driver.position = TrafficCar.seat_position(v.data, driver.look.height)
+		if v.tow:
+			truck = v
+	if truck:
+		# Une berline de plus, accrochée derrière la dépanneuse.
+		var towed := Vehicle.create(load("res://data/vehicles/sedanita.tres"))
+		towed.paint = Color(0.2, 0.45, 0.7)
+		add_child(towed)
+		await get_tree().physics_frame
+		truck.tow.attach(towed, -1)
+	# « --demo-profiles=N » : caméra centrée sur le N-ième véhicule (de près).
+	var focus := x * 0.5
+	var distance := x * 0.75
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--demo-profiles="):
+			var nodes := get_tree().get_nodes_in_group(Vehicle.GROUP)
+			var index := clampi(arg.trim_prefix("--demo-profiles=").to_int(), 0, nodes.size() - 1)
+			focus = (nodes[index] as Node3D).global_position.x
+			distance = 9.0
 	var cam := Camera3D.new()
 	cam.fov = 40.0
 	add_child(cam)
-	cam.global_position = Vector3(0.0, 2.2, 6.0)
-	cam.look_at(Vector3(0.0, 0.5, -10.0))
+	cam.global_position = Vector3(focus, 2.4, -10.0 + distance)
+	cam.look_at(Vector3(focus, 0.8, -10.0))
 	cam.make_current()
 
 

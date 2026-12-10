@@ -12,3 +12,6 @@
 # Système
 .DS_Store
 Thumbs.db
+
+# Sauvegardes de Blender
+*.blend1

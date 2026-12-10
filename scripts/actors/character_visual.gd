@@ -7,9 +7,11 @@ extends MeshInstance3D
 ## Le « devant » est l'axe -Z, les pieds à l'origine.
 
 enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, SWIM, DANCE, JUMP, FLAIL,
-		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING }
-## À partir de cette pose, seul le haut du corps bouge : on peut marcher en visant.
+		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING, RIDE }
+## De AIM_ONE à SWING, seul le haut du corps bouge : on peut marcher en visant.
+## RIDE (à moto) est une pose complète.
 const FIRST_UPPER_POSE := Pose.AIM_ONE
+const LAST_UPPER_POSE := Pose.SWING
 
 ## Longueur d'un cycle de pas (deux pas) en marchant et en courant (m).
 const WALK_STRIDE := 1.35

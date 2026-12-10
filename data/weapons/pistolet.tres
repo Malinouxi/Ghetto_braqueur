@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"pistolet"
+display_name = "Pistolet « El Chulo »"
+short_name = "PISTOLET"
+damage = 34.0
+reach = 38.0
+interval = 0.28
+clip_size = 12
+reload_time = 1.2
+spread_deg = 1.0
+pose = 15
+noise_radius = 55.0
+knockback = 1.8
+sound = &"pistolet"
+price = 80
+ammo_pack = 36
+ammo_price = 10

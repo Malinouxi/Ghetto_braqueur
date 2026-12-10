@@ -1,10 +1,11 @@
 extends TestSuite
 ## Modèles des véhicules : les roues se voient (passages de roue dans la
-## carrosserie), et la caisse ne les traverse pas.
+## carrosserie), et la caisse ne les traverse pas. Seulement les modèles à
+## caisse découpée (pas les deux-roues, le quad ni le buggy).
 
 
 func test_wheels_are_not_hidden_by_the_body() -> void:
-	for data in VehicleCatalog.load_all():
+	for data in _bodied():
 		var parts := VehicleModel.body_parts(data)
 		var r := data.wheel_radius
 		var ground := VehicleModel.rest_ground(data)
@@ -37,7 +38,7 @@ func test_wheels_are_not_hidden_by_the_body() -> void:
 
 
 func test_fenders_cover_the_wheels() -> void:
-	for data in VehicleCatalog.load_all():
+	for data in _bodied():
 		var wheel_top := VehicleModel.wheel_top(data)
 		# L'ouverture montre au moins 90 % de la hauteur du pneu.
 		var shown := VehicleModel.arch_top(data) - VehicleModel.rest_ground(data)
@@ -51,7 +52,7 @@ func test_fenders_cover_the_wheels() -> void:
 
 func test_body_keeps_its_outline() -> void:
 	# Même découpée, la caisse garde sa longueur, sa largeur et sa hauteur.
-	for data in VehicleCatalog.load_all():
+	for data in _bodied():
 		var bounds := AABB()
 		var first := true
 		for part: Array in VehicleModel.body_parts(data):
@@ -61,6 +62,24 @@ func test_body_keeps_its_outline() -> void:
 		assert_almost(bounds.size.x, s.x, 0.02, "%s : largeur" % data.display_name)
 		assert_almost(bounds.size.z, s.z, 0.02, "%s : longueur" % data.display_name)
 		assert_almost(bounds.position.y, data.ground_clearance, 0.01, "%s : bas de caisse" % data.display_name)
+
+
+func test_open_vehicles_skip_the_cut_body() -> void:
+	var styles := {}
+	for data in _bodied():
+		styles[data.body_style] = true
+	assert_true(styles.has(&"sedan") and styles.has(&"golfcart"), "voitures et voiturette")
+	for style: StringName in [&"moto", &"cross", &"scooter", &"quad", &"buggy"]:
+		assert_false(styles.has(style), "%s : son propre modèle" % style)
+
+
+## Les véhicules dont le modèle utilise la caisse découpée.
+static func _bodied() -> Array[VehicleData]:
+	var out: Array[VehicleData] = []
+	for data in VehicleCatalog.load_all():
+		if VehicleModel.uses_body_parts(data):
+			out.append(data)
+	return out
 
 
 ## Boîtes des 4 roues au repos.

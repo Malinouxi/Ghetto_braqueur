@@ -18,7 +18,7 @@ func _ready() -> void:
 		var style := StringName(styles[rng.randi() % styles.size()]) if not styles.is_empty() else &"moyen"
 		var site := ShopSite.new()
 		add_child(site)
-		site.setup(shop, i, CharacterLook.random(style, rng))
+		site.setup(shop, i, CharacterLook.random(style, rng), zone.wealth)
 		sites.append(site)
 
 
@@ -26,7 +26,7 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	var at := player.global_position if player else Vector3.INF
 	for site in sites:
-		site.update(delta, site.global_position.distance_to(at) if player else INF)
+		site.update(delta, site.global_position.distance_to(at) if player else INF, at)
 
 
 ## La boutique ouverte ? (Utilisé par les passants pour leurs points de scénario.)

@@ -10,6 +10,10 @@ const FPS_CAPS: Array[int] = [30, 60, 120]
 const MSAA_LABELS: Array[String] = ["Non", "2x", "4x"]
 const DRIVE_SCHEMES: Array[String] = ["Joystick", "Boutons", "Inclinaison"]
 enum DriveScheme { JOYSTICK, BUTTONS, TILT }
+## Commandes de vol (J7) : un joystick (il va là où on pousse, boutons Monter
+## et Descendre) ou deux (gauche : monter, descendre, tourner ; droite : pencher).
+const FLY_SCHEMES: Array[String] = ["Un joystick", "Deux joysticks"]
+enum FlyScheme { ONE_STICK, TWO_STICKS }
 const VOLUME_STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
 ## Bus audio créés au démarrage (le volume de chacun est réglable).
 const VEHICLE_BUS := &"Vehicules"
@@ -31,6 +35,8 @@ var force_touch_controls: bool = false
 var drive_scheme: int = DriveScheme.JOYSTICK
 ## Inverse le sens de l'inclinaison (selon l'orientation du téléphone).
 var tilt_invert: bool = false
+## Commandes de vol (voir FlyScheme).
+var fly_scheme: int = FlyScheme.ONE_STICK
 ## Volume des véhicules (moteur, pneus), de 0 (coupé) à 1.
 var vehicle_volume: float = 0.5
 
@@ -55,6 +61,7 @@ func sanitize() -> void:
 	msaa = clampi(msaa, 0, MSAA_LABELS.size() - 1)
 	camera_sensitivity = clampf(camera_sensitivity, 0.2, 3.0)
 	drive_scheme = clampi(drive_scheme, 0, DRIVE_SCHEMES.size() - 1)
+	fly_scheme = clampi(fly_scheme, 0, FLY_SCHEMES.size() - 1)
 	vehicle_volume = clampf(vehicle_volume, 0.0, 1.0)
 
 
@@ -120,5 +127,5 @@ func _keys() -> PackedStringArray:
 	return PackedStringArray([
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
-		"drive_scheme", "tilt_invert", "vehicle_volume",
+		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
 	])

@@ -2,6 +2,7 @@ class_name ShopMenu
 extends Control
 ## Menu d'achat d'une boutique, façon années 80 : enseigne en néon, articles en
 ## gros boutons tactiles (prix, effet), petite phrase après chaque achat.
+## Chez le marchand d'armes, une arme déjà achetée devient « Munitions ».
 ## Le jeu est en pause tant qu'il est ouvert. Clavier : 1 à 9 pour acheter,
 ## Échap ou E pour partir.
 
@@ -121,22 +122,36 @@ func _buy(index: int) -> void:
 	if site == null:
 		return
 	var item := site.data.items[index]
+	var owned := item.weapon != &"" and GameState.arsenal.has(item.weapon)
 	if GameState.buy(item):
 		ate = ate or item.heal > 0.0 or item.energy_s > 0.0
+		if owned:
+			_quip.text = "Munitions rangées. « Vise bien, chica. »"
+			_quip.label_settings.font_color = QUIP_COLOR
+			_play_kaching()
+			_refresh()
+			return
 		_quip.text = item.quip
 		_quip.label_settings.font_color = QUIP_COLOR
-		var sound := get_node_or_null(^"Kaching") as AudioStreamPlayer
-		if sound == null:
-			sound = AudioStreamPlayer.new()
-			sound.name = "Kaching"
-			sound.stream = Pickups.cash_sound()
-			sound.volume_db = -10.0
-			add_child(sound)
-		sound.play()
+		_play_kaching()
+	elif item.weapon != &"":
+		_quip.text = "« Pas d'argent, pas de flingue. Paco ne fait pas crédit. »"
+		_quip.label_settings.font_color = POOR_COLOR
 	else:
 		_quip.text = "« Pas d'argent, pas de %s. On n'est pas à Cuba ici. »" % item.display_name.to_lower()
 		_quip.label_settings.font_color = POOR_COLOR
 	_refresh()
+
+
+func _play_kaching() -> void:
+	var sound := get_node_or_null(^"Kaching") as AudioStreamPlayer
+	if sound == null:
+		sound = AudioStreamPlayer.new()
+		sound.name = "Kaching"
+		sound.stream = Pickups.cash_sound()
+		sound.volume_db = -10.0
+		add_child(sound)
+	sound.play()
 
 
 func _refresh() -> void:
@@ -145,7 +160,8 @@ func _refresh() -> void:
 	_money.text = "Tu as %d $ · vie %d / %d" % [GameState.money, roundi(GameState.health), roundi(GameState.MAX_HEALTH)]
 	for i in _buttons.size():
 		var item := site.data.items[i]
-		_buttons[i].modulate = Color.WHITE if GameState.can_afford(item.price) else Color(1, 1, 1, 0.45)
+		_buttons[i].text = _item_text(i, item)
+		_buttons[i].modulate = Color.WHITE if GameState.can_afford(GameState.item_price(item)) else Color(1, 1, 1, 0.45)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -163,13 +179,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_buy(n)
 
 
-static func _item_text(i: int, item: ShopItem) -> String:
+## Texte du bouton d'un article (prix et effets).
+static func item_text(i: int, item: ShopItem) -> String:
+	var price := GameState.item_price(item)
+	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+	if weapon:
+		if GameState.arsenal.has(item.weapon):
+			return "%d.  Munitions : %s   —   %d $      (+%d balles)" % [i + 1, item.display_name, price, weapon.ammo_pack]
+		return "%d.  %s   —   %d $      (%d balles)" % [i + 1, item.display_name, price, weapon.ammo_pack]
 	var effects: PackedStringArray = []
 	if item.heal > 0.0:
 		effects.append("+%d vie" % roundi(item.heal))
 	if item.energy_s > 0.0:
 		effects.append("énergie %d s" % roundi(item.energy_s))
-	return "%d.  %s   —   %d $      (%s)" % [i + 1, item.display_name, item.price, ", ".join(effects)]
+	return "%d.  %s   —   %d $      (%s)" % [i + 1, item.display_name, price, ", ".join(effects)]
+
+
+func _item_text(i: int, item: ShopItem) -> String:
+	return item_text(i, item)
 
 
 func _label(size: int, color: Color) -> Label:

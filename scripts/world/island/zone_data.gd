@@ -42,6 +42,28 @@ extends Resource
 @export var building_colors := PackedColorArray([Color(0.8, 0.78, 0.72)])
 ## Largeur relative des fenêtres (0 = aucune) ; ghetto : petites, riches : baies.
 @export_range(0.0, 1.0) var window_size := 0.5
+## Rangées d'immeubles derrière celles qui donnent sur la rue (0 : aucune).
+@export_range(0, 3) var back_rows := 0
+## Probabilité de bâtir chaque emplacement d'une rangée arrière.
+@export_range(0.0, 1.0) var back_row_chance := 0.0
+## Largeur des ruelles entre deux rangées (min, max).
+@export var alley_width := Vector2(3.0, 5.0)
+## Cœur des pâtés de maisons (loin des rues) : probabilité de bâtir chaque
+## emplacement libre (environ tous les 14 m).
+@export_range(0.0, 1.0) var infill_chance := 0.0
+## Toits en pente (tuiles, tôle) sur les bâtiments bas (au plus 3 étages).
+@export_range(0.0, 1.0) var pitched_roof_chance := 0.0
+@export var roof_colors := PackedColorArray([Color(0.62, 0.3, 0.22)])
+## Toits plats à rebord (toit-terrasse) plutôt que nus.
+@export_range(0.0, 1.0) var parapet_chance := 0.6
+## Façades : balcons, escaliers de secours, climatiseurs aux fenêtres.
+@export_range(0.0, 1.0) var balcony_chance := 0.0
+@export_range(0.0, 1.0) var fire_escape_chance := 0.0
+@export_range(0.0, 1.0) var wall_ac_chance := 0.0
+## Encombrement des toits plats : climatiseurs, réservoirs, antennes, paraboles.
+@export_range(0.0, 1.0) var roof_clutter := 0.4
+## Réservoirs d'eau en bois sur les toits (ghetto, centre-ville).
+@export_range(0.0, 1.0) var water_tank_chance := 0.0
 
 @export_group("Voitures garées")
 ## Probabilité d'une place occupée tous les ~12 m de trottoir.
@@ -77,9 +99,33 @@ extends Resource
 ## Saleté : tags sur les murs, sacs poubelle, épaves de voitures (0 = propre).
 @export_range(0.0, 1.0) var grime := 0.0
 
+@export_group("Équipements de la rue")
+## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :
+## réseau enterré (beaux quartiers).
+@export_range(0.0, 1.0) var power_lines := 0.0
+## Feux tricolores en panne (orange clignotant) : on passe chacun son tour.
+@export var broken_signals := false
+## Panneaux publicitaires le long des grands axes (0 = aucun).
+@export_range(0.0, 1.0) var billboards := 0.0
+## Parkings à ciel ouvert dans les terrains libres au bord des rues.
+@export_range(0.0, 1.0) var parking_lots := 0.0
+## Terrains vagues clôturés au bord des rues (grillage ; avec barbelés si
+## `barbed_wire`).
+@export_range(0.0, 1.0) var fences := 0.0
+@export var barbed_wire := false
+## Jardins de devant fermés par un muret (avec un portillon).
+@export_range(0.0, 1.0) var garden_walls := 0.0
+@export var wall_height := 1.1
+@export var wall_colors := PackedColorArray([Color(0.9, 0.86, 0.76)])
+
 @export_group("Police")
-## Délai avant l'arrivée de la police (s) : lente au ghetto, éclair chez les riches.
-@export var police_response_s := 60.0
+## Délai avant l'arrivée des renforts (s) quand on la recherche : lente au
+## ghetto, éclair chez les riches. Les patrouilles déjà là réagissent tout de suite.
+@export var police_response_s := 12.0
+## Voitures de patrouille qui circulent dans le quartier (autour de l'héroïne).
+@export var police_patrols := 0
+## Policiers qui patrouillent à pied sur les trottoirs.
+@export var police_foot := 0
 
 
 ## Tire un modèle de voiture selon les poids du quartier (nom de fichier ou "").

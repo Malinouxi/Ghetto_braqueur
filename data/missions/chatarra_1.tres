@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="4_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("4_van")
+place = "Casse du Ferrailleur"
+distance = 15.0
+paint = Color(0.92, 0.9, 0.84, 1)
+tag = &"fourgon"
+text = "Monte dans le fourgon de Don Chatarra."
+lines = PackedStringArray("chatarra|Le fourgon blanc, là. Les clés sont dessus. Personne ne vole rien à la casse : tout est déjà volé.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Centre-ville"
+radius = 7.0
+vehicle = &"fourgon"
+leave_vehicle = true
+min_health = 0.5
+time_limit = 150.0
+late_text = "Trop tard : le client a acheté ses télés ailleurs."
+text = "Livre les télés au Centre-ville !"
+lines = PackedStringArray("chatarra|Le client attend au Centre-ville. Il est pressé, et les télés sont fragiles. Toi aussi, d'ailleurs.", "marisol|Des télés couleur ? Elles viennent d'où ?", "chatarra|D'un camion. Il est tombé. Avec les télés dedans. Roule !")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"chatarra_1"
+title = "Tombées du camion"
+giver = &"chatarra"
+act = 1
+pitch = "Des télés couleur, tombées d'un camion. Enfin, le camion est tombé avec. Livre-les au Centre-ville avant que mon client change d'avis : il est très indécis, et très armé."
+intro = PackedStringArray("chatarra|La cousine de Chucho ! Il dit que tu conduis comme une folle. C'est un compliment, ici.", "marisol|Et vous, vous vendez quoi ?", "chatarra|De la ferraille. Et ce qu'il y a dedans.")
+outro = PackedStringArray("chatarra|Pas une télé cassée, et le client a encore ses deux mains. Tu es douée, toi.", "chatarra|Méfie-toi des Requins du Bitume : ils n'aiment pas qu'on livre sur leur trottoir.")
+steps = [SubResource("take"), SubResource("deliver")]
+reward = 400
+requires = Array[StringName]([&"chucho_1"])

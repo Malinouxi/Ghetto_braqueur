@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Toast au caviar"
+price = 25
+heal = 40.0
+energy_s = 0.0
+quip = "Des œufs de poisson à 25 $. Le capitalisme, c'est magique."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Eau minérale en carafe"
+price = 9
+heal = 10.0
+energy_s = 20.0
+quip = "Puisée à la main par des moines suisses."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Champagne millésimé 1983"
+price = 40
+heal = 10.0
+energy_s = 150.0
+quip = "Une grande année pour l'évasion fiscale."
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+display_name = "Trousse de soins de luxe"
+price = 30
+heal = 80.0
+energy_s = 0.0
+quip = "Les pansements sont brodés à vos initiales."
+
+[resource]
+script = ExtResource("1_data")
+kind = "superette"
+display_name = "Caviar & Co"
+sign_text = "CAVIAR & CO"
+sign_color = Color(1, 0.82, 0.35, 1)
+color = Color(0.93, 0.9, 0.8, 1)
+hours = Vector2(9, 20)
+greeting = "« Bonjour madame. Les prix sont sur demande. Enfin, pour vous, sur demande. »"
+robbery_cash = Vector2i(300, 500)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")])

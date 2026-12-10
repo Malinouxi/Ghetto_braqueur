@@ -22,11 +22,20 @@ building_setback = 5.0
 tower_chance = 0.1
 building_colors = PackedColorArray(0.98, 0.75, 0.8, 1, 0.6, 0.9, 0.88, 1, 0.99, 0.97, 0.9, 1, 1, 0.85, 0.6, 1, 0.75, 0.8, 1, 1)
 window_size = 0.6
+parapet_chance = 0.8
+balcony_chance = 0.7
+wall_ac_chance = 0.2
+roof_clutter = 0.4
 parking_chance = 0.25
 vehicle_weights = {
-"mulo_4x4": 30,
-"sedanita": 40,
-"vendetta_turbo": 30
+"mulo_4x4": 20,
+"sedanita": 25,
+"vendetta_turbo": 20,
+"furgon": 4,
+"rayo_250": 8,
+"pulga_playera": 14,
+"mosquito_50": 8,
+"toro_350": 4
 }
 vehicle_colors = PackedColorArray(1, 0.4, 0.6, 1, 0.2, 0.8, 0.8, 1, 1, 1, 1, 1, 1, 0.85, 0.2, 1, 0.9, 0.2, 0.2, 1)
 palm_chance = 0.8
@@ -35,8 +44,17 @@ pedestrian_styles = PackedStringArray("plage", "plage", "moyen")
 night_life = 0.35
 traffic_density = 1.0
 furniture = 0.8
-police_response_s = 40.0
+police_response_s = 10.0
+police_patrols = 1
+police_foot = 1
 pocket_money = Vector2i(2, 10)
 storefront_chance = 0.3
 storefront_names = PackedStringArray("SURF SHOP", "BIKINI BOUTIQUE", "GLACES", "LOCATION DE PÉDALOS", "COCKTAIL BAR", "CRÈME SOLAIRE", "SOUVENIRS", "YACHT CLUB", "POISSONNERIE", "BAR DE LA PLAGE")
 grime = 0
+power_lines = 0.4
+billboards = 0.7
+parking_lots = 0.6
+fences = 0.2
+garden_walls = 0.3
+wall_height = 1.0
+wall_colors = PackedColorArray(0.98, 0.97, 0.94, 1, 0.98, 0.78, 0.8, 1, 0.75, 0.9, 0.95, 1)

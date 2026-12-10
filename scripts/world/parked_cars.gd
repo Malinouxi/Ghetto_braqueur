@@ -22,6 +22,8 @@ var _catalog := {}
 var _cars := {}
 ## Places dont la voiture a été volée : vides tant qu'on reste dans le coin.
 var _taken := {}
+## Places réservées (voitures de mission) : on n'y gare rien.
+var _reserved := {}
 var _grid := {}
 var _timer := 0.0
 
@@ -78,12 +80,30 @@ func _tick(budget: int) -> void:
 	for idx in near:
 		if _cars.size() >= MAX_CARS or budget <= 0:
 			break
-		if _cars.has(idx) or _taken.has(idx):
+		if _cars.has(idx) or _taken.has(idx) or _reserved.has(idx):
 			continue
 		if map.parking[idx].position.distance_to(center) < 5.0:
 			continue
 		_spawn(idx)
 		budget -= 1
+
+
+## Réserve une place (voiture de mission) : la voiture garée là, s'il y en a
+## une sans conducteur, s'en va.
+func reserve(idx: int) -> void:
+	_reserved[idx] = true
+	var v: Variant = _cars.get(idx)
+	if v != null and is_instance_valid(v) and (v as Vehicle).driver == null:
+		(v as Vehicle).queue_free()
+		_cars.erase(idx)
+
+
+func release(idx: int) -> void:
+	_reserved.erase(idx)
+
+
+func is_reserved(idx: int) -> bool:
+	return _reserved.has(idx)
 
 
 ## Places dans un rayon, de la plus proche à la plus lointaine.
@@ -107,8 +127,13 @@ func _spawn(idx: int) -> void:
 	var zone := map.zones[spot.zone_index - 1]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = idx * 7919 + 17
-	var model := zone.pick_vehicle(rng)
-	if not _catalog.has(model):
+	var model: String = String(spot.model) if spot.model != &"" else zone.pick_vehicle(rng)
+	# Trop long pour la place (dépanneuse dans une case de parking) : on retire.
+	for attempt in 4:
+		if not _catalog.has(model) or vehicle_length(_catalog[model]) <= spot.length:
+			break
+		model = zone.pick_vehicle(rng)
+	if not _catalog.has(model) or vehicle_length(_catalog[model]) > spot.length:
 		_taken[idx] = true
 		return
 	var v := Vehicle.create(_catalog[model])
@@ -119,7 +144,18 @@ func _spawn(idx: int) -> void:
 	_cars[idx] = v
 
 
+## Longueur hors tout (le bras de levage d'une dépanneuse compris).
+static func vehicle_length(data: VehicleData) -> float:
+	return data.body_size.z + (VehicleModel.TOW_ARM + 0.3 if data.body_style == &"tow" else 0.0)
+
+
+## Elle prend une voiture garée : la place reste vide ; une sportive à
+## alarme se met à hurler (une seule fois).
 func _on_vehicle_entered(vehicle: Node3D) -> void:
 	if vehicle.has_meta(&"parking_spot"):
 		var idx: int = vehicle.get_meta(&"parking_spot")
 		_taken[idx] = true
+		var car := vehicle as Vehicle
+		if car and car.data.alarm and not car.has_meta(&"alarm_rang"):
+			car.set_meta(&"alarm_rang", true)
+			CarAlarm.ring(car, get_tree().get_first_node_in_group(&"player"))

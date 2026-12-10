@@ -13,16 +13,22 @@ extends RefCounted
 
 const L := preload("res://scripts/world/island/island_layout.gd")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
-const WATER_SHADER := preload("res://shaders/water.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BUILDING_SHADER := preload("res://shaders/building.gdshader")
 
 const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
-const BUILDING_VISIBILITY := 1200.0
+## Immeubles détaillés : plus loin que la bascule de leur carré simplifié (FarDistricts).
+const BUILDING_VISIBILITY := FarDistricts.DETAIL_END
+## Côté des cases de collision des bâtiments (m).
+const COLLISION_CELL := 64.0
+## Détails des bâtiments : rebords, toits en pente et réservoirs de loin, le reste de près.
+const DETAIL_FAR_VISIBILITY := 450.0
+const DETAIL_NEAR_VISIBILITY := 280.0
+const ROOF_VISIBILITY := 700.0
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
-		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0}
+		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0}
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -37,6 +43,18 @@ const SAND_COLOR := Color(0.93, 0.84, 0.62)
 const DIRT_COLOR := Color(0.55, 0.42, 0.28)
 const MUD_COLOR := Color(0.3, 0.22, 0.15)
 const ROCK_COLOR := Color(0.38, 0.35, 0.34)
+## Volcan (J6) : jungle au pied, broussailles plus haut, roche noire au sommet,
+## cendre dans le cratère. Brousse : plaques d'herbe sèche (IslandMap.tint).
+const JUNGLE_COLOR := Color(0.08, 0.21, 0.06)
+const SCRUB_COLOR := Color(0.3, 0.32, 0.14)
+const LAVA_ROCK_COLOR := Color(0.08, 0.07, 0.07)
+const ASH_COLOR := Color(0.18, 0.17, 0.16)
+const DRY_GRASS_COLOR := Color(0.6, 0.54, 0.28)
+const VOLCANIC_DIRT_COLOR := Color(0.27, 0.19, 0.13)
+## Béton du port et de l'aérodrome (J6).
+const CONCRETE_COLOR := Color(0.4, 0.39, 0.36)
+## Fairways du golf (J6), plus clairs que le rough (la couleur du quartier).
+const FAIRWAY_COLOR := Color(0.24, 0.56, 0.14)
 
 ## Styles de chaussée : marquage du shader et couleurs.
 const ROAD_STYLES := {
@@ -51,16 +69,25 @@ var map: IslandMap
 var root := Node3D.new()
 var height_texture: ImageTexture
 
+## Objets cassables (Breakables.KINDS) : où ils sont dessinés et leur collision.
+## Prop -> [MultiMesh, n° d'instance, RID du corps (ou vide), n° de la forme (ou -1)].
+var prop_slots := {}
+## Lampadaire -> [MultiMesh, n° d'instance, Transform3D] de sa flaque de lumière.
+var pool_slots := {}
+
 var _road_materials := {}
+## Quartiers simplifiés vus de loin (J7).
+var far: FarDistricts
 var _chunk_count := Vector2i.ZERO
-## Garde les formes de collision ajoutées directement au serveur physique.
-var _shapes: Array[Shape3D] = []
 
 
 func _init(island_map: IslandMap) -> void:
 	map = island_map
 	root.name = "Ile"
 	_chunk_count = Vector2i((map.width - 1) / L.CHUNK_CELLS, (map.depth - 1) / L.CHUNK_CELLS)
+	far = FarDistricts.new(map)
+	far.terrain_material = _terrain_material()
+	root.add_child(far.node)
 
 
 ## Construit tout. Coroutine : rend la main régulièrement (écran de chargement)
@@ -84,10 +111,22 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	await tree.process_frame
 	_build_buildings()
 	_build_facades()
-	_report(progress, 0.9)
+	_report(progress, 0.85)
+	await tree.process_frame
+	_build_building_details()
+	_report(progress, 0.92)
 	await tree.process_frame
 	_build_palms()
 	_build_props()
+	StreetInfraBuilder.build(self)
+	WildsBuilder.build(self)
+	DocksBuilder.build(self)
+	SeasideBuilder.build(self)
+	GolfBuilder.build(self)
+	VillasBuilder.build(self)
+	IsletBuilder.build(self)
+	HelipadsBuilder.build(self)
+	far.build()
 	_report(progress, 1.0)
 
 
@@ -108,6 +147,15 @@ func _new_body(body_name: String, body: StaticBody3D = null, surface := -1) -> S
 	return body
 
 
+## Corps statique d'un morceau de carte, créé à la demande. Jolt reconstruit la
+## forme composée d'un corps à chaque forme ajoutée : un seul corps pour toute
+## l'île coûterait des secondes au chargement.
+func chunk_body(bodies: Dictionary, prefix: String, chunk: Vector2i, surface: int) -> StaticBody3D:
+	if not bodies.has(chunk):
+		bodies[chunk] = _new_body("%s_%d_%d" % [prefix, chunk.x, chunk.y], null, surface)
+	return bodies[chunk]
+
+
 func _chunk_of(p: Vector3) -> Vector2i:
 	var size := L.CHUNK_CELLS * map.cell
 	return Vector2i(
@@ -123,22 +171,9 @@ func _build_height_texture() -> void:
 	height_texture = ImageTexture.create_from_image(image)
 
 
+## La mer (J7) : houle, maillage qui suit la caméra (voir Sea).
 func _build_water() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(12000, 12000)
-	var material := ShaderMaterial.new()
-	material.shader = WATER_SHADER
-	material.set_shader_parameter(&"height_map", height_texture)
-	material.set_shader_parameter(&"map_origin", map.origin)
-	material.set_shader_parameter(&"map_size", map.size_meters())
-	plane.material = material
-	var water := MeshInstance3D.new()
-	water.name = "Mer"
-	water.mesh = plane
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var center := map.origin + map.size_meters() * 0.5
-	water.position = Vector3(center.x, 0.0, center.y)
-	root.add_child(water)
+	root.add_child(Sea.create(map, height_texture))
 
 
 # --- Terrain ---------------------------------------------------------------------
@@ -193,7 +228,7 @@ func _build_terrain_chunk(body: StaticBody3D, cx: int, cz: int) -> void:
 			var hu := map.heights[k - w] if j > 0 else h
 			var hd := map.heights[k + w] if j < map.depth - 1 else h
 			normals[idx] = Vector3(hl - hr, 2.0 * map.cell, hu - hd).normalized()
-			colors[idx] = _ground_color(k, h)
+			colors[idx] = ground_color(map, k, h)
 	# Collision : carte de hauteurs de 33 × 33, mise à l'échelle d'une maille.
 	var shape := HeightMapShape3D.new()
 	shape.map_width = n
@@ -221,6 +256,7 @@ func _build_terrain_chunk(body: StaticBody3D, cx: int, cz: int) -> void:
 	instance.mesh = mesh
 	instance.visibility_range_end = TERRAIN_VISIBILITY
 	body.add_child(instance)
+	far.attach(instance, Vector2i(cx, cz))
 
 
 static var _terrain_mat: ShaderMaterial
@@ -233,7 +269,8 @@ static func _terrain_material() -> ShaderMaterial:
 	return _terrain_mat
 
 
-func _ground_color(k: int, h: float) -> Color:
+## Couleur du sol au sommet `k` de la grille (aussi pour le sol simplifié).
+static func ground_color(map: IslandMap, k: int, h: float) -> Color:
 	var zid := map.zone_ids[k]
 	# Petite variation par sommet, pour éviter les aplats trop lisses.
 	var jitter := 0.94 + 0.12 * float((k * 2654435761) % 1000) / 1000.0
@@ -241,16 +278,39 @@ func _ground_color(k: int, h: float) -> Color:
 		return SAND_COLOR.darkened(clampf(-h / 25.0, 0.0, 0.6))
 	var zone := map.zones[zid - 1]
 	var color := zone.ground_color
+	var tint := float(map.tint[k]) / 255.0 if map.tint.size() > k else 0.5
+	if zone.id == &"volcan":
+		color = _volcano_color(map, k, h, tint)
+	elif zone.id == &"campagne":
+		color = color.lerp(DRY_GRASS_COLOR, smoothstep(0.55, 0.8, tint) * 0.6)
+	elif zone.id == &"golf" and not map.golf.is_empty():
+		var p := map.vertex_position(k % map.width, k / map.width)
+		color = color.lerp(FAIRWAY_COLOR, GolfCourse.fairway_weight(map.golf, p))
 	match map.surfaces[k] as Surfaces.Type:
 		Surfaces.Type.SAND:
 			color = SAND_COLOR
 		Surfaces.Type.DIRT:
-			color = DIRT_COLOR
+			color = VOLCANIC_DIRT_COLOR if zone.id == &"volcan" else DIRT_COLOR
 		Surfaces.Type.MUD:
 			color = MUD_COLOR
 		Surfaces.Type.GRAVEL:
-			color = ROCK_COLOR
+			if zone.id != &"volcan":
+				color = ROCK_COLOR
+		Surfaces.Type.CONCRETE:
+			color = CONCRETE_COLOR
 	return Color(color.r * jitter, color.g * jitter, color.b * jitter)
+
+
+## Herbe du volcan selon l'altitude (bandes fondues l'une dans l'autre) ;
+## gravier = roche noire, ou cendre dans le cratère.
+static func _volcano_color(map: IslandMap, k: int, h: float, tint: float) -> Color:
+	if map.surfaces[k] == Surfaces.Type.GRAVEL:
+		var p := Vector2(float(k % map.width) * map.cell + map.origin.x, float(k / map.width) * map.cell + map.origin.y)
+		var inside := p.distance_to(L.VOLCANO_CENTER) < L.CRATER_RADIUS * 1.08
+		return ASH_COLOR if inside else LAVA_ROCK_COLOR.lerp(ROCK_COLOR, tint * 0.6)
+	var jungle := JUNGLE_COLOR.lerp(JUNGLE_COLOR.lightened(0.15), tint)
+	var color := jungle.lerp(SCRUB_COLOR, smoothstep(IslandGenerator.JUNGLE_UP_TO - 8.0, IslandGenerator.JUNGLE_UP_TO + 8.0, h))
+	return color.lerp(LAVA_ROCK_COLOR, smoothstep(IslandGenerator.VOLCANIC_ROCK_FROM - 10.0, IslandGenerator.VOLCANIC_ROCK_FROM + 6.0, h))
 
 
 # --- Routes ----------------------------------------------------------------------
@@ -351,6 +411,7 @@ func _build_roads() -> void:
 		instance.visibility_range_end = ROAD_VISIBILITY
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		roads_node.add_child(instance)
+		far.attach(instance, chunk)
 	var bodies := {}
 	for key: String in faces:
 		var surface := int(key.get_slice(":", 0))
@@ -426,13 +487,15 @@ func _build_buildings() -> void:
 	material.shader = BUILDING_SHADER
 	var box := BoxMesh.new()
 	box.material = material
+	far.building_mesh = box
 	var node := Node3D.new()
 	node.name = "Batiments"
 	root.add_child(node)
-	var body := _new_body("Batiments_collisions", null, Surfaces.Type.CONCRETE)
-	var rid := body.get_rid()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED
+	# Collisions : un corps par case de COLLISION_CELL m, pour que la physique ne
+	# teste que les boîtes proches (un seul corps pour toute l'île coûtait cher).
+	var bodies := {}
 	for chunk: Vector2i in by_chunk:
 		var list: Array = by_chunk[chunk]
 		var mm := MultiMesh.new()
@@ -446,18 +509,115 @@ func _build_buildings() -> void:
 			var xform := b.transform()
 			mm.set_instance_transform(i, xform)
 			mm.set_instance_color(i, b.color)
-			mm.set_instance_custom_data(i, Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y))
+			var custom := Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y)
+			mm.set_instance_custom_data(i, custom)
+			far.add_building(xform, b.color, custom)
+			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
+			if not bodies.has(cell):
+				var created := _new_body("Batiments_collisions_%d_%d" % [cell.x, cell.y], null, Surfaces.Type.CONCRETE)
+				created.set_meta(&"shapes", [] as Array[Shape3D])
+				bodies[cell] = created
+			var body: StaticBody3D = bodies[cell]
 			var shape := BoxShape3D.new()
 			shape.size = b.size
-			_shapes.append(shape)
-			PhysicsServer3D.body_add_shape(rid, shape.get_rid(),
+			(body.get_meta(&"shapes") as Array[Shape3D]).append(shape)
+			PhysicsServer3D.body_add_shape(body.get_rid(), shape.get_rid(),
 					Transform3D(Basis(Vector3.UP, b.yaw), xform.origin))
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Batiments_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm
 		instance.visibility_range_end = BUILDING_VISIBILITY
 		node.add_child(instance)
-	body.set_meta(&"shapes", _shapes)
+		far.attach(instance, chunk)
+
+
+# --- Détails des bâtiments ----------------------------------------------------------
+
+## Toits, balcons, escaliers de secours, climatiseurs... (BuildingDetails) : par
+## morceau, deux MultiMesh de cubes (de loin, de près), un de cylindres et un
+## maillage de toits en pente. Pas d'ombres : les bâtiments en font déjà.
+func _build_building_details() -> void:
+	var batches := {}
+	# Vitrines de chaque bâtiment (début, fin le long de la façade) : pas de porte devant.
+	var shopfronts := {}
+	for sf in map.storefronts:
+		if sf.building < 0:
+			continue
+		var owner := map.buildings[sf.building]
+		var u := (sf.position - owner.position).dot(Basis(Vector3.UP, owner.yaw).x)
+		var spans: PackedVector2Array = shopfronts.get(sf.building, PackedVector2Array())
+		spans.append(Vector2(u - sf.width * 0.5, u + sf.width * 0.5))
+		shopfronts[sf.building] = spans
+	for bi in map.buildings.size():
+		var b := map.buildings[bi]
+		var chunk := _chunk_of(b.position)
+		if not batches.has(chunk):
+			batches[chunk] = BuildingDetails.Batch.new()
+		var basis := Basis(Vector3.UP, b.yaw)
+		var face := b.position + basis.z * (b.front if b.front != 0.0 else 1.0) * (b.size.z * 0.5 + 1.0)
+		var zone := map.zones[b.zone_index - 1]
+		BuildingDetails.add(batches[chunk], b, map.height_at(face.x, face.z), zone.wealth,
+				shopfronts.get(bi, PackedVector2Array()))
+	var node := Node3D.new()
+	node.name = "Details_batiments"
+	root.add_child(node)
+	var box := BuildingDetails.unit_box()
+	var cylinder := BuildingDetails.unit_cylinder()
+	var roof_material := MeshKit.vertex_color_material(0.75)
+	for chunk: Vector2i in batches:
+		var batch: BuildingDetails.Batch = batches[chunk]
+		var suffix := "%d_%d" % [chunk.x, chunk.y]
+		_add_detail_instances(node, "Details_loin_" + suffix, box, batch.far, batch.far_colors, DETAIL_FAR_VISIBILITY)
+		_add_detail_instances(node, "Details_pres_" + suffix, box, batch.near, batch.near_colors, DETAIL_NEAR_VISIBILITY)
+		_add_detail_instances(node, "Cylindres_" + suffix, cylinder, batch.cylinders, batch.cylinder_colors,
+				DETAIL_FAR_VISIBILITY * 0.7)
+		if not batch.roofs.is_empty():
+			var roofs := MeshInstance3D.new()
+			roofs.name = "Toits_" + suffix
+			roofs.mesh = batch.roofs.commit(roof_material)
+			roofs.visibility_range_end = ROOF_VISIBILITY
+			roofs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(roofs)
+
+
+func _add_detail_instances(parent: Node3D, node_name: String, mesh: Mesh, xforms: Array[Transform3D],
+		colors: PackedColorArray, visibility: float) -> void:
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	var buffer := PackedFloat32Array()
+	buffer.resize(xforms.size() * 16)
+	for i in xforms.size():
+		var t := xforms[i]
+		var c := colors[i]
+		var o := i * 16
+		buffer[o] = t.basis.x.x
+		buffer[o + 1] = t.basis.y.x
+		buffer[o + 2] = t.basis.z.x
+		buffer[o + 3] = t.origin.x
+		buffer[o + 4] = t.basis.x.y
+		buffer[o + 5] = t.basis.y.y
+		buffer[o + 6] = t.basis.z.y
+		buffer[o + 7] = t.origin.y
+		buffer[o + 8] = t.basis.x.z
+		buffer[o + 9] = t.basis.y.z
+		buffer[o + 10] = t.basis.z.z
+		buffer[o + 11] = t.origin.z
+		buffer[o + 12] = c.r
+		buffer[o + 13] = c.g
+		buffer[o + 14] = c.b
+		buffer[o + 15] = c.a
+	mm.buffer = buffer
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = mm
+	instance.visibility_range_end = visibility
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
 
 
 # --- Vitrines et tags ------------------------------------------------------------
@@ -551,6 +711,7 @@ func _add_graffiti(kits: Dictionary) -> void:
 		var grime := map.zones[b.zone_index - 1].grime
 		if grime <= 0.0:
 			continue
+		rng.seed = IslandGenerator.spot_seed(59, b.position)
 		var count := int(rng.randf() * 3.5 * grime)
 		var basis := Basis(Vector3.UP, b.yaw)
 		var out := basis.z * b.front
@@ -653,7 +814,7 @@ func _build_props() -> void:
 	var node := Node3D.new()
 	node.name = "Mobilier"
 	root.add_child(node)
-	var body := _new_body("Mobilier_collisions", null, Surfaces.Type.CONCRETE)
+	var bodies := {}
 	var shapes: Array[Shape3D] = []
 	var shape_of := {}
 	for key: Array in groups:
@@ -662,6 +823,8 @@ func _build_props() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = PropMeshes.mesh(kind, key[1])
+		# Feux tricolores : décalage du cycle et groupe, lus par le shader des lampes.
+		mm.use_custom_data = kind == &"feu"
 		mm.instance_count = list.size()
 		if not shape_of.has(kind):
 			shape_of[kind] = PropMeshes.collision(kind)
@@ -672,9 +835,18 @@ func _build_props() -> void:
 			var prop: IslandMap.Prop = list[i]
 			var xform := Transform3D(Basis(Vector3.UP, prop.yaw), prop.position)
 			mm.set_instance_transform(i, xform)
+			if mm.use_custom_data:
+				mm.set_instance_custom_data(i, Color(prop.traffic_signal.x, prop.traffic_signal.y, 0, 0))
+			var rid := RID()
+			var shape := -1
 			if not collision.is_empty():
-				PhysicsServer3D.body_add_shape(body.get_rid(), (collision[0] as Shape3D).get_rid(),
+				var body := chunk_body(bodies, "Mobilier_collisions", key[2], Surfaces.Type.CONCRETE)
+				rid = body.get_rid()
+				PhysicsServer3D.body_add_shape(rid, (collision[0] as Shape3D).get_rid(),
 						xform * Transform3D(Basis.IDENTITY, collision[1]))
+				shape = PhysicsServer3D.body_get_shape_count(rid) - 1
+			if kind in Breakables.KINDS:
+				prop_slots[prop] = [mm, i, rid, shape]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
 		instance.multimesh = mm
@@ -684,7 +856,8 @@ func _build_props() -> void:
 		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
 			instance.add_to_group(STREET_LIGHTS)
 		node.add_child(instance)
-	body.set_meta(&"shapes", shapes)
+	for chunk: Vector2i in bodies:
+		(bodies[chunk] as StaticBody3D).set_meta(&"shapes", shapes)
 	_build_light_pools(node)
 
 
@@ -720,7 +893,9 @@ func _build_light_pools(parent: Node3D) -> void:
 			var right := up.cross(Vector3.FORWARD).normalized()
 			var basis := Basis(right, up, right.cross(up)).orthonormalized()
 			# Sur la chaussée (un peu plus haute que le terrain dessous).
-			mm.set_instance_transform(i, Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z)))
+			var xform := Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z))
+			mm.set_instance_transform(i, xform)
+			pool_slots[prop] = [mm, i, xform]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Halo_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm

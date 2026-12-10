@@ -88,6 +88,8 @@ var held_total := 0.0
 var ignore_time := 0.0
 ## Une arme braquée sur lui (secondes restantes) : il lève les mains.
 var threat_time := 0.0
+## Des coups de feu tout près (secondes restantes) : il fonce sans s'arrêter.
+var panic_time := 0.0
 
 var _shock := 0.0
 var _stuck := 0.0
@@ -105,9 +107,9 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 	visual.name = "Chauffeur"
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visual.visibility_range_end = 70.0
-	vehicle.add_child(visual)
+	vehicle.seat_parent().add_child(visual)
 	visual.setup(look)
-	visual.set_pose(CharacterVisual.Pose.DRIVE, true)
+	visual.set_pose(seated_pose(vehicle.data), true)
 	visual.position = seat_position(vehicle.data, look.height)
 	vehicle.set_driver(self)
 	vehicle.set_on_rails(true)
@@ -118,12 +120,35 @@ func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) 
 const SEATED_HEAD := 1.25
 
 
+## Bas du bassin (pose RIDE du shader : bassin descendu de 0,3 m), pour une
+## taille de 1.
+const RIDE_HIPS := 0.53
+## Bas du bassin au volant (pose DRIVE : bassin descendu de 0,5 m), pour une
+## taille de 1 : le haut du siège d'un engin ouvert est à cette hauteur.
+const SEATED_HIPS := 0.33
+
+
 ## Place du conducteur (à gauche, comme partout) : la tête juste sous le toit,
-## un peu en arrière du pare-brise.
+## un peu en arrière du pare-brise. À califourchon (deux-roues, quad) : au
+## milieu de la selle. Engins ouverts : sur leur siège (VehicleModel).
 static func seat_position(data: VehicleData, height := 1.0) -> Vector3:
+	if data.is_aircraft():
+		var cockpit := PlaneModel.seat(data) if data.is_plane() else HeliModel.seat(data)
+		return Vector3(cockpit.x, cockpit.y - SEATED_HIPS * height, cockpit.z)
+	if data.straddled():
+		var seat := VehicleModel.straddle_seat(data)
+		return Vector3(0.0, seat.y + 0.03 - RIDE_HIPS * height, seat.z)
+	if data.is_open():
+		var bench := VehicleModel.open_seat(data)
+		return Vector3(bench.x, bench.y - SEATED_HIPS * height, bench.z)
 	var roof := data.ground_clearance + data.body_size.y + data.cabin_size.y
 	return Vector3(-data.track_width * 0.22, roof - 0.1 - SEATED_HEAD * height,
 			data.cabin_offset_z - data.cabin_size.z * 0.5 + 0.75)
+
+
+## Au volant, ou à califourchon sur une moto ou un quad.
+static func seated_pose(data: VehicleData) -> CharacterVisual.Pose:
+	return CharacterVisual.Pose.RIDE if data.straddled() else CharacterVisual.Pose.DRIVE
 
 
 ## Peut-on le sortir de sa voiture (assez lent, encore au volant) ?
@@ -140,6 +165,13 @@ func carjacked(by: Node3D) -> void:
 	_leave_car(by.global_position, not threatened)
 	EventBus.crime_committed.emit(&"braquage_voiture", vehicle.global_position, 2, by)
 	EventBus.stimulus_emitted.emit(&"agression", vehicle.global_position, 18.0, by)
+
+
+## Gros choc à deux-roues : le pilote est projeté et s'enfuit (Vehicle.throw_rider).
+func thrown_off(_from: Vehicle, velocity: Vector3, _impact: float) -> void:
+	if mode == Mode.GONE:
+		return
+	_leave_car(vehicle.global_position - velocity, true)
 
 
 ## Distance horizontale de `p` à la carrosserie (m).
@@ -161,7 +193,7 @@ func watch_heroine(pos: Vector3, vel: Vector3, delta: float) -> void:
 	if gap > LINGER_DISTANCE:
 		held_total = 0.0
 		return
-	if ignore_time > 0.0 and threat_time <= 0.0:
+	if (ignore_time > 0.0 or panic_time > 0.0) and threat_time <= 0.0:
 		return
 	var to_car := vehicle.global_position - pos
 	to_car.y = 0.0
@@ -190,13 +222,32 @@ func threaten(seconds := 2.5) -> void:
 	ignore_time = 0.0
 
 
+## Des coups de feu tout près (ou sur sa voiture). Presque arrêté, il a une
+## chance sur deux d'abandonner la voiture et de s'enfuir à pied ; sinon il
+## fonce. Braqué, il n'ose pas bouger.
+func panic(from: Vector3) -> void:
+	if mode == Mode.GONE or visual == null or threat_time > 0.0:
+		return
+	if absf(vehicle.speed) < CARJACK_SPEED and randf() < 0.5:
+		if mode == Mode.RAIL:
+			vehicle.set_on_rails(false, Vector3.ZERO)
+		_leave_car(from, false)
+		return
+	if panic_time <= 0.0 and honk_cooldown <= 0.0:
+		honk()
+	panic_time = 8.0
+	held = 0.0
+	held_total = 0.0
+	ignore_time = IGNORE_TIME
+
+
 func _update_threat(delta: float) -> void:
 	if threat_time <= 0.0:
 		return
 	threat_time -= delta
 	held = maxf(held, HOLD_TIME)
 	if threat_time <= 0.0 and visual:
-		visual.set_pose(CharacterVisual.Pose.DRIVE)
+		visual.set_pose(seated_pose(vehicle.data))
 
 
 ## Passe en physique : un choc arrive.
@@ -217,7 +268,8 @@ func to_physics() -> void:
 func step_rail(delta: float) -> void:
 	honk_cooldown -= delta
 	_update_threat(delta)
-	var limit := cruise
+	panic_time = maxf(panic_time - delta, 0.0)
+	var limit := cruise * (1.5 if panic_time > 0.0 else 1.0)
 	var gap := leader_gap
 	var gap_speed := leader_speed
 	if obstacle_gap < gap:
@@ -227,8 +279,15 @@ func step_rail(delta: float) -> void:
 		var to_end := distance_to_end()
 		# Ralentir avant de tourner.
 		limit = minf(limit, sqrt(pow(traffic.turn_speed(self), 2.0) + 2.0 * COMFORT_BRAKE * maxf(to_end - 2.0, 0.0)))
+		# Feu rouge : on s'arrête avant le passage piéton.
+		if to_end < 40.0 and traffic.red_light(self, to_end):
+			wait_time = 0.0
+			var stop := maxf(to_end - half_length() - TrafficSignals.STOP_LINE, 0.0)
+			if stop < gap:
+				gap = stop
+				gap_speed = 0.0
 		# Attendre son tour au carrefour (ligne d'arrêt = obstacle immobile).
-		if to_end < 30.0 and not traffic.may_enter(self, to_end):
+		elif to_end < 30.0 and not traffic.may_enter(self, to_end):
 			wait_time += delta
 			if to_end - 1.0 < gap:
 				gap = to_end - 1.0
@@ -364,6 +423,12 @@ func track() -> Vector3i:
 
 func half_length() -> float:
 	return vehicle.data.body_size.z * 0.5
+
+
+## Du centre au bout de l'arrière (une dépanneuse traîne son bras, et peut-être
+## une voiture).
+func rear_length() -> float:
+	return half_length() + (vehicle.tow.extra_length() if vehicle.tow else 0.0)
 
 
 static func _idm(v: float, v0: float, gap: float, dv: float) -> float:

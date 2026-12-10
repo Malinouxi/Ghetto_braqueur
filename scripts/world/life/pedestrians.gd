@@ -12,6 +12,10 @@ extends Node3D
 ## C'est aussi ici qu'on regarde les voitures qui roulent : un passant sur la
 ## trajectoire saute de côté (s'il la voit à temps), sinon il est renversé.
 
+## Un témoin qui allait appeler la police disparaît (trop loin de l'héroïne) :
+## son appel aboutira quand même, dans `eta` secondes (voir Police).
+signal caller_despawned(call_id: int, eta: float)
+
 const MAX_ACTIVE := 44
 const MAX_WALKERS := 26
 const MAX_BEACH := 10
@@ -27,12 +31,40 @@ const SAMPLE_STEP := 10.0
 const GRID := 40.0
 const VISIBILITY := 140.0
 const MAX_BLOOD := 16
+## Au-delà de cette pluie, on se met à l'abri (Pedestrians._shelter) ; ceux
+## qui bronzaient se lèvent au bout de quelques secondes (min, max).
+const RAIN_LEAVE := 0.3
+const RAIN_STAND_UP := Vector2(1.0, 6.0)
 ## Vitesse (m/s) à partir de laquelle une voiture renverse au lieu de bousculer.
 const HIT_SPEED := 2.5
-const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35}
+const CHANCE := {&"banc": 0.3, &"arret_bus": 0.35, &"cabine": 0.15, &"serviette": 0.55, &"stand": 0.45, &"rayon": 0.35,
+		&"docker": 0.85, &"mecano": 0.75, &"sauveteur": 0.9, &"barman": 0.9, &"paillote": 0.4, &"marin": 0.8, &"plaisancier": 0.7,
+		&"golfeur": 0.6, &"transat": 0.6, &"piscine": 0.5, &"galerie": 0.55, &"loueur": 0.9}
 const DURATION := {&"banc": Vector2(15, 45), &"arret_bus": Vector2(20, 60), &"cabine": Vector2(10, 25), &"serviette": Vector2(60, 240),
-		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25)}
+		&"stand": Vector2(10, 30), &"rayon": Vector2(8, 25), &"docker": Vector2(90, 300), &"mecano": Vector2(90, 300),
+		&"sauveteur": Vector2(120, 400), &"barman": Vector2(120, 400), &"paillote": Vector2(30, 120), &"marin": Vector2(90, 300),
+		&"plaisancier": Vector2(40, 150), &"golfeur": Vector2(40, 140), &"transat": Vector2(60, 240),
+		&"piscine": Vector2(40, 120), &"galerie": Vector2(20, 70), &"loueur": Vector2(120, 400)}
+## Points qui ont leurs gens à eux (tenue imposée) : les passants qui marchent
+## ne s'y arrêtent pas.
+const POINT_STYLES := {&"serviette": &"plage", &"docker": &"docker", &"mecano": &"docker", &"sauveteur": &"sauveteur",
+		&"barman": &"plage", &"paillote": &"plage", &"marin": &"marin", &"plaisancier": &"riche", &"golfeur": &"golfeur",
+		&"transat": &"plage", &"piscine": &"riche", &"loueur": &"sauveteur"}
+## Points où l'on ne vient que s'il fait beau (bronzer).
+const SUN_POINTS: Array[StringName] = [&"serviette", &"transat"]
+## Points en plein air que la pluie vide (Weather) : bancs, golf, bord de la
+## piscine, stands. Le reste (abri de bus, cabine, quais, comptoirs) tient bon.
+const RAIN_SHY_POINTS: Array[StringName] = [&"banc", &"golfeur", &"piscine", &"stand", &"paillote", &"plaisancier"]
+## Part des promeneurs gardée sous une averse (Weather.rain = 1).
+const RAIN_WALKERS := 0.35
 const BLOOD_SHADER := preload("res://shaders/blood.gdshader")
+## Ce que dit un passant racketté (affiché à l'écran).
+const RACKET_LINES: Array[String] = [
+	"« Prends tout, mais laisse-moi la photo de ma mère ! »",
+	"« C'est tout ce que j'ai, je le jure sur Julio Iglesias ! »",
+	"« Tiens, tiens ! De toute façon c'était l'argent du loyer... »",
+	"« Pas le visage ! Prends le portefeuille, pas le visage ! »",
+]
 
 var map: IslandMap
 ## Pour savoir si une boutique est ouverte (facultatif : tout est ouvert sans).
@@ -144,10 +176,12 @@ func _tick(budget: int, hide_from_camera: bool) -> void:
 	for idx: int in _point_rolled.keys():
 		if map.scenario_points[idx].position.distance_to(_player_pos) > DESPAWN:
 			_point_rolled.erase(idx)
+	var camera := get_viewport().get_camera_3d() if hide_from_camera else null
+	if Weather.rain > RAIN_LEAVE:
+		_shelter(get_viewport().get_camera_3d())
 	var counts := {&"trottoir": 0, &"plage": 0, &"nage": 0, &"point": 0, &"fuite": 0}
 	for ped in _active:
 		counts[_kind[ped]] += 1
-	var camera := get_viewport().get_camera_3d() if hide_from_camera else null
 	# Gens déjà installés (bancs, serviettes...).
 	budget = _roll_points(budget, camera)
 	if budget <= 0 or _active.size() >= MAX_ACTIVE:
@@ -178,6 +212,7 @@ func _wanted_walkers() -> Vector2i:
 	beach *= _sun_factor()
 	if plage_zone == null:
 		beach *= 0.5
+	walkers *= lerpf(1.0, RAIN_WALKERS, Weather.rain)
 	return Vector2i(roundi(walkers), roundi(beach))
 
 
@@ -187,9 +222,14 @@ func _time_factor(zone: ZoneData) -> float:
 	return lerpf(1.0, zone.night_life, DayNight.night)
 
 
-## Monde à la plage : de 9 h à 18 h surtout.
+## Monde à la plage : de 9 h à 18 h surtout, et pas sous la pluie.
 func _sun_factor() -> float:
-	return clampf(1.0 - DayNight.night * 1.5, 0.0, 1.0)
+	return clampf(1.0 - DayNight.night * 1.5, 0.0, 1.0) * clampf(1.0 - Weather.rain * 1.5, 0.0, 1.0)
+
+
+## Chance de s'installer à un point : la pluie vide ceux en plein air.
+static func rain_factor(kind: StringName) -> float:
+	return clampf(1.0 - Weather.rain * 1.2, 0.0, 1.0) if RAIN_SHY_POINTS.has(kind) else 1.0
 
 
 func _zone_of(p: Vector3) -> ZoneData:
@@ -216,8 +256,10 @@ func _spawn_walker(camera: Camera3D) -> bool:
 	var zone := _zone_of(p)
 	if zone == null or _rng.randf() > _time_factor(zone):
 		return false
-	var ped := _take(zone, &"trottoir")
-	ped.reset(_look_for(zone), p, 0.0)
+	# Près d'une frontière, il vient peut-être du quartier d'à côté.
+	var origin := map.mixed_zone_at(p.x, p.z, _rng)
+	var ped := _take(origin, &"trottoir")
+	ped.reset(_look_for(origin), p, 0.0)
 	ped.start_walking(_sample_road[idx], _sample_side[idx], _sample_s[idx], 1.0 if _rng.randf() < 0.5 else -1.0)
 	return true
 
@@ -248,6 +290,36 @@ func _spawn_swimmer(camera: Camera3D) -> void:
 	ped.start_swimming(p)
 
 
+## Il pleut : on plie la serviette, on quitte le banc, et ceux qui étaient à
+## la plage (ou des promeneurs en trop) rentrent dès qu'on ne les voit plus.
+func _shelter(camera: Camera3D) -> void:
+	var walkers := 0
+	for ped in _active:
+		if _kind[ped] == &"trottoir":
+			walkers += 1
+	var keep := _wanted_walkers().x
+	for ped in _active.duplicate():
+		if not ped.alive or ped.is_calling():
+			continue
+		var kind: StringName = _kind[ped]
+		if ped.state == Pedestrian.State.USE and ped.point >= 0:
+			var pk := map.scenario_points[ped.point].kind
+			if (SUN_POINTS.has(pk) or RAIN_SHY_POINTS.has(pk)) and ped.timer > RAIN_STAND_UP.y:
+				ped.timer = _rng.randf_range(RAIN_STAND_UP.x, RAIN_STAND_UP.y)
+			continue
+		var gone := kind == &"plage" or kind == &"nage"
+		if kind == &"trottoir" and walkers > keep + 2 and ped.state == Pedestrian.State.WALK:
+			gone = true
+		if not gone:
+			continue
+		var seen := camera != null and camera.is_position_in_frustum(ped.global_position + Vector3.UP)
+		if seen and ped.global_position.distance_to(_player_pos) < HIDDEN_SPAWN:
+			continue
+		if kind == &"trottoir":
+			walkers -= 1
+		_despawn(ped)
+
+
 ## Tire au sort une fois chaque banc / serviette / cabine proche : occupé ou non.
 func _roll_points(budget: int, camera: Camera3D) -> int:
 	for idx in _grid_near(_point_grid, _player_pos, SPAWN_FAR):
@@ -256,15 +328,17 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		if _point_rolled.has(idx) or _point_user.has(idx):
 			continue
 		var point := map.scenario_points[idx]
-		if not _point_open(point) or not _spawn_allowed(point.position, camera):
+		if not _point_open(idx) or not _spawn_allowed(point.position, camera):
 			continue
 		_point_rolled[idx] = true
 		var zone := map.zones[point.zone_index - 1]
 		var chance: float = CHANCE.get(point.kind, 0.0)
-		chance *= _sun_factor() if point.kind == &"serviette" else _time_factor(zone)
+		chance *= (_sun_factor() if SUN_POINTS.has(point.kind) else _time_factor(zone)) * rain_factor(point.kind)
 		if _rng.randf() >= chance:
 			continue
-		var style := &"plage" if point.kind == &"serviette" else StringName(zone.pedestrian_styles[_rng.randi() % zone.pedestrian_styles.size()])
+		var style: StringName = POINT_STYLES.get(point.kind, &"")
+		if style == &"":
+			style = StringName(zone.pedestrian_styles[_rng.randi() % zone.pedestrian_styles.size()])
 		var ped := _take(zone, &"point")
 		ped.reset(CharacterLook.random(style, _rng), point.position, point.yaw)
 		_point_user[idx] = ped
@@ -308,16 +382,20 @@ func _take(zone: ZoneData, kind: StringName) -> Pedestrian:
 		ped = _pool.pop_back()
 		ped.visible = true
 	ped.zone_index = map.zones.find(zone) + 1
+	ped.add_to_group(Combat.TARGET_GROUP)
 	_active.append(ped)
 	_kind[ped] = kind
 	return ped
 
 
 func _despawn(ped: Pedestrian) -> void:
+	if ped.is_calling():
+		caller_despawned.emit(ped.call_id, ped.call_eta())
 	if ped.point >= 0:
 		release_point(ped.point)
 		ped.point = -1
 	ped.visual.release()
+	ped.remove_from_group(Combat.TARGET_GROUP)
 	ped.visible = false
 	ped.body.collision_layer = 0
 	ped.state = Pedestrian.State.DEAD
@@ -409,11 +487,11 @@ func try_scenario(ped: Pedestrian) -> bool:
 		if _point_user.has(idx):
 			continue
 		var point := map.scenario_points[idx]
-		if point.kind == &"serviette" or point.indoor or point.position.distance_to(ped.global_position) > 7.0:
+		if POINT_STYLES.has(point.kind) or point.indoor or point.position.distance_to(ped.global_position) > 7.0:
 			continue
-		if not _point_open(point):
+		if not _point_open(idx):
 			continue
-		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6:
+		if _rng.randf() < float(CHANCE.get(point.kind, 0.0)) * 0.6 * rain_factor(point.kind):
 			_point_user[idx] = ped
 			ped.point = idx
 			ped.target = point.position
@@ -422,8 +500,12 @@ func try_scenario(ped: Pedestrian) -> bool:
 	return false
 
 
-## Les points d'une boutique ne servent qu'aux heures d'ouverture.
-func _point_open(point: IslandMap.ScenarioPoint) -> bool:
+## Les points d'une boutique ne servent qu'aux heures d'ouverture, et une
+## cabine démolie ne sert plus à rien.
+func _point_open(idx: int) -> bool:
+	if Breakables.point_broken(idx):
+		return false
+	var point := map.scenario_points[idx]
 	return point.shop < 0 or shops == null or shops.is_open(point.shop)
 
 
@@ -434,6 +516,16 @@ func use_duration(idx: int) -> float:
 
 func release_point(idx: int) -> void:
 	_point_user.erase(idx)
+
+
+## `ped` prend la place (cabine) : celui qui l'occupait s'en va.
+func claim_point(idx: int, ped: Pedestrian) -> void:
+	var other := _point_user.get(idx) as Pedestrian
+	if other and other != ped:
+		other.alarm(ped.global_position)
+		if other.point == idx:
+			other.point = -1
+	_point_user[idx] = ped
 
 
 func ground_height(p: Vector3) -> float:
@@ -481,6 +573,14 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 
 func on_death(ped: Pedestrian) -> void:
 	EventBus.stimulus_emitted.emit(&"mort", ped.global_position, 25.0, ped)
+
+
+## Braqué assez longtemps, il lâche son portefeuille (les billets tombent par
+## terre, voir Pickups) ; les gens autour, eux, prennent peur.
+func on_racket(ped: Pedestrian, by: Node) -> void:
+	EventBus.stimulus_emitted.emit(&"racket", ped.global_position, 10.0, ped)
+	EventBus.crime_committed.emit(&"racket", ped.global_position, 1, by)
+	EventBus.toast_requested.emit(RACKET_LINES[_rng.randi() % RACKET_LINES.size()])
 
 
 ## Flaque de sang qui s'étale au sol.

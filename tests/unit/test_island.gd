@@ -6,6 +6,8 @@ extends TestSuite
 const IslandLayoutScript := preload("res://scripts/world/island/island_layout.gd")
 
 ## Quartier attendu pour chaque lieu nommé.
+## Lieux où l'on ne va qu'en bateau (pas de route).
+const BY_SEA := ["Îlot des Contrebandiers"]
 const LANDMARK_ZONES := {
 	"Planque (Ghetto)": &"ghetto",
 	"Centre-ville": &"centre",
@@ -17,6 +19,31 @@ const LANDMARK_ZONES := {
 	"Marina": &"marina",
 	"Sommet du volcan": &"volcan",
 	"Aérodrome": &"aerodrome",
+	"QG des Requins": &"ghetto",
+	"Quai du cargo": &"port",
+	"Pontons": &"marina",
+	# On n'y va qu'en bateau (J7) : le GPS mène au bout de route le plus proche.
+	"Îlot des Contrebandiers": &"ilot",
+	# Services publics (J4), placés près du centre-ville.
+	"Commissariat": &"centre",
+	"Hôpital": &"centre",
+	# Bâtiments publics et industriels (Ville dense).
+	"Mairie": &"centre",
+	"Poste": &"moyen",
+	"Caserne des pompiers": &"centre",
+	"Église San Judas": &"moyen",
+	"École": &"moyen",
+	"Garage de Tío Fredo": &"ghetto",
+	"Casse du Ferrailleur": &"ghetto",
+	"Déchetterie": &"ghetto",
+	"Entrepôts": &"port",
+	"Hangars": &"aerodrome",
+	# Tout-terrain (J6), au bord de la piste la plus proche.
+	"Carrière": &"campagne",
+	"Cascade": &"volcan",
+	"Rallye du Volcan": &"volcan",
+	# Centre commercial des Palmiers (J6).
+	"Plaza Las Palmeras": &"moyen",
 }
 ## Pente maximale tolérée par type de route.
 const MAX_GRADE := {
@@ -43,6 +70,25 @@ func test_generation_is_deterministic() -> void:
 	assert_eq(b.buildings.size(), a.buildings.size(), "mêmes bâtiments")
 	assert_eq(b.parking.size(), a.parking.size(), "mêmes places")
 	assert_eq(b.roads.size(), a.roads.size(), "mêmes routes")
+	assert_eq(b.props.size(), a.props.size(), "même mobilier")
+	assert_eq(b.cables.size(), a.cables.size(), "mêmes câbles")
+	assert_eq(b.fences.size(), a.fences.size(), "mêmes clôtures")
+	assert_eq(b.lots.size(), a.lots.size(), "mêmes parkings")
+
+
+## Tirages locaux (J6) : chaque tronçon de route a sa graine, celle d'un point
+## ne dépend que de sa place (un ajout ailleurs ne décale rien ici).
+func test_local_seeds() -> void:
+	var keys := {}
+	for road in _map().roads:
+		var k := road.key()
+		assert_false(keys.has(k), "graine propre à %s (%s → %s)" % [road.name, road.from_node, road.to_node])
+		keys[k] = true
+	assert_eq(IslandGenerator.local_seed(2, 5, 7), IslandGenerator.local_seed(2, 5, 7), "même place, même graine")
+	assert_true(IslandGenerator.local_seed(2, 5, 7) != IslandGenerator.local_seed(3, 5, 7), "une graine par passe")
+	assert_true(IslandGenerator.local_seed(2, 5, 7) != IslandGenerator.local_seed(2, 7, 5), "une graine par place")
+	assert_eq(IslandGenerator.spot_seed(71, Vector3(10.01, 3.0, 4.0)), IslandGenerator.spot_seed(71, Vector3(10.02, 99.0, 4.0)),
+			"seule la place au sol compte")
 
 
 func test_island_has_a_sensible_size() -> void:
@@ -183,13 +229,19 @@ func test_gps_connects_every_landmark() -> void:
 			if route.size() < 2:
 				_fail("pas d'itinéraire " + label)
 				continue
+			if a["name"] in BY_SEA or b["name"] in BY_SEA:
+				# L'Îlot : pas de route ; le GPS mène au bout de route le plus
+				# proche, puis à vol d'oiseau (Gps._update).
+				continue
 			assert_true(route[0].distance_to(from) < 20.0, "départ près de " + label)
 			assert_true(route[route.size() - 1].distance_to(to) < 20.0, "arrivée près de " + label)
 			for i in range(1, route.size()):
 				if route[i - 1].distance_to(route[i]) > 10.0:
 					_fail("itinéraire troué " + label)
 					break
-			assert_true(IslandMap.RoadGraph.length_of(route) >= from.distance_to(to) - 1.0, "longueur de " + label)
+			# Les bouts hors de la route (cour, aire d'un hangar) comptent aussi.
+			var length := IslandMap.RoadGraph.length_of(route) + route[0].distance_to(from) 					+ route[route.size() - 1].distance_to(to)
+			assert_true(length >= from.distance_to(to) - 1.0, "longueur de " + label)
 		if not failures.is_empty():
 			return
 
@@ -278,6 +330,202 @@ func test_radar_clips_lines_on_its_rim() -> void:
 		assert_almost(hits[1].x, 10.0, 0.001)
 	assert_eq(Radar._circle_hits(Vector2(-20, 15), Vector2(20, 15), 10.0).size(), 0, "ligne hors du radar")
 	assert_eq(Radar._circle_hits(Vector2(0, 0), Vector2(20, 0), 10.0).size(), 1, "sortie du radar")
+
+
+func test_dense_districts_fill_their_blocks() -> void:
+	var map := _map()
+	var rows := {}
+	for b in map.buildings:
+		var key := "%s/%d" % [map.zones[b.zone_index - 1].id, b.row]
+		rows[key] = rows.get(key, 0) + 1
+		# Arrière-cours et cœurs d'îlots restent dans leur quartier.
+		assert_eq(map.zone_index_at(b.position.x, b.position.z), b.zone_index, "bâtiment dans son quartier")
+	print("      ghetto : %d sur rue, %d derrière, %d au cœur des pâtés" % [rows.get("ghetto/0", 0),
+			rows.get("ghetto/1", 0) + rows.get("ghetto/2", 0) + rows.get("ghetto/3", 0), rows.get("ghetto/4", 0)])
+	assert_true(rows.get("ghetto/1", 0) > 100, "deuxième rangée au ghetto")
+	assert_true(rows.get("ghetto/3", 0) > 20, "quatrième rangée au ghetto")
+	assert_true(rows.get("ghetto/4", 0) > 200, "cœurs d'îlots bâtis au ghetto")
+	assert_true(rows.get("centre/1", 0) > 30, "deuxième rangée au centre-ville")
+	assert_eq(rows.get("riche/1", 0) + rows.get("riche/4", 0), 0, "Les Hauts gardent leurs jardins")
+	assert_eq(rows.get("plage/4", 0), 0, "pas de cœurs d'îlots à la plage")
+
+
+func test_back_rows_keep_away_from_the_streets() -> void:
+	var map := _map()
+	var close := 0
+	for b in map.buildings:
+		if b.row == 0:
+			continue
+		assert_true(b.front != 0.0, "façade orientée")
+		# Le centre d'un immeuble de cœur d'îlot est loin de l'asphalte.
+		if b.row == 4 and map.road_clearance_at(b.position.x, b.position.z).x < 24.0:
+			close += 1
+	assert_eq(close, 0, "cœurs d'îlots à plus de 24 m des rues")
+
+
+func test_roofs_follow_the_building() -> void:
+	var map := _map()
+	var counts := [0, 0, 0]
+	for b in map.buildings:
+		counts[b.roof] += 1
+		var floors := b.floors()
+		if b.roof == IslandMap.ROOF_PITCHED:
+			assert_true(floors <= 2, "toit en pente seulement sur les petits immeubles")
+			assert_eq(b.details & (IslandMap.DETAIL_ROOF_AC | IslandMap.DETAIL_WATER_TANK
+					| IslandMap.DETAIL_ANTENNA | IslandMap.DETAIL_DISH | IslandMap.DETAIL_STAIRWELL), 0,
+					"rien sur un toit en tuiles")
+		if b.details & IslandMap.DETAIL_STAIRWELL:
+			assert_eq(b.roof, IslandMap.ROOF_PARAPET, "cage d'escalier sur un toit-terrasse")
+			assert_true(floors >= 3, "cage d'escalier sur un immeuble")
+		if b.details & IslandMap.DETAIL_WATER_TANK:
+			assert_true(b.size.x >= 8.0 and b.size.z >= 8.0, "réservoir sur un toit assez grand")
+		if b.details & IslandMap.DETAIL_FIRE_ESCAPE:
+			assert_true(floors >= 2, "escalier de secours sur deux étages au moins")
+			assert_eq(b.details & IslandMap.DETAIL_BALCONIES, 0, "balcons ou escalier, pas les deux")
+	print("      toits : %d plats, %d à rebord, %d en pente" % counts)
+	assert_true(counts[IslandMap.ROOF_PITCHED] > 100, "des toits en tuiles")
+	assert_true(counts[IslandMap.ROOF_PARAPET] > 500, "des toits-terrasses à rebord")
+
+
+func test_window_columns_match_the_shader_grid() -> void:
+	var map := _map()
+	var checked := 0
+	for i in range(0, map.buildings.size(), 37):
+		var b := map.buildings[i]
+		var basis := Basis(Vector3.UP, b.yaw)
+		for n: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var face := BuildingDetails.Face.new(n, b)
+			var world_n := basis * n
+			for u in BuildingDetails.window_columns(b, face):
+				assert_true(absf(u) + BuildingDetails.WS * 0.5 <= face.half_length + 0.01, "fenêtre entière sur le mur")
+				# Même abscisse que le shader : (x, z) · (−n.z, n.x).
+				var p := b.position + basis * face.point(u, 0.0, 0.0)
+				var along := p.x * -world_n.z + p.z * world_n.x
+				var phase := fposmod(along, BuildingDetails.WS)
+				assert_almost(phase, BuildingDetails.WS * 0.5, 0.01, "milieu d'une colonne de fenêtres")
+				checked += 1
+	assert_true(checked > 200, "colonnes vérifiées")
+
+
+func test_building_details_stay_on_the_building() -> void:
+	var map := _map()
+	var batch := BuildingDetails.Batch.new()
+	var tested := 0
+	for b in map.buildings:
+		if b.details == 0 and b.roof != IslandMap.ROOF_PARAPET:
+			continue
+		var before := batch.near.size() + batch.far.size() + batch.cylinders.size()
+		var start := [batch.near.size(), batch.far.size(), batch.cylinders.size()]
+		BuildingDetails.add(batch, b, b.position.y, 0.3)
+		var inv := Transform3D(Basis(Vector3.UP, b.yaw), b.position).affine_inverse()
+		var lists := [batch.near, batch.far, batch.cylinders]
+		for li in 3:
+			var list: Array[Transform3D] = lists[li]
+			for k in range(start[li], list.size()):
+				var local := inv * list[k].origin
+				assert_true(absf(local.x) <= b.size.x * 0.5 + 1.6 and absf(local.z) <= b.size.z * 0.5 + 1.6,
+						"détail collé au bâtiment")
+				assert_true(local.y > -0.5 and local.y < b.size.y + 6.0, "détail à hauteur du bâtiment")
+		assert_true(batch.near.size() + batch.far.size() + batch.cylinders.size() > before, "détails ajoutés")
+		tested += 1
+		if tested >= 150:
+			break
+	assert_eq(tested, 150, "bâtiments habillés")
+
+
+func test_doors_avoid_shopfronts() -> void:
+	var b := IslandMap.Building.new()
+	b.size = Vector3(14.0, 10.0, 10.0)
+	b.front = 1.0
+	b.color = Color(0.7, 0.6, 0.5)
+	# Toute la façade est une vitrine sauf un passage au bout.
+	var spans := PackedVector2Array([Vector2(-7.0, 2.0)])
+	var doors := 0
+	for n in 20:
+		b.detail_seed = n
+		var batch := BuildingDetails.Batch.new()
+		BuildingDetails.add(batch, b, 0.0, 0.5, spans)
+		for xf in batch.near:
+			# La porte : boîte de 1,3 × 2,3 m posée au sol sur la façade.
+			if is_equal_approx(xf.basis.get_scale().y, 2.3):
+				assert_true(xf.origin.x > 3.0 - 0.01, "porte hors de la vitrine")
+				doors += 1
+	assert_true(doors >= 10, "une porte trouve sa place le plus souvent")
+
+
+func test_public_buildings_find_their_place() -> void:
+	var map := _map()
+	var L := IslandLayoutScript
+	assert_eq(map.services.size(), L.SERVICES.size(), "tous les bâtiments publics ont trouvé une place")
+	var grid := {}
+	for i in map.buildings.size():
+		var p := map.buildings[i].position
+		var cell := Vector2i(floori(p.x / 64.0), floori(p.z / 64.0))
+		if not grid.has(cell):
+			grid[cell] = []
+		grid[cell].append(i)
+	for i in mini(map.services.size(), L.SERVICES.size()):
+		var svc := map.services[i]
+		var spec: Dictionary = L.SERVICES[i]
+		assert_eq(svc.kind, spec["kind"], "dans l'ordre de la liste")
+		var near: Vector3 = map.landmark(spec["near"])["position"]
+		var d := Vector2(svc.position.x, svc.position.z).distance_to(Vector2(near.x, near.z))
+		assert_true(d < float(spec["distance"]) + 160.0, "%s près de %s (%.0f m)" % [svc.kind, spec["near"], d])
+		# L'emprise : ni sur la chaussée, ni dans un immeuble.
+		var size := ServiceModel.size_of(svc.kind)
+		var xf := svc.transform()
+		var on_road := 0
+		for a in 9:
+			for b in 9:
+				var p := xf * Vector3((a / 8.0 - 0.5) * size.x, 0.0, (b / 8.0 - 0.5) * size.z)
+				if map.road_clearance_at(p.x, p.z).x < 1.5:
+					on_road += 1
+		assert_eq(on_road, 0, "%s : pas sur la chaussée" % svc.kind)
+		var fake := IslandMap.Building.new()
+		fake.position = svc.position
+		fake.yaw = svc.yaw
+		fake.size = size
+		var c := Vector2i(floori(svc.position.x / 64.0), floori(svc.position.z / 64.0))
+		var hits := 0
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				for j: int in grid.get(c + Vector2i(dx, dz), []):
+					if _footprints_overlap(fake, map.buildings[j]):
+						hits += 1
+		assert_eq(hits, 0, "%s : aucun immeuble dans son emprise" % svc.kind)
+		if not svc.name.is_empty():
+			assert_false(map.landmark(svc.name).is_empty(), "%s : lieu du GPS" % svc.name)
+
+
+func test_landmark_models_fit_their_footprint() -> void:
+	for kind: StringName in LandmarkModel.SIZES:
+		var size := LandmarkModel.size_of(kind)
+		var built := LandmarkModel.build(kind, 0.9, 1)
+		var mesh: ArrayMesh = built["mesh"]
+		assert_true(mesh.get_surface_count() >= 2, "%s : un maillage" % kind)
+		var box := mesh.get_aabb()
+		assert_true(box.position.x >= -size.x * 0.5 - 1.0 and box.end.x <= size.x * 0.5 + 1.0, "%s : dans sa largeur (%s)" % [kind, box])
+		assert_true(box.position.z >= -size.z * 0.5 - 1.0 and box.end.z <= size.z * 0.5 + 1.0, "%s : dans sa profondeur (%s)" % [kind, box])
+		assert_true(box.end.y <= size.y + 0.6, "%s : pas plus haut que prévu (%.1f m)" % [kind, box.end.y])
+		var shapes: Array = built["shapes"]
+		assert_true(shapes.size() >= 3, "%s : des collisions" % kind)
+		for pair: Array in shapes:
+			var at: Vector3 = (pair[1] as Transform3D).origin
+			assert_true(absf(at.x) <= size.x * 0.5 + 0.5 and absf(at.z) <= size.z * 0.5 + 0.5, "%s : collision dans l'emprise" % kind)
+		# La façade ou le portail est dégagé pour qu'on puisse arriver par la rue.
+		var exit := LandmarkModel.exit_local(kind)
+		for pair: Array in shapes:
+			var shape: BoxShape3D = pair[0]
+			var local := (pair[1] as Transform3D).affine_inverse() * (exit + Vector3.UP)
+			var inside := absf(local.x) < shape.size.x * 0.5 and absf(local.y) < shape.size.y * 0.5 					and absf(local.z) < shape.size.z * 0.5
+			assert_false(inside, "%s : on arrive devant l'entrée sans être dans un mur" % kind)
+	# Les modèles faits dans Blender sont bien chargés (des milliers de triangles).
+	for kind: StringName in LandmarkModel.BLENDER_MODELS:
+		var mesh: ArrayMesh = LandmarkModel.build(kind, 0.5)["mesh"]
+		var triangles := 0
+		for s in mesh.get_surface_count():
+			triangles += (mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		assert_true(triangles > 1500, "%s : modèle Blender chargé (%d triangles)" % [kind, triangles])
 
 
 static func _footprints_overlap(a: IslandMap.Building, b: IslandMap.Building) -> bool:

@@ -36,4 +36,5 @@ sign_color = Color(1, 0.4, 0.75, 1)
 color = Color(0.2, 0.45, 0.85, 1)
 hours = Vector2(7, 22)
 greeting = "« Une frita, mi amor ? Comme à La Havane, en moins cher. »"
+robbery_cash = Vector2i(40, 80)
 items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

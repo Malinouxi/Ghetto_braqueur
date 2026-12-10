@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Beignets de morue"
+price = 4
+heal = 25.0
+energy_s = 0.0
+quip = "Ça croustille, ça sent le port, c'est parfait."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Bière tiède des dockers"
+price = 3
+heal = 5.0
+energy_s = 40.0
+quip = "Tiède, mais honnête."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Café-rhum"
+price = 3
+heal = 5.0
+energy_s = 90.0
+quip = "Le rhum, c'est pour réchauffer le café."
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Beignets de Morue"
+sign_text = "BEIGNETS DE MORUE"
+sign_color = Color(1, 0.85, 0.2, 1)
+color = Color(0.35, 0.55, 0.75, 1)
+hours = Vector2(5, 20)
+greeting = "« Morue du jour, pêchée hier. Ou avant-hier. Les dockers ne se plaignent pas. »"
+robbery_cash = Vector2i(50, 120)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

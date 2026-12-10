@@ -36,4 +36,5 @@ sign_color = Color(0.3, 0.95, 1, 1)
 color = Color(0.2, 0.7, 0.45, 1)
 hours = Vector2(9, 20)
 greeting = "« Coco frais ! Bien frais ! Enfin, frais d'hier. »"
+robbery_cash = Vector2i(35, 70)
 items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])

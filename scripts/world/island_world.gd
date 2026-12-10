@@ -6,33 +6,75 @@ extends Node3D
 ## que l'écran de chargement s'affiche ; la construction des nœuds se fait
 ## ensuite par morceaux, en rendant la main à chaque étape.
 ##
-## Ici aussi : téléportation (menu de debug), quartier courant (bannière),
-## et retour sur la terre ferme quand on tombe à l'eau.
+## Ici aussi : téléportation (menu de debug) et quartier courant (bannière).
+## La mer (houle, nage, courant du bord) : voir Sea et Player.
 ##
 ## Arguments de ligne de commande (après « -- ») pour les captures :
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
-## --overview=x,z,hauteur,cap,inclinaison (vue aérienne fixe, tout affiché),
+## --overview=x,z,hauteur,cap,inclinaison[,délai] (vue aérienne fixe, tout
+## affiché ; avec un délai en secondes, elle ne prend la main qu'ensuite),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
-## ex. --near=banc), --watch-traffic (fige la circulation au bout de 4 s et
-## regarde la voiture la plus proche), --quit-after-ready=<images> (quitte
-## après N images à 60 i/s).
+## ex. --near=banc, feu, poteau, vitrine, parking, pub, muret, grillage,
+## barbele, saut (un tremplin), cabane, export (le panneau de Don Chatarra),
+## conteneurs (les caisses pour y grimper), villa (portail d'une villa à
+## piscine), pavillon (des flamants sur la pelouse), echelle (dans l'eau, au
+## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
+## bateau amarré), helistation (à côté de l'hélicoptère d'une aire), avion
+## (à côté d'une avionnette de l'aérodrome), echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
+## --watch-traffic[=style] (fige la circulation au bout de 4 s et
+## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
+## puis quitte), --quit-after-ready=<images> (quitte
+## après N images à 60 i/s), --new-game (ignore la sauvegarde),
+## --mission=<id> (lance une mission) ou --mission=offre:<donneur>,
+## --weather=pluie|brouillard|beau (météo forcée tout de suite),
+## --endurance=<minutes> (tour de l'île, une ligne de mesures par minute),
+## --walk=x,y (elle marche toute seule : joystick tenu, -1 à 1, y < 0 = devant),
+## --boat=<fichier> (à bord d'un bateau de data/boats, dans l'eau la plus proche),
+## --large (en jet-ski, à côté du bateau au large le plus proche, arrêté),
+## --heli=<fichier>[,altitude] (aux commandes d'un hélicoptère de
+## data/aircraft, devant elle, en vol stationnaire à tant de mètres du sol),
+## --avion=<fichier>[,altitude] (aux commandes d'un avion de data/aircraft :
+## au bout de la piste, prêt à décoller, ou en vol à tant de mètres du sol),
+## --etoiles=N (recherchée à N étoiles, deux secondes après le chargement :
+## garde-côtes, hélicoptère de police, routes bouclées).
 
 const SPAWN := "Planque (Ghetto)"
-## Sous cette altitude, en mer, on se noie (m).
-const DROWN_DEPTH := -1.2
 ## Véhicules demandés au menu de debug gardés en même temps.
 const MAX_SPAWNED := 4
+## Test d'endurance (--endurance=minutes) : secondes passées à chaque lieu.
+const ENDURANCE_STOP := 40.0
 
 static var current: IslandWorld
 
 var map: IslandMap
 var day_night: DayNight
+var weather: Weather
 var parked_cars: ParkedCars
+var moorings: Moorings
+var sea_traffic: SeaTraffic
+var aircraft_spots: AircraftSpots
 var pedestrians: Pedestrians
 var traffic: Traffic
 var shops: Shops
+var services: Services
 var pickups: Pickups
+var police: Police
+var breakables: Breakables
+var hideout: Hideout
+var missions: Missions
+var jobs: Jobs
+var rally: Rally
+## Courses en mer et dans les airs (J7).
+var boat_race: BoatRace
+var air_race: AirRace
+var stunt_jumps: StuntJumps
+## Tremplins flottants (J7).
+var sea_jumps: SeaJumps
+var export_list: ExportList
+## Vigiles armés du port et de l'aérodrome (J6).
+var site_guards: Array[SiteGuards] = []
+var workshop: Workshop
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -43,9 +85,8 @@ var _loading: CanvasLayer
 var _progress: ProgressBar
 var _zone: ZoneData
 var _zone_timer := 0.0
-var _safe_timer := 0.0
-var _safe_transform := Transform3D.IDENTITY
-var _drown_timer := 0.0
+## --walk=x,y : joystick tenu (captures).
+var _debug_walk := Vector2.ZERO
 var _spawned: Array[Vehicle] = []
 
 @onready var player: Player = $Player
@@ -75,10 +116,25 @@ func _ready() -> void:
 	day_night = DayNight.new()
 	day_night.name = "JourNuit"
 	add_child(day_night)
+	var resumed := _load_save()
+	weather = Weather.new()
+	weather.name = "Meteo"
+	add_child(weather)
 	parked_cars = ParkedCars.new()
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map
 	add_child(parked_cars)
+	moorings = Moorings.new()
+	moorings.name = "Amarres"
+	moorings.map = map
+	add_child(moorings)
+	sea_traffic = SeaTraffic.new()
+	sea_traffic.name = "BateauxAuLarge"
+	add_child(sea_traffic)
+	aircraft_spots = AircraftSpots.new()
+	aircraft_spots.name = "Aeronefs"
+	aircraft_spots.map = map
+	add_child(aircraft_spots)
 	pedestrians = Pedestrians.new()
 	pedestrians.name = "Passants"
 	pedestrians.map = map
@@ -93,24 +149,151 @@ func _ready() -> void:
 	shops.map = map
 	add_child(shops)
 	pedestrians.shops = shops
+	services = Services.new()
+	services.name = "Services"
+	services.map = map
+	services.far = builder.far
+	add_child(services)
 	pickups = Pickups.new()
 	pickups.name = "Ramassage"
 	pickups.map = map
 	add_child(pickups)
+	if not GameState.arsenal.has(&"batte"):
+		pickups.place_weapon(&"batte", bat_spot())
+	var cabin: Dictionary = map.wild_spots.get(Wilds.CABIN, {})
+	if cabin.has("stash"):
+		pickups.place_stash(Wilds.STASH_FLAG, cabin["stash"] + Vector3.UP * 0.95, Wilds.STASH_MONEY,
+				"Le magot de l'ermite : %d $ en billets de 1979. Il n'en aura plus besoin." % Wilds.STASH_MONEY)
+	if map.islet.has("stash"):
+		pickups.place_stash(Islet.STASH_FLAG, map.islet["stash"] + Vector3.UP * 0.95, Islet.STASH_MONEY,
+				"La caisse des contrebandiers : %d $ sous les bananes. Les bananes, on les laisse." % Islet.STASH_MONEY)
+	police = Police.new()
+	police.name = "Police"
+	police.map = map
+	police.pedestrians = pedestrians
+	police.traffic = traffic
+	police.tracked = actor_position
+	add_child(police)
+	breakables = Breakables.new()
+	breakables.map = map
+	breakables.prop_slots = builder.prop_slots
+	breakables.pool_slots = builder.pool_slots
+	breakables.traffic = traffic
+	breakables.shops = shops
+	breakables.tracked = actor_position
+	add_child(breakables)
+	for svc in map.services:
+		if svc.kind == LandmarkModel.GARAGE and workshop == null:
+			workshop = Workshop.new()
+			workshop.name = "Atelier"
+			workshop.setup(svc, map)
+			add_child(workshop)
+		if svc.kind == LandmarkModel.PLANQUE:
+			hideout = Hideout.new()
+			hideout.name = "Planque"
+			hideout.world = self
+			hideout.setup(svc)
+			add_child(hideout)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
 	gps.tracked = actor_position
 	add_child(gps)
+	missions = Missions.new()
+	missions.name = "Missions"
+	missions.world = self
+	add_child(missions)
+	jobs = Jobs.new()
+	jobs.name = "Jobs"
+	jobs.missions = missions
+	add_child(jobs)
+	rally = Rally.new()
+	rally.name = "Rallye"
+	rally.missions = missions
+	rally.map = map
+	add_child(rally)
+	boat_race = BoatRace.new()
+	boat_race.name = "TourDeLIle"
+	boat_race.missions = missions
+	boat_race.map = map
+	add_child(boat_race)
+	air_race = AirRace.new()
+	air_race.name = "CircuitDesAnneaux"
+	air_race.missions = missions
+	air_race.map = map
+	add_child(air_race)
+	stunt_jumps = StuntJumps.new()
+	stunt_jumps.name = "SautsUniques"
+	stunt_jumps.map = map
+	add_child(stunt_jumps)
+	sea_jumps = SeaJumps.new()
+	sea_jumps.name = "TremplinsFlottants"
+	add_child(sea_jumps)
+	if map.port.has("export"):
+		export_list = ExportList.new()
+		export_list.name = "ListeExport"
+		export_list.setup(map)
+		add_child(export_list)
+	# Vigiles du port et de l'aérodrome, sécurité privée des villas des Hauts,
+	# contrebandiers de l'Îlot.
+	var sites := [["VigilesPort", map.port.get("guards", []), [], &"vigile"],
+			["VigilesAerodrome", map.airfield.get("guards", []), [], &"vigile"],
+			["SecuritePrivee", Villas.guard_posts(map), Villas.guard_headings(map), &"securite"],
+			["Contrebandiers", Islet.guard_posts(map), Islet.guard_headings(map), &"contrebandier"]]
+	for site: Array in sites:
+		if (site[1] as Array).is_empty():
+			continue
+		var guards := SiteGuards.create_site(self, site[0], site[1], site[2], site[3])
+		add_child(guards)
+		guards.spawn_posts()
+		site_guards.append(guards)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
+	EventBus.player_spawned.connect(_on_player_spawned)
 	_apply_command_line()
+	# La pluie se prépare sous l'écran de chargement (shaders compilés).
+	weather.warm_up()
+	for i in 3:
+		await get_tree().process_frame
 	_loading.queue_free()
 	player.process_mode = Node.PROCESS_MODE_INHERIT
 	is_ready = true
 	EventBus.island_ready.emit(map)
 	_zone = null
 	_update_zone()
+	# Les premières images allouent les paramètres d'instance : on renvoie
+	# l'état des lumières un peu après (voir DayNight.refresh_lights).
+	get_tree().create_timer(1.0).timeout.connect(day_night.refresh_lights)
+	if resumed:
+		EventBus.toast_requested.emit("Partie reprise : jour %d, %d $ en poche. Chucho a fait du café (tiède)." % [GameState.day, GameState.money])
+
+
+## Au lancement du jeu (une seule fois) : relit la sauvegarde s'il y en a une,
+## sauf avec --new-game. Renvoie vrai si une partie a été reprise.
+func _load_save() -> bool:
+	if SaveGame.loaded_once:
+		return false
+	SaveGame.loaded_once = true
+	if Array(OS.get_cmdline_user_args()).has("--new-game"):
+		return false
+	var data := SaveGame.read()
+	if data.is_empty():
+		return false
+	day_night.set_hour(SaveGame.apply(data))
+	return true
+
+
+## Menu de debug : efface la sauvegarde et repart de zéro, devant la planque.
+func new_game() -> void:
+	SaveGame.erase()
+	GameState.new_game()
+	day_night.set_hour(17.0)
+	if player.vehicle:
+		player.exit_vehicle()
+	player.respawn()
+	if pickups.weapons().is_empty():
+		pickups.place_weapon(&"batte", bat_spot())
+	EventBus.toast_requested.emit("Nouvelle partie. Marisol débarque, avec une dette et 60 $.")
 
 
 ## Lance un calcul dans un autre fil et fait avancer la barre de chargement
@@ -143,16 +326,25 @@ func _apply_command_line() -> void:
 			at = arg.trim_prefix("--at=")
 		elif arg.begins_with("--hour="):
 			day_night.set_hour(arg.trim_prefix("--hour=").to_float())
+		elif arg.begins_with("--weather="):
+			# Captures : pluie, brouillard ou beau temps tout de suite.
+			var modes := {"pluie": Weather.Mode.RAIN, "brouillard": Weather.Mode.FOG, "beau": Weather.Mode.DRY}
+			weather.force(modes.get(arg.trim_prefix("--weather="), Weather.Mode.AUTO), true)
 		elif arg.begins_with("--yaw="):
 			yaw_override = deg_to_rad(arg.trim_prefix("--yaw=").to_float())
+		elif arg.begins_with("--walk="):
+			# Captures : elle marche toute seule (joystick tenu en x,y).
+			var stick := arg.trim_prefix("--walk=").split_floats(",")
+			if stick.size() == 2:
+				_debug_walk = Vector2(stick[0], stick[1])
 		elif arg.begins_with("--overview="):
 			_overview(arg.trim_prefix("--overview=").split_floats(","))
 		elif arg.begins_with("--gps="):
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
-		elif arg == "--watch-traffic":
-			get_tree().create_timer(4.0).timeout.connect(_watch_traffic)
+		elif arg.begins_with("--watch-traffic"):
+			get_tree().create_timer(4.0).timeout.connect(_watch_traffic.bind(StringName(arg.trim_prefix("--watch-traffic").trim_prefix("="))))
 		elif arg.begins_with("--near="):
 			near = arg.trim_prefix("--near=").split(",")
 		elif arg.begins_with("--shop="):
@@ -161,13 +353,78 @@ func _apply_command_line() -> void:
 			# Minuteur qui tourne aussi pendant la pause (carte ouverte).
 			var frames := arg.trim_prefix("--quit-after-ready=").to_int()
 			get_tree().create_timer(frames / 60.0).timeout.connect(get_tree().quit)
+		elif arg.begins_with("--bench="):
+			_bench(arg.trim_prefix("--bench=").to_float())
+		elif arg.begins_with("--endurance="):
+			_endurance(arg.trim_prefix("--endurance=").to_float())
+		elif arg.begins_with("--mission="):
+			# Captures : lance une mission (« fredo_1 ») ou montre sa proposition
+			# (« offre:fredo »).
+			var what := arg.trim_prefix("--mission=")
+			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
+		elif arg.begins_with("--job="):
+			# Captures : au volant d'un taxi (ou d'un fourgon), service lancé.
+			get_tree().create_timer(1.0).timeout.connect(_debug_job.bind(arg.trim_prefix("--job=")))
+		elif arg.begins_with("--rallye"):
+			# Captures : au départ du rallye, dans un véhicule (cabra_125...), course lancée.
+			var model := arg.trim_prefix("--rallye").trim_prefix("=")
+			at = Wilds.LANDMARK_NAMES[Wilds.RALLY]
+			get_tree().create_timer(1.0).timeout.connect(_debug_rally.bind(model if model != "" else "mulo_4x4"))
+		elif arg.begins_with("--course="):
+			# Captures : au départ du tour de l'île (« tour[,bateau] ») ou du
+			# circuit des anneaux (« anneaux[,aéronef] »), course lancée.
+			var spec := arg.trim_prefix("--course=")
+			at = "Marina" if spec.begins_with("tour") else "Aérodrome"
+			get_tree().create_timer(1.0).timeout.connect(_debug_course.bind(spec))
+		elif arg.begins_with("--tremplin="):
+			# Captures : en jet-ski lancé vers le tremplin flottant n° N
+			# (« N[,vitesse en m/s] »), à 45 m de lui.
+			var spec := arg.trim_prefix("--tremplin=").split(",")
+			var index := clampi(spec[0].to_int(), 0, IslandLayout.SEA_JUMPS.size() - 1)
+			at = "Grande Plage"
+			get_tree().create_timer(1.0).timeout.connect(_debug_sea_jump.bind(index, spec[1].to_float() if spec.size() > 1 else 22.0))
+		elif arg.begins_with("--boat="):
+			# Captures : à bord d'un bateau, dans l'eau la plus proche.
+			get_tree().create_timer(1.0).timeout.connect(_debug_boat.bind(arg.trim_prefix("--boat=")))
+		elif arg == "--large":
+			# Captures : en jet-ski, à côté du bateau au large le plus proche.
+			get_tree().create_timer(1.0).timeout.connect(_debug_sea_boat)
+		elif arg.begins_with("--heli="):
+			# Captures et mesures : aux commandes d'un hélicoptère, en vol.
+			get_tree().create_timer(1.0).timeout.connect(_debug_heli.bind(arg.trim_prefix("--heli=")))
+		elif arg.begins_with("--avion="):
+			# Captures et mesures : aux commandes d'un avion, sur la piste ou en vol.
+			get_tree().create_timer(1.0).timeout.connect(_debug_plane.bind(arg.trim_prefix("--avion=")))
+		elif arg.begins_with("--etoiles="):
+			# Captures : recherchée tout de suite (après les --boat, --heli...).
+			var stars := clampi(arg.trim_prefix("--etoiles=").to_int(), 0, 5)
+			get_tree().create_timer(2.0).timeout.connect(func() -> void:
+				while GameState.wanted.stars < stars:
+					GameState.wanted.add_star(actor_position()))
+		elif arg == "--atelier":
+			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
+			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
+		elif arg.begins_with("--casse"):
+			# Captures : tout casser autour d'elle une fois posée.
+			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
+			get_tree().create_timer(1.0).timeout.connect(func() -> void:
+				breakables.smash_around(player.global_position, radius if radius > 0.0 else 40.0))
 	var spawn := map.landmark(SPAWN)
 	player.spawn_transform = Transform3D(Basis(Vector3.UP, spawn["yaw"]), spawn["position"])
+	for svc in map.services:
+		if svc.kind != ServiceModel.HOPITAL and svc.kind != ServiceModel.COMMISSARIAT:
+			continue
+		var l := map.landmark(svc.name)
+		var xf := Transform3D(Basis(Vector3.UP, l["yaw"]), l["position"])
+		if svc.kind == ServiceModel.HOPITAL:
+			player.hospital_transform = xf
+		elif svc.kind == ServiceModel.COMMISSARIAT:
+			player.station_transform = xf
 	teleport(at)
 	if not near.is_empty():
 		_go_near(StringName(near[0]), near[1].to_float() if near.size() > 1 else 5.0)
 	if not shop_view.is_empty():
-		_go_to_shop(shop_view[0].to_int(), shop_view[1].to_float() if shop_view.size() > 1 else 0.0)
+		go_to_shop(shop_view[0].to_int(), shop_view[1].to_float() if shop_view.size() > 1 else 0.0)
 		if shop_view.size() > 2 and shop_view[2] == "menu":
 			get_tree().create_timer(1.5).timeout.connect(func() -> void:
 				var site := Shops.counter_near(get_tree(), player.global_position)
@@ -177,6 +434,65 @@ func _apply_command_line() -> void:
 		player.camera_rig.yaw = yaw_override
 	if gps_target != Vector2.INF:
 		gps.set_target(gps_target)
+
+
+func _debug_mission(what: String) -> void:
+	if what.begins_with("offre:"):
+		var g := missions.giver(StringName(what.trim_prefix("offre:")))
+		if g:
+			missions.offer(g)
+		return
+	for data in missions.catalog:
+		if String(data.id) == what:
+			missions.start(data)
+
+
+func _debug_job(what: String) -> void:
+	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % ("taxi" if what == "taxi" else "furgon")))
+	var forward := player.facing()
+	v.transform = Transform3D(player.model.global_basis, player.global_position + forward * 4.0 + Vector3.UP * 0.5)
+	add_child(v)
+	player.enter_vehicle(v)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: jobs.press(v))
+
+
+func _debug_rally(model: String) -> void:
+	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % model))
+	var forward := player.facing()
+	v.transform = Transform3D(player.model.global_basis, player.global_position + forward * 3.0 + Vector3.UP * 0.5)
+	add_child(v)
+	player.enter_vehicle(v)
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: rally.press(v))
+
+
+func _debug_workshop() -> void:
+	if workshop == null:
+		return
+	var v := Vehicle.create(load("res://data/vehicles/vendetta_turbo.tres"))
+	v.transform = Transform3D(workshop.global_basis, workshop.bay + Vector3.UP * 0.4)
+	add_child(v)
+	v.damage(0.55)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = workshop.rotation.y + PI * 0.75
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		EventBus.workshop_opened.emit(workshop, v))
+
+
+## La batte offerte : sur le trottoir, quelques mètres devant la planque.
+func bat_spot() -> Vector3:
+	var spawn := map.landmark(SPAWN)
+	var at: Vector3 = spawn["position"]
+	var basis := Basis(Vector3.UP, spawn["yaw"])
+	var forward := basis * Vector3.FORWARD
+	var right := basis * Vector3.RIGHT
+	for ahead: float in [5.0, 3.5, 2.0, 6.5]:
+		for side: float in [1.0, -1.0]:
+			for i in 24:
+				var p := at + forward * ahead + right * side * (2.0 + i * 0.5)
+				var clearance := map.road_clearance_at(p.x, p.z).x
+				if clearance > 0.6 and clearance < 1.6:
+					return Vector3(p.x, map.ground_at(p.x, p.z), p.z)
+	return at + forward * 4.0
 
 
 ## Place l'héroïne (et sa voiture si elle conduit) sur un lieu nommé.
@@ -195,19 +511,28 @@ func _place(xform: Transform3D, refresh := true) -> void:
 		v.global_transform = xform.translated(Vector3.UP * 0.4)
 		v.linear_velocity = Vector3.ZERO
 		v.angular_velocity = Vector3.ZERO
+		v.forget_impacts()
 		v.reset_physics_interpolation()
+		player.camera_rig.yaw = xform.basis.get_euler().y
+		player.camera_rig.snap()
 	else:
-		player.global_transform = xform
-		player.velocity = Vector3.ZERO
-		player.reset_physics_interpolation()
-	player.camera_rig.yaw = xform.basis.get_euler().y
-	player.camera_rig.snap()
-	_safe_transform = xform
-	_drown_timer = 0.0
-	if not refresh:
+		player.place(xform)
+	if refresh:
+		_refresh_life()
+
+
+## Réveil à l'hôpital, sortie du commissariat : la vie se recrée autour d'elle.
+func _on_player_spawned(_who: Node3D) -> void:
+	if not is_ready:
 		return
+	_refresh_life()
+
+
+func _refresh_life() -> void:
 	if parked_cars:
 		parked_cars.refresh_now()
+	if moorings:
+		moorings.refresh()
 	if pedestrians:
 		pedestrians.refresh_now()
 	if traffic:
@@ -220,12 +545,84 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var from := player.global_position
 	var best_pos := Vector3.INF
 	var best_yaw := 0.0
+	var spots: Array = []
 	if kind == &"vitrine":
 		for sf in map.storefronts:
-			if sf.position.distance_to(from) < best_pos.distance_to(from):
-				best_pos = sf.position
-				best_yaw = sf.yaw
-	else:
+			spots.append([sf.position, sf.yaw])
+	elif kind == &"parking":
+		for lot in map.lots:
+			spots.append([lot.position, lot.yaw])
+	elif kind == &"pub":
+		for bb in map.billboards:
+			spots.append([bb.position, bb.yaw])
+	elif kind == &"saut":
+		for j in map.jumps:
+			spots.append([j.position - j.forward * j.length, atan2(j.forward.x, j.forward.z)])
+	elif kind == &"cabane" and map.wild_spots.has(Wilds.CABIN):
+		var cabin: Dictionary = map.wild_spots[Wilds.CABIN]
+		spots.append([cabin["position"], cabin["yaw"]])
+	elif kind == &"export" and map.port.has("board"):
+		# Devant le panneau de Don Chatarra (côté impasse).
+		spots.append([map.port["board"]["position"], -PI * 0.5])
+	elif kind == &"conteneurs" and map.port.has("climb"):
+		# Au pied des caisses qui montent sur les conteneurs.
+		spots.append([map.port["climb"], PI * 0.5])
+	elif kind == &"villa":
+		# Dans la rue, devant le portail d'une villa à piscine.
+		for villa: Dictionary in map.villas:
+			if villa.has("pool"):
+				var gate: Transform3D = villa["gate"]
+				spots.append([gate.origin, atan2(-gate.basis.z.x, -gate.basis.z.z)])
+	elif kind == &"pavillon":
+		# Devant un pavillon des Palmiers qui a des flamants sur sa pelouse.
+		for pavilion: Dictionary in map.pavilions:
+			if not (pavilion["flamingos"] as Array).is_empty():
+				var garden := map.gardens[pavilion["garden"]]
+				var out := garden.frame(map.buildings[garden.building]).basis.z
+				spots.append([garden.gate, atan2(-out.x, -out.z)])
+	elif kind == &"echelle":
+		# Dans l'eau, au pied d'une échelle (J7).
+		for ladder: Dictionary in map.ladders:
+			if ladder["site"] == &"toit":
+				continue  # sur la terre ferme : --near=echelle_toit
+			var out: Vector3 = ladder["out"]
+			spots.append([(ladder["position"] as Vector3) + out * 0.45, atan2(-out.x, -out.z) - 0.5])
+	elif kind == &"location":
+		# Devant le stand de location de jet-skis (J7), côté promenade.
+		if map.beach.has("rental"):
+			var rental: Dictionary = map.beach["rental"]
+			spots.append([rental["position"], float(rental["yaw"]) + PI])
+	elif kind == &"helistation":
+		# À côté de l'hélicoptère d'une aire (J7), face à lui, à la hauteur de l'aire.
+		for pad: Dictionary in map.helipads:
+			spots.append([pad["position"], float(pad["yaw"])])
+	elif kind == &"avion" and map.airfield.has("planes"):
+		# À côté d'une avionnette pilotable de l'aérodrome (J7).
+		for plane: Dictionary in map.airfield["planes"]:
+			if plane.has("plane"):
+				spots.append([plane["position"], float(plane["yaw"])])
+	elif kind == &"echelle_toit":
+		# Au pied de l'échelle du toit de l'hôpital (J7), face à elle.
+		for ladder: Dictionary in map.ladders:
+			if ladder.get("site") == &"toit":
+				var out: Vector3 = ladder["out"]
+				var foot: Vector3 = (ladder["position"] as Vector3) + out * 1.2
+				foot.y = ladder["ground"]
+				spots.append([foot, atan2(out.x, out.z)])
+	elif kind == &"bateau" and moorings:
+		# Sur le ponton ou la plage, à côté d'un bateau amarré (J7).
+		for spot: Dictionary in moorings.spots:
+			spots.append([spot["position"], float(spot["yaw"])])
+	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
+		for fence in map.fences:
+			if fence.kind == kind:
+				var along := fence.b - fence.a
+				spots.append([(fence.a + fence.b) * 0.5, atan2(-along.z, along.x) + PI * 0.5])
+	for spot: Array in spots:
+		if (spot[0] as Vector3).distance_to(from) < best_pos.distance_to(from):
+			best_pos = spot[0]
+			best_yaw = spot[1]
+	if spots.is_empty():
 		for prop in map.props:
 			if prop.kind == kind and prop.position.distance_to(from) < best_pos.distance_to(from):
 				best_pos = prop.position
@@ -236,6 +633,10 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var front := Basis(Vector3.UP, best_yaw + 0.5) * Vector3.FORWARD
 	var at := best_pos + front * distance
 	at.y = map.height_at(at.x, at.z)
+	if kind == &"echelle":
+		at.y = Sea.height_at(at.x, at.z) + Player.SWIM_RISE
+	elif kind == &"helistation":
+		at.y = best_pos.y + 0.1
 	var look := best_pos + Vector3.UP * (2.0 if kind == &"vitrine" else 0.0) - at
 	look.y = 0.0
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
@@ -243,7 +644,9 @@ func _go_near(kind: StringName, distance: float) -> void:
 
 ## Captures : devant la boutique n° `index`, face au comptoir ; `back` : on
 ## recule d'autant (m) pour voir la façade.
-func _go_to_shop(index: int, back: float) -> void:
+## Devant le comptoir de la boutique `index` (ou `back` m devant la porte),
+## face au vendeur (captures, menu de debug).
+func go_to_shop(index: int, back := 0.0) -> void:
 	if index < 0 or index >= map.shops.size():
 		push_warning("Boutique inconnue : %d" % index)
 		return
@@ -258,10 +661,12 @@ func _go_to_shop(index: int, back: float) -> void:
 
 
 ## Captures : fige la circulation et se poste près de la voiture la plus proche.
-func _watch_traffic() -> void:
+func _watch_traffic(style: StringName) -> void:
 	traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	var best: TrafficCar = null
 	for car in traffic.cars():
+		if not style.is_empty() and car.vehicle.data.body_style != style:
+			continue
 		if car.mode == TrafficCar.Mode.RAIL and (best == null or car.vehicle.global_position.distance_to(player.global_position)
 				< best.vehicle.global_position.distance_to(player.global_position)):
 			best = car
@@ -274,18 +679,32 @@ func _watch_traffic() -> void:
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at), false)
 
 
-## Menu de debug : pose un véhicule du catalogue devant la caméra.
+## Menu de debug : pose un véhicule du catalogue devant la caméra (un
+## bateau : dans l'eau la plus proche devant elle).
 func _spawn_vehicle(index: int) -> void:
-	var catalog := VehicleCatalog.load_all()
-	if catalog.is_empty():
+	var paths := VehicleCatalog.debug_paths()
+	var data := load(paths[index % paths.size()]) as VehicleData
+	if data == null:
 		return
 	var yaw := player.camera_rig.yaw
 	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
-	var at := actor().global_position + forward * 7.0
+	var at := actor().global_position + forward * (12.0 if data.is_aircraft() else 7.0)
 	at.y = maxf(at.y, map.height_at(at.x, at.z)) + 1.0
-	var v := Vehicle.create(catalog[index % catalog.size()])
-	v.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+	var xf := Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), at)
+	if data.is_boat():
+		var water := water_near(actor().global_position, forward)
+		if water == Vector3.INF:
+			EventBus.toast_requested.emit("Pas assez d'eau par ici pour un bateau.")
+			return
+		xf = Transform3D(Basis(Vector3.UP, yaw), water + Vector3.UP * 0.3)
+	var v := VehicleCatalog.instantiate(data)
+	v.transform = xf
 	add_child(v)
+	_remember(v)
+
+
+## Un véhicule de debug de plus ; le plus ancien s'en va (s'il est vide).
+func _remember(v: Vehicle) -> void:
 	_spawned.append(v)
 	while _spawned.size() > MAX_SPAWNED:
 		var old: Vehicle = _spawned.pop_front()
@@ -296,22 +715,190 @@ func _spawn_vehicle(index: int) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_ready:
 		return
+	if _debug_walk != Vector2.ZERO:
+		InputRouter.touch_move = _debug_walk
 	_zone_timer -= delta
 	if _zone_timer <= 0.0:
 		_zone_timer = 0.25
 		_update_zone()
-	_check_water(delta)
 
 
 func actor_position() -> Vector3:
 	return actor().global_position
 
 
+## Mesure (après 3 s de mise en route) pendant `seconds` secondes : temps moyen
+## et pire temps du jeu et de la physique, appels de dessin, triangles ;
+## l'affiche dans la console (« Mesure : ... »), puis quitte.
+func _bench(seconds: float) -> void:
+	await get_tree().create_timer(3.0).timeout
+	var frames := 0
+	var sums := Vector2.ZERO
+	var worst := Vector2.ZERO
+	var draws := 0.0
+	var triangles := 0.0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < seconds * 1000.0:
+		await get_tree().process_frame
+		var t := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		sums += t
+		worst = worst.max(t)
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		frames += 1
+	frames = maxi(frames, 1)
+	print("Mesure : jeu %.2f ms (pire %.1f), physique %.2f ms (pire %.1f), %d appels de dessin, %dk triangles, %d images" % [
+			sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames), int(triangles / frames / 1000.0), frames])
+	get_tree().quit()
+
+
+## Test d'endurance (J6) : tour de l'île pendant `minutes` minutes réelles.
+## Un lieu toutes les ENDURANCE_STOP secondes, la météo change tous les quatre
+## lieux, le temps va dix fois plus vite, un véhicule une étape sur trois (on
+## monte dedans, on en descend à l'étape suivante). Depuis le J7, deux étapes
+## sur six en mer ou dans les airs : une course lancée gaz à fond (tour de
+## l'île, puis circuit des anneaux), puis un hélicoptère ou un avion en vol à
+## 150 m ; recherchée à quatre étoiles deux fois sur trois (vedettes,
+## hélicoptère de police). Une ligne par minute (images, physique, objets,
+## nœuds, mémoire, monde), puis le bilan : ce qui grossit sans arrêt est une
+## fuite.
+func _endurance(minutes: float) -> void:
+	await get_tree().create_timer(3.0).timeout
+	day_night.time_scale = 10.0
+	var names: Array[String] = []
+	for l: Dictionary in map.landmarks:
+		names.append(l["name"])
+	var start := Time.get_ticks_msec()
+	var next_stop := 0.0
+	var next_report := 60.0
+	var stop := 0
+	var probe := INF
+	var frames := 0
+	var sums := Vector2.ZERO
+	var worst := Vector2.ZERO
+	var draws := 0.0
+	var first := {}
+	var last := {}
+	var peak := {}
+	while true:
+		var t := (Time.get_ticks_msec() - start) / 1000.0
+		if t >= minutes * 60.0:
+			break
+		if t >= next_stop:
+			next_stop += ENDURANCE_STOP
+			Input.action_release(&"accelerate")
+			Input.action_release(&"fly_up")
+			_debug_walk = Vector2.ZERO
+			InputRouter.touch_move = Vector2.ZERO
+			missions.abandon()
+			GameState.wanted.clear(&"endurance")
+			if player.vehicle:
+				player.exit_vehicle()
+			teleport(names[stop % names.size()])
+			if stop % 4 == 3:
+				weather.next_mode()
+			if stop % 3 == 1:
+				_spawn_vehicle(stop)
+				var v: Vehicle = _spawned.back() if not _spawned.is_empty() else null
+				if is_instance_valid(v) and v.data.drivable:
+					player.enter_vehicle(v)
+			elif stop % 6 == 2:
+				# Une course : le tour de l'île en hors-bord, puis les anneaux en avion.
+				var sea := (stop / 6) % 2 == 0
+				_debug_course("tour" if sea else "anneaux")
+				if player.vehicle:
+					_remember(player.vehicle)
+				if sea:
+					Input.action_press(&"accelerate")
+				else:
+					_debug_walk = Vector2(0.0, -1.0)
+					Input.action_press(&"fly_up")
+			elif stop % 6 == 5:
+				# En vol au-dessus du lieu, recherchée une fois sur deux.
+				if (stop / 6) % 2 == 0:
+					_debug_heli("colibri,150")
+				else:
+					_debug_plane("gaviota,150")
+				if player.vehicle:
+					_remember(player.vehicle)
+			if stop % 3 == 2 and (stop / 3) % 3 != 2:
+				# Deux fois sur trois : vedettes en course, hélicoptère de police en vol.
+				get_tree().create_timer(1.0).timeout.connect(_endurance_wanted)
+			if stop % 3 == 2:
+				probe = t + 5.0
+			stop += 1
+		if t >= probe:
+			# Les étapes en mer et dans les airs ne tombent jamais sur la ligne de la minute.
+			probe = INF
+			var v := player.vehicle
+			print("Endurance · étape %d · %s%s · %d étoile(s) · %.0f km/h à %.0f m · %d bateaux de police, %d hélicoptère(s)" % [
+					stop - 1, v.data.display_name if v else "à pied",
+					" (%s)" % missions.run.data.title if missions.is_running() else "", GameState.wanted.stars,
+					v.linear_velocity.length() * 3.6 if v else 0.0, actor().global_position.y,
+					police.units.coast_guards.size(), 1 if is_instance_valid(police.units.heli) else 0])
+		await get_tree().process_frame
+		var ms := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+		sums += ms
+		worst = worst.max(ms)
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		frames += 1
+		if t < next_report:
+			continue
+		next_report += 60.0
+		var snap := {
+			"objets": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+			"nœuds": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			"orphelins": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+			"ressources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+			"Mo": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		}
+		if first.is_empty():
+			first = snap
+		last = snap
+		for k: String in snap:
+			peak[k] = maxf(peak.get(k, 0.0), snap[k])
+		var aboard := player.vehicle.data.display_name if player.vehicle else "à pied"
+		if missions.is_running():
+			aboard += " (%s)" % missions.run.data.title
+		print("Endurance %2d min · %s · %s · %d étoile(s) · jour %d %s · %s · jeu %.1f ms (pire %.0f) · physique %.1f ms (pire %.0f) · %d appels · %d objets · %d nœuds (%d orphelins) · %d ressources · %.0f Mo · %d passants · %d voitures" % [
+				roundi(t / 60.0), names[(stop - 1) % names.size()], aboard, GameState.wanted.stars, GameState.day,
+				DayNight.format_hour(day_night.hour),
+				Weather.MODE_NAMES[Weather.mode], sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames),
+				snap["objets"], snap["nœuds"], snap["orphelins"], snap["ressources"], snap["Mo"],
+				pedestrians.active().size(), traffic.car_count()])
+		frames = 0
+		sums = Vector2.ZERO
+		worst = Vector2.ZERO
+		draws = 0.0
+	if not first.is_empty():
+		var parts: PackedStringArray = []
+		for k: String in first:
+			parts.append("%s %s → %s (max %s)" % [k, _num(first[k]), _num(last[k]), _num(peak[k])])
+		print("Endurance : bilan après %d lieux : %s" % [stop, ", ".join(parts)])
+	get_tree().quit()
+
+
+func _endurance_wanted() -> void:
+	while GameState.wanted.stars < 4:
+		GameState.wanted.add_star(actor_position())
+
+
+static func _num(v: Variant) -> String:
+	return "%.0f" % float(v)
+
+
 ## Vue aérienne pour vérifier l'île : caméra fixe, sans brouillard, et tout
 ## est affiché quelle que soit la distance (sauf les palmiers).
 func _overview(v: PackedFloat64Array) -> void:
 	if v.size() < 5:
-		push_warning("--overview=x,z,hauteur,cap,inclinaison")
+		push_warning("--overview=x,z,hauteur,cap,inclinaison[,délai]")
+		return
+	if v.size() > 5 and v[5] > 0.0:
+		# Plus tard : ce qui n'apparaît que hors de vue (barrages...) a eu le temps.
+		var now := v.slice(0, 5)
+		get_tree().create_timer(v[5]).timeout.connect(_overview.bind(now))
 		return
 	var cam := Camera3D.new()
 	cam.name = "VueAerienne"
@@ -326,6 +913,165 @@ func _overview(v: PackedFloat64Array) -> void:
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		if not String(node.name).begins_with("Palmiers"):
 			(node as GeometryInstance3D).visibility_range_end = 0.0
+
+
+## De l'eau assez profonde pour un bateau près de `from` (d'abord devant, vers
+## `forward`), à la flottaison ; Vector3.INF s'il n'y en a pas à 300 m.
+func water_near(from: Vector3, forward := Vector3.FORWARD) -> Vector3:
+	var base := atan2(-forward.x, -forward.z)
+	for distance in range(8, 301, 4):
+		for k in 12:
+			var angle := base + (k / 2) * (PI / 6.0) * (1.0 if k % 2 == 0 else -1.0)
+			var p := from + Basis(Vector3.UP, angle) * Vector3.FORWARD * float(distance)
+			if Sea.depth_at(p.x, p.z) > 2.5 and Sea.depth_at(p.x + 4.0, p.z) > 2.0 and Sea.depth_at(p.x - 4.0, p.z) > 2.0 \
+					and Sea.depth_at(p.x, p.z + 4.0) > 2.0 and Sea.depth_at(p.x, p.z - 4.0) > 2.0:
+				return Vector3(p.x, Sea.height_at(p.x, p.z), p.z)
+	return Vector3.INF
+
+
+## Captures : à bord d'un bateau (« cigarro_veloz »...) dans l'eau la plus
+## proche, proue vers le large.
+func _debug_boat(file: String) -> void:
+	var data := VehicleCatalog.boat(file)
+	var water := water_near(player.global_position, player.facing())
+	if data == null or water == Vector3.INF:
+		push_warning("--boat : %s, pas d'eau à côté" % file)
+		return
+	var gx := Sea.depth_at(water.x + 6.0, water.z) - Sea.depth_at(water.x - 6.0, water.z)
+	var gz := Sea.depth_at(water.x, water.z + 6.0) - Sea.depth_at(water.x, water.z - 6.0)
+	var yaw := atan2(-gx, -gz) if Vector2(gx, gz).length() > 0.01 else 0.0
+	var boat := VehicleCatalog.instantiate(data)
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), water)
+	add_child(boat)
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures : au départ d'une course en mer (« tour[,bateau] », un hors-bord par
+## défaut) ou dans les airs (« anneaux[,aéronef] », la Gaviota par défaut),
+## dans l'axe, course lancée.
+func _debug_course(spec: String) -> void:
+	var parts := spec.split(",")
+	var sea := parts[0] == "tour"
+	var race: Race = boat_race if sea else air_race
+	var file := parts[1] if parts.size() > 1 else ("cigarro_veloz" if sea else "gaviota")
+	var data := VehicleCatalog.boat(file) if sea else VehicleCatalog.aircraft(file)
+	var start := race.start_point()
+	if data == null or start == Vector3.INF:
+		push_warning("--course : %s" % spec)
+		return
+	var along := BoatRace.gate_along(0) if sea else air_race.rings[0].origin - start
+	along.y = 0.0
+	var yaw := atan2(-along.x, -along.z)
+	start.y = Sea.height_at(start.x, start.z) if sea else start.y + 0.05
+	var v := VehicleCatalog.instantiate(data)
+	v.transform = Transform3D(Basis(Vector3.UP, yaw), start)
+	add_child(v)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+	get_tree().create_timer(0.5).timeout.connect(func() -> void: race.press(v))
+
+
+## Captures : en jet-ski à 45 m du tremplin flottant `index`, lancé vers lui
+## à `speed` m/s, gaz à fond pendant 5 s (si `speed` > 0).
+func _debug_sea_jump(index: int, speed: float) -> void:
+	if index >= SeaJumps.ramps.size():
+		return
+	var ramp := SeaJumps.ramps[index]
+	var at := ramp.position - ramp.forward * 45.0
+	at.y = Sea.height_at(at.x, at.z)
+	var yaw := atan2(-ramp.forward.x, -ramp.forward.z)
+	var boat := VehicleCatalog.instantiate(VehicleCatalog.boat("delfin_900"))
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(boat)
+	boat.linear_velocity = ramp.forward * speed
+	boat.forget_impacts()
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+	if speed > 0.0:
+		Input.action_press(&"accelerate")
+		get_tree().create_timer(5.0).timeout.connect(func() -> void: Input.action_release(&"accelerate"))
+
+
+## Captures et mesures : aux commandes d'un hélicoptère (« colibri,80 » : à
+## 80 m du sol, rotor lancé, en vol stationnaire), devant elle.
+func _debug_heli(spec: String) -> void:
+	var parts := spec.split(",")
+	var data := VehicleCatalog.aircraft(parts[0])
+	if data == null:
+		push_warning("--heli : %s inconnu" % parts[0])
+		return
+	var altitude := float(parts[1]) if parts.size() > 1 else 0.0
+	var yaw := player.camera_rig.yaw
+	var at := player.global_position + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -12.0)
+	at.y = maxf(map.height_at(at.x, at.z), 0.0) + altitude + 0.2
+	var heli := Helicopter.create_heli(data)
+	heli.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(heli)
+	if altitude > 0.0:
+		heli.rotor = 1.0
+	player.enter_vehicle(heli)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures et mesures : aux commandes d'un avion (« gaviota » : au bout de la
+## piste d'envol, dans l'axe ; « gaviota,150 » : en vol à 150 m du sol, devant
+## elle, à sa vitesse de croisière).
+func _debug_plane(spec: String) -> void:
+	var parts := spec.split(",")
+	var data := VehicleCatalog.aircraft(parts[0])
+	if data == null or not data.is_plane():
+		push_warning("--avion : %s inconnu" % parts[0])
+		return
+	var altitude := float(parts[1]) if parts.size() > 1 else 0.0
+	var yaw := player.camera_rig.yaw
+	var at := player.global_position + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, -14.0)
+	at.y = maxf(map.height_at(at.x, at.z), 0.0) + altitude + 0.05
+	if altitude <= 0.0:
+		for road in map.roads:
+			if road.type == &"piste_avion":
+				var point: Array = IslandBuilder.road_point(road, 40.0)
+				var along: Vector3 = point[1]
+				at = point[0]
+				at.y = map.height_at(at.x, at.z) + 0.05
+				yaw = atan2(-along.x, -along.z)
+				break
+	var plane := Airplane.create_plane(data)
+	plane.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(plane)
+	if altitude > 0.0:
+		plane.linear_velocity = -plane.global_basis.z * data.top_speed_kmh / 3.6 * 0.7
+		plane.throttle = Airplane.CRUISE_POWER
+		plane.forget_impacts()
+	player.enter_vehicle(plane)
+	player.camera_rig.yaw = yaw
+	player.camera_rig.snap()
+
+
+## Captures : en jet-ski à 9 m du bateau au large le plus proche (qui
+## s'arrête pour elle), même cap que lui.
+func _debug_sea_boat() -> void:
+	var best: SeaSkipper = null
+	for skipper in sea_traffic.skippers:
+		if best == null or skipper.boat.global_position.distance_to(player.global_position) \
+				< best.boat.global_position.distance_to(player.global_position):
+			best = skipper
+	if best == null:
+		return
+	var xform := best.boat.global_transform
+	var yaw := best.boat.global_rotation.y
+	var at := xform * Vector3(-best.boat.data.body_size.x * 0.5 - 9.0, 0.0, 4.0)
+	at.y = Sea.height_at(at.x, at.z)
+	var boat := VehicleCatalog.instantiate(VehicleCatalog.boat("delfin_900"))
+	boat.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	add_child(boat)
+	player.enter_vehicle(boat)
+	player.camera_rig.yaw = yaw + 0.6
+	player.camera_rig.snap()
 
 
 ## Ce que l'héroïne contrôle : elle-même ou sa voiture.
@@ -343,28 +1089,6 @@ func _update_zone() -> void:
 
 ## Retient la dernière position sûre sur la terre ferme ; ramène l'héroïne si
 ## elle tombe à l'eau (la nage et les bateaux viendront plus tard).
-func _check_water(delta: float) -> void:
-	var body := actor()
-	var p := body.global_position
-	_safe_timer -= delta
-	if _safe_timer <= 0.0:
-		_safe_timer = 1.0
-		var on_land := map.coast_distance_at(p.x, p.z) > 6.0 and p.y > 0.8
-		var still := player.vehicle == null or player.vehicle.get_speed_kmh() < 80.0
-		if on_land and still and (player.vehicle != null or player.is_on_floor()):
-			var forward := -body.global_basis.z
-			_safe_transform = Transform3D(Basis(Vector3.UP, atan2(-forward.x, -forward.z)), p + Vector3.UP * 0.3)
-	if p.y < DROWN_DEPTH and map.coast_distance_at(p.x, p.z) < 0.0:
-		_drown_timer += delta
-		if _drown_timer > 1.0:
-			if player.vehicle:
-				player.exit_vehicle()
-			_place(_safe_transform)
-			EventBus.toast_requested.emit("Plouf ! Marisol ne sait pas encore nager.")
-	else:
-		_drown_timer = 0.0
-
-
 # --- Écran de chargement -----------------------------------------------------------
 
 func _show_loading() -> void:

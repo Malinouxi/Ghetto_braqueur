@@ -10,6 +10,11 @@ extends RefCounted
 
 const SUPERETTE := &"superette"
 const STAND := &"stand"
+## Station-service : la supérette (la caisse, le braquage) avec un auvent et
+## des pompes devant, entre le magasin et la rue.
+const STATION := &"station"
+## Profondeur de l'aire des pompes devant le magasin de la station (m).
+const FORECOURT := 11.0
 
 const SUPERETTE_SIZE := Vector3(12.0, 4.2, 10.0)
 ## Encombrement du stand (auvent compris), son centre est décalé vers l'arrière.
@@ -31,27 +36,33 @@ const PRODUCTS: Array[Color] = [
 ]
 
 
+## Un magasin où l'on entre (supérette ou station-service), pas un stand.
+static func has_store(kind: StringName) -> bool:
+	return kind == SUPERETTE or kind == STATION
+
+
+## Taille du magasin (ou du stand) ; l'aire des pompes n'est pas comptée.
 static func size_of(kind: StringName) -> Vector3:
-	return SUPERETTE_SIZE if kind == SUPERETTE else STAND_SIZE
+	return SUPERETTE_SIZE if has_store(kind) else STAND_SIZE
 
 
 ## Où se tient l'héroïne pour acheter (et où elle regarde : vers le vendeur).
 static func buy_spot(kind: StringName) -> Vector3:
-	return Vector3(3.0, 0.0, -2.4) if kind == SUPERETTE else Vector3(0.0, 0.0, -1.35)
+	return Vector3(3.0, 0.0, -2.4) if has_store(kind) else Vector3(0.0, 0.0, -1.35)
 
 
 static func vendor_spot(kind: StringName) -> Vector3:
-	return Vector3(5.1, 0.0, -2.4) if kind == SUPERETTE else Vector3(0.0, 0.0, 0.62)
+	return Vector3(5.1, 0.0, -2.4) if has_store(kind) else Vector3(0.0, 0.0, 0.62)
 
 
 ## Le vendeur regarde le client : -X dans la supérette, la rue au stand.
 static func vendor_yaw(kind: StringName) -> float:
-	return PI * 0.5 if kind == SUPERETTE else 0.0
+	return PI * 0.5 if has_store(kind) else 0.0
 
 
 ## Devant la porte, dehors : c'est par là qu'on ressort.
 static func door_outside(kind: StringName) -> Vector3:
-	if kind == SUPERETTE:
+	if has_store(kind):
 		return Vector3((DOOR.x + DOOR.y) * 0.5, 0.0, -SUPERETTE_SIZE.z * 0.5 - 1.2)
 	return Vector3(0.0, 0.0, -1.6)
 
@@ -59,7 +70,7 @@ static func door_outside(kind: StringName) -> Vector3:
 ## Places des clients : {"kind", "at" (local), "yaw" (local), "pose", "indoor"}.
 static func customer_points(kind: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if kind == SUPERETTE:
+	if has_store(kind):
 		# Devant les rayons (regard ±X) et devant les frigos (regard +Z).
 		var spots := [
 			[Vector3(-4.55, 0, -0.2), PI * 0.5], [Vector3(-4.55, 0, 2.1), -PI * 0.5],
@@ -78,19 +89,23 @@ static func customer_points(kind: StringName) -> Array[Dictionary]:
 ## Construit le maillage et les formes de collision d'une boutique.
 ## `foundation` : profondeur du soubassement sous le plancher (terrain en pente).
 ## `step` : hauteur du plancher au-dessus du trottoir, devant la porte (rampe).
-## Renvoie {"mesh": ArrayMesh, "shapes": [[Shape3D, Transform3D], ...]}.
+## Renvoie {"mesh": ArrayMesh, "shapes": [[Shape3D, Transform3D], ...],
+## "panes": [AABB, ...]} (les vitrines, qui éclatent sous les balles).
 static func build(data: ShopData, foundation: float, step: float, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var parts := {"main": MeshKit.new(), "lights": MeshKit.new(), "glass": MeshKit.new(), "shapes": []}
-	if data.kind == SUPERETTE:
+	var parts := {"main": MeshKit.new(), "lights": MeshKit.new(), "glass": MeshKit.new(), "shapes": [], "panes": []}
+	var kind := StringName(data.kind)
+	if has_store(kind):
 		_build_superette(parts, data, foundation, step, rng)
+		if kind == STATION:
+			_build_forecourt(parts, data, foundation, step)
 	else:
 		_build_stand(parts, data)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.75))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
-	return {"mesh": mesh, "shapes": parts["shapes"]}
+	return {"mesh": mesh, "shapes": parts["shapes"], "panes": parts["panes"]}
 
 
 # --- Supérette ----------------------------------------------------------------------
@@ -130,6 +145,7 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 	for span: Vector2 in [left, right]:
 		_box(kit, Vector3(span.y - span.x, SILL, WALL), Vector3((span.x + span.y) * 0.5, SILL * 0.5, front_z), trim)
 		_box(glass, Vector3(span.y - span.x, GLASS_TOP - SILL, 0.04), Vector3((span.x + span.y) * 0.5, (SILL + GLASS_TOP) * 0.5, front_z), Color(0.55, 0.75, 0.8))
+		(parts["panes"] as Array).append(AABB(Vector3(span.x, SILL, front_z - 0.02), Vector3(span.y - span.x, GLASS_TOP - SILL, 0.04)))
 		# Meneau au milieu de la vitrine.
 		_box(kit, Vector3(0.1, GLASS_TOP - SILL, WALL * 0.8), Vector3((span.x + span.y) * 0.5, (SILL + GLASS_TOP) * 0.5, front_z), trim)
 	for x: float in [DOOR.x - 0.15, DOOR.y + 0.15]:
@@ -199,6 +215,78 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 			var c := PRODUCTS[rng.randi() % PRODUCTS.size()]
 			kit.add_cylinder(0.05, 0.05, 0.3, 6, Transform3D(Basis.IDENTITY, Vector3(x, y + 0.15, face_z - 0.1)), c)
 			x += rng.randf_range(0.13, 0.2)
+
+
+# --- Station-service --------------------------------------------------------------
+
+## Enseignes en plus de celle du magasin : [texte, position locale, hauteur
+## des lettres, couleur].
+static func extra_signs(kind: StringName, data: ShopData) -> Array:
+	if kind != STATION:
+		return []
+	var hz := SUPERETTE_SIZE.z * 0.5
+	var edge := -hz - FORECOURT
+	return [
+		# Sur le bandeau de l'auvent (face avant en -hz - 9,9) et le totem
+		# (face avant en edge + 0,4).
+		[data.sign_text, Vector3(0.0, 4.85, -hz - 9.93), 0.45, Color(1, 1, 1)],
+		[data.sign_text, Vector3(5.6, 6.35, edge + 0.37), 0.32, data.sign_color],
+		["SÚPER  $0,89", Vector3(5.6, 5.8, edge + 0.37), 0.3, Color(1.0, 0.95, 0.6)],
+		["DIÉSEL $0,79", Vector3(5.6, 5.35, edge + 0.37), 0.3, Color(1.0, 0.95, 0.6)],
+	]
+
+
+## Aire des pompes : dalle en pente douce jusqu'à la rue, deux îlots de
+## pompes, auvent lumineux sur quatre piliers, totem des prix au coin.
+static func _build_forecourt(parts: Dictionary, data: ShopData, foundation: float, step: float) -> void:
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var hx := SUPERETTE_SIZE.x * 0.5
+	var hz := SUPERETTE_SIZE.z * 0.5
+	var edge := -hz - FORECOURT
+	var low := -maxf(foundation - 0.3, 0.0)
+	var top := -step + 0.03
+	var bottom := low - 0.6
+	# Dalle : du seuil (y = top) au bord du trottoir (y = low).
+	var p: Array[Vector3] = []
+	for i in 8:
+		var x := hx if (i & 1) else -hx
+		var z := -hz if (i & 4) else edge
+		var y := (top if (i & 4) else low + 0.03) if (i & 2) else bottom
+		p.append(Vector3(x, y, z))
+	kit.add_hexahedron(p, Color(0.56, 0.56, 0.55))
+	var drop := top - low
+	var length := FORECOURT
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(SUPERETTE_SIZE.x, 0.2, sqrt(length * length + drop * drop))
+	(parts["shapes"] as Array).append([slab, Transform3D(Basis(Vector3.RIGHT, -atan2(drop, length)),
+			Vector3(0.0, (top + low) * 0.5 - 0.1, (edge - hz) * 0.5))])
+	# Deux îlots de pompes, parallèles à la rue.
+	var pink := data.sign_color
+	for z: float in [-hz - 3.6, -hz - 7.4]:
+		var base := lerpf(top, low, (z + hz) / (edge + hz))
+		_box(kit, Vector3(5.2, 0.22 + 0.3, 1.0), Vector3(0, base + 0.11 - 0.15, z), CONCRETE.lightened(0.15))
+		for x: float in [-1.4, 1.4]:
+			_solid(parts, Vector3(0.75, 1.65, 0.5), Vector3(x, base + 0.22 + 0.82, z), WHITE)
+			_box(kit, Vector3(0.78, 0.35, 0.53), Vector3(x, base + 0.22 + 1.45, z), pink.darkened(0.15))
+			for side: float in [-1.0, 1.0]:
+				_box(lights, Vector3(0.45, 0.22, 0.02), Vector3(x, base + 1.35, z + side * 0.26), Color(0.4, 1.0, 0.5))
+				_box(kit, Vector3(0.08, 0.6, 0.08), Vector3(x + 0.3, base + 0.9, z + side * 0.3), DARK)
+	# Auvent : piliers, toit, bandeau rose lumineux, néons dessous.
+	var roof_y := top + 4.6
+	for x: float in [-4.2, 4.2]:
+		for z: float in [-hz - 3.6, -hz - 7.4]:
+			_solid(parts, Vector3(0.4, roof_y - bottom, 0.4), Vector3(x, (roof_y + bottom) * 0.5, z), WHITE)
+	_box(kit, Vector3(12.0, 0.5, 8.6), Vector3(0, roof_y + 0.25, -hz - 5.5), WHITE)
+	_box(kit, Vector3(12.2, 0.6, 8.8), Vector3(0, roof_y + 0.6, -hz - 5.5), pink)
+	_box(lights, Vector3(12.25, 0.12, 8.85), Vector3(0, roof_y + 0.33, -hz - 5.5), pink.lightened(0.3))
+	for x: float in [-3.0, 0.0, 3.0]:
+		_box(lights, Vector3(0.35, 0.04, 6.0), Vector3(x, roof_y - 0.02, -hz - 5.5), Color(0.95, 1.0, 0.95))
+	# Totem des prix au coin de la rue.
+	var pole := Vector3(5.6, 0.0, edge + 0.5)
+	_solid(parts, Vector3(0.3, 5.0 - bottom, 0.3), Vector3(pole.x, (5.0 + bottom) * 0.5, pole.z + 0.3), STEEL)
+	_box(kit, Vector3(2.6, 1.9, 0.2), Vector3(pole.x, 5.85, pole.z), DARK)
+	_box(kit, Vector3(2.7, 0.12, 0.25), Vector3(pole.x, 6.85, pole.z), pink)
 
 
 # --- Stand de nourriture ----------------------------------------------------------

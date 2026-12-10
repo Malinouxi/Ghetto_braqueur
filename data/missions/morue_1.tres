@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="4_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("4_van")
+place = "Port"
+distance = 25.0
+paint = Color(0.82, 0.9, 1, 1)
+tag = &"camion"
+text = "Monte dans le camion frigorifique de Morue."
+lines = PackedStringArray("morue|Le camion bleu glacier. Ne t'arrête pas en route, et n'ouvre surtout pas l'arrière.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Grande Plage"
+radius = 8.0
+vehicle = &"camion"
+leave_vehicle = true
+min_health = 0.4
+time_limit = 180.0
+late_text = "Trop tard : le poisson a dégelé. Et ce n'était pas du poisson."
+text = "Livre le « poisson » à la Grande Plage !"
+lines = PackedStringArray("morue|Et méfie-toi des mouettes. Elles savent des choses.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_1"
+title = "Poisson pas frais"
+giver = &"morue"
+act = 1
+pitch = "Te voilà, la naufragée ! Remorquage, carburant, couverture de survie : cinq mille dollars, intérêts compris. Tu n'as pas l'argent ? Alors tu travailles. Mon camion de poisson surgelé doit arriver à la Grande Plage avant de dégeler."
+intro = PackedStringArray("morue|Sans moi, tu serais au fond de la mer avec ton hors-bord du Parti. Les sauvetages, ça se paie.", "marisol|Le poisson surgelé... c'est vraiment du poisson ?", "morue|C'est surgelé. C'est tout ce que tu as besoin de savoir.")
+outro = PackedStringArray("morue|Bien. Ça couvre les intérêts de la semaine. Il reste cinq mille dollars.", "marisol|Cinq mille ? C'était déjà cinq mille avant !", "morue|Les intérêts ont des intérêts, ma petite. Trouve l'argent.")
+steps = [SubResource("take"), SubResource("deliver")]
+reward = 250
+requires = Array[StringName]([&"chatarra_2"])

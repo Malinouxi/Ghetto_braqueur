@@ -44,6 +44,15 @@ static func steer_factor(speed: float, high_speed_factor: float, reference_speed
 	return lerpf(1.0, high_speed_factor, clampf(absf(speed) / reference_speed, 0.0, 1.0))
 
 
+## Braquage maximal (rad) à `speed` m/s pour ne pas dépasser l'accélération
+## latérale `max_lateral` (m/s²) : v²·tan(δ)/empattement ≤ a.
+static func grip_steer_limit(speed: float, wheelbase: float, max_lateral: float) -> float:
+	var v2 := speed * speed
+	if v2 < 0.01:
+		return PI * 0.5
+	return atan(max_lateral * wheelbase / v2)
+
+
 ## Vitesse de lacet (rad/s) attendue pour un angle de braquage donné.
 static func desired_yaw_rate(speed: float, steer_angle: float, wheelbase: float) -> float:
 	return speed * tan(steer_angle) / maxf(wheelbase, 0.1)

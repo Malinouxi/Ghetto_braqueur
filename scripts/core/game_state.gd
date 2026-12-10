@@ -1,7 +1,8 @@
 extends Node
-## État de la partie en cours : argent, vie de l'héroïne, effets en cours.
+## État de la partie en cours : argent, vie de l'héroïne, effets en cours,
+## armes et munitions, avis de recherche.
 ##
-## Pour l'instant minimal ; la sauvegarde versionnée viendra au jalon J5.
+## Sauvegarde : SaveGame (versionnée, JSON dans user://).
 
 signal money_changed(amount: int)
 ## La vie change (0 à MAX_HEALTH). `delta` < 0 : blessure.
@@ -15,6 +16,10 @@ const START_MONEY := 60
 const ENERGY_SPRINT := 1.2
 ## Part de l'argent laissée à l'hôpital (ou au voisin) quand on meurt.
 const DEATH_COST := 0.1
+## Arrêtée : amende (part de l'argent, au moins ARREST_MIN_FINE s'il y a de
+## quoi payer) et armes confisquées.
+const ARREST_COST := 0.15
+const ARREST_MIN_FINE := 25
 
 var money: int = START_MONEY:
 	set(value):
@@ -23,6 +28,15 @@ var money: int = START_MONEY:
 
 var health := MAX_HEALTH
 var energy := 0.0
+## Armes et munitions de l'héroïne.
+var arsenal := Arsenal.new()
+## Étoiles et zone de recherche de la police.
+var wanted := Wanted.new()
+## Jour de la partie (1 au début), avancé à minuit par DayNight.
+var day := 1
+## Progression (missions faites, lieux découverts...) : clé → valeur simple
+## (texte, nombre, booléen), sauvegardée telle quelle.
+var flags := {}
 
 
 ## Repart de zéro (début de partie, tests).
@@ -30,6 +44,10 @@ func new_game() -> void:
 	money = START_MONEY
 	health = MAX_HEALTH
 	energy = 0.0
+	day = 1
+	flags.clear()
+	arsenal.reset()
+	wanted.clear(&"debug")
 	health_changed.emit(health, 0.0)
 	energy_changed.emit(0.0)
 
@@ -105,10 +123,34 @@ func revive() -> int:
 	return lost
 
 
-## Achat d'un article : paye et applique ses effets. Faux si pas assez d'argent.
+## Sortie du commissariat : amende, armes confisquées (il reste les poings),
+## plus d'avis de recherche. Renvoie l'amende payée.
+func arrest() -> int:
+	var fine := mini(maxi(ceili(money * ARREST_COST), ARREST_MIN_FINE), money)
+	money -= fine
+	arsenal.reset()
+	wanted.clear(&"arretee")
+	return fine
+
+
+## Prix d'un article. Une arme : son prix (WeaponData.price), ou celui des
+## munitions quand on l'a déjà.
+func item_price(item: ShopItem) -> int:
+	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+	if weapon:
+		return weapon.ammo_price if arsenal.has(item.weapon) else weapon.price
+	return item.price
+
+
+## Achat d'un article : paye et applique ses effets (vie, énergie, arme et
+## munitions). Faux si pas assez d'argent.
 func buy(item: ShopItem) -> bool:
-	if not spend(item.price):
+	if not spend(item_price(item)):
 		return false
 	heal(item.heal)
 	add_energy(item.energy_s)
+	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
+	if weapon:
+		# Une arme neuve passe en main ; des munitions, non.
+		arsenal.give(item.weapon, weapon.ammo_pack, not arsenal.has(item.weapon))
 	return true

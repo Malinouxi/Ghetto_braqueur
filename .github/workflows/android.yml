@@ -79,8 +79,11 @@ jobs:
       - name: Importer le projet
         run: ~/godot/godot --headless --path . --import
 
+      # Avec un chien de garde : un test bloqué fait planter Godot au bout de
+      # 5 minutes, et le journal donne la pile GDScript (où ça tourne en rond).
       - name: Tests unitaires
-        run: ~/godot/godot --headless --path . --fixed-fps 60 res://tests/run_tests.tscn
+        timeout-minutes: 8
+        run: GODOT="$HOME/godot/godot" tools/test.sh
 
       - name: Exporter l'APK (debug)
         env:

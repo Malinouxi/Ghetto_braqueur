@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+display_name = "Sandwich kérosène"
+price = 5
+heal = 25.0
+energy_s = 0.0
+quip = "Saveur kérosène : c'est la spécialité de la maison."
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+display_name = "Café de pilote"
+price = 3
+heal = 5.0
+energy_s = 90.0
+quip = "Le pilote en boit six avant chaque vol. Rassurant."
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+display_name = "Cacahuètes de la compagnie"
+price = 2
+heal = 8.0
+energy_s = 10.0
+quip = "Le seul repas servi par Air Ghetto."
+
+[resource]
+script = ExtResource("1_data")
+kind = "stand"
+display_name = "Snack de la Piste"
+sign_text = "SNACK DE LA PISTE"
+sign_color = Color(0.4, 0.85, 1, 1)
+color = Color(0.85, 0.85, 0.82, 1)
+hours = Vector2(6, 22)
+greeting = "« Ici on mange en regardant décoller. Enfin, quand ça décolle. »"
+robbery_cash = Vector2i(50, 110)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])
