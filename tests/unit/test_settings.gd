@@ -120,3 +120,27 @@ func test_title_screen() -> void:
 	assert_true(title._confirm.visible, "confirmation avant d'effacer")
 	title._start_new()
 	assert_eq(played[1], 1, "nouvelle partie")
+
+
+func test_glow_follows_presets_and_night() -> void:
+	var s: Node = SettingsScript.new()
+	s.set_quality(SettingsScript.Quality.LOW)
+	assert_false(s.glow, "bas : pas de lueur")
+	s.set_quality(SettingsScript.Quality.HIGH)
+	assert_true(s.glow, "haut : lueur")
+	s.glow = false
+	s.sanitize()
+	assert_eq(s.quality, SettingsScript.Quality.CUSTOM, "lueur coupée à la main : perso")
+	s.free()
+	assert_almost(DayNight.glow_for(0.0), DayNight.GLOW_DAY)
+	assert_almost(DayNight.glow_for(1.0), DayNight.GLOW_NIGHT)
+	assert_true(DayNight.GLOW_NIGHT > DayNight.GLOW_DAY * 2.0, "les néons rayonnent la nuit")
+	var dn := DayNight.new()
+	add_node(dn)
+	var env := dn.environment()
+	assert_true(env.adjustment_enabled, "couleurs des années 80")
+	assert_eq(env.glow_enabled, Settings.glow, "lueur selon le réglage")
+	dn.set_hour(23.0)
+	assert_almost(env.glow_intensity, DayNight.GLOW_NIGHT, 0.05, "la nuit")
+	dn.set_hour(12.0)
+	assert_almost(env.glow_intensity, DayNight.GLOW_DAY, 0.05, "le jour")

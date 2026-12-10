@@ -24,9 +24,9 @@ const AMBIENCE_BUS := &"Ambiance"
 const QUALITY_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Perso"]
 enum Quality { LOW, MEDIUM, HIGH, CUSTOM }
 const QUALITY_PRESETS := [
-	{"render_scale": 0.6, "shadows": false, "msaa": 0},
-	{"render_scale": 0.75, "shadows": true, "msaa": 1},
-	{"render_scale": 1.0, "shadows": true, "msaa": 1},
+	{"render_scale": 0.6, "shadows": false, "msaa": 0, "glow": false},
+	{"render_scale": 0.75, "shadows": true, "msaa": 1, "glow": true},
+	{"render_scale": 1.0, "shadows": true, "msaa": 1, "glow": true},
 ]
 
 ## Échelle de la résolution 3D interne (1.0 = résolution native de l'écran).
@@ -59,6 +59,8 @@ var ambience_volume: float = 0.75
 var quality: int = Quality.MEDIUM
 ## Outils de test : bouton « Debug » (menu de triche) en haut à droite.
 var debug_tools: bool = true
+## Lueur autour des néons, phares et feux (J9).
+var glow: bool = true
 
 
 func _ready() -> void:
@@ -158,7 +160,7 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
-		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume",
+		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow",
 	])
 
 
@@ -170,6 +172,7 @@ func set_quality(level: int) -> void:
 		render_scale = preset["render_scale"]
 		shadows = preset["shadows"]
 		msaa = preset["msaa"]
+		glow = preset["glow"]
 
 
 ## Préréglage suivant (Bas → Moyen → Haut → Bas).
@@ -182,4 +185,4 @@ func matches_preset(level: int) -> bool:
 	if level >= QUALITY_PRESETS.size():
 		return false
 	var preset: Dictionary = QUALITY_PRESETS[level]
-	return is_equal_approx(render_scale, preset["render_scale"]) and shadows == preset["shadows"] 			and msaa == preset["msaa"]
+	return is_equal_approx(render_scale, preset["render_scale"]) and shadows == preset["shadows"] 			and msaa == preset["msaa"] and glow == preset["glow"]

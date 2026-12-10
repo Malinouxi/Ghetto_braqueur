@@ -134,6 +134,8 @@ const DENT_MAX_DEPTH := 0.42
 ## Un choc plus fort que ça (m/s) arrache le pare-chocs touché.
 const BUMPER_IMPACT := 9.0
 const BURN_TIME := 7.0
+## Choc à partir duquel ça fait des étincelles (m/s).
+const SPARKS_IMPACT := 7.0
 var dents: Array[Vector4] = []
 var cut := Vector2.ZERO
 var burn := -1.0
@@ -486,6 +488,10 @@ func _check_impact(delta: float) -> void:
 		_impact_cooldown = 0.15
 		damage((dv - IMPACT_FROM) * IMPACT_DAMAGE)
 		dent_from(-change, dv)
+		if dv > SPARKS_IMPACT and shows_damage():
+			# Tôle contre mur ou carrosserie : des étincelles côté choc.
+			var hit := global_position - change.normalized() * data.body_size.z * 0.4 + Vector3.UP * 0.5
+			Sparks.burst(hit, change, int(clampf(dv * 1.5, 8.0, 28.0)))
 	if dv > THROW_IMPACT and data.two_wheels() and driver != null:
 		throw_rider(before, dv)
 

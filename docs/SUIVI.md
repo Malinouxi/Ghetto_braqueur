@@ -19,9 +19,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
-| J9 Finitions → v1.0 | 🚧 en cours (3/6) |
+| J9 Finitions → v1.0 | 🚧 en cours (4/6) |
 
-Dernier commit : « J9 (3/6) : voitures cabossées, pare-chocs et explosions ». 470 tests, 0 échec.
+Dernier commit : « J9 (4/6) : lueurs, couleurs et étincelles ». 472 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 , « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
@@ -70,7 +70,13 @@ exploser ; tutoriel en bulles dans l'acte 1 (désactivables) ; personnages refai
    éclair, fumée, détonation `CombatSounds` `explosion` préparée au chargement ; blesse à
    moins de `RADIUS`, abîme et pousse les véhicules voisins, fait fuir les passants).
    `repair()` efface tout. Capture : `--degats[=boum]`.
-4. Effets visuels.
+4. ✅ **Effets visuels** : `DayNight` règle au chargement les couleurs (`SATURATION`,
+   `CONTRAST`) et la lueur (`glow`, seuil HDR 1 : seulement ce qui brille ; intensité
+   `glow_for(night)` de `GLOW_DAY` à `GLOW_NIGHT`) ; réglage `Settings.glow` (« Lueurs »,
+   dans les préréglages, coupé en Bas). `Sparks` (`combat/sparks.gd`, réserve de `POOL`
+   gerbes au matériau lumineux du combat) : balle sur une voiture (`Combat`), choc de
+   voiture au-delà de `Vehicle.SPARKS_IMPACT`. Pas fait, à reprendre : secousse de caméra aux
+   explosions.
 5. Tutoriel et équilibrage.
 6. Version 1.0 (endurance, optimisations, icône, documents, liste de tests).
 

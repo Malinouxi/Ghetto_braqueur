@@ -35,6 +35,8 @@ func _ready() -> void:
 		func() -> void: Settings.shadows = not Settings.shadows)
 	_add(grid, func() -> String: return "Anti-aliasing : %s" % Settings.MSAA_LABELS[Settings.msaa],
 		func() -> void: Settings.msaa = (Settings.msaa + 1) % Settings.MSAA_LABELS.size())
+	_add(grid, func() -> String: return "Lueurs : %s" % _on_off(Settings.glow),
+		func() -> void: Settings.glow = not Settings.glow)
 	_add(grid, func() -> String: return "Images/s max : %d" % Settings.max_fps,
 		func() -> void: Settings.max_fps = Settings.next_in(Settings.FPS_CAPS, Settings.max_fps))
 	_add(grid, func() -> String: return "Caméra : %.1f" % Settings.camera_sensitivity,

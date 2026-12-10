@@ -29,6 +29,11 @@ const FOG_CLEAR := Vector3(350.0, 1500.0, 0.01)
 const FOG_RAIN := Vector3(25.0, 420.0, 0.55)
 const FOG_THICK := Vector3(4.0, 140.0, 0.92)
 
+## Couleurs (J9) et lueur des lumières, de jour et de nuit.
+const SATURATION := 1.12
+const CONTRAST := 1.03
+const GLOW_DAY := 0.2
+const GLOW_NIGHT := 0.85
 static var night := 0.0
 ## Heure courante (0 à 24), lisible partout (boutiques, passants) ; midi sans cycle.
 static var clock := 12.0
@@ -67,6 +72,20 @@ func _ready() -> void:
 	_env.fog_density = FOG_CLEAR.z
 	_env.fog_depth_curve = 1.4
 	_env.fog_sky_affect = 0.0
+	# Couleurs des années 80 (J9) : un peu plus saturées et contrastées.
+	# Réglé une fois au chargement (changer ces options recompile le rendu).
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = SATURATION
+	_env.adjustment_contrast = CONTRAST
+	# Lueur des néons et des phares (J9) : seulement ce qui brille vraiment.
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	_env.glow_hdr_threshold = 1.0
+	_env.glow_strength = 1.0
+	_env.glow_bloom = 0.0
+	for i in 7:
+		_env.set_glow_level(i, 1.0 if i in [1, 2, 3] else 0.0)
+	_apply_glow_setting()
+	EventBus.settings_changed.connect(_apply_glow_setting)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = _env
 	add_child(world_env)
@@ -95,6 +114,20 @@ func _process(delta: float) -> void:
 			GameState.day += 1
 		hour = fmod(next, 24.0)
 	_apply()
+
+
+## Lueur selon la nuit : discrète le jour, les néons rayonnent la nuit.
+static func glow_for(night_amount: float) -> float:
+	return lerpf(GLOW_DAY, GLOW_NIGHT, clampf(night_amount, 0.0, 1.0))
+
+
+func _apply_glow_setting() -> void:
+	_env.glow_enabled = Settings.glow
+
+
+## L'environnement (tests).
+func environment() -> Environment:
+	return _env
 
 
 func set_hour(value: float) -> void:
@@ -134,6 +167,7 @@ func _apply() -> void:
 	_env.ambient_light_energy = k[5] * (1.0 - 0.12 * Weather.rain)
 	var to_sun := sun_direction(hour)
 	night = 1.0 - smoothstep(-0.12, 0.1, to_sun.y)
+	_env.glow_intensity = glow_for(night)
 	var energy: float = k[4] * (1.0 - 0.75 * Weather.rain) * (1.0 - 0.55 * Weather.fog)
 	_sun.visible = energy > 0.01 and to_sun.y > -0.05
 	_sun.light_color = k[3]

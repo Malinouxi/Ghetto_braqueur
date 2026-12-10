@@ -456,6 +456,9 @@ func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
 		_fx.impact(stop, hit["normal"], false)
 		EventBus.bullet_hit.emit(stop, dir, hit["collider"])
 		var v := hit["collider"] as Vehicle
+		if v:
+			# Sur la tôle, ça fait des étincelles (J9).
+			Sparks.burst(stop, hit["normal"], 8)
 		if v and v.driver is TrafficCar:
 			(v.driver as TrafficCar).panic(player.global_position)
 	_fx.tracer(muzzle, stop)

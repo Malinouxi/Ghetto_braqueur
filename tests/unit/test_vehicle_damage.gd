@@ -130,3 +130,24 @@ func _spawn(path: String) -> Vehicle:
 	v.position = Vector3(0, 0.3, 0)
 	add_node(v)
 	return v
+
+
+func test_sparks_on_hard_hits() -> void:
+	var scene := Node3D.new()
+	add_node(scene)
+	var before := tree.current_scene
+	tree.current_scene = scene
+	if is_instance_valid(Sparks._current):
+		Sparks._current.queue_free()
+	Sparks._current = null
+	Sparks.burst(Vector3(0, 1, 0), Vector3.UP, 12)
+	var sparks: Sparks = Sparks._current
+	assert_true(is_instance_valid(sparks) and sparks.get_parent() == scene, "une réserve d'étincelles dans la scène")
+	assert_eq(sparks.emitters().size(), Sparks.POOL)
+	var lit := sparks.emitters().filter(func(p: CPUParticles3D) -> bool: return p.emitting)
+	assert_eq(lit.size(), 1, "une gerbe")
+	for i in Sparks.POOL + 2:
+		Sparks.burst(Vector3(i, 1, 0), Vector3.UP, 40)
+	assert_eq(scene.get_children().filter(func(n: Node) -> bool: return n is Sparks).size(), 1, "réutilisée")
+	assert_true(sparks.emitters()[0].amount <= 32, "bornée")
+	tree.current_scene = before
