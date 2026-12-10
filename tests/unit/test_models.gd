@@ -77,3 +77,81 @@ func test_mafia_matches_the_yacht_and_keeps_the_pad_free() -> void:
 				at_ladder += 1
 	assert_eq(on_pad, 0, "rien sur l'hélistation")
 	assert_eq(at_ladder, 0, "on monte par l'échelle de poupe")
+
+
+# --- Voitures (models/vehicles) ---------------------------------------------------------
+
+func _cars() -> Array[VehicleData]:
+	var out: Array[VehicleData] = []
+	for data in VehicleCatalog.load_all():
+		if not VehicleModel.model_path(data).is_empty():
+			out.append(data)
+	return out
+
+
+func test_every_car_has_its_blender_model() -> void:
+	var styles := {}
+	for data in _cars():
+		styles[data.body_style] = true
+	for style: StringName in [&"sedan", &"taxi", &"wagon", &"sport", &"police", &"offroad", &"van", &"tow"]:
+		assert_true(styles.has(style), "un modèle Blender : %s" % style)
+
+
+func test_car_models_keep_their_size() -> void:
+	for data in _cars():
+		var box := BlenderModel.bounds(VehicleModel.model_path(data))
+		var s := data.body_size
+		assert_between(box.size.x, s.x - 0.05, s.x + 0.45, "%s : largeur (rétroviseurs compris)" % data.display_name)
+		assert_between(box.size.z, s.z - 0.05, s.z + 1.6, "%s : longueur (pare-chocs, potence)" % data.display_name)
+		assert_between(box.position.y, data.ground_clearance - 0.15, data.ground_clearance + 0.06, "%s : bas de caisse (bavettes comprises)" % data.display_name)
+		assert_true(box.end.y >= data.ground_clearance + s.y + data.cabin_size.y - 0.05, "%s : le toit" % data.display_name)
+
+
+func test_car_models_show_their_wheels() -> void:
+	# Vu de profil, le flanc de chaque pneu n'est caché par aucun triangle.
+	for data in _cars():
+		var tris := _triangles(VehicleModel.model_path(data))
+		var r := data.wheel_radius
+		var center_y := VehicleModel.rest_ground(data) + r
+		for side: float in [-1.0, 1.0]:
+			var outer := side * (data.track_width * 0.5 + data.wheel_width * 0.5 + 0.005)
+			for z0: float in [-data.wheelbase * 0.5, data.wheelbase * 0.5]:
+				var hidden := 0
+				for dy: float in [-0.6, -0.3, 0.0, 0.3, 0.6]:
+					for dz: float in [-0.6, -0.3, 0.0, 0.3, 0.6]:
+						var p := Vector3(outer, center_y + dy * r, z0 + dz * r)
+						if _blocked(tris, p, p + Vector3(side * 3.0, 0.0, 0.0)):
+							hidden += 1
+				assert_eq(hidden, 0, "%s : roue (%+.0f, %.2f) visible de profil" % [data.display_name, side, z0])
+
+
+func test_car_paint_follows_the_car() -> void:
+	var data := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var red := VehicleModel.body_mesh(data, Color(0.9, 0.1, 0.1))
+	var blue := VehicleModel.body_mesh(data, Color(0.1, 0.2, 0.9))
+	assert_true(red != blue, "une carrosserie par couleur")
+	assert_eq(red.get_surface_count(), 3, "peinture, feux, vitres")
+	# (Sans écran, on ne relit pas les couleurs d'un maillage : on regarde le MeshKit.)
+	var kit := MeshKit.new()
+	BlenderModel.add(VehicleModel.model_path(data), Transform3D.IDENTITY, {BlenderModel.MAIN: kit}, Color(0.9, 0.1, 0.1))
+	assert_true(kit.colors.has(Color(0.9, 0.1, 0.1)), "la peinture prend la couleur demandée")
+	var dark := false
+	for c: Color in kit.colors:
+		if c.r < 0.12 and c.g < 0.12 and c.b < 0.14:
+			dark = true
+			break
+	assert_true(dark, "le reste garde ses couleurs (le noir des passages de roue)")
+
+
+static func _triangles(path: String) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for s: Dictionary in BlenderModel.surfaces_of(path):
+		out.append_array(s["verts"])
+	return out
+
+
+static func _blocked(tris: PackedVector3Array, from: Vector3, to: Vector3) -> bool:
+	for i in range(0, tris.size(), 3):
+		if Geometry3D.segment_intersects_triangle(from, to, tris[i], tris[i + 1], tris[i + 2]) != null:
+			return true
+	return false

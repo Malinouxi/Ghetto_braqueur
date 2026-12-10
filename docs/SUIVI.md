@@ -64,6 +64,33 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      ponts (on ne traverse plus la superstructure).
    - Tests : `test_models.gd` (cotes, baies et passerelle libres, hélistation et échelle de
      poupe libres).
+2. ✅ **Voitures**
+   - Huit modèles (`models/vehicles/<nom du .tres>.glb`, 1 500 à 2 400 triangles), tous tirés
+     d'un même générateur (`models/sources/cars.py`) qui lit les cotes du `.tres` (caisse,
+     habitacle, empattement, voies, roues, suspensions) : caisse à couples avec passages de
+     roue arrondis (noirs dedans), capot et coffre qui plongent, ailes bombées quand le pneu
+     dépasse du capot ; habitacle vitré à montants inclinés, toit bombé, essuie-glaces ;
+     intérieur (sièges, banquette, tableau de bord, volant) ; pare-chocs à bande caoutchouc,
+     calandre, phares carrés ou ronds, clignotants orange, feux arrière en bandeau, feux de
+     recul, plaques, pot d'échappement ; joints des portières, poignées, baguettes chromées
+     (noires pour les voitures pauvres), rétroviseurs, trappe d'essence, antenne.
+   - Par modèle : *Sedanita* (berline), taxi (damier, enseigne lumineuse), *Grosso Familia*
+     (faux bois, galerie chromée, valise), *Vendetta Turbo* (cale avant, phares escamotables,
+     aileron, persiennes, prises d'air, double échappement), *Patrulla* (capot et coffre
+     noirs, bande bleue, « POLICÍA » sur les portières, pare-buffle, projecteurs), *Mulo 4x4*
+     (élargisseurs d'ailes, galerie et rampe de phares, roue de secours, tuba, treuil,
+     bavettes), *Furgón Bravo* (cabine vitrée, porte coulissante, bandes, galerie),
+     *Grúa Paco* (coffres, potence, treuil, rampe orange). Le bras de levage, la rampe de
+     gyrophares et le lettrage restent faits par le jeu.
+   - Roues refaites : flancs arrondis, jante selon la richesse (tôle à trous, enjoliveur à
+     fentes, jante chromée à cinq branches, noire en tout-terrain).
+   - `VehicleModel.model_path(data)` : le modèle Blender s'il existe (sinon l'ancien modèle en
+     boîtes, encore utilisé par les deux-roues, le quad, le buggy et la voiturette). Matériau
+     « peinture » : la couleur de la voiture (`BlenderModel.add(..., paint)`). Une carrosserie
+     d'une nouvelle couleur se construit en 0,45 ms (tableaux préparés une fois par modèle et
+     recopiés d'un bloc ; 3 ms sans ça).
+   - Mesure au centre-ville (`--bench=10`) : 523 appels de dessin (524 avant), 584 000
+     triangles (538 000), même temps de jeu.
 
 ## J7 : avancement
 

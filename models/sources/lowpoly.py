@@ -217,7 +217,7 @@ def plan_nose(y0, y1, w, nose, k=5, tail=0.0):
 	return pts
 
 
-def prism(b, bottom, top, z0, z1, m, m_top=None, cap_bottom=False):
+def prism(b, bottom, top, z0, z1, m, m_top=None, cap_bottom=False, cap_top=True):
 	"""Relie deux plans (même nombre de points) à z0 et z1 : bords, dessus (et
 	dessous). Renvoie les points 3D du haut."""
 	lo = [Vector((p[0], p[1], z0)) for p in bottom]
@@ -226,7 +226,8 @@ def prism(b, bottom, top, z0, z1, m, m_top=None, cap_bottom=False):
 	for i in range(n):
 		j = (i + 1) % n
 		b.face([lo[i], lo[j], hi[j], hi[i]], m)
-	b.face(hi, m_top or m)
+	if cap_top:
+		b.face(hi, m_top or m)
 	if cap_bottom:
 		b.face(list(reversed(lo)), m)
 	return hi

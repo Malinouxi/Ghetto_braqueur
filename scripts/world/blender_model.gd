@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Chaque matériau Blender donne la couleur de ses triangles (couleur de base,
 ## convertie en linéaire comme les constantes Color() du code). Son nom choisit la
-## partie : « lumiere* » = allumé la nuit, « vitre* » = verre, le reste = principal.
+## partie : « lumiere* » = allumé la nuit, « vitre* » = verre, le reste = principal ;
+## « peinture* » prend la couleur demandée (voitures repeintes, garées variées).
 ## Les triangles d'un fichier sont lus une fois puis gardés en cache.
 
 const MAIN := &"main"
@@ -15,20 +16,40 @@ const GLASS := &"glass"
 
 ## Chemin → Array de surfaces {part, color, verts: PackedVector3Array (3 par triangle)}.
 static var _cache := {}
+## Chemin → partie → Array de blocs {verts, normals, colors, paint} (ombrage plat,
+## triangles dégénérés retirés, comme MeshKit.add_triangle).
+static var _ready := {}
 
 
 ## Ajoute le modèle `path`, placé par `xform`, aux MeshKit de `kits` (clés MAIN,
-## LIGHTS, GLASS ; une partie absente va dans MAIN). Renvoie faux si le fichier
-## manque.
-static func add(path: String, xform: Transform3D, kits: Dictionary) -> bool:
+## LIGHTS, GLASS ; une partie absente va dans MAIN). `paint` (si r ≥ 0) remplace la
+## couleur des matériaux « peinture* ». Renvoie faux si le fichier manque.
+static func add(path: String, xform: Transform3D, kits: Dictionary, paint := Color(-1, 0, 0)) -> bool:
 	var surfaces := surfaces_of(path)
 	if surfaces.is_empty():
 		return false
 	var main: MeshKit = kits[MAIN]
+	if xform == Transform3D.IDENTITY:
+		# Chemin rapide (véhicules : une carrosserie par couleur, construite en
+		# cours de partie) : des tableaux tout prêts, recopiés d'un bloc.
+		for part: StringName in _prepared(path):
+			var kit: MeshKit = kits.get(part, main)
+			for block: Dictionary in _prepared(path)[part]:
+				var verts: PackedVector3Array = block["verts"]
+				kit.vertices.append_array(verts)
+				kit.normals.append_array(block["normals"])
+				if block["paint"] and paint.r >= 0.0:
+					var colors := PackedColorArray()
+					colors.resize(verts.size())
+					colors.fill(paint)
+					kit.colors.append_array(colors)
+				else:
+					kit.colors.append_array(block["colors"])
+		return true
 	for s: Dictionary in surfaces:
 		var kit: MeshKit = kits.get(s["part"], main)
 		var verts: PackedVector3Array = s["verts"]
-		var color: Color = s["color"]
+		var color: Color = paint if s["paint"] and paint.r >= 0.0 else s["color"]
 		for i in range(0, verts.size(), 3):
 			kit.add_triangle(xform * verts[i], xform * verts[i + 1], xform * verts[i + 2], color)
 	return true
@@ -48,6 +69,38 @@ static func surfaces_of(path: String) -> Array:
 	root.free()
 	_cache[path] = out
 	return out
+
+
+static func _prepared(path: String) -> Dictionary:
+	if _ready.has(path):
+		return _ready[path]
+	var parts := {}
+	for s: Dictionary in surfaces_of(path):
+		var src: PackedVector3Array = s["verts"]
+		var verts := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in range(0, src.size(), 3):
+			var a: Vector3 = src[i]
+			var b: Vector3 = src[i + 1]
+			var c: Vector3 = src[i + 2]
+			var n := (c - a).cross(b - a)
+			if n.length_squared() < 1e-12:
+				continue
+			n = n.normalized()
+			verts.append_array([a, b, c])
+			normals.append_array([n, n, n])
+		var colors := PackedColorArray()
+		colors.resize(verts.size())
+		colors.fill(s["color"])
+		if not parts.has(s["part"]):
+			parts[s["part"]] = []
+		parts[s["part"]].append({"verts": verts, "normals": normals, "colors": colors, "paint": s["paint"]})
+	_ready[path] = parts
+	return parts
+
+
+static func exists(path: String) -> bool:
+	return ResourceLoader.exists(path)
 
 
 ## Boîte englobante du modèle (repère du fichier).
@@ -102,6 +155,8 @@ static func _collect(node: Node, xform: Transform3D, out: Array) -> void:
 			tris.resize(indices.size() - indices.size() % 3)
 			for i in tris.size():
 				tris[i] = here * verts[indices[i]]
-			out.append({"part": part_of(mat.resource_name if mat else ""), "color": color, "verts": tris})
+			var label := mat.resource_name if mat else ""
+			out.append({"part": part_of(label), "color": color, "verts": tris,
+					"paint": label.to_lower().begins_with("peinture")})
 	for child in node.get_children():
 		_collect(child, here, out)

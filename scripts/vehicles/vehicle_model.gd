@@ -60,6 +60,8 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	instance.mesh = body_mesh(data, paint)
 	if data.is_police() and not data.is_aircraft():
 		instance.add_child(_light_bar(data))
+		if data.body_style == &"police":
+			_police_lettering(instance, data)
 	elif data.body_style == &"tow":
 		instance.add_child(_tow_lift(data))
 		_tow_lettering(instance, data)
@@ -73,6 +75,15 @@ static func body_mesh(data: VehicleData, paint := Color(-1, 0, 0)) -> ArrayMesh:
 	if not _meshes.has(key):
 		_meshes[key] = _build_body_mesh(data, color)
 	return _meshes[key]
+
+
+## Modèle Blender du véhicule (`models/vehicles/<nom du .tres>.glb`), ou "" s'il
+## n'en a pas (il est alors construit ici, en boîtes).
+static func model_path(data: VehicleData) -> String:
+	if data.resource_path.is_empty():
+		return ""
+	var path := "res://models/vehicles/%s.glb" % data.resource_path.get_file().get_basename()
+	return path if BlenderModel.exists(path) else ""
 
 
 ## Rampe de gyrophares sur le toit (voir Vehicle.set_siren).
@@ -123,6 +134,13 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 	var kit := MeshKit.new()
 	var lights := MeshKit.new()
 	var glass := MeshKit.new()
+	# Modèle fait dans Blender (models/vehicles/<fichier>.glb), s'il existe.
+	var model := model_path(data)
+	if not model.is_empty() and BlenderModel.add(model, Transform3D.IDENTITY,
+			{BlenderModel.MAIN: kit, BlenderModel.LIGHTS: lights, BlenderModel.GLASS: glass}, paint):
+		var blender_mesh := kit.commit(MeshKit.vertex_color_material(0.55))
+		blender_mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), blender_mesh)
+		return glass.commit(glass_material(), blender_mesh)
 	var s := data.body_size
 	var bottom := data.ground_clearance
 	var body_y := bottom + s.y * 0.5
@@ -284,6 +302,25 @@ static func _tow_lift(data: VehicleData) -> MeshInstance3D:
 ## Milieu de la traverse du bras de levage replié, repère du véhicule.
 static func tow_lift_rest(data: VehicleData) -> Vector3:
 	return Vector3(0.0, rest_ground(data) + TOW_LOW, data.body_size.z * 0.5 + TOW_ARM)
+
+
+## « POLICÍA » sur les portières arrière (au-dessus de la bande bleue).
+static func _police_lettering(instance: Node3D, data: VehicleData) -> void:
+	var y := data.ground_clearance + data.body_size.y * 0.82
+	for side: float in [-1.0, 1.0]:
+		var label := Label3D.new()
+		label.name = "Lettrage"
+		label.text = "POLICÍA"
+		label.font_size = 64
+		label.pixel_size = 0.0036
+		label.modulate = Color(0.12, 0.2, 0.55)
+		label.outline_size = 0
+		label.shaded = true
+		label.double_sided = false
+		label.visibility_range_end = 45.0
+		label.position = Vector3(side * (data.body_size.x * 0.5 + 0.012), y, data.cabin_offset_z + 0.35)
+		label.rotation.y = side * PI * 0.5
+		instance.add_child(label)
 
 
 ## « GRÚAS PACO » sur les portières.
@@ -890,25 +927,59 @@ static func glass_material() -> ShaderMaterial:
 	return _glass_material
 
 
-## Roue (pneu + jante à rayons, pour qu'on la voie tourner), axe le long de X.
+## Roue (pneu aux flancs arrondis, jante selon la richesse : tôle à trous,
+## enjoliveur, jante chromée à cinq branches ; on la voit tourner), axe le long de X.
 static func build_wheel(data: VehicleData, left: bool) -> Node3D:
 	var key := "roue/%s/%.2f/%.2f/%s" % [data.wealth_tier, data.wheel_radius, data.wheel_width, left]
 	if not _meshes.has(key):
-		var kit := MeshKit.new()
-		var r := data.wheel_radius
-		var w := data.wheel_width
-		var axis := Basis(Vector3.BACK, PI * 0.5)
-		kit.add_cylinder(r, r, w, 14, Transform3D(axis, Vector3.ZERO), TIRE)
-		var outside := (-1.0 if left else 1.0) * (w * 0.5 + 0.01)
-		kit.add_cylinder(r * 0.55, r * 0.55, 0.02, 8, Transform3D(axis, Vector3(outside, 0, 0)), RIM)
-		var spoke := CHROME if data.wealth_tier >= 2 else TRIM
-		for i in 3:
-			var b := Basis(Vector3.RIGHT, PI * i / 3.0)
-			kit.add_box(Vector3(0.03, r * 1.0, 0.06), Transform3D(b, Vector3(outside * 1.05, 0, 0)), spoke)
-		_meshes[key] = kit.commit(MeshKit.vertex_color_material(0.8))
+		_meshes[key] = _wheel_kit(data, left).commit(MeshKit.vertex_color_material(0.8))
 	var holder := MeshInstance3D.new()
 	holder.mesh = _meshes[key]
 	return holder
+
+
+static func _wheel_kit(data: VehicleData, left: bool) -> MeshKit:
+	var kit := MeshKit.new()
+	var r := data.wheel_radius
+	var w := data.wheel_width
+	# Cylindres le long de X : leur axe Y local devient −X.
+	var axis := Basis(Vector3.BACK, PI * 0.5)
+	var bead := w * 0.14
+	kit.add_cylinder(r, r, w - bead * 2.0, 16, Transform3D(axis, Vector3.ZERO), TIRE)
+	kit.add_cylinder(r * 0.86, r, bead, 16, Transform3D(axis, Vector3((w - bead) * 0.5, 0, 0)), TIRE)
+	kit.add_cylinder(r, r * 0.86, bead, 16, Transform3D(axis, Vector3(-(w - bead) * 0.5, 0, 0)), TIRE)
+	var side := -1.0 if left else 1.0
+	var face := side * (w * 0.5 - bead * 0.5)
+	var hub := Transform3D(axis, Vector3(face, 0, 0))
+	var spin := func(angle: float, offset: Vector3) -> Transform3D:
+		return Transform3D(Basis(Vector3.RIGHT, angle), Vector3(face + side * offset.x, offset.y, offset.z))
+	match data.wealth_tier:
+		0:
+			# Jante en tôle peinte, quatre trous, écrou central.
+			kit.add_cylinder(r * 0.6, r * 0.6, bead + 0.012, 12, hub, Color(0.3, 0.3, 0.32))
+			for i in 4:
+				var a := TAU * i / 4.0 + PI * 0.25
+				kit.add_box(Vector3(0.012, r * 0.13, r * 0.13), spin.call(a, Vector3(0.012, cos(a) * r * 0.36, sin(a) * r * 0.36)), DARK)
+			kit.add_cylinder(r * 0.14, r * 0.14, bead + 0.03, 6, hub, TRIM)
+		1:
+			# Enjoliveur bombé à fentes.
+			kit.add_cylinder(r * 0.66, r * 0.66, bead + 0.01, 14, hub, RIM)
+			kit.add_cylinder(r * 0.5, r * 0.5, bead + 0.026, 14, hub, Color(0.86, 0.86, 0.88))
+			for i in 8:
+				var a := TAU * i / 8.0
+				kit.add_box(Vector3(0.01, r * 0.08, r * 0.16), spin.call(a, Vector3(0.008, cos(a) * r * 0.58, sin(a) * r * 0.58)), DARK)
+			kit.add_cylinder(r * 0.12, r * 0.12, bead + 0.04, 8, hub, CHROME)
+		_:
+			# Jante chromée (ou noire, tout-terrain) à cinq branches.
+			var spoke := CHROME if data.wealth_tier == 2 else Color(0.2, 0.2, 0.22)
+			kit.add_cylinder(r * 0.66, r * 0.66, bead + 0.004, 16, hub, DARK)
+			kit.add_cylinder(r * 0.66, r * 0.6, bead + 0.016, 16, Transform3D(axis, Vector3(face + side * 0.002, 0, 0)), spoke)
+			kit.add_cylinder(r * 0.56, r * 0.56, bead + 0.018, 16, hub, Color(0.06, 0.06, 0.07))
+			for i in 5:
+				var a := TAU * i / 5.0
+				kit.add_box(Vector3(0.02, r * 0.14, r * 0.5), spin.call(a, Vector3(0.012, cos(a + PI * 0.5) * r * 0.28, sin(a + PI * 0.5) * r * 0.28)), spoke)
+			kit.add_cylinder(r * 0.16, r * 0.16, bead + 0.04, 10, hub, spoke)
+	return kit
 
 
 static func _at(x: float, y: float, z: float) -> Transform3D:

@@ -17,7 +17,9 @@ Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset exter
 procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : des
 modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus nombreux depuis
 la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
-cargo et *La Dolce Mafia* (`models/ships/`). Chaque modèle est un script Python de
+cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,
+générées par `models/sources/cars.py` depuis les cotes des `.tres`, chargées par
+`VehicleModel.model_path` ; matériau `peinture*` = couleur de la voiture). Chaque modèle est un script Python de
 `models/sources/` (outils communs `lowpoly.py` : `Builder`, `mat()`, `export_glb()` ; repère
 Blender +Y = avant = −Z dans Godot ; `.gdignore` : Godot ne les importe pas), lancé dans
 Blender : `exec(open(".../lowpoly.py").read())` puis le script, puis `export_glb(...)`.
