@@ -433,6 +433,37 @@ func test_building_details_stay_on_the_building() -> void:
 	assert_eq(tested, 150, "bâtiments habillés")
 
 
+func test_window_relief_follows_the_windows() -> void:
+	# Appuis (et encadrements) : un par fenêtre entière de la façade sur rue,
+	# collés au mur, sous la fenêtre que dessine le shader.
+	var map := _map()
+	var checked := 0
+	for b in map.buildings:
+		if b.front == 0.0 or b.size.y < 8.0:
+			continue
+		var batch := BuildingDetails.Batch.new()
+		BuildingDetails.add(batch, b, b.position.y, 0.2)
+		var front := BuildingDetails.Face.new(Vector3(0, 0, b.front), b)
+		var rows := BuildingDetails.window_rows(b, 0.0)
+		var cols := BuildingDetails.window_columns(b, front)
+		assert_eq(batch.relief.size(), rows.size() * cols.size(), "un appui par fenêtre (quartier modeste)")
+		var inv := Transform3D(Basis(Vector3.UP, b.yaw), b.position).affine_inverse()
+		for xf in batch.relief:
+			var local := inv * xf.origin
+			assert_almost(local.z * b.front, b.size.z * 0.5 + 0.07, 0.01, "collé à la façade sur rue")
+			var u := local.x
+			var near := INF
+			for c in cols:
+				near = minf(near, absf(c - u))
+			assert_almost(near, 0.0, 0.01, "sous une colonne de fenêtres")
+			var in_floor := fposmod(local.y + 0.05, BuildingDetails.FH)
+			assert_almost(in_floor, BuildingDetails.WINDOW_BOTTOM * BuildingDetails.FH, 0.01, "au bas de la fenêtre")
+		checked += 1
+		if checked >= 60:
+			break
+	assert_eq(checked, 60, "bâtiments vérifiés")
+
+
 func test_doors_avoid_shopfronts() -> void:
 	var b := IslandMap.Building.new()
 	b.size = Vector3(14.0, 10.0, 10.0)

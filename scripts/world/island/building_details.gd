@@ -40,6 +40,9 @@ class Batch:
 	## Pièces visibles de loin (rebords, corniches, cages d'escalier, réservoirs).
 	var far: Array[Transform3D] = []
 	var far_colors := PackedColorArray()
+	## Relief des fenêtres (appuis, linteaux, encadrements) : vu de tout près.
+	var relief: Array[Transform3D] = []
+	var relief_colors := PackedColorArray()
 	## Cylindres (réservoirs, paraboles).
 	var cylinders: Array[Transform3D] = []
 	var cylinder_colors := PackedColorArray()
@@ -47,7 +50,7 @@ class Batch:
 	var roofs := MeshKit.new()
 
 	func is_empty() -> bool:
-		return near.is_empty() and far.is_empty() and cylinders.is_empty() and roofs.is_empty()
+		return near.is_empty() and far.is_empty() and relief.is_empty() and cylinders.is_empty() and roofs.is_empty()
 
 
 ## Une façade : normale sortante locale (±X ou ±Z), axe le long de la façade,
@@ -96,6 +99,7 @@ static func add(batch: Batch, b: IslandMap.Building, ground: float, wealth: floa
 	var rows := window_rows(b, rise)
 	if rise < 1.5:
 		_add_door(batch, xf, b, front, rise, shopfronts, rng)
+	_add_relief(batch, xf, b, front, rows, rise, wealth, rng)
 	match b.roof:
 		IslandMap.ROOF_PARAPET:
 			_add_parapet(batch, xf, b)
@@ -150,6 +154,55 @@ static func window_columns(b: IslandMap.Building, face: Face) -> PackedFloat32Ar
 	for k in range(first, last + 1):
 		cols.append(((k + 0.5) * WS - a0) * sgn)
 	return cols
+
+
+# --- Relief des façades ----------------------------------------------------------
+
+## Largeur d'une fenêtre dessinée par le shader (marges de part et d'autre).
+static func window_width(b: IslandMap.Building) -> float:
+	return WS * (1.0 - 2.0 * lerpf(0.4, 0.12, b.window_size))
+
+
+## Façades en relief : soubassement, bandeaux entre les étages, chaînes d'angle
+## (de loin) ; appuis sous les fenêtres de la rue et, chez les plus aisés,
+## linteaux et encadrements (de près). Calés sur la grille du shader.
+static func _add_relief(batch: Batch, xf: Transform3D, b: IslandMap.Building, front: Face,
+		rows: PackedInt32Array, rise: float, wealth: float, rng: RandomNumberGenerator) -> void:
+	var w := b.size.x
+	var d := b.size.z
+	var light := b.color.lerp(Color.WHITE, 0.22)
+	var dark := b.color.darkened(0.28)
+	# Soubassement : du pied du bâtiment à 0,5 m au-dessus du sol de la rue.
+	var plinth := maxf(rise, 0.0) + 0.5
+	_box(batch.far, batch.far_colors, xf, Vector3(0, plinth * 0.5, 0), Vector3(w + 0.1, plinth, d + 0.1), dark)
+	# Bandeaux : un tous les deux étages (tous chez les riches), sous le toit exclu.
+	var step := 1 if wealth > 0.6 else 2
+	var m := 1
+	while m * FH < b.size.y - 1.2:
+		if m % step == 0 or m == 1:
+			_box(batch.far, batch.far_colors, xf, Vector3(0, m * FH + 0.05, 0), Vector3(w + 0.12, 0.16, d + 0.12), light)
+		m += 1
+	# Chaînes d'angle (pilastres aux quatre coins).
+	if b.size.y > 6.0 and rng.randf() < 0.35 + wealth * 0.5:
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				_box(batch.far, batch.far_colors, xf, Vector3(sx * (w * 0.5 - 0.22), b.size.y * 0.5, sz * (d * 0.5 - 0.22)),
+						Vector3(0.56, b.size.y - 0.4, 0.56), light)
+	# Appuis (et linteaux, encadrements) des fenêtres de la façade sur rue.
+	var ww := window_width(b)
+	var framed := wealth > 0.55
+	var sill_color := light if wealth > 0.3 else b.color.lerp(Color(0.7, 0.68, 0.62), 0.5)
+	var cols := window_columns(b, front)
+	for row in rows:
+		var y0 := row * FH + WINDOW_BOTTOM * FH
+		var y1 := row * FH + WINDOW_TOP * FH
+		for u in cols:
+			_box(batch.relief, batch.relief_colors, xf, front.point(u, y0 - 0.05, 0.07), front.size(ww + 0.22, 0.1, 0.16), sill_color)
+			if framed:
+				_box(batch.relief, batch.relief_colors, xf, front.point(u, y1 + 0.08, 0.05), front.size(ww + 0.3, 0.16, 0.1), sill_color)
+				for side: float in [-1.0, 1.0]:
+					_box(batch.relief, batch.relief_colors, xf, front.point(u + side * (ww * 0.5 + 0.06), (y0 + y1) * 0.5, 0.03),
+							front.size(0.12, y1 - y0, 0.06), sill_color)
 
 
 # --- Toits ----------------------------------------------------------------------

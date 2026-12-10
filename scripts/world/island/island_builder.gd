@@ -25,6 +25,8 @@ const COLLISION_CELL := 64.0
 ## Détails des bâtiments : rebords, toits en pente et réservoirs de loin, le reste de près.
 const DETAIL_FAR_VISIBILITY := 450.0
 const DETAIL_NEAR_VISIBILITY := 280.0
+## Relief des fenêtres (appuis, encadrements) : invisible au-delà.
+const DETAIL_RELIEF_VISIBILITY := 110.0
 const ROOF_VISIBILITY := 700.0
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
@@ -569,6 +571,7 @@ func _build_building_details() -> void:
 		var suffix := "%d_%d" % [chunk.x, chunk.y]
 		_add_detail_instances(node, "Details_loin_" + suffix, box, batch.far, batch.far_colors, DETAIL_FAR_VISIBILITY)
 		_add_detail_instances(node, "Details_pres_" + suffix, box, batch.near, batch.near_colors, DETAIL_NEAR_VISIBILITY)
+		_add_detail_instances(node, "Details_fenetres_" + suffix, box, batch.relief, batch.relief_colors, DETAIL_RELIEF_VISIBILITY)
 		_add_detail_instances(node, "Cylindres_" + suffix, cylinder, batch.cylinders, batch.cylinder_colors,
 				DETAIL_FAR_VISIBILITY * 0.7)
 		if not batch.roofs.is_empty():
@@ -696,6 +699,64 @@ func _add_storefront(kit: MeshKit, lit: MeshKit, sf: IslandMap.Storefront, xf: T
 		kit.add_box(Vector3(b - a, 0.25, 0.03), xf * Transform3D(Basis.IDENTITY, Vector3((a + b) * 0.5, 2.36, -1.31)), c)
 	var board := minf(w - 0.6, 5.5)
 	kit.add_box(Vector3(board, 0.75, 0.1), xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 3.35, -0.06)), Color(0.07, 0.05, 0.09))
+	_add_storefront_details(kit, lit, sf, xf, door_x, x0, x1, board, frame)
+
+
+## Détails d'une vitrine (Modèles 5/6) : porte vitrée à poignée et marche,
+## allège carrelée sous la vitrine, marchandises sur deux étagères (devant le
+## fond allumé), coffre du rideau de fer, bras et joues de l'auvent, cadre et
+## spots de l'enseigne. Tirage propre à la vitrine (sa position).
+func _add_storefront_details(kit: MeshKit, lit: MeshKit, sf: IslandMap.Storefront, xf: Transform3D,
+		door_x: float, x0: float, x1: float, board: float, frame: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = IslandGenerator.spot_seed(139, sf.position)
+	var at := func(x: float, y: float, z: float) -> Transform3D:
+		return xf * Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+	var iron := Color(0.14, 0.14, 0.16)
+	# Porte : chambranle, vitre haute, poignée, marche.
+	kit.add_box(Vector3(1.25, 0.1, 0.12), at.call(door_x, 2.3, -0.06), frame)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.1, 2.3, 0.12), at.call(door_x + side * 0.57, 1.15, -0.06), frame)
+	kit.add_box(Vector3(0.75, 1.0, 0.02), at.call(door_x, 1.55, -0.09), Color(0.2, 0.26, 0.32))
+	kit.add_box(Vector3(0.04, 0.3, 0.05), at.call(door_x + 0.36, 1.05, -0.12), Color(0.8, 0.78, 0.7))
+	kit.add_box(Vector3(1.4, 0.12, 0.45), at.call(door_x, 0.06, -0.22), Color(0.55, 0.54, 0.52))
+	# Allège carrelée sous la vitrine.
+	var tile := frame.lerp(Color(0.85, 0.82, 0.75), 0.55)
+	kit.add_box(Vector3(x1 - x0, 0.42, 0.06), at.call((x0 + x1) * 0.5, 0.21, -0.04), tile)
+	var tiles := int((x1 - x0) / 0.3)
+	for i in range(1, tiles):
+		kit.add_box(Vector3(0.015, 0.42, 0.065), at.call(x0 + i * (x1 - x0) / tiles, 0.21, -0.04), frame)
+	# Marchandises sur deux étagères, en silhouettes colorées devant le fond.
+	for shelf: float in [0.78, 1.42]:
+		kit.add_box(Vector3(x1 - x0 - 0.1, 0.03, 0.12), at.call((x0 + x1) * 0.5, shelf, -0.1), frame)
+		var x := x0 + 0.15
+		while x < x1 - 0.25:
+			var wd := rng.randf_range(0.12, 0.3)
+			var ht := rng.randf_range(0.12, 0.42)
+			var c := Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.8), rng.randf_range(0.4, 0.9))
+			kit.add_box(Vector3(wd, ht, 0.08), at.call(x + wd * 0.5, shelf + 0.015 + ht * 0.5, -0.11), c)
+			x += wd + rng.randf_range(0.04, 0.18)
+	# Coffre du rideau de fer au-dessus de la vitrine.
+	kit.add_box(Vector3(x1 - x0 + 0.2, 0.22, 0.2), at.call((x0 + x1) * 0.5, 2.6, -0.1), Color(0.5, 0.5, 0.52))
+	# Auvent : joues triangulaires et bras en fer.
+	var w := sf.width
+	for side: float in [-1.0, 1.0]:
+		var x := side * w * 0.5
+		kit.add_hexahedron([xf * Vector3(x - 0.02, 2.9, 0.0), xf * Vector3(x + 0.02, 2.9, 0.0),
+				xf * Vector3(x - 0.02, 2.95, 0.0), xf * Vector3(x + 0.02, 2.95, 0.0),
+				xf * Vector3(x - 0.02, 2.45, -1.3), xf * Vector3(x + 0.02, 2.45, -1.3),
+				xf * Vector3(x - 0.02, 2.5, -1.3), xf * Vector3(x + 0.02, 2.5, -1.3)] as Array[Vector3], sf.awning)
+		kit.add_box(Vector3(0.04, 0.04, 1.35), xf * Transform3D(Basis(Vector3.RIGHT, 0.6), Vector3(side * (w * 0.5 - 0.15), 2.3, -0.55)), iron)
+	# Enseigne : cadre clair et deux spots sur potences.
+	var trim := sf.neon.lerp(Color.WHITE, 0.5)
+	for y: float in [2.96, 3.74]:
+		kit.add_box(Vector3(board + 0.1, 0.05, 0.12), at.call(0.0, y, -0.07), trim)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.05, 0.83, 0.12), at.call(side * (board * 0.5 + 0.03), 3.35, -0.07), trim)
+		var spot := Vector3(side * board * 0.3, 3.95, -0.45)
+		kit.add_box(Vector3(0.03, 0.03, 0.42), at.call(spot.x, 3.95, -0.24), iron)
+		kit.add_box(Vector3(0.14, 0.1, 0.14), at.call(spot.x, spot.y, spot.z), iron)
+		lit.add_box(Vector3(0.1, 0.02, 0.1), at.call(spot.x, spot.y - 0.055, spot.z), Color(1.0, 0.92, 0.7))
 
 
 ## Tags à la bombe sur les façades des quartiers sales : une tache de couleur

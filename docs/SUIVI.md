@@ -139,7 +139,23 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      gouverne, stabilisateur ; roues carénées, jambes à ressort ; immatriculation peinte ;
      phare, feux, stroboscope, antenne. 1 460 à 1 940 triangles.
    - Tests : verrière, feux, posé au sol, siège sous la pilote, rien au-dessus du moyeu, place
-     pour le rotor de queue, envergure, rien devant l'hélice.
+     pour le rotor de queue, envergure, rien devant l'hélice. Commit `5bdd645`.
+5. ✅ **Façades et vitrines** (les bâtiments publics restent à reprendre)
+   - Façades en relief (`BuildingDetails._add_relief`, toujours en instances du cube unitaire,
+     calées sur la grille du shader) : soubassement sombre, bandeaux clairs entre les étages
+     (un sur deux, tous dans les quartiers riches), chaînes d'angle ; appuis sous chaque
+     fenêtre de la façade sur rue, linteaux et encadrements chez les riches. Les fenêtres vont
+     dans un lot à part (`Batch.relief`, « Details_fenetres_* ») dessiné jusqu'à
+     `DETAIL_RELIEF_VISIBILITY` (110 m) : sans ça, plus d'un million de triangles au
+     centre-ville.
+   - Vitrines (`IslandBuilder._add_storefront_details`, tirage `spot_seed(139, position)`) :
+     porte vitrée à chambranle, poignée et marche ; allège carrelée ; marchandises colorées
+     sur deux étagères (silhouettes devant le fond allumé la nuit) ; coffre du rideau de fer ;
+     joues et bras de l'auvent ; cadre de l'enseigne et deux spots allumés la nuit.
+   - Mesures (`--bench=10`) : centre-ville 538 appels de dessin (523), 653 000 triangles
+     (584 000) ; planque 283 appels, 540 000 triangles ; temps de jeu inchangé.
+   - Test : `test_window_relief_follows_the_windows` (un appui par fenêtre, collé au mur,
+     sous la colonne et au bas de la fenêtre du shader).
 
 ## J7 : avancement
 
