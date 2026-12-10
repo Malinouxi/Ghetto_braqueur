@@ -295,6 +295,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   tourner la `MissionRun` (étape, véhicules de mission par nom, point de reprise), le repère
   (`MissionMarker`) et le GPS. Réussite : argent, `GameState.flags["mission_<id>"]`, sauvegarde.
   Échec (mort, arrestation, voiture perdue ou épave) : `MissionHud` propose Réessayer / Abandonner.
+- Acte 2 (port) : rangs `MissionCatalog.RANKS` (`flags["rang"]`, `MissionData.promotes`),
+  `StepCollect` (caisses posées autour d'un lieu, `points` en décalages, ou flottant sur la
+  houle avec `at_sea` ; maillage partagé `crate_mesh()`), donneur `leboeuf` (commissariat),
+  pot-de-vin `Bribe` (`police/bribe.gd` : cabine en état de marche, `Wanted.clear(&"pot_de_vin")`).
+  Capture d'une mission à une étape donnée : `--mission=<id>,<n° d'étape>`.
 - Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
   bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
   (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté

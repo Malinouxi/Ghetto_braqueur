@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_collect.gd" id="4_collect"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="5_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("5_van")
+place = "Port"
+distance = 25.0
+paint = Color(0.82, 0.9, 1, 1)
+tag = &"camion"
+text = "Prends le camion frigorifique de Morue."
+lines = PackedStringArray("morue|Le camion bleu glacier, comme d'habitude. Cette fois, il repart plein.")
+checkpoint = true
+
+[sub_resource type="Resource" id="park"]
+script = ExtResource("3_goto")
+place = "Quai du cargo"
+radius = 10.0
+vehicle = &"camion"
+text = "Gare le camion au quai du cargo."
+lines = PackedStringArray("morue|Les douaniers ont fouillé le cargo de fond en comble. Mais pas entre les conteneurs.")
+
+[sub_resource type="Resource" id="crates"]
+script = ExtResource("4_collect")
+place = "Quai du cargo"
+points = PackedVector3Array(-30, 0, -24, -17, 0, -24, -24, 0, 8, -12, 0, 8)
+noun = "caisses de rhum"
+text = "Trouve les caisses de rhum entre les conteneurs"
+lines = PackedStringArray("morue|Quatre caisses de rhum de Santiago. Ne les ouvre pas. Et si un docker pose des questions, c'est du poisson.", "marisol|Du poisson en caisse de bois ?", "morue|Du poisson très sec.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Entrepôts"
+radius = 8.0
+vehicle = &"camion"
+leave_vehicle = true
+no_wanted = true
+min_health = 0.3
+text = "Remonte dans le camion et livre le rhum aux entrepôts."
+lines = PackedStringArray("marisol|Quatre caisses. Le camion sent la canne à sucre.", "morue|Le camion sent le poisson. Répète après moi.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_2"
+title = "Du poisson très sec"
+giver = &"morue"
+act = 2
+pitch = "La petite naufragée ! Il paraît que tu as rangé le Grand Kévin au placard, et que tu m'apportes mes cinq mille dollars. Avec les intérêts de la semaine ? Bien. Tu es plus douée que mes neveux. Rhum, cigares, électronique... j'ai besoin de quelqu'un qui conduit vite et qui pose peu de questions."
+intro = PackedStringArray("marisol|Cinq mille dollars, en billets du Grand Kévin. Il n'en aura plus besoin. On est quittes ?", "morue|Quittes ! Et associés. Enfin, tu travailles et je suis associé.", "marisol|Ça me rappelle quelqu'un.")
+outro = PackedStringArray("morue|Livré, rangé, oublié. Tu n'es plus une petite frappe : tu es un soldat de Morue.", "morue|Un conseil : le Commissaire Lebœuf a le nez fin. Il va vouloir sa part. Va le voir avant qu'il vienne te voir.", "marisol|Un flic qui veut sa part. C'est l'île, ça.")
+steps = [SubResource("take"), SubResource("park"), SubResource("crates"), SubResource("deliver")]
+reward = 1000
+requires = Array[StringName]([&"chucho_3"])
+promotes = 1

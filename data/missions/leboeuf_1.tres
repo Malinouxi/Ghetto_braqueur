@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="5_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("5_van")
+place = "Commissariat"
+distance = 35.0
+paint = Color(0.92, 0.92, 0.88, 1)
+tag = &"fourgon"
+wanted_stars = 2
+text = "Vole le fourgon des pièces à conviction."
+lines = PackedStringArray("leboeuf|Le fourgon blanc, garé derrière. Les clés sont sur le contact. Je suis distrait, ces temps-ci.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+wait = 2.0
+text = "Sème la police (elle ne sait pas que c'est arrangé)."
+lines = PackedStringArray("leboeuf|Mes hommes doivent croire à un vrai vol. Ne les abîme pas trop, j'ai des quotas.")
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("4_goto")
+place = "Entrepôts"
+radius = 8.0
+vehicle = &"fourgon"
+leave_vehicle = true
+no_wanted = true
+min_health = 0.3
+text = "Cache le fourgon aux entrepôts de Morue."
+lines = PackedStringArray("marisol|Des magnétoscopes japonais, des cassettes, trois caisses de cigares... C'est une saisie ou un magasin ?", "leboeuf|C'est un inventaire. Qui n'aura jamais lieu.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"leboeuf_1"
+title = "La part du Commissaire"
+giver = &"leboeuf"
+act = 2
+pitch = "Mademoiselle Vega. Le camion de poisson de Morue sent le rhum jusqu'à mon bureau. Je ne dirai rien, bien sûr : je suis un ami du commerce. Mais l'Agence envoie demain un fédéral, un certain Dupont-Smith, inventorier nos saisies. Si le fourgon des pièces à conviction disparaissait cette nuit... plus d'inventaire, plus de questions."
+intro = PackedStringArray("marisol|Et ce que contient le fourgon ?", "leboeuf|Morue en revend la moitié. L'autre moitié, c'est ma retraite.", "marisol|Et moi ?", "leboeuf|Toi, tu gagnes un ami dans la police. Ça n'a pas de prix. Enfin, si : le mien.")
+outro = PackedStringArray("leboeuf|Parfait. Le fédéral trouvera un registre vide et une machine à café.", "leboeuf|Si un jour tu as des ennuis, trouve une cabine et appelle-moi. Les étoiles, ça s'efface. Contre un petit quelque chose.", "marisol|Un petit quelque chose qui grossit à chaque appel, je parie.", "leboeuf|L'inflation, ma jolie. Même la police n'y peut rien.")
+steps = [SubResource("take"), SubResource("lose"), SubResource("deliver")]
+reward = 800
+requires = Array[StringName]([&"morue_2"])

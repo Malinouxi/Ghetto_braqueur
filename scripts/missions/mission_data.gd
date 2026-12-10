@@ -25,6 +25,8 @@ extends Resource
 ## Job répétable (« taxi », « livraison ») : construit par Jobs, sans
 ## progression de l'histoire. Vide : mission de l'histoire.
 @export var job: StringName
+## Rang atteint en la réussissant (MissionCatalog.RANKS ; 0 : pas de promotion).
+@export var promotes := 0
 ## Heures où le donneur la propose (début, fin ; fin < début : la nuit).
 @export var hours := Vector2(0.0, 24.0)
 

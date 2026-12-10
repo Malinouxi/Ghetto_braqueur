@@ -13,7 +13,8 @@ extends RefCounted
 
 ## Le nombre d'étoiles change.
 signal stars_changed(stars: int, previous: int)
-## Plus personne ne la cherche : `reason` = &"semee", &"morte", &"arretee", &"debug".
+## Plus personne ne la cherche : `reason` = &"semee", &"morte", &"arretee",
+## &"pot_de_vin" (Lebœuf, acte 2), &"debug".
 signal cleared(reason: StringName)
 
 const MAX_STARS := 5

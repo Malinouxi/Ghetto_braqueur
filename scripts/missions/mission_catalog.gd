@@ -14,7 +14,14 @@ const PATHS: Array[String] = [
 	"res://data/missions/chatarra_2.tres",
 	"res://data/missions/morue_1.tres",
 	"res://data/missions/chucho_3.tres",
+	# Acte 2 : le port.
+	"res://data/missions/morue_2.tres",
+	"res://data/missions/leboeuf_1.tres",
 ]
+
+## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].
+const RANKS: Array[String] = ["Petite frappe", "Soldat", "Lieutenant", "Capo", "Marraine"]
+const RANK_FLAG := "rang"
 
 ## Donneurs : nom affiché, lieu (près duquel il se tient), position dans le
 ## repère du lieu (−Z : vers la rue), couleur des répliques et de l'icône.
@@ -34,6 +41,11 @@ const GIVERS := {
 	&"morue": {
 		"name": "Capitaine Morue", "place": "Port", "offset": Vector3(-3.5, 0.0, 1.0),
 		"color": Color(0.7, 0.8, 1.0),
+	},
+	# Acte 2 : le flic ripou, devant son commissariat.
+	&"leboeuf": {
+		"name": "Commissaire Lebœuf", "place": "Commissariat", "offset": Vector3(2.2, 0.0, -3.2),
+		"color": Color(1.0, 0.55, 0.35),
 	},
 }
 ## Ceux qui parlent sans donner de missions.
@@ -62,6 +74,15 @@ static func speaker_name(who: StringName) -> String:
 	if SPEAKERS.has(who):
 		return SPEAKERS[who]["name"]
 	return GIVERS[who]["name"] if GIVERS.has(who) else String(who).capitalize()
+
+
+## Rang actuel (index dans RANKS).
+static func rank() -> int:
+	return int(GameState.flags.get(RANK_FLAG, 0))
+
+
+static func rank_name() -> String:
+	return RANKS[clampi(rank(), 0, RANKS.size() - 1)]
 
 
 static func speaker_color(who: StringName) -> Color:
@@ -131,4 +152,20 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.BOTTOM] = Color(0.12, 0.16, 0.3)
 			l.colors[S.SHOES] = Color(0.1, 0.08, 0.07)
 			l.colors[S.HAT] = Color(0.1, 0.14, 0.3)
+		&"leboeuf":
+			# Le commissaire ripou : chemise d'uniforme tendue sur le ventre,
+			# moustache, lunettes d'aviateur, casquette de la police.
+			l.body = &"costaud"
+			l.top = &"chemise"
+			l.hair = &"court"
+			l.hat = &"casquette"
+			l.glasses = true
+			l.mustache = true
+			l.height = 1.0
+			l.colors[S.SKIN] = Color(0.9, 0.68, 0.55)
+			l.colors[S.HAIR] = Color(0.25, 0.16, 0.08)
+			l.colors[S.TOP] = Color(0.55, 0.68, 0.85)
+			l.colors[S.BOTTOM] = Color(0.12, 0.15, 0.28)
+			l.colors[S.SHOES] = Color(0.05, 0.05, 0.05)
+			l.colors[S.HAT] = Color(0.12, 0.15, 0.28)
 	return l

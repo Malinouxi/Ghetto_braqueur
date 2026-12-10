@@ -373,11 +373,13 @@ func _on_stars_changed(stars: int, previous: int) -> void:
 
 
 func _on_cleared(reason: StringName) -> void:
-	if reason != &"semee" or not is_inside_tree():
+	if (reason != &"semee" and reason != &"pot_de_vin") or not is_inside_tree():
 		return
 	_audio.stream = PoliceSounds.get_sound(&"semee")
 	_audio.play()
-	EventBus.toast_requested.emit("Semée ! La police a perdu ta trace.")
+	# Le pot-de-vin a sa propre réplique (Bribe).
+	if reason == &"semee":
+		EventBus.toast_requested.emit("Semée ! La police a perdu ta trace.")
 
 
 func _toast(text: String, force := false) -> void:

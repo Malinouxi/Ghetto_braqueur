@@ -17,14 +17,46 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
+| Acte 2 « Le Port » | en cours : étape 1/6 faite |
 
-Dernier commit : « Modèles : correctifs des embranchements et du décollage » (retours du joueur). 423 tests, 0 échec.
+Dernier commit : « Acte 2 (1/6) : Morue recrute, Lebœuf veut sa part ». 428 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur les listes « À tester (Modèles) », « À tester (J7) », « À tester
-(J6) » (moto, météo, FPS sur toute l'île, partie de 30 minutes) et « À tester (J5) » (surtout
-la difficulté des fusillades et les chronos) passent avant tout. Ensuite : l'**acte 2**
-(missions du Capitaine Morue, port et mer), en jalon à part. Les personnages (nouveau modèle
-Blender, même animation par shader) restent à refaire, plus tard, comme le joueur l'a choisi.
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
+passent avant tout. Sinon : l'étape 2 de l'acte 2 (contrebande en mer, plus bas). Les
+personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
+comme le joueur l'a choisi.
+
+## Acte 2 « Le Port » : avancement
+
+Lancé le 10 décembre (« Attaque la suite du programme »). Choix du joueur :
+
+- **8 à 10 missions** d'histoire (environ une heure, comme l'acte 1) ;
+- une **nouvelle bande** de contrebandiers rivale (chef, look, hors-bords) ;
+- fin de l'acte : Marisol reprend le port, qui lui verse un **revenu quotidien**, et un
+  hors-bord de course à elle ;
+- le Commissaire Lebœuf : **pot-de-vin** pour effacer les étoiles, de plus en plus cher.
+
+Découpage :
+
+1. ✅ **Ouverture** : rangs (`MissionCatalog.RANKS`, `GameState.flags["rang"]`,
+   `MissionData.promotes` : « Promotion : Soldat ! ») ; étape `StepCollect` (caisses de
+   contrebande posées au sol ou flottant sur la houle, prises en passant tout près, à pied,
+   en voiture ou en bateau, compteur dans la consigne) ; donneur **Commissaire Lebœuf**
+   devant le commissariat ; pot-de-vin `Bribe` (après « La part du Commissaire » : recherchée,
+   devant une cabine qui marche, bouton Action « Appeler Lebœuf : N $ » ; 300 $ l'étoile,
+   +25 % par appel payé, `flags["pots_de_vin"]`). Missions `morue_2` « Du poisson très sec »
+   (Marisol rembourse Morue avec l'argent de Kévin ; caisses de rhum entre les conteneurs du
+   quai du cargo, livrées aux entrepôts ; promue Soldat) et `leboeuf_1` « La part du
+   Commissaire » (voler le fourgon des pièces à conviction avant l'inventaire du fédéral
+   Dupont-Smith, semer la police, le cacher chez Morue). Capture : `--mission=morue_2,2`
+   (directement à l'étape 3, à son lieu).
+2. **Contrebande en mer** : repêcher des caisses larguées, le rhum de l'Îlot sous le nez des
+   garde-côtes.
+3. **Le port et Lebœuf** : électronique japonaise dans les conteneurs, Lebœuf dans les
+   missions.
+4. **Poursuites en hors-bord** : la bande rivale, à rattraper ou à semer en mer.
+5. **La trahison** : la grosse livraison tourne au piège, police à quatre étoiles, fuite.
+6. **Finale sur le cargo**, puis le port à elle (revenu quotidien, hors-bord) ; fin du jalon.
 
 ## Retours du joueur sur « Modèles »
 

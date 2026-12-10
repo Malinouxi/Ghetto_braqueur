@@ -207,6 +207,9 @@ func _complete() -> void:
 	GameState.add_money(data.reward)
 	if data.job == &"":
 		GameState.flags[data.flag()] = true
+	if data.promotes > MissionCatalog.rank():
+		GameState.flags[MissionCatalog.RANK_FLAG] = data.promotes
+		EventBus.toast_requested.emit("Promotion : %s !" % MissionCatalog.rank_name())
 	SaveGame.save(_hour())
 	EventBus.mission_passed.emit(data, data.reward)
 	_update_givers()

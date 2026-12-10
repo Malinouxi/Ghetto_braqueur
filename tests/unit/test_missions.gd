@@ -68,7 +68,7 @@ func test_catalog_is_consistent() -> void:
 		for s: Variant in data.steps:
 			assert_true(s is MissionStep, "%s : étape valide" % data.id)
 			for prop: String in ["place"]:
-				if s is StepGoTo or s is StepSteal:
+				if s is StepGoTo or s is StepSteal or s is StepCollect:
 					var place: String = s.get(prop)
 					if not place.begins_with("giver:") and not place.is_empty():
 						assert_false(map.landmark(place).is_empty(), "%s : lieu « %s » sur la carte" % [data.id, place])
@@ -602,6 +602,169 @@ func test_fish_delivery_is_feasible() -> void:
 	var to: Vector3 = map.landmark(deliver.place)["position"]
 	var length := IslandMap.RoadGraph.length_of(map.graph.route(Vector2(from.x, from.z), Vector2(to.x, to.z)))
 	assert_between(length / deliver.time_limit, 5.0, 15.0, "%d m en %d s" % [length, deliver.time_limit])
+
+
+# --- Acte 2 : le port --------------------------------------------------------------------
+
+## Fin de l'acte 1 : Morue propose l'acte 2 ; Lebœuf seulement après lui.
+func test_act2_opening_chain() -> void:
+	var missions := _missions()
+	for id in [&"fredo_1", &"chucho_1", &"chatarra_1", &"fredo_2", &"chucho_2", &"chatarra_2", &"morue_1"]:
+		GameState.flags["mission_%s" % id] = true
+	missions._update_givers()
+	assert_eq(missions.available_for(&"morue"), null, "rien chez Morue avant la finale de l'acte 1")
+	GameState.flags["mission_chucho_3"] = true
+	missions._update_givers()
+	var offered := missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_2", "Morue ouvre l'acte 2")
+	assert_eq(offered.act, 2, "acte 2")
+	var leboeuf := missions.giver(&"leboeuf")
+	assert_true(leboeuf != null, "Lebœuf est devant le commissariat")
+	var at := leboeuf.global_position
+	var map := _map()
+	assert_true(map.road_clearance_at(at.x, at.z).x > 0.3, "sur le trottoir, pas sur la chaussée")
+	for b in map.buildings:
+		var rel := Vector2(at.x - b.position.x, at.z - b.position.z).rotated(b.yaw)
+		assert_false(absf(rel.x) < b.size.x * 0.5 and absf(rel.y) < b.size.z * 0.5, "pas dans un bâtiment")
+	assert_eq(missions.available_for(&"leboeuf"), null, "Lebœuf attend son tour")
+	GameState.flags["mission_morue_2"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"leboeuf")
+	assert_true(offered != null and offered.id == &"leboeuf_1", "puis Lebœuf veut sa part")
+
+
+## « Du poisson très sec » de bout en bout : le camion, les quatre caisses
+## entre les conteneurs (à pied), la livraison ; promue Soldat.
+func test_rum_crates_from_start_to_promotion() -> void:
+	var missions := _missions()
+	GameState.flags["mission_chucho_3"] = true
+	var data: MissionData = load("res://data/missions/morue_2.tres")
+	_place(missions.giver(&"morue").talk_spot())
+	missions.start(data)
+	var van := missions.run.vehicle(&"camion")
+	assert_true(van != null, "le camion de Morue est garé au port")
+	van.freeze = true
+	_world.player.enter_vehicle(van)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "au volant : direction le quai")
+	_place(_map().landmark("Quai du cargo")["position"])
+	await physics_frames(3)
+	assert_eq(missions.run.step, 2, "au quai : les caisses")
+	var step := data.steps[2] as StepCollect
+	var crates := step.remaining(missions.run)
+	assert_eq(crates.size(), 4, "quatre caisses posées")
+	assert_true(missions._objective.ends_with("(0/4)"), "compteur dans la consigne : %s" % missions._objective)
+	for c: Node3D in crates:
+		var ground := _map().ground_at(c.global_position.x, c.global_position.z)
+		assert_almost(c.global_position.y, ground, 0.05, "posée au sol")
+	_world.player.exit_vehicle()
+	await physics_frames(1)
+	for i in crates.size():
+		var c: Node3D = crates[i]
+		_place(c.global_position + Vector3(0.8, 0.2, 0.0))
+		await physics_frames(2)
+	assert_eq(missions.run.step, 3, "toutes prises : la livraison")
+	_world.player.enter_vehicle(van)
+	_place(_map().landmark("Entrepôts")["position"])
+	await physics_frames(3)
+	assert_false(missions.is_running(), "livrée")
+	assert_true(data.is_done(), "réussie")
+	assert_eq(MissionCatalog.rank(), 1, "promue")
+	assert_eq(MissionCatalog.rank_name(), "Soldat", "Soldat")
+
+
+## Les caisses à terre ne tombent ni dans un conteneur, ni dans un bâtiment,
+## ni à l'eau.
+func test_crates_are_reachable() -> void:
+	var map := _map()
+	for data in MissionCatalog.load_all():
+		for s: Variant in data.steps:
+			var collect := s as StepCollect
+			if collect == null:
+				continue
+			var origin: Vector3 = map.landmark(collect.place)["position"]
+			for offset in collect.points:
+				var p := origin + offset
+				var where := "%s : caisse en (%.0f, %.0f)" % [data.id, p.x, p.z]
+				if collect.at_sea:
+					assert_true(map.coast_distance_at(p.x, p.z) < -10.0, "%s en mer" % where)
+					continue
+				assert_true(map.is_land(p.x, p.z), "%s sur terre" % where)
+				for box in map.boxes:
+					var rel := Vector2(p.x - box.position.x, p.z - box.position.z).rotated(box.yaw)
+					var inside := absf(rel.x) < box.size.x * 0.5 + 0.6 and absf(rel.y) < box.size.z * 0.5 + 0.6
+					assert_false(inside, "%s pas dans un conteneur" % where)
+				for b in map.buildings:
+					var rel := Vector2(p.x - b.position.x, p.z - b.position.z).rotated(b.yaw)
+					assert_false(absf(rel.x) < b.size.x * 0.5 + 0.5 and absf(rel.y) < b.size.z * 0.5 + 0.5,
+							"%s pas dans un bâtiment" % where)
+
+
+## Les caisses en mer suivent la houle et se prennent en bateau, de plus loin.
+func test_floating_crates_ride_the_swell() -> void:
+	var missions := _missions()
+	var data := MissionData.new()
+	data.id = &"test_mer"
+	var step := StepCollect.new()
+	step.place = "Pontons"
+	step.points = PackedVector3Array([Vector3(0, 0, 60)])
+	step.at_sea = true
+	step.text = "Repêche"
+	data.steps = [step]
+	missions.start(data)
+	await physics_frames(2)
+	var crate: Node3D = step.remaining(missions.run)[0]
+	assert_almost(crate.global_position.y, Sea.height_at(crate.global_position.x, crate.global_position.z) - StepCollect.SIZE.y * 0.3, 0.05,
+			"elle flotte")
+	assert_true(step.flies_there(missions.run), "GPS en ligne droite")
+	_place(crate.global_position + Vector3(3.0, 0.0, 0.0))
+	await physics_frames(2)
+	assert_true(missions.is_running(), "à pied (à la nage), 3 m c'est trop loin")
+	var boat := Boat.create_boat(VehicleCatalog.boat("cigarro_veloz"))
+	add_node(boat)
+	boat.freeze = true
+	_world.player.enter_vehicle(boat)
+	_place(crate.global_position + Vector3(4.0, 0.0, 0.0))
+	await physics_frames(2)
+	assert_false(missions.is_running(), "en bateau, elle la prend de 4 m")
+
+
+## Le pot-de-vin : seulement après Lebœuf, recherchée, devant une cabine qui
+## marche ; de plus en plus cher ; refusé sans l'argent.
+func test_bribe_at_a_phone_booth() -> void:
+	var map := _map()
+	assert_eq(Bribe.price(1, 0), 300, "300 $ l'étoile au premier appel")
+	assert_eq(Bribe.price(3, 0), 900, "900 $ pour trois")
+	assert_eq(Bribe.price(2, 2), 900, "+25 % par appel déjà payé")
+	var booth := -1
+	for i in map.scenario_points.size():
+		if map.scenario_points[i].kind == &"cabine":
+			booth = i
+			break
+	assert_true(booth >= 0, "des cabines sur l'île")
+	var front := Police.booth_front(map.scenario_points[booth])
+	GameState.new_game()
+	GameState.wanted.add_star(front)
+	GameState.wanted.add_star(front)
+	assert_false(Bribe.available(map, front), "pas avant d'avoir rencontré Lebœuf")
+	GameState.flags[Bribe.UNLOCK_FLAG] = true
+	assert_true(Bribe.available(map, front), "devant la cabine, recherchée")
+	assert_false(Bribe.available(map, front + Vector3(6, 0, 0)), "pas loin de la cabine")
+	Breakables.set_point_broken(booth, true)
+	assert_false(Bribe.available(map, front), "pas d'une cabine démolie")
+	Breakables.set_point_broken(booth, false)
+	GameState.money = 100
+	assert_false(Bribe.pay(), "pas d'argent, pas de cadeau")
+	assert_eq(GameState.wanted.stars, 2, "toujours recherchée")
+	GameState.money = 2000
+	assert_true(Bribe.pay(), "payé")
+	assert_eq(GameState.money, 2000 - 600, "600 $ pour deux étoiles")
+	assert_eq(GameState.wanted.stars, 0, "plus d'étoiles")
+	assert_false(Bribe.available(map, front), "plus rien à effacer")
+	GameState.wanted.add_star(front)
+	GameState.wanted.add_star(front)
+	assert_eq(Bribe.current_price(), 750, "le deuxième appel coûte plus cher")
+	GameState.wanted.clear(&"debug")
 
 
 # --- Jobs : taxi et livraisons ---------------------------------------------------------

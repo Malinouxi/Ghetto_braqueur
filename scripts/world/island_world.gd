@@ -358,8 +358,8 @@ func _apply_command_line() -> void:
 		elif arg.begins_with("--endurance="):
 			_endurance(arg.trim_prefix("--endurance=").to_float())
 		elif arg.begins_with("--mission="):
-			# Captures : lance une mission (« fredo_1 ») ou montre sa proposition
-			# (« offre:fredo »).
+			# Captures : lance une mission (« fredo_1 », « morue_2,2 » : à sa
+			# troisième étape) ou montre sa proposition (« offre:fredo »).
 			var what := arg.trim_prefix("--mission=")
 			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
 		elif arg.begins_with("--job="):
@@ -442,9 +442,18 @@ func _debug_mission(what: String) -> void:
 		if g:
 			missions.offer(g)
 		return
+	# « morue_2,2 » : lancée directement à la troisième étape, à son lieu.
+	var parts := what.split(",")
 	for data in missions.catalog:
-		if String(data.id) == what:
+		if String(data.id) == parts[0]:
 			missions.start(data)
+			var skip := parts[1].to_int() if parts.size() > 1 else 0
+			if skip > 0 and skip < data.steps.size() and missions.run:
+				missions.run.step = skip
+				missions._begin_step(false)
+				var goal: Variant = data.steps[skip].get("place")
+				if goal is String and not (goal as String).is_empty():
+					player.respawn_at(Transform3D(Basis(), missions.run.resolve(goal) + Vector3.UP * 0.3))
 
 
 func _debug_job(what: String) -> void:

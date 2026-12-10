@@ -553,6 +553,14 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			hideout.sleep()
 		return
+	# Recherchée, devant une cabine : un coup de fil à Lebœuf (acte 2).
+	var map := Missions.current.world.map if Missions.current and Missions.current.world else null
+	if map and Bribe.available(map, global_position):
+		_nearby_vehicle = null
+		_set_hint(Bribe.HINT % Bribe.current_price())
+		if Input.is_action_just_pressed(&"interact"):
+			Bribe.pay()
+		return
 	if _update_roof_ladder():
 		return
 	_update_nearby_vehicle()
