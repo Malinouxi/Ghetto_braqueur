@@ -98,10 +98,13 @@ static func build(data: ShopData, foundation: float, step: float, seed_value: in
 	var kind := StringName(data.kind)
 	if has_store(kind):
 		_build_superette(parts, data, foundation, step, rng)
+		_superette_outside(parts, data, step)
 		if kind == STATION:
 			_build_forecourt(parts, data, foundation, step)
+			_forecourt_details(parts, data, foundation, step)
 	else:
 		_build_stand(parts, data)
+		_stand_details(parts, data)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.75))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -335,6 +338,149 @@ static func _build_stand(parts: Dictionary, data: ShopData) -> void:
 	for i in 9:
 		var bulb := Vector3(-1.28 + 2.56 * i / 8.0, 3.31, -0.88)
 		_box(lights, Vector3(0.07, 0.07, 0.07), Vector3(bulb.x, bulb.y, bulb.z), Color(1.0, 0.85, 0.5))
+
+
+# --- Détails (Modèles 5/6) ------------------------------------------------------
+
+## Dehors : affiches dans la vitrine, coffre à glace « HIELO », distributeur de
+## journaux, poubelle, appliques, climatiseurs et gaines sur le toit, compteur
+## et descente d'eau sur le côté.
+static func _superette_outside(parts: Dictionary, data: ShopData, step: float) -> void:
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var s := SUPERETTE_SIZE
+	var hx := s.x * 0.5
+	var hz := s.z * 0.5
+	var ground := -step
+	var front := -hz - 0.01
+	# Affiches collées derrière la vitrine (promos aux couleurs criardes).
+	var posters := [[-4.2, Color(1.0, 0.85, 0.1)], [-2.0, Color(1.0, 0.3, 0.4)], [3.6, Color(0.3, 0.8, 1.0)]]
+	for poster: Array in posters:
+		var x: float = poster[0]
+		var c: Color = poster[1]
+		_box(kit, Vector3(0.8, 1.0, 0.01), Vector3(x, 1.75, front + WALL * 0.5 + 0.04), c)
+		_box(kit, Vector3(0.6, 0.18, 0.012), Vector3(x, 1.95, front + WALL * 0.5 + 0.035), Color(0.95, 0.95, 0.95))
+		_box(kit, Vector3(0.5, 0.3, 0.012), Vector3(x, 1.55, front + WALL * 0.5 + 0.035), c.darkened(0.5))
+	# Coffre à glace contre la façade (à gauche, loin de la porte), solide.
+	var ice := Vector3(-3.6, ground + 0.55, -hz - 0.45)
+	_solid(parts, Vector3(1.8, 1.1, 0.8), ice, Color(0.92, 0.94, 0.97))
+	_box(kit, Vector3(1.6, 0.3, 0.02), ice + Vector3(0, 0.15, -0.41), Color(0.2, 0.45, 0.85))
+	_box(kit, Vector3(1.84, 0.06, 0.84), ice + Vector3(0, 0.55, 0), Color(0.75, 0.78, 0.82))
+	for x: float in [-0.45, 0.45]:
+		_box(kit, Vector3(0.2, 0.05, 0.05), ice + Vector3(x, 0.4, -0.43), STEEL)
+	# Distributeur de journaux et poubelle de part et d'autre de la porte.
+	var news := Vector3(-0.6, ground, -hz - 0.4)
+	_box(kit, Vector3(0.5, 0.6, 0.4), news + Vector3(0, 0.75, 0), Color(0.15, 0.4, 0.75))
+	_box(kit, Vector3(0.42, 0.28, 0.02), news + Vector3(0, 0.82, -0.21), Color(0.85, 0.88, 0.9))
+	_box(kit, Vector3(0.06, 0.45, 0.06), news + Vector3(0, 0.22, 0), DARK)
+	var bin := Vector3(2.9, ground, -hz - 0.4)
+	kit.add_cylinder(0.25, 0.22, 0.85, 8, Transform3D(Basis.IDENTITY, bin + Vector3(0, 0.425, 0)), Color(0.2, 0.42, 0.25))
+	kit.add_cylinder(0.27, 0.27, 0.06, 8, Transform3D(Basis.IDENTITY, bin + Vector3(0, 0.88, 0)), Color(0.15, 0.3, 0.18))
+	# Appliques de part et d'autre de l'enseigne.
+	for x: float in [-4.1, 4.1]:
+		_box(kit, Vector3(0.05, 0.05, 0.45), Vector3(x, 4.15, -hz - 0.25), DARK)
+		_box(kit, Vector3(0.22, 0.12, 0.2), Vector3(x, 4.1, -hz - 0.48), DARK)
+		_box(lights, Vector3(0.18, 0.02, 0.16), Vector3(x, 4.035, -hz - 0.48), Color(1.0, 0.9, 0.65))
+	# Toit : deux climatiseurs et leur gaine, une cheminée de ventilation.
+	var top := s.y + 0.3
+	for x: float in [-2.5, 1.5]:
+		_box(kit, Vector3(1.3, 0.9, 1.1), Vector3(x, top + 0.45, 2.0), Color(0.78, 0.78, 0.75))
+		kit.add_cylinder(0.4, 0.4, 0.05, 10, Transform3D(Basis.IDENTITY, Vector3(x, top + 0.92, 2.0)), Color(0.25, 0.25, 0.27))
+	_box(kit, Vector3(4.6, 0.3, 0.3), Vector3(-0.5, top + 0.15, 3.0), Color(0.68, 0.68, 0.7))
+	kit.add_cylinder(0.15, 0.15, 0.8, 8, Transform3D(Basis.IDENTITY, Vector3(4.0, top + 0.4, -1.5)), STEEL)
+	kit.add_cylinder(0.25, 0.25, 0.08, 8, Transform3D(Basis.IDENTITY, Vector3(4.0, top + 0.84, -1.5)), STEEL)
+	# Côté : compteur électrique et descente d'eau.
+	_box(kit, Vector3(0.12, 0.7, 0.5), Vector3(hx + 0.06, 1.4, 1.5), Color(0.6, 0.62, 0.6))
+	_box(kit, Vector3(0.14, s.y + 0.6, 0.14), Vector3(hx + 0.08, (s.y + 0.6) * 0.5 + ground * 0.5, hz - 0.3), data.color.darkened(0.45))
+
+
+## Aire des pompes : pistolets et tuyaux, poubelles et seaux à raclette sur les
+## îlots, borne de gonflage, pile de pneus et présentoir d'huile, butées.
+static func _forecourt_details(parts: Dictionary, data: ShopData, foundation: float, step: float) -> void:
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var hx := SUPERETTE_SIZE.x * 0.5
+	var hz := SUPERETTE_SIZE.z * 0.5
+	var edge := -hz - FORECOURT
+	var low := -maxf(foundation - 0.3, 0.0)
+	var top := -step + 0.03
+	var level := func(z: float) -> float:
+		return lerpf(top, low, (z + hz) / (edge + hz))
+	for z: float in [-hz - 3.6, -hz - 7.4]:
+		var base: float = level.call(z) + 0.22
+		for x: float in [-1.4, 1.4]:
+			for side: float in [-1.0, 1.0]:
+				# Pistolet accroché, tuyau qui pend en boucle.
+				var hook := Vector3(x - 0.2, base + 1.1, z + side * 0.28)
+				_box(kit, Vector3(0.08, 0.2, 0.06), hook, DARK)
+				kit.add_box(Vector3(0.04, 0.04, 0.5), Transform3D(Basis(Vector3.RIGHT, side * 0.9), hook + Vector3(0, -0.35, side * 0.12)), DARK)
+				_box(kit, Vector3(0.18, 0.15, 0.08), Vector3(x - 0.05, base + 1.6, z + side * 0.27), Color(0.95, 0.95, 0.9))
+		# Poubelle et seau à raclette aux bouts de l'îlot.
+		kit.add_cylinder(0.2, 0.2, 0.7, 8, Transform3D(Basis.IDENTITY, Vector3(-2.3, base + 0.35, z)), Color(0.75, 0.75, 0.77))
+		kit.add_cylinder(0.16, 0.13, 0.35, 8, Transform3D(Basis.IDENTITY, Vector3(2.3, base + 0.18, z)), Color(0.2, 0.45, 0.85))
+		_box(kit, Vector3(0.03, 0.6, 0.03), Vector3(2.3, base + 0.55, z), Color(0.1, 0.1, 0.1))
+		_box(kit, Vector3(0.25, 0.04, 0.04), Vector3(2.3, base + 0.86, z), Color(0.1, 0.1, 0.1))
+	# Borne de gonflage contre l'auvent (côté -X), avec son tuyau enroulé.
+	var air := Vector3(-hx + 0.7, 0.0, -hz - 2.0)
+	air.y = level.call(air.z)
+	_solid(parts, Vector3(0.45, 1.3, 0.35), air + Vector3(0, 0.65, 0), Color(0.85, 0.15, 0.15))
+	_box(kit, Vector3(0.3, 0.2, 0.02), air + Vector3(0.0, 1.0, -0.18), Color(0.95, 0.95, 0.9))
+	kit.add_cylinder(0.18, 0.18, 0.06, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), air + Vector3(0, 0.6, -0.2)), DARK)
+	# Pile de pneus et présentoir d'huile contre la façade du magasin (côté +X).
+	var tires := Vector3(hx - 1.0, top, -hz - 0.6)
+	for k in 4:
+		kit.add_cylinder(0.33, 0.33, 0.2, 10, Transform3D(Basis.IDENTITY, tires + Vector3(0, 0.1 + k * 0.21, 0)), Color(0.08, 0.08, 0.09))
+		kit.add_cylinder(0.17, 0.17, 0.205, 8, Transform3D(Basis.IDENTITY, tires + Vector3(0, 0.1 + k * 0.21, 0)), Color(0.3, 0.3, 0.32))
+	var rack := Vector3(hx - 2.3, top, -hz - 0.35)
+	_box(kit, Vector3(0.9, 1.2, 0.35), rack + Vector3(0, 0.6, 0), STEEL)
+	for row in 3:
+		for i in 5:
+			var c := data.sign_color if (i + row) % 2 == 0 else Color(0.95, 0.75, 0.1)
+			_box(kit, Vector3(0.12, 0.22, 0.12), rack + Vector3(-0.32 + i * 0.16, 0.25 + row * 0.36, -0.12), c)
+	# Butées de parking peintes en jaune devant le magasin.
+	for x: float in [-4.6, -3.0]:
+		_box(kit, Vector3(1.2, 0.12, 0.2), Vector3(x, top + 0.06, -hz - 1.5), Color(0.95, 0.8, 0.15))
+	# Spots sous le bord de l'auvent.
+	for x: float in [-5.5, 5.5]:
+		for z: float in [-hz - 1.5, -hz - 9.5]:
+			_box(lights, Vector3(0.3, 0.03, 0.3), Vector3(x, top + 4.57, z), Color(0.95, 1.0, 0.95))
+
+
+## Stand : tabourets, ardoise du menu, guirlande d'ampoules, glacière,
+## pile de gobelets, et la poubelle débordante.
+static func _stand_details(parts: Dictionary, data: ShopData) -> void:
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	# Ardoise du menu sur un chevalet, à côté du comptoir.
+	var board := Vector3(1.85, 0.0, -0.9)
+	for z: float in [-0.12, 0.12]:
+		kit.add_box(Vector3(0.05, 1.15, 0.05), Transform3D(Basis(Vector3.RIGHT, z * 1.6), board + Vector3(0, 0.55, z)), Color(0.45, 0.3, 0.18))
+	kit.add_box(Vector3(0.6, 0.75, 0.03), Transform3D(Basis(Vector3.RIGHT, -0.19), board + Vector3(0, 0.75, -0.11)), Color(0.12, 0.14, 0.12))
+	for k in 4:
+		kit.add_box(Vector3(0.4 - (k % 2) * 0.12, 0.04, 0.01), Transform3D(Basis(Vector3.RIGHT, -0.19), board + Vector3(-0.04, 0.95 - k * 0.13, -0.135 + k * 0.025)),
+				Color(0.95, 0.95, 0.85) if k > 0 else data.color.lightened(0.3))
+	# Glacière à côté de la plaque.
+	_box(kit, Vector3(0.6, 0.45, 0.4), Vector3(-1.05, 0.22, 0.65), Color(0.2, 0.5, 0.85))
+	_box(kit, Vector3(0.62, 0.08, 0.42), Vector3(-1.05, 0.48, 0.65), WHITE)
+	# Pile de gobelets et pot de pailles sur le comptoir.
+	kit.add_cylinder(0.05, 0.04, 0.3, 6, Transform3D(Basis.IDENTITY, Vector3(-0.35, 1.26, -0.5)), WHITE)
+	kit.add_cylinder(0.05, 0.05, 0.12, 6, Transform3D(Basis.IDENTITY, Vector3(-0.15, 1.17, -0.5)), Color(0.7, 0.7, 0.72))
+	for i in 3:
+		_box(kit, Vector3(0.01, 0.2, 0.01), Vector3(-0.17 + i * 0.02, 1.32, -0.5), [Color(1, 0.3, 0.4), Color(0.3, 0.8, 1.0), Color(1, 0.9, 0.2)][i])
+	# Guirlande d'ampoules en festons sous l'auvent, de montant à montant.
+	for i in 13:
+		var t := i / 12.0
+		var x := lerpf(-1.42, 1.42, t)
+		var sag := 0.18 * sin(t * PI * 2.0) * sin(t * PI * 2.0)
+		var c: Color = [Color(1, 0.4, 0.3), Color(1, 0.9, 0.4), Color(0.4, 0.9, 1), Color(0.5, 1, 0.5)][i % 4]
+		_box(lights, Vector3(0.06, 0.08, 0.06), Vector3(x, 2.35 - sag, -0.62), c)
+		if i < 12:
+			_box(kit, Vector3(2.84 / 12.0, 0.012, 0.012), Vector3(x + 1.42 / 12.0, 2.4 - sag, -0.62), DARK)
+	# Poubelle à côté, couvercle de travers.
+	var bin := Vector3(-1.9, 0.0, -0.5)
+	kit.add_cylinder(0.22, 0.2, 0.75, 8, Transform3D(Basis.IDENTITY, bin + Vector3(0, 0.375, 0)), Color(0.35, 0.36, 0.38))
+	kit.add_cylinder(0.24, 0.24, 0.05, 8, Transform3D(Basis(Vector3.FORWARD, 0.25), bin + Vector3(0.05, 0.8, 0)), Color(0.3, 0.31, 0.33))
+	_box(kit, Vector3(0.14, 0.08, 0.1), bin + Vector3(-0.05, 0.86, 0.02), WHITE)
 
 
 # --- Outils -------------------------------------------------------------------------

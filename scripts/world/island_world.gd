@@ -613,6 +613,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 		# Sur le ponton ou la plage, à côté d'un bateau amarré (J7).
 		for spot: Dictionary in moorings.spots:
 			spots.append([spot["position"], float(spot["yaw"])])
+	elif kind == &"service":
+		# Dans la rue devant un bâtiment public (commissariat, hôpital, mairie...),
+		# face à lui : --near=service,25.
+		for svc in map.services:
+			spots.append([svc.position, svc.yaw - 0.5])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:

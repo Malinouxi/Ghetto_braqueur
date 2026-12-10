@@ -140,7 +140,7 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      phare, feux, stroboscope, antenne. 1 460 à 1 940 triangles.
    - Tests : verrière, feux, posé au sol, siège sous la pilote, rien au-dessus du moyeu, place
      pour le rotor de queue, envergure, rien devant l'hélice. Commit `5bdd645`.
-5. ✅ **Façades et vitrines** (les bâtiments publics restent à reprendre)
+5. ✅ **Façades, vitrines, bâtiments publics et boutiques** (commits `d67f05a` puis suivant)
    - Façades en relief (`BuildingDetails._add_relief`, toujours en instances du cube unitaire,
      calées sur la grille du shader) : soubassement sombre, bandeaux clairs entre les étages
      (un sur deux, tous dans les quartiers riches), chaînes d'angle ; appuis sous chaque
@@ -156,6 +156,19 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      (584 000) ; planque 283 appels, 540 000 triangles ; temps de jeu inchangé.
    - Test : `test_window_relief_follows_the_windows` (un appui par fenêtre, collé au mur,
      sous la colonne et au bas de la fenêtre du shader).
+   - Commissariat et hôpital (`ServiceModel`) : appuis, linteaux et meneaux des fenêtres ;
+     toit équipé (`_roof_gear` : local technique et climatiseurs solides, gaines ; à l'hôpital
+     seulement hors du disque de l'hélistation, côté +X) ; descentes d'eau (`_downpipes`),
+     caméras (`_camera`). Commissariat : mât radio à feu rouge, bornes, écusson à étoile.
+     Hôpital : gaines sur le côté, bancs, panneau d'ambulances, croix verte de pharmacie.
+     Test `test_hospital_roof_gear_leaves_the_pad_clear`.
+   - Boutiques (`ShopModel`) : supérette (`_superette_outside` : affiches en vitrine, coffre à
+     glace « HIELO » solide, distributeur de journaux, poubelle, appliques, climatiseurs sur
+     le toit, compteur, descente d'eau) ; station (`_forecourt_details` : pistolets et
+     tuyaux, poubelles et seaux à raclette, borne de gonflage solide, pneus, huiles, butées,
+     spots de l'auvent) ; stand (`_stand_details` : ardoise sur chevalet, glacière, gobelets
+     et pailles, guirlande d'ampoules allumée la nuit, poubelle).
+   - Capture : `--near=service[,distance]` (dans la rue devant un bâtiment public).
 
 ## J7 : avancement
 

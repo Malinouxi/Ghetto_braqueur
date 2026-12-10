@@ -51,7 +51,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
   (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
-  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital)), `--boat=<fichier>` (à bord d'un
+  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital), `service` (dans la rue devant un
+  bâtiment public, `--near=service,24`)), `--boat=<fichier>` (à bord d'un
   bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
   large le plus proche), `--heli=<fichier>[,altitude]` (aux commandes d'un hélicoptère de
   `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude), `--avion=<fichier>[,altitude]`

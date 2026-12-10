@@ -71,6 +71,35 @@ func test_hospital_pad_is_on_the_roof() -> void:
 	assert_true(absf(tail.x) < size.x * 0.5 and tail.z > fz and tail.z < size.z * 0.5, "la queue est au-dessus du toit")
 
 
+func test_hospital_roof_gear_leaves_the_pad_clear() -> void:
+	# Climatiseurs et local technique (Modèles 5/6) : hors du disque du rotor de
+	# l'hélicoptère posé, et loin de l'échelle.
+	var map := _map()
+	var pad := _pad(map, &"hopital")
+	var svc: IslandMap.Service = null
+	for s in map.services:
+		if s.kind == ServiceModel.HOPITAL:
+			svc = s
+	var to_local := svc.transform().affine_inverse()
+	var heli := Helipads.heli_transform(pad)
+	var data := VehicleCatalog.aircraft(pad["heli"])
+	var hub := to_local * (heli * HeliModel.hub(data))
+	var roof := ServiceModel.roof_height(svc.kind)
+	var built := ServiceModel.build(svc.kind, svc.foundation)
+	var gear := 0
+	for entry: Array in built["shapes"]:
+		var xf: Transform3D = entry[1]
+		var box := (entry[0] as BoxShape3D).size
+		if xf.origin.y - box.y * 0.5 < roof - 0.05:
+			continue  # le bâtiment, la dalle, la rampe
+		gear += 1
+		var near := Vector2(clampf(hub.x, xf.origin.x - box.x * 0.5, xf.origin.x + box.x * 0.5),
+				clampf(hub.z, xf.origin.z - box.z * 0.5, xf.origin.z + box.z * 0.5))
+		assert_true(near.distance_to(Vector2(hub.x, hub.z)) > data.rotor_radius + 0.3, "hors du disque du rotor")
+		assert_true(xf.origin.x - box.x * 0.5 > Helipads.HOSPITAL_LADDER_X + 2.0, "loin de l'échelle")
+	assert_true(gear >= 2, "un toit équipé")
+
+
 func test_hospital_ladder_climbs_from_the_courtyard_to_the_roof() -> void:
 	var map := _map()
 	var ladders := map.ladders.filter(func(l: Dictionary) -> bool: return l.get("site") == &"toit")

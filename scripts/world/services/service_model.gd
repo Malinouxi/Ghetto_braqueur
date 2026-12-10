@@ -27,6 +27,7 @@ const GLASS := Color(0.16, 0.22, 0.3)
 const POLICE_BLUE := Color(0.12, 0.25, 0.6)
 const HOSPITAL_RED := Color(0.85, 0.1, 0.1)
 const WINDOW_LIT := Color(1.0, 0.9, 0.62)
+const STEEL_GREY := Color(0.6, 0.62, 0.64)
 
 
 static func size_of(kind: StringName) -> Vector3:
@@ -136,6 +137,27 @@ static func _build_commissariat(parts: Dictionary, foundation: float) -> void:
 	# Bordures basses de la cour (sur les côtés).
 	for side: float in [-1.0, 1.0]:
 		_box(kit, Vector3(0.3, 1.5, COURTYARD - 1.0), Vector3(side * (hx - 0.2), -0.5, fz - COURTYARD * 0.5 - 0.5), CONCRETE)
+	# Modèles (5/6) : toit équipé (climatiseurs, local technique, mât radio à
+	# feu rouge), descentes d'eau, caméras, bornes devant les marches, écusson.
+	_roof_gear(parts, s.x, s.y, depth, cz, Rect2(-hx + 1.5, cz - depth * 0.5 + 1.5, s.x - 3.0, depth - 3.0), 31)
+	var mast := Vector3(-hx + 2.0, s.y + ROOF_SLAB, back - 2.0)
+	kit.add_cylinder(0.08, 0.04, 6.0, 6, Transform3D(Basis.IDENTITY, mast + Vector3(0, 3.0, 0)), Color(0.7, 0.7, 0.72))
+	for y: float in [1.5, 3.0, 4.5]:
+		_box(kit, Vector3(1.1 - y * 0.12, 0.04, 0.04), mast + Vector3(0, y, 0), Color(0.7, 0.7, 0.72))
+	_box(lights, Vector3(0.18, 0.18, 0.18), mast + Vector3(0, 6.05, 0), Color(1.0, 0.15, 0.1))
+	_downpipes(kit, s.x, s.y, fz, back, WHITE.darkened(0.25))
+	for side: float in [-1.0, 1.0]:
+		_camera(kit, Vector3(side * (hx - 0.4), s.y - 1.0, fz - 0.05), side)
+		for k in 3:
+			var at := Vector3(side * (2.9 + k * 0.9), 0.0, fz - 2.6)
+			kit.add_cylinder(0.12, 0.12, 0.8, 8, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.4, 0)), Color(0.18, 0.2, 0.24))
+			_box(kit, Vector3(0.26, 0.06, 0.26), at + Vector3(0, 0.82, 0), POLICE_BLUE)
+	# Écusson (étoile dorée sur disque bleu) au-dessus de la marquise.
+	var badge := Vector3(0, 4.15, fz - 0.12)
+	kit.add_cylinder(0.55, 0.55, 0.08, 12, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), badge), POLICE_BLUE)
+	for i in 5:
+		var a := TAU * i / 5.0
+		_box(kit, Vector3(0.14, 0.5, 0.05), badge + Vector3(sin(a) * 0.18, cos(a) * 0.18, -0.05), Color(0.95, 0.78, 0.25))
 
 
 # --- Hôpital --------------------------------------------------------------------------
@@ -170,6 +192,29 @@ static func _build_hospital(parts: Dictionary, foundation: float) -> void:
 	_box(kit, Vector3(8.5, 1.8, 0.18), Vector3(-s.x * 0.18, s.y - 1.3, fz - 0.05), HOSPITAL_RED.darkened(0.25))
 	for side: float in [-1.0, 1.0]:
 		_box(kit, Vector3(0.3, 1.5, COURTYARD - 1.0), Vector3(side * (hx - 0.2), -0.5, fz - COURTYARD * 0.5 - 0.5), CONCRETE)
+	# Modèles (5/6) : toit équipé hors de l'hélistation (côté +X), descentes
+	# d'eau, gaines sur le côté, bornes et bancs devant les urgences, panneau
+	# d'ambulances, croix verte de la pharmacie.
+	var pad_edge := Helipads.HOSPITAL_PAD.x + Helipads.PAD_RADIUS + 1.0
+	_roof_gear(parts, s.x, s.y, depth, cz, Rect2(pad_edge, cz - depth * 0.5 + 1.5, hx - 1.5 - pad_edge, depth - 3.0), 37)
+	_downpipes(kit, s.x, s.y, fz, back, Color(0.75, 0.75, 0.75))
+	for k in 3:
+		_box(kit, Vector3(0.5, s.y - 1.0, 0.5), Vector3(hx + 0.25, (s.y - 1.0) * 0.5, cz + (k - 1) * 1.2), Color(0.8, 0.8, 0.8))
+	for side: float in [-1.0, 1.0]:
+		var bench := Vector3(side * 6.2, 0.0, fz - 1.4)
+		_box(kit, Vector3(1.8, 0.08, 0.5), bench + Vector3(0, 0.45, 0), Color(0.5, 0.33, 0.2))
+		_box(kit, Vector3(1.8, 0.45, 0.06), bench + Vector3(0, 0.75, 0.25), Color(0.5, 0.33, 0.2))
+		for e: float in [-0.75, 0.75]:
+			_box(kit, Vector3(0.06, 0.45, 0.45), bench + Vector3(e, 0.22, 0), DARK)
+		_camera(kit, Vector3(side * (hx - 0.4), s.y - 1.2, fz - 0.05), side)
+	var amb := Vector3(-4.6, 0.0, fz - 4.4)
+	_box(kit, Vector3(0.08, 2.2, 0.08), amb + Vector3(0, 1.1, 0), STEEL_GREY)
+	_box(kit, Vector3(0.9, 0.6, 0.05), amb + Vector3(0, 2.0, -0.05), Color(0.97, 0.97, 0.97))
+	_box(lights, Vector3(0.7, 0.12, 0.04), amb + Vector3(0, 2.0, -0.09), HOSPITAL_RED)
+	var pharma := Vector3(-hx + 1.4, 3.8, fz - 0.55)
+	_box(kit, Vector3(0.06, 0.06, 0.5), pharma + Vector3(0, 0, 0.25), STEEL_GREY)
+	_box(lights, Vector3(0.12, 0.8, 0.26), pharma, Color(0.2, 0.9, 0.35))
+	_box(lights, Vector3(0.12, 0.26, 0.8), pharma, Color(0.2, 0.9, 0.35))
 
 
 # --- Pièces communes ------------------------------------------------------------------
@@ -211,6 +256,11 @@ static func _window_rows(parts: Dictionary, width: float, depth: float, fz: floa
 			k += 1
 			var lit := (k * 7) % 5 < 2
 			var at := Vector3(x, y + h * 0.5, fz - 0.03)
+			# Appui, linteau et meneau (Modèles 5/6).
+			var main: MeshKit = parts["main"]
+			main.add_box(Vector3(spacing * 0.6 + 0.2, 0.1, 0.18), Transform3D(Basis.IDENTITY, Vector3(x, y - 0.05, fz - 0.09)), STEEL_GREY)
+			main.add_box(Vector3(spacing * 0.6 + 0.1, 0.08, 0.08), Transform3D(Basis.IDENTITY, Vector3(x, y + h + 0.04, fz - 0.05)), STEEL_GREY)
+			main.add_box(Vector3(0.06, h, 0.07), Transform3D(Basis.IDENTITY, at + Vector3(0, 0, -0.03)), STEEL_GREY)
 			if lit:
 				lights.add_box(Vector3(spacing * 0.6, h, 0.04), Transform3D(Basis.IDENTITY, at), WINDOW_LIT)
 			else:
@@ -235,6 +285,52 @@ static func _steps(parts: Dictionary, width: float, fz: float, foundation: float
 	var depth := 0.36 * count
 	var ramp := Vector3(width, 0.1, sqrt(drop * drop + depth * depth))
 	(parts["shapes"] as Array).append([_box_shape(ramp), Transform3D(Basis(Vector3.RIGHT, -atan2(drop, depth)), Vector3(0, -drop * 0.5 - 0.05, fz - depth * 0.5))])
+
+
+## Toit équipé dans le rectangle `area` (x, z locaux) : climatiseurs à grille
+## et ventilateur, local technique (solide : on marche sur le toit), gaines.
+static func _roof_gear(parts: Dictionary, width: float, height: float, depth: float, cz: float, area: Rect2, salt: int) -> void:
+	var kit: MeshKit = parts["main"]
+	var top := height + ROOF_SLAB
+	var rng := RandomNumberGenerator.new()
+	rng.seed = salt
+	# Local technique contre un coin de la zone.
+	var room := Vector3(2.6, 2.3, 2.2)
+	var at := Vector3(area.end.x - room.x * 0.5, top + room.y * 0.5, area.end.y - room.z * 0.5)
+	_box(kit, room, at, Color(0.82, 0.81, 0.77))
+	_box(kit, Vector3(room.x + 0.2, 0.12, room.z + 0.2), at + Vector3(0, room.y * 0.5 + 0.06, 0), Color(0.45, 0.45, 0.47))
+	_box(kit, Vector3(0.9, 1.9, 0.05), Vector3(at.x - 0.4, top + 0.95, at.z - room.z * 0.5 - 0.02), DARK)
+	(parts["shapes"] as Array).append([_box_shape(room), Transform3D(Basis.IDENTITY, at)])
+	# Climatiseurs en rang le long du bord opposé.
+	var x := area.position.x + 0.8
+	while x < area.end.x - room.x - 1.0:
+		var ac := Vector3(x + 0.6, top + 0.45, area.position.y + 0.8 + rng.randf() * 0.6)
+		_box(kit, Vector3(1.2, 0.9, 1.0), ac, Color(0.78, 0.78, 0.75))
+		kit.add_cylinder(0.38, 0.38, 0.05, 10, Transform3D(Basis.IDENTITY, ac + Vector3(0, 0.47, 0)), Color(0.25, 0.25, 0.27))
+		_box(kit, Vector3(0.05, 0.02, 0.7), ac + Vector3(0, 0.5, 0), Color(0.6, 0.6, 0.62))
+		(parts["shapes"] as Array).append([_box_shape(Vector3(1.2, 0.9, 1.0)), Transform3D(Basis.IDENTITY, ac)])
+		# Gaine qui court vers le local.
+		_box(kit, Vector3(0.3, 0.3, absf(at.z - ac.z) - 0.6), Vector3(ac.x, top + 0.15, (ac.z + at.z) * 0.5 - 0.3), Color(0.68, 0.68, 0.7))
+		x += 2.2
+
+
+## Descentes d'eau aux quatre coins (avec leurs colliers).
+static func _downpipes(kit: MeshKit, width: float, height: float, fz: float, back: float, color: Color) -> void:
+	for sx: float in [-1.0, 1.0]:
+		for z: float in [fz, back]:
+			var p := Vector3(sx * (width * 0.5 + 0.1), 0.0, z + 0.25 if z == fz else z - 0.25)
+			_box(kit, Vector3(0.14, height, 0.14), p + Vector3(0, height * 0.5, 0), color)
+			var y := 1.5
+			while y < height:
+				_box(kit, Vector3(0.2, 0.05, 0.2), p + Vector3(0, y, 0), color.darkened(0.2))
+				y += 2.5
+
+
+## Caméra de surveillance sur console, tournée vers la cour.
+static func _camera(kit: MeshKit, at: Vector3, side: float) -> void:
+	_box(kit, Vector3(0.08, 0.08, 0.35), at + Vector3(0, 0, -0.17), DARK)
+	kit.add_box(Vector3(0.18, 0.16, 0.38), Transform3D(Basis(Vector3.UP, side * 0.5) * Basis(Vector3.RIGHT, -0.35),
+			at + Vector3(-side * 0.08, -0.08, -0.42)), Color(0.85, 0.85, 0.83))
 
 
 static func _box(kit: MeshKit, size: Vector3, center: Vector3, color: Color) -> void:
