@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/boats/delfin_900.tres" id="4_boat"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("4_boat")
+place = "Port"
+paint = Color(0.12, 0.2, 0.35, 1)
+tag = &"bateau"
+text = "Monte dans le hors-bord chargé de cigares."
+lines = PackedStringArray("morue|Le client attend au large de la Grande Plage. Un dentiste de Miami. Il fume comme un pompier.")
+checkpoint = true
+
+[sub_resource type="Resource" id="run"]
+script = ExtResource("3_goto")
+place = "Grande Plage"
+offset = Vector3(0, 0, 210)
+radius = 14.0
+vehicle = &"bateau"
+direct = true
+min_health = 0.15
+chasers = 2
+text = "Livre les cigares au large de la Grande Plage, les Barracudas aux trousses !"
+lines = PackedStringArray("barracuda|Tu as pris un de mes bateaux, la Chispa. J'en envoie deux pour le récupérer.", "morue|Ne t'arrête pas ! Ils tirent mal, mais ils tirent beaucoup.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_7"
+title = "Cigares sous escorte"
+giver = &"morue"
+act = 2
+pitch = "La Barracuda veut sa revanche, alors on livre quand même. Un client attend sa commande au large de la Grande Plage : cigares, rhum, et une boîte de chocolats pour sa femme. Les Barracudas vont te tomber dessus dès la sortie du port. Ne te bats pas : livre. C'est ça, le commerce."
+intro = PackedStringArray("marisol|Et si je coule ?", "morue|Les cigares flottent. Toi aussi, j'espère.")
+outro = PackedStringArray("morue|Livrée ! Le dentiste a payé en liquide et en compliments.", "morue|Écoute, Vega. Un très gros client veut tout mon stock, en une fois, demain soir. Le coup de ma vie. Et c'est toi qui le feras.", "marisol|Le coup de ta vie, avec la Barracuda dans les pattes et Lebœuf qui compte les billets ?", "morue|Justement. Après ça, on n'aura plus besoin de personne.")
+steps = [SubResource("take"), SubResource("run")]
+reward = 2000
+requires = Array[StringName]([&"morue_6"])

@@ -78,6 +78,10 @@ static func pay() -> bool:
 	var cost := current_price()
 	if GameState.wanted.stars <= 0:
 		return false
+	var refusal := _refusal()
+	if refusal != "":
+		EventBus.toast_requested.emit(refusal)
+		return false
 	if not GameState.spend(cost):
 		EventBus.toast_requested.emit(BROKE_LINE % cost)
 		return false
@@ -86,3 +90,12 @@ static func pay() -> bool:
 	GameState.wanted.clear(&"pot_de_vin")
 	EventBus.toast_requested.emit(PAID_LINES[times % PAID_LINES.size()])
 	return true
+
+
+## Pendant une mission où il a été « acheté » (MissionData.no_bribe) : sa
+## réplique de répondeur ; sinon "".
+static func _refusal() -> String:
+	var m := Missions.current
+	if m and is_instance_valid(m) and m.run and m.run.data:
+		return m.run.data.no_bribe
+	return ""

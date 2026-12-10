@@ -21,6 +21,9 @@ const PATHS: Array[String] = [
 	"res://data/missions/morue_4.tres",
 	"res://data/missions/morue_5.tres",
 	"res://data/missions/leboeuf_2.tres",
+	"res://data/missions/morue_6.tres",
+	"res://data/missions/morue_7.tres",
+	"res://data/missions/morue_8.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].
@@ -56,6 +59,8 @@ const GIVERS := {
 const SPEAKERS := {
 	&"kevin": {"name": "Le Grand Kévin", "color": Color(0.35, 0.75, 1.0)},
 	&"client": {"name": "Client", "color": Color(0.85, 0.85, 0.8)},
+	# Acte 2 : la chef des Barracudas, par radio.
+	&"barracuda": {"name": "La Barracuda", "color": Color(0.25, 0.9, 0.85)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

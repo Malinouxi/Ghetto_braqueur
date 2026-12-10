@@ -751,6 +751,18 @@ func test_act2_sea_chain() -> void:
 	missions._update_givers()
 	offered = missions.available_for(&"leboeuf")
 	assert_true(offered != null and offered.id == &"leboeuf_2", "puis le fédéral à pied")
+	GameState.flags["mission_leboeuf_2"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_6", "puis la Barracuda")
+	GameState.flags["mission_morue_6"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_7", "puis les cigares sous escorte")
+	GameState.flags["mission_morue_7"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_8", "puis le coup de sa vie")
 
 
 ## « Le fédéral à pied » : la berline à la casse en deux minutes et demie,
@@ -780,6 +792,11 @@ func test_sea_missions_meet_on_water() -> void:
 			var steal := s as StepSteal
 			if steal and steal.model.is_boat():
 				by_boat[steal.tag] = true
+			var chase := s as StepBoatChase
+			if chase:
+				by_boat[chase.tag] = true
+				var from: Vector3 = map.landmark(chase.place)["position"] + chase.offset
+				assert_true(Sea.depth_at(from.x, from.z) > 5.0, "%s : les Barracudas partent du large" % data.id)
 		for s: Variant in data.steps:
 			var go := s as StepGoTo
 			if go == null or not by_boat.has(go.vehicle):
@@ -842,6 +859,130 @@ func test_rum_from_the_islet() -> void:
 	assert_false(missions.is_running(), "rentrée")
 	assert_true(data.is_done(), "réussie")
 	Sea.reset()
+
+
+## « La Barracuda » : le hors-bord rival fuit, éperonné il cale, elle
+## l'aborde (l'équipage saute à l'eau) et le ramène au quai.
+func test_barracuda_flees_stalls_and_is_boarded() -> void:
+	var map := _map()
+	var missions := _missions()
+	Sea.setup(map)
+	GameState.flags["mission_leboeuf_2"] = true
+	var data: MissionData = load("res://data/missions/morue_6.tres")
+	missions.start(data)
+	var mine := missions.run.vehicle(&"bateau")
+	_world.player.enter_vehicle(mine)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "à la barre : la poursuite")
+	var chase := data.steps[1] as StepBoatChase
+	var rival := chase.rival(missions.run)
+	assert_true(rival != null and rival.is_active(), "les Barracudas sont à flot")
+	assert_eq(rival.mode, RivalBoat.Mode.FLEE, "ils fuient")
+	# Elle arrive tout près : ils filent.
+	var start := rival.boat.global_position
+	mine.global_position = start + Vector3(0, 0, 30)
+	mine.forget_impacts()
+	await physics_frames(240)
+	var gap := rival.boat.global_position.distance_to(mine.global_position)
+	assert_true(gap > 40.0, "il s'éloigne d'elle (%.0f m)" % gap)
+	assert_true(rival.boat.get_speed_kmh() > 25.0, "à bonne allure (%.0f km/h)" % rival.boat.get_speed_kmh())
+	# Éperonné : il s'abîme.
+	var before := rival.boat.health
+	mine.global_position = rival.boat.global_position + Vector3(4.0, 0, 0)
+	mine.linear_velocity = Vector3(-10.0, 0, 0) + rival.boat.linear_velocity
+	rival._check_ram(0.016)
+	assert_true(rival.boat.health < before, "l'éperonnage l'abîme")
+	rival.boat.damage(0.6)
+	await physics_frames(2)
+	assert_true(rival.stalled, "moteur calé")
+	assert_true(missions._objective.contains("aborde"), "consigne : l'aborder (%s)" % missions._objective)
+	await physics_frames(300)
+	assert_true(absf(rival.boat.speed) < Player.BOARD_SPEED, "il s'arrête")
+	assert_true(rival.can_be_carjacked(), "on peut l'aborder")
+	mine.linear_velocity = Vector3.ZERO
+	mine.global_position = rival.boat.global_position + rival.boat.global_basis.x * 3.0
+	mine.forget_impacts()
+	_world.player.board(rival.boat)
+	await physics_frames(2)
+	assert_false(is_instance_valid(rival), "l'équipage a sauté, il est parti")
+	assert_eq(missions.run.step, 2, "à elle : retour au quai")
+	assert_eq(missions.run.vehicle(&"barracuda"), _world.player.vehicle, "le hors-bord pris est à la mission")
+	_place(map.landmark("Port")["position"] + Vector3(-126, -2.8, -6))
+	await physics_frames(3)
+	assert_true(data.is_done(), "réussie")
+
+
+## « Cigares sous escorte » : deux hors-bords lancés à ses trousses, qui se
+## rapprochent ; partis à l'arrivée.
+func test_barracudas_give_chase() -> void:
+	var map := _map()
+	var missions := _missions()
+	Sea.setup(map)
+	GameState.flags["mission_morue_6"] = true
+	var data: MissionData = load("res://data/missions/morue_7.tres")
+	missions.start(data)
+	var mine := missions.run.vehicle(&"bateau")
+	mine.freeze = true
+	_world.player.enter_vehicle(mine)
+	await physics_frames(2)
+	var go := data.steps[1] as StepGoTo
+	var chasers := go.chasers_left(missions.run)
+	assert_eq(chasers.size(), 2, "deux Barracudas")
+	var before := 0.0
+	for r in chasers:
+		assert_eq(r.mode, RivalBoat.Mode.CHASE, "en chasse")
+		assert_true(Sea.depth_at(r.boat.global_position.x, r.boat.global_position.z) > CoastGuard.MIN_DEPTH, "à flot")
+		before += r.boat.global_position.distance_to(mine.global_position)
+	await physics_frames(360)
+	var after := 0.0
+	for r in chasers:
+		after += r.boat.global_position.distance_to(mine.global_position)
+	assert_true(after < before - 40.0, "ils se rapprochent (%.0f → %.0f m)" % [before, after])
+	_place(map.landmark("Grande Plage")["position"] + Vector3(0, -2.2, 210))
+	await physics_frames(3)
+	assert_true(data.is_done(), "livrée")
+	await physics_frames(2)
+	for r in chasers:
+		assert_false(is_instance_valid(r), "les Barracudas sont partis")
+
+
+## « Le coup de sa vie » : la livraison aux pontons est un piège (quatre
+## étoiles), Lebœuf ne répond pas, il faut semer la police et rentrer à la
+## planque. La proposition annonce une récompense qui ne viendra pas.
+func test_big_delivery_is_a_trap() -> void:
+	var map := _map()
+	var missions := _missions()
+	GameState.flags["mission_morue_7"] = true
+	GameState.flags[Bribe.UNLOCK_FLAG] = true
+	var data: MissionData = load("res://data/missions/morue_8.tres")
+	assert_eq(data.reward, 0, "rien à gagner")
+	assert_true(data.promised > 0, "mais beaucoup de promis")
+	var goal: Vector3 = map.landmark("Pontons")["position"]
+	assert_true(map.is_land(goal.x, goal.z), "les pontons : on y arrive en camion")
+	missions.start(data)
+	var van := missions.run.vehicle(&"camion")
+	van.freeze = true
+	_world.player.enter_vehicle(van)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 1, "au volant")
+	_place(goal + Vector3.UP * 0.5)
+	await physics_frames(3)
+	assert_eq(missions.run.step, 2, "arrivée : le piège")
+	assert_eq(GameState.wanted.stars, 4, "quatre étoiles")
+	GameState.money = 50000
+	assert_false(Bribe.pay(), "Lebœuf ne répond pas")
+	assert_eq(GameState.wanted.stars, 4, "toujours recherchée")
+	assert_eq(GameState.money, 50000, "rien payé")
+	GameState.wanted.clear(&"semee")
+	await physics_frames(140)
+	assert_eq(missions.run.step, 3, "semée : à la planque")
+	_world.player.exit_vehicle()
+	_place(map.landmark("Planque (Ghetto)")["position"] + Vector3.UP * 0.3)
+	await physics_frames(3)
+	assert_true(data.is_done(), "réussie")
+	assert_eq(GameState.money, 50000, "sans un dollar")
+	GameState.wanted.add_star(Vector3.ZERO)
+	assert_true(Bribe.pay(), "après la mission, Lebœuf répond de nouveau")
 
 
 ## Le pot-de-vin : seulement après Lebœuf, recherchée, devant une cabine qui

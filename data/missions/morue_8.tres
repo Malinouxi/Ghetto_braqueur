@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="5_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("5_van")
+place = "Entrepôts"
+distance = 20.0
+paint = Color(0.1, 0.14, 0.3, 1)
+tag = &"camion"
+text = "Prends le camion du grand soir, devant les entrepôts."
+lines = PackedStringArray("morue|Tout mon stock est dedans. Rhum, cigares, magnétoscopes. Trente ans de commerce dans un fourgon.")
+checkpoint = true
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Pontons"
+radius = 8.0
+vehicle = &"camion"
+stop = true
+stop_text = "Arrête le camion devant le client."
+min_health = 0.3
+arrival_stars = 4
+arrival_toast = "Des gyrophares de partout : c'est un piège !"
+text = "Livre le camion au gros client, aux pontons de la marina."
+lines = PackedStringArray("morue|Le client t'attend aux pontons. Gare-toi, descends, souris. Il paiera dix mille.", "marisol|Tu ne viens pas ?", "morue|J'ai le mal de mer. Et le mal de terre. Va.")
+
+[sub_resource type="Resource" id="flee"]
+script = ExtResource("4_lose")
+wait = 2.0
+text = "Sème la police : quatre étoiles !"
+lines = PackedStringArray("marisol|Le « gros client » a un insigne. Morue m'a vendue !", "barracuda|Ici la Barracuda. Morue m'a vendu le port, et il t'a vendue aux flics avec. Il fait ses soldes, le vieux.", "marisol|Lebœuf ! Il faut que j'appelle Lebœuf.")
+checkpoint = true
+
+[sub_resource type="Resource" id="hide"]
+script = ExtResource("3_goto")
+place = "Planque (Ghetto)"
+radius = 6.0
+no_wanted = true
+text = "Rentre te cacher chez Chucho."
+lines = PackedStringArray("marisol|Le camion, le stock, la paie... Tout est perdu. Sauf moi.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_8"
+title = "Le coup de sa vie"
+giver = &"morue"
+act = 2
+pitch = "Le grand soir, Vega. Un client de Miami prend tout mon stock, en une fois, aux pontons de la marina. Tu conduis, tu livres, tu encaisses dix mille dollars et tu en gardes la moitié. Après ça, je prends ma retraite, et le port est à toi. Parole de Morue."
+intro = PackedStringArray("marisol|La moitié ? Tu es malade ?", "morue|Je suis sentimental. Ça arrive aux vieux contrebandiers, avant de partir.")
+outro = PackedStringArray("chucho|Te voilà ! La radio de la police ne parle que de toi. Tu as fait quoi, encore ?", "marisol|Rien. Morue m'a vendue aux flics, et le port à la Barracuda. Lebœuf a pris sa part des deux côtés.", "chucho|Le vieux poisson... Il partage le butin ce soir, sur son cargo, j'en suis sûr. Repose-toi. Demain, on va le voir.")
+steps = [SubResource("take"), SubResource("deliver"), SubResource("flee"), SubResource("hide")]
+promised = 5000
+no_bribe = "Répondeur de Lebœuf : « Désolé, ma jolie. Morue a payé plus cher. Bip. »"
+requires = Array[StringName]([&"morue_7"])

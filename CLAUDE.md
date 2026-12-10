@@ -301,6 +301,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   pot-de-vin `Bribe` (`police/bribe.gd` : cabine en état de marche, `Wanted.clear(&"pot_de_vin")`).
   Bateau de mission : `StepSteal` avec un `model` bateau → `MissionRun.spawn_afloat` (eau la
   plus proche, `IslandWorld.water_near`) ; rendez-vous en mer : `StepGoTo` `offset` + `direct`.
+  Bande rivale en mer : `RivalBoat` (`gangs/rival_boat.gd`, `FLEE`/`CHASE`, cale sous
+  `STALL_HEALTH`, `can_be_carjacked`/`carjacked` pour l'abordage), `StepBoatChase`,
+  `StepGoTo.chasers`.
   Capture d'une mission à une étape donnée : `--mission=<id>,<n° d'étape>`.
 - Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
   bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée

@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_boat_chase.gd" id="4_chase"]
+[ext_resource type="Resource" path="res://data/boats/delfin_900.tres" id="5_boat"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("5_boat")
+place = "Port"
+paint = Color(0.12, 0.2, 0.35, 1)
+tag = &"bateau"
+text = "Monte dans le hors-bord de Morue."
+lines = PackedStringArray("morue|Ils sont partis vers le large avec mes cigares. Turquoise et blanc, tu ne peux pas les rater. Ils ont le goût du déguisement.")
+checkpoint = true
+
+[sub_resource type="Resource" id="chase"]
+script = ExtResource("4_chase")
+place = "Port"
+offset = Vector3(-260, 0, -40)
+vehicle = &"bateau"
+tag = &"barracuda"
+text = "Rattrape le hors-bord des Barracudas et éperonne-le"
+board_text = "Le moteur a calé : aborde les Barracudas !"
+lines = PackedStringArray("barracuda|Ici la Barracuda. Ton vieux Morue a fait son temps, la Chispa. La mer change de propriétaire.", "marisol|La mer, je ne sais pas. Mais ce hors-bord, oui.")
+checkpoint = true
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "Port"
+offset = Vector3(-126, 0, -6)
+radius = 10.0
+vehicle = &"barracuda"
+direct = true
+no_wanted = true
+text = "Ramène le hors-bord des Barracudas au pied du quai."
+lines = PackedStringArray("barracuda|Garde-le, ce rafiot. J'en ai dix autres. Et toi, tu n'as qu'un Morue.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_6"
+title = "La Barracuda"
+giver = &"morue"
+act = 2
+pitch = "Ils m'ont volé ! Moi ! Des jeunes en chemises à fleurs, sur un hors-bord turquoise, avec MES cigares. Ils s'appellent les Barracudas, et leur chef se fait appeler « la Barracuda ». Pas d'imagination, mais un très bon moteur. Rattrape-les, éperonne-les, et ramène-moi la marchandise. Le bateau aussi, tant qu'à faire."
+intro = PackedStringArray("marisol|Une nouvelle bande ? Sur ton eau ?", "morue|Sur MON eau. Trente ans que je tiens ce port. Ils croient que l'avenir appartient aux jeunes. L'avenir appartient à ceux qui ont des harpons.")
+outro = PackedStringArray("morue|Mes cigares ! Et un hors-bord turquoise en prime. Je vais le repeindre. En bleu marine. Comme un vrai bateau.", "marisol|Elle a dix autres bateaux, la Barracuda.", "morue|Alors elle a dix bateaux de trop.")
+steps = [SubResource("take"), SubResource("chase"), SubResource("back")]
+reward = 1800
+requires = Array[StringName]([&"leboeuf_2"])

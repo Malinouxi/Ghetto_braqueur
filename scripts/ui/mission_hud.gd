@@ -164,7 +164,7 @@ func _on_offered(data: Resource, giver: Node3D) -> void:
 	_offer_giver.text = "%s · %s" % [g.display_name if g else "", "Histoire, acte %d" % _offered.act if _offered.act > 0 else "Mission annexe"]
 	_offer_title.text = _offered.title
 	_offer_pitch.text = "« %s »" % _offered.pitch
-	_offer_reward.text = "Récompense : %d $" % _offered.reward
+	_offer_reward.text = "Récompense : %d $" % (_offered.promised if _offered.promised > 0 else _offered.reward)
 	_open(_offer)
 
 

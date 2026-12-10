@@ -17,12 +17,12 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| Acte 2 « Le Port » | en cours : étapes 1 à 3 sur 6 faites |
+| Acte 2 « Le Port » | en cours : étapes 1 à 5 sur 6 faites |
 
-Dernier commit : « Acte 2 (3/6) : magnétoscopes et fédéral ». 432 tests, 0 échec.
+Dernier commit : « Acte 2 (4/6 et 5/6) : les Barracudas, puis la trahison ». 435 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-passent avant tout. Sinon : l'étape 4 de l'acte 2 (poursuites en hors-bord, plus bas). Les
+passent avant tout. Sinon : l'étape 6 de l'acte 2 (finale sur le cargo, plus bas). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -63,8 +63,22 @@ Découpage :
    Chatarra) ; `leboeuf_2` « Le fédéral à pied » (voler la berline noire du fédéral devant le
    commissariat, à la presse de la casse en 2 min 30 pendant que Lebœuf le retient en
    réunion).
-4. **Poursuites en hors-bord** : la bande rivale, à rattraper ou à semer en mer.
-5. **La trahison** : la grosse livraison tourne au piège, police à quatre étoiles, fuite.
+4. ✅ **Poursuites en hors-bord** : les **Barracudas** (chemises à fleurs turquoise, short
+   blanc ; chef : « la Barracuda », par radio, locutrice `barracuda`). `RivalBoat`
+   (`gangs/rival_boat.gd`) : Delfín turquoise, pilote et tireur, piloté avec les sondes de
+   `CoastGuard` ; `FLEE` (80 % de sa vitesse, l'attend au-delà de 110 m, pas plus de 380 m de
+   son départ ; éperonné, `RAM_DAMAGE`, sous `STALL_HEALTH` le moteur cale, on l'aborde :
+   l'équipage saute à l'eau) ou `CHASE` (sur elle, 92 %). `StepBoatChase` (rattraper,
+   éperonner, aborder : le bateau pris devient véhicule de mission) ; `StepGoTo.chasers` (N
+   hors-bords lancés 140 m derrière elle). Missions `morue_6` « La Barracuda » et `morue_7`
+   « Cigares sous escorte » (livraison au large de la Grande Plage, deux Barracudas aux
+   trousses ; Morue annonce « le coup de sa vie »).
+5. ✅ **La trahison** (comme dans HISTOIRE : Morue la vend à la police) : `morue_8` « Le
+   coup de sa vie » (tout le stock dans un fourgon, livraison aux pontons de la marina ; à
+   l'arrivée, `StepGoTo.arrival_stars` = 4 ; la Barracuda révèle que Morue lui a vendu le
+   port ; Lebœuf ne répond pas : `MissionData.no_bribe`, sa réplique de répondeur ; semer
+   la police, rentrer chez Chucho). `MissionData.promised` : la récompense annoncée (5 000 $)
+   n'est pas la vraie (0 $).
 6. **Finale sur le cargo**, puis le port à elle (revenu quotidien, hors-bord) ; fin du jalon.
 
 ## Retours du joueur sur « Modèles »

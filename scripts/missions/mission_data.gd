@@ -20,6 +20,11 @@ extends Resource
 ## Étapes, dans l'ordre (MissionStep).
 @export var steps: Array = []
 @export var reward := 0
+## Récompense annoncée dans la proposition, si ce n'est pas la vraie (un
+## piège : acte 2) ; 0 : `reward`.
+@export var promised := 0
+## Pendant la mission, Lebœuf ne répond pas (Bribe) : sa réplique de répondeur.
+@export var no_bribe := ""
 ## Missions à avoir faites avant (identifiants).
 @export var requires: Array[StringName] = []
 ## Job répétable (« taxi », « livraison ») : construit par Jobs, sans

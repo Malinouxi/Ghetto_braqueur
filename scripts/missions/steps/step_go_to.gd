@@ -37,11 +37,20 @@ const STOP_KMH := 8.0
 ## Il faut s'arrêter (presque) au point (déposer un client, un colis).
 @export var stop := false
 @export var stop_text := "Arrête-toi !"
+## Hors-bords des Barracudas lancés à ses trousses au départ (acte 2), à
+## CHASER_DISTANCE m derrière elle ; partis à l'arrivée.
+@export var chasers := 0
+## Étoiles à l'arrivée (un piège : acte 2), et la réplique qui va avec.
+@export var arrival_stars := 0
+@export var arrival_toast := ""
+const CHASER_DISTANCE := 140.0
 
 
 func begin(run: MissionRun) -> void:
 	run.vars["goto_%s" % run.step] = (point if point != Vector3.INF else run.resolve(place)) + offset
 	run.vars["goto_start_%s" % run.step] = run.elapsed
+	if chasers > 0 and chasers_left(run).is_empty():
+		_spawn_chasers(run)
 	if shared_clock and _starts_clock(run):
 		run.vars["clock_start"] = run.elapsed
 
@@ -76,6 +85,37 @@ static func clock_text(seconds: float, tenths := false) -> String:
 		return "%d:%02d.%d" % [d / 600, (d / 10) % 60, d % 10]
 	var secs := floori(t)
 	return "%d:%02d" % [secs / 60, secs % 60]
+
+
+func _spawn_chasers(run: MissionRun) -> void:
+	var list: Array = []
+	var her := run.actor_position()
+	var p := run.player()
+	var body: Node3D = p.vehicle if p and p.vehicle else p
+	var back := body.global_basis.z if body else Vector3.BACK
+	back.y = 0.0
+	back = back.normalized() if back.length_squared() > 0.01 else Vector3.BACK
+	for i in chasers:
+		var spread := (float(i) - (chasers - 1) * 0.5) * 0.5
+		var at := her + back.rotated(Vector3.UP, spread) * CHASER_DISTANCE
+		var water := run.missions.world.water_near(at) if run.missions.world else Vector3.INF
+		if water == Vector3.INF:
+			continue
+		var to_her := Vector3(her.x - water.x, 0.0, her.z - water.z)
+		var yaw := atan2(-to_her.x, -to_her.z)
+		var r := RivalBoat.spawn(run.missions, p, RivalBoat.Mode.CHASE, Transform3D(Basis(Vector3.UP, yaw), water))
+		run.add_prop(r)
+		list.append(r)
+	run.vars["chasers_%s" % run.step] = list
+
+
+## Les poursuivants encore à flot.
+func chasers_left(run: MissionRun) -> Array[RivalBoat]:
+	var out: Array[RivalBoat] = []
+	for r: Variant in run.vars.get("chasers_%s" % run.step, []):
+		if is_instance_valid(r) and (r as RivalBoat).is_active():
+			out.append(r)
+	return out
 
 
 func target(run: MissionRun) -> Vector3:
@@ -147,6 +187,14 @@ func tick(run: MissionRun, _delta: float) -> Result:
 
 
 func finish(run: MissionRun) -> void:
+	for r: Variant in run.vars.get("chasers_%s" % run.step, []):
+		if is_instance_valid(r):
+			(r as Node).queue_free()
+	run.vars.erase("chasers_%s" % run.step)
+	for i in arrival_stars:
+		GameState.wanted.add_star(run.actor_position())
+	if arrival_stars > 0 and arrival_toast != "":
+		EventBus.toast_requested.emit(arrival_toast)
 	if shared_clock:
 		run.data.set_meta(&"clock", clock(run))
 	if leave_vehicle and vehicle != &"":
