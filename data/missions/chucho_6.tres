@@ -1,0 +1,91 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="3_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_bank.gd" id="4_bank"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="5_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fence.gd" id="6_fence"]
+[ext_resource type="Resource" path="res://data/vehicles/grosso_familia.tres" id="7_car"]
+[ext_resource type="Resource" path="res://data/boats/cigarro_veloz.tres" id="8_boat"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="9_give"]
+
+[sub_resource type="Resource" id="gun"]
+script = ExtResource("9_give")
+weapon = &"pm"
+ammo = 240
+text = "Chucho te passe des chargeurs pour le pistolet-mitrailleur."
+lines = PackedStringArray("chucho|Deux cent quarante balles. Si tu les tires toutes, c'est que le plan a raté.")
+
+[sub_resource type="Resource" id="car"]
+script = ExtResource("3_steal")
+model = ExtResource("7_car")
+place = "Centre-ville"
+distance = 60.0
+paint = Color(0.15, 0.2, 0.35, 1)
+tag = &"fuite"
+text = "Vole le break bleu nuit garé au centre-ville : la voiture de fuite."
+lines = PackedStringArray("chucho|Une voiture de fuite, ça ne se remarque pas. Un break familial bleu nuit : personne ne soupçonne un break familial.")
+
+[sub_resource type="Resource" id="park"]
+script = ExtResource("2_goto")
+place = "Banque Centrale"
+radius = 8.0
+vehicle = &"fuite"
+no_wanted = true
+wanted_text = "Sème les flics avant le casse : la banque fermerait ses portes."
+text = "Gare la voiture de fuite devant la Banque Centrale."
+lines = PackedStringArray("chucho|Moteur coupé, clés sur le contact. Fredo a mis un hors-bord aux pontons, pour la suite.")
+
+[sub_resource type="Resource" id="bank"]
+script = ExtResource("4_bank")
+text = "Le casse"
+lines = PackedStringArray("marisol|Mesdames, messieurs, la Banque Centrale est fermée pour inventaire. Le mien.", "chucho|La porte ronde, derrière les guichets. Vingt secondes de perceuse. Les vigiles vont s'énerver.")
+checkpoint = true
+
+[sub_resource type="Resource" id="docks"]
+script = ExtResource("2_goto")
+place = "Pontons"
+radius = 12.0
+text = "File aux pontons : le hors-bord t'attend."
+lines = PackedStringArray("chucho|Par la route, ils te coinceront. Par la mer, il leur faudra des palmes.")
+
+[sub_resource type="Resource" id="boat"]
+script = ExtResource("3_steal")
+model = ExtResource("8_boat")
+place = "Pontons"
+paint = Color(0.1, 0.1, 0.12, 1)
+tag = &"bateau"
+text = "Saute dans le hors-bord noir."
+checkpoint = true
+
+[sub_resource type="Resource" id="islet"]
+script = ExtResource("2_goto")
+place = "Îlot des Contrebandiers"
+offset = Vector3(-34, 0, 0)
+radius = 10.0
+vehicle = &"bateau"
+direct = true
+text = "Fonce au ponton de l'îlot des Contrebandiers."
+lines = PackedStringArray("chucho|À l'îlot, les vedettes de la police s'échouent. Le phare est à nous depuis Morue.")
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("5_lose")
+text = "Sème la police."
+
+[sub_resource type="Resource" id="fence"]
+script = ExtResource("6_fence")
+text = "Écoule les billets de la Banque Centrale chez Don Chatarra"
+lines = PackedStringArray("chatarra|Quinze mille ? Je vais devoir acheter une deuxième machine à laver.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_6"
+title = "Le casse de la Banque Centrale"
+giver = &"chucho"
+act = 3
+pitch = "Bijouterie, fourgon, villa : tout le monde a fait ses preuves. Maintenant, la Banque Centrale. Une voiture de fuite devant, la perceuse de Fredo pour la porte ronde, un hors-bord aux pontons, et Chatarra pour blanchir. Les sacs sont lourds : ne fais pas la course avec. Dehors, ce sera quatre étoiles, peut-être cinq."
+intro = PackedStringArray("marisol|Quatre étoiles. Je n'ai jamais eu quatre étoiles.", "chucho|Il y a un début à tout. Même à la fin.")
+outro = PackedStringArray("chatarra|Blanchi, repassé, plié. La Banque Centrale te remercie de ta confiance.", "fredo|J'ai vu le break bleu à la télé. Il passe mieux à l'écran qu'en vrai.")
+steps = [SubResource("gun"), SubResource("car"), SubResource("park"), SubResource("bank"), SubResource("docks"), SubResource("boat"), SubResource("islet"), SubResource("lose"), SubResource("fence")]
+requires = Array[StringName]([&"chatarra_3"])

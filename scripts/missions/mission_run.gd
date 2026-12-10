@@ -278,6 +278,9 @@ func clear_vehicles(keep_crews := false) -> void:
 			node.queue_free()
 	props.clear()
 	var p := player()
+	# Les sacs de la banque ne survivent pas à la mission (réussie : écoulés).
+	if p and p.loot_bags > 0:
+		p.set_loot_bags(0)
 	for tag: StringName in vehicles:
 		var v := vehicle(tag)
 		if v == null:

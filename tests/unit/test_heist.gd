@@ -465,6 +465,106 @@ func test_villa_alarm_when_seen() -> void:
 	DayNight.night = 0.0
 
 
+## Le casse de la banque : perceuse, alarme, porte ronde, sacs lourds,
+## sortie à quatre étoiles, puis le receleur qui reprend les sacs.
+func test_bank_heist() -> void:
+	var missions := _missions()
+	var map := _world.map
+	var svc := _service(map, &"banque")
+	var site := HeistSite.create(svc)
+	add_node(site)
+	var vault := BankVault.create(svc.transform())
+	add_node(vault)
+	var data := MissionData.new()
+	data.id = &"test_banque"
+	var step := StepBank.new()
+	step.drill_time = 1.0
+	step.guards = false
+	step.text = "Banque"
+	var fence := StepFence.new()
+	fence.text = "Écoule"
+	data.steps = [step, fence]
+	missions.start(data)
+	await physics_frames(2)
+	var run := missions.run
+	var p := _world.player
+	assert_true(site.is_inside(step.drill_point(run)), "on perce de l'intérieur")
+	assert_true(step.objective(run).begins_with(step.drill_text), "consigne : perce")
+	_place(step.drill_point(run))
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	await physics_frames(75)
+	assert_true(vault.is_open, "la porte ronde s'ouvre")
+	assert_true(bool(run.vars["alarme"]), "la perceuse déclenche l'alarme")
+	assert_true(GameState.wanted.stars >= step.alarm_stars, "trois étoiles au moins")
+	var bags: Array = run.vars["sacs"]
+	assert_eq(bags.size(), step.bags, "les sacs dans la chambre forte")
+	var r := LandmarkModel.vault_rect()
+	for bag: Node3D in bags:
+		var local := site.global_transform.affine_inverse() * bag.global_position
+		assert_true(r.has_point(Vector2(local.x, local.z)), "sac dans la chambre forte")
+	var spots: Array[Vector3] = []
+	for bag: Node3D in bags:
+		spots.append(bag.global_position)
+	for at in spots:
+		_place(at)
+		await physics_frames(2)
+	assert_eq(int(run.vars["sacs_pris"]), step.bags, "tous les sacs")
+	assert_eq(p.loot_bags, step.bags, "sur son dos")
+	assert_almost(p.load_factor(), 1.0 - Player.BAG_SLOW * step.bags, 0.001, "ils la ralentissent")
+	assert_eq(int(run.vars["butin"]), step.bags * step.bag_value, "le butin")
+	assert_eq(run.step, 0, "pas fini dans la banque")
+	_place(site.global_transform * Vector3(0, 0, -30))
+	await physics_frames(2)
+	assert_eq(run.step, 1, "dehors avec les sacs")
+	assert_true(GameState.wanted.stars >= step.exit_stars, "toute l'île la cherche")
+	assert_false(site.cameras[0].is_target_valid(), "caméras désarmées après le casse")
+	GameState.wanted.clear(&"test")
+	var money := GameState.money
+	_place(fence.spot(run))
+	await physics_frames(3)
+	assert_false(missions.is_running(), "écoulé")
+	assert_eq(GameState.money - money, roundi(step.bags * step.bag_value * 0.7), "moins la commission")
+	assert_eq(p.loot_bags, 0, "plus de sacs sur le dos")
+	assert_almost(p.load_factor(), 1.0, 0.001, "elle court de nouveau")
+
+
+func test_bags_go_when_the_mission_fails() -> void:
+	var missions := _missions()
+	var data := MissionData.new()
+	data.id = &"test_sacs"
+	data.steps = [StepLoseWanted.new()]
+	GameState.wanted.add_star(Vector3.ZERO)
+	missions.start(data)
+	_world.player.set_loot_bags(2)
+	missions.abandon()
+	await physics_frames(2)
+	assert_eq(_world.player.loot_bags, 0, "abandon : les sacs disparaissent")
+
+
+func test_bank_is_the_last_heist() -> void:
+	var missions := _missions()
+	for d in MissionCatalog.load_all():
+		if d.act <= 2:
+			GameState.flags[d.flag()] = true
+	for id in ["chucho_5", "fredo_3"]:
+		GameState.flags["mission_" + id] = true
+	missions._update_givers()
+	var offered := missions.available_for(&"chucho")
+	assert_true(offered == null or offered.id != &"chucho_6", "pas avant la villa")
+	DayNight.clock = 23.0
+	offered = missions.available_for(&"chatarra")
+	assert_true(offered != null and offered.id == &"chatarra_3", "la villa, de nuit")
+	DayNight.clock = 12.0
+	assert_eq(missions.available_for(&"chatarra"), null, "pas en plein jour")
+	GameState.flags["mission_chatarra_3"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"chucho")
+	assert_true(offered != null and offered.id == &"chucho_6", "puis la banque")
+	var steps: Array = offered.steps
+	assert_true(steps.any(func(st: Variant) -> bool: return st is StepBank), "le casse")
+	assert_true(steps.back() is StepFence, "chez le receleur à la fin")
+
+
 ## La circulation (sans simulation : on la fait avancer à la main).
 func _traffic() -> Traffic:
 	var traffic := Traffic.new()

@@ -49,6 +49,9 @@ func finish(run: MissionRun) -> void:
 		return
 	var pay := payout(run)
 	run.vars["butin"] = 0
+	var p := run.player()
+	if p and p.loot_bags > 0:
+		p.set_loot_bags(0)
 	if pay <= 0:
 		return
 	GameState.add_money(pay)

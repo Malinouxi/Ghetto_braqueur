@@ -29,6 +29,7 @@ const PATHS: Array[String] = [
 	"res://data/missions/chucho_5.tres",
 	"res://data/missions/fredo_3.tres",
 	"res://data/missions/chatarra_3.tres",
+	"res://data/missions/chucho_6.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].

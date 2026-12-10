@@ -18,9 +18,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
-| J8 Braquages | 🚧 en cours (4/6) |
+| J8 Braquages | 🚧 en cours (5/6) |
 
-Dernier commit : « J8 (4/6) : la villa du juge, de nuit ». 454 tests, 0 échec.
+Dernier commit : « J8 (5/6) : le casse de la Banque Centrale ». 457 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
@@ -78,7 +78,16 @@ risqué).
    (`CONE`, `SIGHT_NIGHT` 9 m / `SIGHT_DAY` 18 m, rayon), alarme si vue ou délit près d'eux,
    butin au coffre ouvert, fini à `LEAVE` m. Mission `chatarra_3` « La villa du juge »
    (de 21 h à 5 h, après `fredo_3`). `--mission=<id>,<n>` va à la cible de l'étape faute de lieu.
-5. La banque.
+5. ✅ **La banque** : `StepBank` (perçage devant la porte ronde, côté guichets :
+   `drill_point`, `drill_time` 15 s ; alarme silencieuse à la perceuse ou à une arme sortie
+   sous une caméra, `alarm_stars` 2 (+1 filmée) ; `BankVault.open()` ; sacs posés dans la
+   chambre forte (`bags` × `bag_value`) ; dehors, `exit_stars` 4). Sacs sur le dos :
+   `Player.set_loot_bags`, `load_factor` (−`BAG_SLOW` par sac à pied), retirés par
+   `StepFence` et par `MissionRun.clear_vehicles` (échec, abandon). Mission `chucho_6`
+   « Le casse de la Banque Centrale » (après `chatarra_3`) : chargeurs, break bleu nuit à
+   voler et garer devant la banque, le casse, les pontons, hors-bord noir, ponton de l'îlot,
+   semer la police, Don Chatarra. À régler sur le téléphone : le perçage immobile laisse le
+   temps à la police d'arriver (arrestation si on ne se défend pas).
 6. Histoire de l'acte 3 et fin du jalon.
 
 ## Acte 2 « Le Port » : avancement

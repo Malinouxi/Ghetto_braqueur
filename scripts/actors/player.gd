@@ -145,6 +145,12 @@ var _climb := PackedVector3Array()
 var _climb_done := 0.0
 
 @onready var model: Node3D = $Model
+## Sacs de billets sur le dos (braquage de la banque, J8) : chacun la ralentit
+## de BAG_SLOW (`set_loot_bags`).
+var loot_bags := 0
+const BAG_SLOW := 0.12
+var _bag_nodes: Array[MeshInstance3D] = []
+static var _bag_mesh: ArrayMesh
 ## Marisol, animée par le shader des personnages.
 var visual: CharacterVisual
 ## Ses armes et ses coups.
@@ -213,6 +219,7 @@ func _physics_process(delta: float) -> void:
 
 	var input := InputRouter.get_move_vector()
 	var max_speed := sprint_speed * GameState.sprint_bonus() if Input.is_action_pressed(&"sprint") else run_speed
+	max_speed *= load_factor()
 	var target := camera_rig.get_yaw_basis() * Vector3(input.x, 0.0, input.y) * max_speed
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	var accel := air_acceleration
@@ -1173,3 +1180,40 @@ func _push_bodies() -> void:
 			continue
 		body.apply_impulse(push.normalized() * push_force * speed_factor,
 				collision.get_position() - body.global_position)
+
+
+# --- Sacs de butin (J8) -------------------------------------------------------------
+
+## Ce que les sacs lui laissent de sa vitesse à pied.
+func load_factor() -> float:
+	return maxf(1.0 - BAG_SLOW * loot_bags, 0.5)
+
+
+## `count` sacs de billets sur le dos (0 : plus rien). Dessinés sur le modèle.
+func set_loot_bags(count: int) -> void:
+	loot_bags = maxi(count, 0)
+	while _bag_nodes.size() < loot_bags:
+		var bag := MeshInstance3D.new()
+		bag.name = "Sac%d" % _bag_nodes.size()
+		bag.mesh = bag_mesh()
+		bag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var i := _bag_nodes.size()
+		# Sur le dos, les uns sur les autres ; un en bandoulière au-delà.
+		bag.position = Vector3(0.18 * (i % 2 * 2 - 1) * (1 if i > 0 else 0), 1.05 + 0.18 * (i / 2), 0.22)
+		model.add_child(bag)
+		_bag_nodes.append(bag)
+	for i in _bag_nodes.size():
+		_bag_nodes[i].visible = i < loot_bags
+
+
+## Sac de toile vert kaki marqué « $ » (partagé, aussi posé dans la chambre forte).
+static func bag_mesh() -> ArrayMesh:
+	if _bag_mesh:
+		return _bag_mesh
+	var kit := MeshKit.new()
+	var canvas := Color(0.42, 0.45, 0.3)
+	kit.add_box(Vector3(0.36, 0.3, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), canvas)
+	kit.add_box(Vector3(0.18, 0.08, 0.16), Transform3D(Basis.IDENTITY, Vector3(0, 0.33, 0)), canvas.darkened(0.2))
+	kit.add_box(Vector3(0.12, 0.14, 0.01), Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0.135)), Color(0.95, 0.85, 0.3))
+	_bag_mesh = kit.commit(MeshKit.vertex_color_material())
+	return _bag_mesh
