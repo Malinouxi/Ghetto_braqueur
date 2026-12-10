@@ -12,6 +12,7 @@ extends Node3D
 ## Arguments de ligne de commande (après « -- ») pour les captures :
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
+## --titre (écran titre), --pause (menu pause), --reglages (ses réglages),
 ## --overview=x,z,hauteur,cap,inclinaison[,délai] (vue aérienne fixe, tout
 ## affiché ; avec un délai en secondes, elle ne prend la main qu'ensuite),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
@@ -80,6 +81,8 @@ var gps: Gps
 var map_painter: IslandMapImage
 var map_texture: ImageTexture
 var is_ready := false
+## Écran titre (J9), créé au premier affichage.
+var title_screen: TitleScreen
 
 var _loading: CanvasLayer
 var _progress: ProgressBar
@@ -268,8 +271,44 @@ func _ready() -> void:
 	# Les premières images allouent les paramètres d'instance : on renvoie
 	# l'état des lumières un peu après (voir DayNight.refresh_lights).
 	get_tree().create_timer(1.0).timeout.connect(day_night.refresh_lights)
-	if resumed:
-		EventBus.toast_requested.emit("Partie reprise : jour %d, %d $ en poche. Chucho a fait du café (tiède)." % [GameState.day, GameState.money])
+	var args := OS.get_cmdline_user_args()
+	if args.has("--pause") or args.has("--reglages"):
+		# Captures : menu pause (et ses réglages) ouvert.
+		$HUD.pause_menu.open()
+		if args.has("--reglages"):
+			$HUD.pause_menu._on_settings()
+	if TitleScreen.wanted_at_launch():
+		show_title()
+	elif resumed:
+		_toast_resumed()
+
+
+func _toast_resumed() -> void:
+	EventBus.toast_requested.emit("Partie reprise : jour %d, %d $ en poche. Chucho a fait du café (tiède)." % [GameState.day, GameState.money])
+
+
+## Écran titre par-dessus l'île : l'héroïne et le HUD attendent.
+func show_title() -> void:
+	if title_screen == null:
+		title_screen = TitleScreen.new()
+		title_screen.name = "EcranTitre"
+		add_child(title_screen)
+		title_screen.play_pressed.connect(_leave_title.bind(false))
+		title_screen.new_game_pressed.connect(_leave_title.bind(true))
+	get_tree().paused = false
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	$HUD.visible = false
+	title_screen.show_over(self, player.global_position, SaveGame.exists())
+
+
+func _leave_title(fresh: bool) -> void:
+	$HUD.visible = true
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	player.camera_rig.camera.make_current()
+	if fresh:
+		new_game()
+	elif title_screen.has_save:
+		_toast_resumed()
 
 
 ## Au lancement du jeu (une seule fois) : relit la sauvegarde s'il y en a une,
@@ -289,6 +328,8 @@ func _load_save() -> bool:
 
 ## Menu de debug : efface la sauvegarde et repart de zéro, devant la planque.
 func new_game() -> void:
+	if missions and missions.is_running():
+		missions.abandon()
 	SaveGame.erase()
 	GameState.new_game()
 	day_night.set_hour(17.0)
@@ -297,6 +338,8 @@ func new_game() -> void:
 	player.respawn()
 	if pickups.weapons().is_empty():
 		pickups.place_weapon(&"batte", bat_spot())
+	if missions:
+		missions._update_givers()
 	EventBus.toast_requested.emit("Nouvelle partie. Marisol débarque, avec une dette et 60 $.")
 
 

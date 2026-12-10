@@ -42,6 +42,8 @@ var _zone_tween: Tween
 var _toast_tween: Tween
 var _radar: Radar
 var _map_screen: MapScreen
+## Menu pause (J9), bouton « II » en haut à droite.
+var pause_menu: PauseMenu
 var _money: Label
 var _money_delta: Label
 ## Jour et heure, au-dessus de l'argent.
@@ -139,6 +141,9 @@ func _ready() -> void:
 	add_child(HoldupHud.new())
 	add_child(MissionHud.new())
 	add_child(WorkshopMenu.new())
+	pause_menu = PauseMenu.new()
+	pause_menu.name = "Pause"
+	add_child(pause_menu)
 
 	EventBus.island_ready.connect(_on_island_ready)
 	EventBus.zone_changed.connect(_on_zone_changed)
@@ -174,9 +179,9 @@ func _build_status() -> void:
 	_clock = _make_label(22, Color(0.85, 0.95, 1.0))
 	_clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	# À gauche du bouton Debug.
-	_clock.offset_left = -480
-	_clock.offset_right = -130
+	# À gauche des boutons Pause et Debug (voir _refresh).
+	_clock.offset_left = -560
+	_clock.offset_right = -210
 	_clock.offset_top = 18
 	_clock.offset_bottom = 48
 	add_child(_clock)
@@ -490,6 +495,9 @@ func _on_island_ready(_map: RefCounted) -> void:
 	add_child(_map_screen)
 	_map_screen.setup(world)
 	_radar.opened.connect(_map_screen.open)
+	pause_menu.map_requested.connect(_map_screen.open)
+	pause_menu.title_requested.connect(world.show_title)
+	move_child(pause_menu, -1)
 	# Les messages restent lisibles par-dessus la carte.
 	move_child(_toast, -1)
 	move_child(shop_menu, -1)
@@ -505,6 +513,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	_help.visible = not InputRouter.uses_touch()
+	# Le bouton Debug (outils de test) prend de la place à gauche de la pause.
+	_clock.offset_right = -210.0 if Settings.debug_tools else -90.0
+	_clock.offset_left = _clock.offset_right - 350.0
 	if _vehicle == null:
 		_help.text = HELP_FOOT
 

@@ -17,6 +17,15 @@ enum FlyScheme { ONE_STICK, TWO_STICKS }
 const VOLUME_STEPS: Array[float] = [0.0, 0.25, 0.5, 0.75, 1.0]
 ## Bus audio créés au démarrage (le volume de chacun est réglable).
 const VEHICLE_BUS := &"Vehicules"
+## Préréglages graphiques (J9) : résolution 3D, ombres, anti-aliasing. « Perso »
+## dès qu'on touche à l'un des trois à la main.
+const QUALITY_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Perso"]
+enum Quality { LOW, MEDIUM, HIGH, CUSTOM }
+const QUALITY_PRESETS := [
+	{"render_scale": 0.6, "shadows": false, "msaa": 0},
+	{"render_scale": 0.75, "shadows": true, "msaa": 1},
+	{"render_scale": 1.0, "shadows": true, "msaa": 1},
+]
 
 ## Échelle de la résolution 3D interne (1.0 = résolution native de l'écran).
 var render_scale: float = 0.75
@@ -39,6 +48,12 @@ var tilt_invert: bool = false
 var fly_scheme: int = FlyScheme.ONE_STICK
 ## Volume des véhicules (moteur, pneus), de 0 (coupé) à 1.
 var vehicle_volume: float = 0.5
+## Volume général (bus Master), de 0 à 1.
+var master_volume: float = 1.0
+## Préréglage graphique (voir Quality).
+var quality: int = Quality.MEDIUM
+## Outils de test : bouton « Debug » (menu de triche) en haut à droite.
+var debug_tools: bool = true
 
 
 func _ready() -> void:
@@ -63,6 +78,10 @@ func sanitize() -> void:
 	drive_scheme = clampi(drive_scheme, 0, DRIVE_SCHEMES.size() - 1)
 	fly_scheme = clampi(fly_scheme, 0, FLY_SCHEMES.size() - 1)
 	vehicle_volume = clampf(vehicle_volume, 0.0, 1.0)
+	master_volume = clampf(master_volume, 0.0, 1.0)
+	quality = clampi(quality, 0, QUALITY_LABELS.size() - 1)
+	if quality != Quality.CUSTOM and not matches_preset(quality):
+		quality = Quality.CUSTOM
 
 
 func apply() -> void:
@@ -76,6 +95,8 @@ func apply() -> void:
 	Engine.max_fps = max_fps
 	get_tree().set_group(&"sun", &"shadow_enabled", shadows)
 	set_bus_volume(VEHICLE_BUS, vehicle_volume)
+	AudioServer.set_bus_mute(0, master_volume <= 0.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.001)))
 	EventBus.settings_changed.emit()
 
 
@@ -128,4 +149,28 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
+		"master_volume", "quality", "debug_tools",
 	])
+
+
+## Applique un préréglage graphique (Bas, Moyen, Haut ; « Perso » ne change rien).
+func set_quality(level: int) -> void:
+	quality = level
+	if level < QUALITY_PRESETS.size():
+		var preset: Dictionary = QUALITY_PRESETS[level]
+		render_scale = preset["render_scale"]
+		shadows = preset["shadows"]
+		msaa = preset["msaa"]
+
+
+## Préréglage suivant (Bas → Moyen → Haut → Bas).
+func next_quality() -> void:
+	set_quality((quality + 1) % QUALITY_PRESETS.size() if quality < QUALITY_PRESETS.size() else Quality.LOW)
+
+
+## Vrai si les réglages graphiques sont ceux du préréglage `level`.
+func matches_preset(level: int) -> bool:
+	if level >= QUALITY_PRESETS.size():
+		return false
+	var preset: Dictionary = QUALITY_PRESETS[level]
+	return is_equal_approx(render_scale, preset["render_scale"]) and shadows == preset["shadows"] 			and msaa == preset["msaa"]

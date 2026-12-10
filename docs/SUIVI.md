@@ -19,14 +19,38 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
+| J9 Finitions → v1.0 | 🚧 en cours (1/6) |
 
-Dernier commit : « J8 (6/6) : le partage, fin de l'acte 3 ». 457 tests, 0 échec.
+Dernier commit : « J9 (1/6) : écran titre, pause et réglages ». 460 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 , « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
 (finitions vers la v1.0, `docs/PLAN.md`). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
+
+## J9 « Finitions → v1.0 » : avancement
+
+Choix du joueur : musique d'ambiance synthétisée qui suit la situation (calme, mission,
+poursuite), pas de radio ; dégâts des voitures cabossés + pièces qui tombent, épave qui peut
+exploser ; tutoriel en bulles dans l'acte 1 (désactivables) ; personnages refaits après la v1.0.
+
+1. ✅ **Menus** : `TitleScreen` (`ui/title_screen.gd`, par-dessus l'île chargée : caméra en
+   orbite au-dessus de l'héroïne, Continuer / Jouer, Nouvelle partie confirmée, Réglages,
+   Quitter ; montré au lancement sans argument ou avec `--titre`, et depuis la pause ;
+   `IslandWorld.show_title`, `_leave_title`). `PauseMenu` (`ui/pause_menu.gd`, enfant du HUD :
+   bouton « II » en haut à droite, Échap / Start / bouton Retour d'Android
+   (`quit_on_go_back` coupé) ; ne s'ouvre pas si le jeu est déjà en pause). `SettingsPanel`
+   (`ui/settings_panel.gd`, commun). Réglages : préréglages `Settings.quality` (Bas, Moyen,
+   Haut, Perso dès qu'on touche à la résolution, aux ombres ou à l'anti-aliasing :
+   `QUALITY_PRESETS`, `set_quality`, `matches_preset`), `master_volume`, `debug_tools`
+   (bouton Debug, décalé à gauche de la pause). Style commun : `UiStyle`. Captures :
+   `--pause`, `--reglages`.
+2. Audio : musique d'ambiance, ambiances, sons manquants, mixage.
+3. Dégâts visibles des voitures.
+4. Effets visuels.
+5. Tutoriel et équilibrage.
+6. Version 1.0 (endurance, optimisations, icône, documents, liste de tests).
 
 ## J8 « Braquages » : avancement
 

@@ -44,9 +44,10 @@ func _ready() -> void:
 	_menu_button = Button.new()
 	_menu_button.text = "Debug"
 	_menu_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_menu_button.offset_left = -120
+	# À gauche du bouton Pause (« II », HUD).
+	_menu_button.offset_left = -196
 	_menu_button.offset_top = 8
-	_menu_button.offset_right = -12
+	_menu_button.offset_right = -88
 	_menu_button.offset_bottom = 56
 	_menu_button.focus_mode = Control.FOCUS_NONE
 	_menu_button.add_to_group(TouchControls.BLOCKER_GROUP)
@@ -62,6 +63,7 @@ func _ready() -> void:
 	root.add_child(_menu)
 	_build_menu()
 	_refresh_stats_visibility()
+	EventBus.settings_changed.connect(_refresh_stats_visibility)
 	_handle_screenshot_arg()
 
 
@@ -299,6 +301,7 @@ func _refresh_items() -> void:
 
 func _refresh_stats_visibility() -> void:
 	_stats.visible = Settings.show_stats
+	_menu_button.visible = Settings.debug_tools or _menu.visible
 
 
 ## L'île si elle est chargée (sinon null : circuit d'essai).
