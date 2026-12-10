@@ -252,7 +252,8 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      (le GPS recalculait l'itinéraire) ; un bateau dans le creux d'une vague comptait comme
      coulé (« au fond de l'eau ») ; trouvé par le test d'endurance : une mission arrêtée
      pendant que « MISSION RATÉE » était affiché laissait le jeu en pause pour toujours
-     (le panneau se ferme maintenant à la fin de la mission, quelle qu'elle soit).
+     (le panneau se ferme maintenant à la fin de la mission, quelle qu'elle soit ;
+     `696ee79`).
    - Mesures (`--bench=10`, machine de dev, avant → après) : Grande Plage 323 → 319 appels
      de dessin, aérodrome 280 → 281, en avion à 120 m au-dessus du centre 295 → 296 ; au
      départ du tour de l'île en course 130, au départ des anneaux en course 314, à côté d'un
@@ -262,10 +263,12 @@ Contrebandiers est inaccessible, la police n'a ni hélicoptère ni garde-côtes.
      fond, le tour de l'île puis les anneaux ; une sur six : hélicoptère ou avion à 150 m ;
      recherchée à quatre étoiles deux fois sur trois : vedettes, hélicoptère de police), et
      écrit une ligne pour chacune de ces étapes. 45 lieux, 13 jours de jeu, toutes les
-     météos : aucune erreur, aucun nœud orphelin, ressources stables (288 → 289), objets
-     34 300 → 34 300 (35 300 au plus). Mémoire 301 → 319 Mo, de moins en moins vite (+11 Mo
-     les 10 premières minutes, +4 Mo les 10 dernières) : la même courbe qu'au J6 (réserve
-     de passants), 20 Mo plus haut (mer, bateaux, aéronefs). Pas de fuite trouvée.
+     météos, quinze étapes en mer ou dans les airs (une vedette à chaque tour de l'île à
+     quatre étoiles, l'hélicoptère de police dix fois) : aucune erreur, aucun nœud orphelin,
+     ressources stables (288 → 289), objets 34 300 → 34 400 (35 400 au plus). Mémoire 303 →
+     322 Mo, de moins en moins vite (+12 Mo les 10 premières minutes, +2 puis +5) : la même
+     courbe qu'au J6 (réserve de passants), 20 Mo plus haut (mer, bateaux, aéronefs). Pas
+     de fuite trouvée. Il a trouvé un vrai blocage (corrigé : voir plus haut).
    - Captures : `--course=tour[,bateau]|anneaux[,aéronef]` (au départ, dans l'axe, course
      lancée), `--tremplin=N[,vitesse]` (en jet-ski lancé vers le tremplin N).
    - Tests : `test_races_sea_air` (parcours en eau profonde, anneaux franchissables et
