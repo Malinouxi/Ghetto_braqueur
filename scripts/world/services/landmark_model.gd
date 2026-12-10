@@ -25,6 +25,14 @@ const PLANQUE := &"planque"
 ## Centre commercial des Palmiers (J6) : galerie marchande, parking devant
 ## (IslandMap.lots, ajouté en fin de génération, voir mall_lot()).
 const CENTRE := &"centre_commercial"
+## Braquages (J8) : la Banque Centrale (hall, guichets, bureau du directeur,
+## chambre forte) et la bijouterie Oro Puro (vitrines, arrière-boutique et son
+## coffre), où l'on entre.
+const BANQUE := &"banque"
+const BIJOUTERIE := &"bijouterie"
+## Hauteur sous plafond du hall de la banque, épaisseur des murs.
+const BANK_CEILING := 6.0
+const WALL := 0.4
 ## Boutiques de la galerie, de gauche à droite vu de la rue (enseigne, néon).
 ## Non typé exprès (voir PropMeshes.TOWELS).
 const MALL_SHOPS := [
@@ -34,7 +42,7 @@ const MALL_SHOPS := [
 ]
 const MALL_BAY := 6.6
 ## Clients devant la galerie (points de scénario, voir mall_points()).
-const POINT_KINDS: Array[StringName] = [&"galerie"]
+const POINT_KINDS: Array[StringName] = [&"galerie", &"guichetier", &"client_banque", &"bijoutier", &"client_bijou"]
 
 ## Emprise : largeur (le long de la rue), hauteur, profondeur (cour comprise).
 const SIZES := {
@@ -50,13 +58,15 @@ const SIZES := {
 	&"hangar": Vector3(34.0, 12.0, 32.0),
 	&"planque": Vector3(12.0, 9.0, 12.0),
 	&"centre_commercial": Vector3(48.0, 11.0, 44.0),
+	&"banque": Vector3(26.0, 9.0, 26.0),
+	&"bijouterie": Vector3(14.0, 6.0, 16.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
 const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
-	&"planque": 2.5, &"centre_commercial": 24.0,
+	&"planque": 2.5, &"centre_commercial": 24.0, &"banque": 6.0, &"bijouterie": 3.0,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -188,6 +198,18 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["HANGAR %d" % (variant + 1), Vector3(0.0, 9.7, fz - 0.1), 1.3, Color(0.15, 0.2, 0.35)],
 				["AEROCLUB PUERTO GHETTO", Vector3(0.0, 8.55, fz - 0.1), 0.42, Color(0.75, 0.15, 0.12)],
 			]
+		BANQUE:
+			return [
+				["BANCO CENTRAL", Vector3(0.0, 7.7, fz - 2.62), 0.95, Color(0.95, 0.85, 0.5)],
+				["DE PUERTO GHETTO", Vector3(0.0, 7.05, fz - 2.62), 0.42, Color(0.95, 0.85, 0.5)],
+				["SU DINERO ESTÁ SEGURO (CASI)", Vector3(-8.25, 5.95, fz - 0.28), 0.2, Color(1, 1, 1)],
+				["CAJA FUERTE · PROHIBIDO EL PASO", Vector3(7.0, 3.45, BANK_PARTITION - VAULT_WALL * 0.5 - 0.06), 0.16, Color(1.0, 0.85, 0.3)],
+			]
+		BIJOUTERIE:
+			return [
+				["JOYERÍA ORO PURO", Vector3(0.0, 4.35, fz - 0.42), 0.6, Color(1.0, 0.82, 0.3)],
+				["QUILATES Y CONFIANZA DESDE 1979", Vector3(0.0, 3.75, fz - 0.42), 0.18, Color(1, 1, 1)],
+			]
 		CENTRE:
 			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
 			# (fz − 2,9) et le panneau du pylône (front + 1,55).
@@ -238,6 +260,10 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_planque(parts)
 		CENTRE:
 			_build_centre(parts, rng)
+		BANQUE:
+			_build_banque(parts)
+		BIJOUTERIE:
+			_build_bijouterie(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -534,6 +560,317 @@ static func mall_points() -> Array:
 		# Devant la vitrine, le dos à la rue (ils regardent la vitrine).
 		out.append([Vector3(x, 0.0, fz - 1.6), PI, poses[i]])
 	return out
+
+
+# --- Banque Centrale (J8) ----------------------------------------------------------
+
+## Cloison entre le hall des guichets et le fond (bureau, couloir, chambre forte).
+const BANK_PARTITION := 6.2
+## Comptoir des guichets (z) et le portillon du personnel (x).
+const BANK_COUNTER := 2.0
+const BANK_GATE := Vector2(8.6, 10.2)
+## Ouverture de la chambre forte dans la cloison (x), porte ronde.
+const VAULT_OPENING := Vector2(5.4, 8.6)
+## Murs de la chambre forte (plus épais).
+const VAULT_WALL := 0.8
+const MARBLE := Color(0.86, 0.84, 0.78)
+const MARBLE_DARK := Color(0.32, 0.3, 0.3)
+const BANK_STONE := Color(0.88, 0.85, 0.76)
+const BRASS := Color(0.85, 0.66, 0.25)
+const GREEN_LEATHER := Color(0.12, 0.3, 0.2)
+
+
+## Porte de la chambre forte (fermée) : centre de la porte ronde, la face vers
+## −Z (le couloir des guichets). Le monde la pose (BankVault), elle s'ouvre.
+static func vault_door_local() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3((VAULT_OPENING.x + VAULT_OPENING.y) * 0.5, 1.5, BANK_PARTITION))
+
+
+## Intérieur de la chambre forte (rectangle local x, z) : le butin y est posé.
+static func vault_rect() -> Rect2:
+	var s := size_of(BANQUE)
+	var x0 := 2.0 + VAULT_WALL
+	var z0 := BANK_PARTITION + VAULT_WALL
+	return Rect2(x0, z0, s.x * 0.5 - WALL - x0, s.z * 0.5 - WALL - z0)
+
+
+## Porte de derrière (sortie de secours, au fond du couloir) : dehors, au pied.
+static func bank_back_door() -> Vector3:
+	return Vector3(0.0, 0.0, size_of(BANQUE).z * 0.5 + 1.2)
+
+
+## Employés derrière les guichets et clients dans le hall : [position, cap, pose, genre].
+static func bank_points() -> Array:
+	var out := []
+	for i in 4:
+		var x := -8.0 + i * 4.4
+		# Le guichetier regarde la rue (−Z) : cap = PI dans le repère du bâtiment.
+		out.append([Vector3(x, 0.0, BANK_COUNTER + 1.2), PI, CharacterVisual.Pose.NONE, &"guichetier"])
+		out.append([Vector3(x + 0.3, 0.0, BANK_COUNTER - 1.0), 0.0, CharacterVisual.Pose.NONE, &"client_banque"])
+	out.append([Vector3(-4.0, 0.0, -4.5), 0.4, CharacterVisual.Pose.PHONE, &"client_banque"])
+	out.append([Vector3(5.0, 0.0, -4.0), -0.6, CharacterVisual.Pose.TALK, &"client_banque"])
+	return out
+
+
+static func _build_banque(parts: Dictionary) -> void:
+	var kind := BANQUE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var glass: MeshKit = parts["glass"]
+	var g: float = parts["ground"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var hx := s.x * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var h := s.y
+	var c := BANK_CEILING
+	# Soubassement, plancher (collision pleine sous le sol), dallage de marbre.
+	_box(kit, Vector3(s.x + 0.2, -g, depth + 0.2), Vector3(0, g * 0.5, cz), CONCRETE)
+	_shape(parts, Vector3(s.x, -g, depth), Vector3(0, g * 0.5, cz))
+	for i in 7:
+		for j in 7:
+			var tile := Vector3(s.x / 7.0, 0.02, depth / 7.0)
+			var at := Vector3(-hx + tile.x * (i + 0.5), 0.01, fz + tile.z * (j + 0.5))
+			_box(kit, tile, at, MARBLE if (i + j) % 2 == 0 else MARBLE.darkened(0.12))
+	# Murs extérieurs : la façade a sa porte (3,2 m), le fond sa sortie de secours.
+	_wall_x(parts, -hx, hx, fz, h, BANK_STONE, Vector2(-1.6, 1.6), 3.4)
+	_wall_x(parts, -hx, hx, back, h, BANK_STONE, Vector2(-0.8, 0.8), 2.3)
+	for side: float in [-1.0, 1.0]:
+		_solid(parts, Vector3(WALL, h, depth), Vector3(side * (hx - WALL * 0.5), h * 0.5, cz), BANK_STONE)
+	# Plafond du hall, toit, acrotère.
+	_solid(parts, Vector3(s.x, h - c, depth), Vector3(0, (h + c) * 0.5, cz), BANK_STONE.darkened(0.05))
+	_box(kit, Vector3(s.x - 0.8, 0.05, depth - 0.8), Vector3(0, c - 0.03, cz), Color(0.95, 0.94, 0.9))
+	_box(kit, Vector3(s.x + 0.4, 0.4, depth + 0.4), Vector3(0, h + 0.2, cz), Color(0.7, 0.68, 0.6))
+	# Façade : soubassement sombre, hautes fenêtres, portique à colonnes et fronton.
+	var ff := fz - WALL * 0.5
+	_box(kit, Vector3(s.x + 0.1, 1.0, 0.1), Vector3(0, 0.5, ff - 0.05), MARBLE_DARK)
+	for x: float in [-10.0, -6.5, 6.5, 10.0]:
+		_box(kit, Vector3(2.0, 4.0, 0.1), Vector3(x, 3.3, ff - 0.05), WHITE)
+		glass.add_box(Vector3(1.6, 3.6, 0.05), Transform3D(Basis.IDENTITY, Vector3(x, 3.3, ff - 0.12)), Color(0.25, 0.32, 0.4))
+		lights.add_box(Vector3(1.6, 0.25, 0.04), Transform3D(Basis.IDENTITY, Vector3(x, 5.5, ff - 0.12)), WINDOW_LIT)
+	var portico := 2.6
+	_solid(parts, Vector3(12.0, 0.6, portico), Vector3(0, 6.4, fz - portico * 0.5), WHITE)
+	_box(kit, Vector3(12.4, 1.6, 0.3), Vector3(0, 7.4, fz - portico + 0.2), WHITE)
+	for x: float in [-5.2, -2.6, 2.6, 5.2]:
+		kit.add_cylinder(0.32, 0.32, 6.1, 10, Transform3D(Basis.IDENTITY, Vector3(x, 3.05, fz - portico + 0.4)), WHITE)
+		_shape(parts, Vector3(0.6, 6.1, 0.6), Vector3(x, 3.05, fz - portico + 0.4))
+		_box(kit, Vector3(0.8, 0.25, 0.8), Vector3(x, 0.12, fz - portico + 0.4), WHITE.darkened(0.1))
+		_box(kit, Vector3(0.8, 0.25, 0.8), Vector3(x, 6.0, fz - portico + 0.4), WHITE.darkened(0.1))
+	# Perron au niveau du plancher sous le portique, marches devant.
+	_solid(parts, Vector3(12.0, -g, portico - 1.0), Vector3(0, g * 0.5, fz - (portico - 1.0) * 0.5), WHITE.darkened(0.08))
+	_steps(parts, 12.0, fz - portico + 1.0)
+	# Porte : cadre de laiton, deux battants ouverts vers l'intérieur.
+	_box(kit, Vector3(3.6, 0.3, 0.5), Vector3(0, 3.55, fz), BRASS)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(0.2, 3.4, 0.5), Vector3(side * 1.7, 1.7, fz), BRASS)
+		glass.add_box(Vector3(0.05, 3.0, 1.5), Transform3D(Basis.IDENTITY, Vector3(side * 1.55, 1.5, fz + 0.95)), GLASS)
+	# Hall : comptoir des guichets en marbre, vitres de sécurité, portillon.
+	var counter_z := BANK_COUNTER
+	var x0 := -hx + WALL
+	var x1 := hx - WALL
+	for seg: Vector2 in [Vector2(x0, BANK_GATE.x), Vector2(BANK_GATE.y, x1)]:
+		var w := seg.y - seg.x
+		var mid := (seg.x + seg.y) * 0.5
+		_box(kit, Vector3(w, 1.1, 0.7), Vector3(mid, 0.55, counter_z), MARBLE_DARK)
+		_box(kit, Vector3(w, 0.06, 0.8), Vector3(mid, 1.13, counter_z), MARBLE)
+		glass.add_box(Vector3(w, 1.2, 0.04), Transform3D(Basis.IDENTITY, Vector3(mid, 1.76, counter_z)), GLASS)
+		_box(kit, Vector3(w, 0.08, 0.1), Vector3(mid, 2.4, counter_z), BRASS)
+		_shape(parts, Vector3(w, 2.45, 0.8), Vector3(mid, 1.22, counter_z))
+	_box(kit, Vector3(BANK_GATE.y - BANK_GATE.x - 0.1, 0.9, 0.06), Vector3((BANK_GATE.x + BANK_GATE.y) * 0.5, 0.55, counter_z), WOOD)
+	# Guichets numérotés : séparations, lampes vertes, tampons et piles de billets.
+	for i in 4:
+		var x := -8.0 + i * 4.4
+		_box(kit, Vector3(0.08, 1.2, 0.7), Vector3(x + 2.2, 1.76, counter_z), BRASS)
+		lights.add_box(Vector3(0.4, 0.14, 0.04), Transform3D(Basis.IDENTITY, Vector3(x, 2.55, counter_z - 0.06)), Color(0.4, 1.0, 0.5))
+		_box(kit, Vector3(1.4, 0.75, 0.7), Vector3(x, 0.38, counter_z + 1.9), WOOD)
+		_box(kit, Vector3(0.3, 0.12, 0.15), Vector3(x - 0.3, 0.81, counter_z + 1.9), Color(0.3, 0.6, 0.3))
+		_box(kit, Vector3(0.25, 0.08, 0.12), Vector3(x + 0.3, 0.8, counter_z + 1.9), Color(0.55, 0.75, 0.5))
+	# Hall : colonnes, bancs, plantes, cordons, horloge, lustres.
+	for x: float in [-6.0, 6.0]:
+		for z: float in [fz + 3.5, counter_z - 3.0]:
+			kit.add_cylinder(0.35, 0.35, c, 10, Transform3D(Basis.IDENTITY, Vector3(x, c * 0.5, z)), MARBLE)
+			_shape(parts, Vector3(0.7, c, 0.7), Vector3(x, c * 0.5, z))
+	for x: float in [-10.5, 10.5]:
+		_solid(parts, Vector3(2.4, 0.45, 0.6), Vector3(x, 0.23, fz + 2.0), GREEN_LEATHER)
+		kit.add_cylinder(0.3, 0.25, 0.6, 8, Transform3D(Basis.IDENTITY, Vector3(x, 0.3, fz + 4.2)), Color(0.6, 0.35, 0.2))
+		kit.add_cylinder(0.05, 0.55, 1.1, 6, Transform3D(Basis.IDENTITY, Vector3(x, 1.15, fz + 4.2)), Color(0.2, 0.5, 0.2))
+	for x: float in [-1.6, 1.6]:
+		for z: float in [fz + 2.5, counter_z - 1.8]:
+			_box(kit, Vector3(0.08, 0.95, 0.08), Vector3(x, 0.48, z), BRASS)
+		_box(kit, Vector3(0.04, 0.04, counter_z - 1.8 - fz - 2.5), Vector3(x, 0.85, (counter_z - 1.8 + fz + 2.5) * 0.5), Color(0.7, 0.1, 0.12))
+	kit.add_cylinder(0.6, 0.6, 0.08, 16, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 4.6, BANK_PARTITION - 0.25)), Color(0.95, 0.95, 0.9))
+	_box(kit, Vector3(0.05, 0.45, 0.02), Vector3(0, 4.75, BANK_PARTITION - 0.3), DARK)
+	for x: float in [-7.0, 0.0, 7.0]:
+		for z: float in [fz + 3.0, counter_z - 2.0]:
+			lights.add_box(Vector3(1.6, 0.1, 1.6), Transform3D(Basis.IDENTITY, Vector3(x, c - 0.1, z)), WINDOW_LIT)
+			_box(kit, Vector3(0.05, 0.6, 0.05), Vector3(x, c - 0.4, z), BRASS)
+	# Cloison du fond : bureau du directeur, couloir, chambre forte.
+	var pz := BANK_PARTITION
+	var pd := back - WALL - pz
+	_wall_x(parts, x0, -4.0, pz, c, BANK_STONE, Vector2.INF, 0.0)
+	_wall_x(parts, -2.6, -2.0, pz, c, BANK_STONE, Vector2.INF, 0.0)
+	_wall_x(parts, 2.0, VAULT_OPENING.x, pz, c, MARBLE_DARK, Vector2.INF, 0.0, VAULT_WALL)
+	_wall_x(parts, VAULT_OPENING.y, x1, pz, c, MARBLE_DARK, Vector2.INF, 0.0, VAULT_WALL)
+	_solid(parts, Vector3(VAULT_OPENING.y - VAULT_OPENING.x, c - 3.2, VAULT_WALL), Vector3((VAULT_OPENING.x + VAULT_OPENING.y) * 0.5, (c + 3.2) * 0.5, pz), MARBLE_DARK)
+	# Linteau de la porte du bureau et du couloir.
+	_solid(parts, Vector3(1.4, c - 2.4, WALL), Vector3(-3.3, (c + 2.4) * 0.5, pz), BANK_STONE)
+	_solid(parts, Vector3(WALL, c, pd), Vector3(-2.0, c * 0.5, pz + pd * 0.5), BANK_STONE)
+	_solid(parts, Vector3(VAULT_WALL, c, pd), Vector3(2.0 + VAULT_WALL * 0.5, c * 0.5, pz + pd * 0.5), MARBLE_DARK)
+	# Cadre d'acier de la chambre forte, côté couloir.
+	var vx := (VAULT_OPENING.x + VAULT_OPENING.y) * 0.5
+	kit.add_cylinder(1.75, 1.75, 0.12, 20, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(vx, 1.5, pz - VAULT_WALL * 0.5 - 0.05)), STEEL.darkened(0.2))
+	# Dans la chambre forte : rayonnages de lingots et de liasses, sacs de billets.
+	var vr := vault_rect()
+	for i in 3:
+		var sz := vr.position.y + 1.0 + i * 1.8
+		_solid(parts, Vector3(0.5, 2.2, 1.2), Vector3(vr.end.x - 0.3, 1.1, sz), STEEL)
+		for shelf in 3:
+			var y := 0.5 + shelf * 0.65
+			for k in 3:
+				_box(kit, Vector3(0.25, 0.1, 0.12), Vector3(vr.end.x - 0.35, y + 0.08, sz - 0.35 + k * 0.35), BRASS if shelf != 1 else Color(0.4, 0.62, 0.38))
+	lights.add_box(Vector3(2.0, 0.08, 0.6), Transform3D(Basis.IDENTITY, Vector3(vr.get_center().x, c - 0.1, vr.get_center().y)), Color(1.0, 0.95, 0.8))
+	# Bureau du directeur : tapis, bureau, fauteuil, portrait, petit coffre.
+	var ox := (x0 - 2.0) * 0.5
+	var oz := pz + pd * 0.5
+	_box(kit, Vector3(4.0, 0.02, 3.0), Vector3(ox, 0.02, oz), Color(0.5, 0.1, 0.12))
+	_solid(parts, Vector3(2.4, 0.8, 1.1), Vector3(ox, 0.4, oz + 0.8), WOOD.darkened(0.25))
+	_box(kit, Vector3(2.2, 0.03, 0.9), Vector3(ox, 0.81, oz + 0.8), GREEN_LEATHER)
+	_box(kit, Vector3(0.7, 1.2, 0.7), Vector3(ox, 0.6, oz + 2.0), Color(0.25, 0.12, 0.08))
+	_box(kit, Vector3(1.6, 1.1, 0.06), Vector3(ox, 3.0, back - WALL - 0.04), Color(0.55, 0.42, 0.2))
+	_box(kit, Vector3(1.3, 0.8, 0.02), Vector3(ox, 3.0, back - WALL - 0.08), Color(0.35, 0.45, 0.5))
+	_solid(parts, Vector3(0.8, 0.9, 0.7), Vector3(x0 + 0.6, 0.45, back - WALL - 0.5), Color(0.2, 0.22, 0.25))
+	lights.add_box(Vector3(1.0, 0.08, 1.0), Transform3D(Basis.IDENTITY, Vector3(ox, c - 0.1, oz)), WINDOW_LIT)
+	# Couloir : panneau « SALIDA », lampe.
+	lights.add_box(Vector3(0.7, 0.25, 0.04), Transform3D(Basis.IDENTITY, Vector3(0, 2.7, back - WALL - 0.04)), Color(0.3, 1.0, 0.4))
+	lights.add_box(Vector3(0.6, 0.08, 0.6), Transform3D(Basis.IDENTITY, Vector3(0, c - 0.1, pz + pd * 0.5)), WINDOW_LIT)
+
+
+# --- Bijouterie Oro Puro (J8) -------------------------------------------------------
+
+## Cloison entre la boutique et l'arrière-boutique (z), et sa porte (x).
+const JEWEL_PARTITION := 4.6
+const JEWEL_DOOR := Vector2(3.2, 4.4)
+const JEWEL_CEILING := 3.6
+const VELVET := Color(0.35, 0.08, 0.15)
+const GOLD := Color(1.0, 0.8, 0.3)
+
+
+## Vitrines intérieures où sont les bijoux (centre local, au sol) : on les
+## casse pour se servir (J8).
+static func jewel_cases() -> Array[Vector3]:
+	var fz := facade_z(BIJOUTERIE)
+	var out: Array[Vector3] = []
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			out.append(Vector3(side * 5.4, 0.0, fz + 2.0 + i * 2.6))
+	out.append(Vector3(-1.2, 0.0, fz + 4.6))
+	out.append(Vector3(1.2, 0.0, fz + 4.6))
+	return out
+
+
+## Coffre de l'arrière-boutique (devant sa porte, au sol).
+static func jewel_safe() -> Vector3:
+	var s := size_of(BIJOUTERIE)
+	return Vector3(-s.x * 0.5 + 1.6, 0.0, s.z * 0.5 - 1.2)
+
+
+static func jewel_points() -> Array:
+	var fz := facade_z(BIJOUTERIE)
+	return [
+		[Vector3(0.0, 0.0, JEWEL_PARTITION - 1.3), PI, CharacterVisual.Pose.NONE, &"bijoutier"],
+		[Vector3(-3.6, 0.0, fz + 4.0), -PI * 0.5, CharacterVisual.Pose.NONE, &"client_bijou"],
+		[Vector3(0.0, 0.0, fz + 6.1), 0.0, CharacterVisual.Pose.TALK, &"client_bijou"],
+	]
+
+
+static func _build_bijouterie(parts: Dictionary) -> void:
+	var kind := BIJOUTERIE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var glass: MeshKit = parts["glass"]
+	var g: float = parts["ground"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var hx := s.x * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var h := s.y
+	var c := JEWEL_CEILING
+	var cream := Color(0.95, 0.9, 0.8)
+	var black := Color(0.08, 0.08, 0.1)
+	_box(kit, Vector3(s.x + 0.2, -g, depth + 0.2), Vector3(0, g * 0.5, cz), CONCRETE)
+	_shape(parts, Vector3(s.x, -g, depth), Vector3(0, g * 0.5, cz))
+	_box(kit, Vector3(s.x - 0.8, 0.02, depth - 0.8), Vector3(0, 0.01, cz), Color(0.2, 0.06, 0.1))
+	# Façade noire et dorée : porte au milieu, deux grandes vitrines blindées
+	# (on voit la boutique depuis la rue ; le verre arrête le passage).
+	var win := Vector2(0.7, 2.9)
+	for side: float in [-1.0, 1.0]:
+		_solid(parts, Vector3(1.0, h, WALL), Vector3(side * (hx - 0.5), h * 0.5, fz), black)
+		_solid(parts, Vector3(1.0, h, WALL), Vector3(side * 1.5, h * 0.5, fz), black)
+		var wx := side * 4.0
+		_solid(parts, Vector3(4.0, win.x, WALL), Vector3(wx, win.x * 0.5, fz), black)
+		_solid(parts, Vector3(4.0, h - win.y, WALL), Vector3(wx, (h + win.y) * 0.5, fz), black)
+		_box(kit, Vector3(4.0, 0.08, 0.5), Vector3(wx, win.y - 0.04, fz), GOLD)
+		_box(kit, Vector3(4.0, 0.08, 0.5), Vector3(wx, win.x + 0.04, fz), GOLD)
+		glass.add_box(Vector3(4.0, win.y - win.x, 0.05), Transform3D(Basis.IDENTITY, Vector3(wx, (win.x + win.y) * 0.5, fz)), GLASS)
+		_shape(parts, Vector3(4.0, win.y - win.x, 0.1), Vector3(wx, (win.x + win.y) * 0.5, fz))
+		# Vitrine de façade : présentoirs de velours et colliers dorés.
+		_box(kit, Vector3(3.8, 0.35, 0.6), Vector3(wx, win.x + 0.17, fz + 0.55), VELVET)
+		for k in 5:
+			lights.add_box(Vector3(0.16, 0.16, 0.04), Transform3D(Basis.IDENTITY, Vector3(wx - 1.4 + k * 0.7, win.x + 0.6, fz + 0.5)), GOLD)
+		_solid(parts, Vector3(WALL, h, depth), Vector3(side * (hx - WALL * 0.5), h * 0.5, cz), cream)
+	_solid(parts, Vector3(2.0, h - 2.8, WALL), Vector3(0, (h + 2.8) * 0.5, fz), black)
+	_wall_x(parts, -hx, hx, back, h, cream, Vector2.INF, 0.0)
+	_solid(parts, Vector3(s.x, h - c, depth), Vector3(0, (h + c) * 0.5, cz), cream)
+	_box(kit, Vector3(s.x + 0.3, 0.3, depth + 0.3), Vector3(0, h + 0.15, cz), black)
+	_box(kit, Vector3(10.0, 1.1, 0.3), Vector3(0, 4.3, fz - 0.25), black)
+	_box(kit, Vector3(10.2, 0.08, 0.32), Vector3(0, 3.72, fz - 0.25), GOLD)
+	_box(kit, Vector3(10.2, 0.08, 0.32), Vector3(0, 4.88, fz - 0.25), GOLD)
+	_box(kit, Vector3(2.4, 0.2, 1.4), Vector3(0, 2.95, fz - 0.7), black)
+	_box(kit, Vector3(2.2, 0.25, 0.08), Vector3(0, 2.8, fz - 0.15), GOLD)
+	_steps(parts, 2.4, fz)
+	# Vitrines intérieures (bijoux sous verre, sur velours).
+	for at: Vector3 in jewel_cases():
+		_solid(parts, Vector3(1.6, 0.9, 0.8), at + Vector3(0, 0.45, 0), black)
+		_box(kit, Vector3(1.5, 0.04, 0.7), at + Vector3(0, 0.92, 0), VELVET)
+		for k in 4:
+			lights.add_box(Vector3(0.12, 0.05, 0.12), Transform3D(Basis.IDENTITY, at + Vector3(-0.5 + k * 0.33, 0.96, 0.05 * (k % 2))), GOLD if k % 2 == 0 else Color(0.7, 0.9, 1.0))
+		glass.add_box(Vector3(1.6, 0.4, 0.8), Transform3D(Basis.IDENTITY, at + Vector3(0, 1.12, 0)), GLASS)
+	# Comptoir du bijoutier, miroir, horloge de parquet.
+	_solid(parts, Vector3(5.0, 1.0, 0.7), Vector3(-0.8, 0.5, JEWEL_PARTITION - 2.2), black)
+	_box(kit, Vector3(5.0, 0.04, 0.75), Vector3(-0.8, 1.02, JEWEL_PARTITION - 2.2), GOLD)
+	_box(kit, Vector3(1.2, 2.0, 0.05), Vector3(-hx + WALL + 0.03, 1.6, fz + 6.0), Color(0.7, 0.8, 0.85))
+	_solid(parts, Vector3(0.6, 2.2, 0.4), Vector3(hx - WALL - 0.4, 1.1, JEWEL_PARTITION - 0.4), WOOD.darkened(0.3))
+	# Cloison et arrière-boutique : établi, coffre-fort.
+	_wall_x(parts, -hx + WALL, JEWEL_DOOR.x, JEWEL_PARTITION, c, cream, Vector2.INF, 0.0)
+	_wall_x(parts, JEWEL_DOOR.y, hx - WALL, JEWEL_PARTITION, c, cream, Vector2.INF, 0.0)
+	_solid(parts, Vector3(JEWEL_DOOR.y - JEWEL_DOOR.x, c - 2.3, WALL), Vector3((JEWEL_DOOR.x + JEWEL_DOOR.y) * 0.5, (c + 2.3) * 0.5, JEWEL_PARTITION), cream)
+	_solid(parts, Vector3(2.4, 0.9, 0.8), Vector3(2.0, 0.45, back - WALL - 0.5), WOOD)
+	lights.add_box(Vector3(0.3, 0.2, 0.3), Transform3D(Basis.IDENTITY, Vector3(1.4, 1.3, back - WALL - 0.5)), WINDOW_LIT)
+	var safe := jewel_safe()
+	_solid(parts, Vector3(1.1, 1.4, 0.9), safe + Vector3(0, 0.7, 0), Color(0.22, 0.24, 0.28))
+	kit.add_cylinder(0.18, 0.18, 0.06, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), safe + Vector3(0, 0.8, -0.47)), BRASS)
+	# Spots au plafond.
+	for x: float in [-4.0, 0.0, 4.0]:
+		for z: float in [fz + 2.5, fz + 6.0]:
+			lights.add_box(Vector3(0.5, 0.06, 0.5), Transform3D(Basis.IDENTITY, Vector3(x, c - 0.05, z)), WINDOW_LIT)
+	lights.add_box(Vector3(0.6, 0.06, 0.6), Transform3D(Basis.IDENTITY, Vector3(0, c - 0.05, (JEWEL_PARTITION + back) * 0.5)), WINDOW_LIT)
+
+
+## Mur le long de x, de `x0` à `x1`, en z = `z`, haut de `height`, avec une
+## porte (x de `door.x` à `door.y`, haute de `door_h` ; Vector2.INF : sans).
+static func _wall_x(parts: Dictionary, x0: float, x1: float, z: float, height: float, color: Color,
+		door: Vector2, door_h: float, thickness := WALL) -> void:
+	var spans: Array[Vector2] = [Vector2(x0, x1)]
+	if door != Vector2.INF:
+		spans = [Vector2(x0, door.x), Vector2(door.y, x1)]
+		_solid(parts, Vector3(door.y - door.x, height - door_h, thickness), Vector3((door.x + door.y) * 0.5, (height + door_h) * 0.5, z), color)
+	for sp in spans:
+		if sp.y - sp.x > 0.01:
+			_solid(parts, Vector3(sp.y - sp.x, height, thickness), Vector3((sp.x + sp.y) * 0.5, height * 0.5, z), color)
 
 
 # --- Garage de Tío Fredo ------------------------------------------------------------

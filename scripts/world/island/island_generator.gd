@@ -155,6 +155,7 @@ func generate() -> IslandMap:
 	Villas.new().place(self)
 	_lap("villas")
 	_place_mall()
+	_place_heist_points()
 	_lap("centre commercial")
 	Islet.new().place(self)
 	_lap("îlot")
@@ -1776,6 +1777,27 @@ func _place_mall() -> void:
 		for p: Array in LandmarkModel.mall_points():
 			var at := xf * (p[0] as Vector3)
 			_add_point(&"galerie", Vector2(at.x, at.z), svc.yaw + float(p[1]), p[2], svc.zone_index)
+
+
+## Employés et clients de la banque et de la bijouterie (J8), à l'intérieur :
+## on y est déjà en arrivant, on ressort par la porte. Points ajoutés en
+## dernier (rien ne se renumérote).
+func _place_heist_points() -> void:
+	for svc in map.services:
+		var pts: Array = []
+		if svc.kind == LandmarkModel.BANQUE:
+			pts = LandmarkModel.bank_points()
+		elif svc.kind == LandmarkModel.BIJOUTERIE:
+			pts = LandmarkModel.jewel_points()
+		else:
+			continue
+		var xf := svc.transform()
+		for p: Array in pts:
+			var at := xf * (p[0] as Vector3)
+			_add_point(p[3], at, svc.yaw + float(p[1]), p[2], svc.zone_index)
+			var point: IslandMap.ScenarioPoint = map.scenario_points.back()
+			point.indoor = true
+			point.exit = svc.exit
 
 
 # --- 7. Graphe routier et lieux -------------------------------------------------

@@ -67,6 +67,8 @@ func _build(svc: IslandMap.Service, variant: int) -> void:
 		label.position = sign[1]
 		label.rotation.y = PI
 		root.add_child(label)
+	if svc.kind == LandmarkModel.BANQUE:
+		add_child(BankVault.create(svc.transform()))
 	for spot in ServiceModel.parking_spots(svc.kind):
 		var xf := svc.transform() * spot
 		var at := xf.origin

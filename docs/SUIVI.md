@@ -18,13 +18,39 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
+| J8 Braquages | 🚧 en cours (1/6) |
 
-Dernier commit : « Acte 2 (6/6) : règlement de comptes sur le cargo, le port à elle ». 437 tests, 0 échec.
+Dernier commit : « J8 (1/6) : la Banque Centrale et la bijouterie Oro Puro ». 442 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
 et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
+
+## J8 « Braquages » : avancement
+
+Choix du joueur : intérieurs pour la banque et la bijouterie, acte 3 allégé (les quatre coups
+reliés par une courte histoire, l'élection plus tard), complices écrits (Chucho et les autres,
+pas de recrutement), butin marqué revendu chez le receleur Don Chatarra (commission, trajet
+risqué).
+
+1. ✅ **Bâtiments** : `LandmarkModel.BANQUE` (« Banque Centrale », 26 × 26 m, près du
+   centre-ville) et `BIJOUTERIE` (« Bijouterie Oro Puro »), ajoutés en fin de `L.SERVICES`.
+   Banque : portique à colonnes, perron, hall de marbre, comptoir des guichets vitré et son
+   portillon (`BANK_GATE`), cloison du fond (`BANK_PARTITION`) avec le bureau du directeur,
+   le couloir vers la sortie de secours (`bank_back_door`) et la chambre forte
+   (`vault_rect`, murs `VAULT_WALL`). Porte ronde : `BankVault` (`world/services/bank_vault.gd`,
+   posée par `Services`, `BankVault.current`, `open()` en `OPEN_TIME`, `close()`).
+   Bijouterie : vitrines de façade vitrées (on voit dedans), vitrines intérieures
+   (`jewel_cases()`), comptoir, arrière-boutique et coffre (`jewel_safe()`). Murs :
+   `_wall_x` (avec ou sans porte). Points `guichetier`, `client_banque`, `bijoutier`,
+   `client_bijou` à l'intérieur (`IslandGenerator._place_heist_points`, en dernier).
+   Tests : `test_heist.gd`.
+2. Cadre du braquage et bijouterie (gardes, caméras, alarme, vitrines, butin marqué, Don Chatarra).
+3. Fourgon blindé.
+4. Villa de nuit dans Les Hauts.
+5. La banque.
+6. Histoire de l'acte 3 et fin du jalon.
 
 ## Acte 2 « Le Port » : avancement
 

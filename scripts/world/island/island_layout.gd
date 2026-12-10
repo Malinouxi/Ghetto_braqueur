@@ -358,6 +358,9 @@ const SERVICES: Array[Dictionary] = [
 	{"kind": &"planque", "name": "", "near": "Planque (Ghetto)", "distance": 12.0},
 	# Le centre commercial des Palmiers (J6), à la suite : rien ne bouge avant.
 	{"kind": &"centre_commercial", "name": "Plaza Las Palmeras", "near": "Quartier des Palmiers", "distance": 140.0},
+	# Braquages (J8), à la suite : rien ne bouge avant.
+	{"kind": &"banque", "name": "Banque Centrale", "near": "Centre-ville", "distance": 60.0},
+	{"kind": &"bijouterie", "name": "Bijouterie Oro Puro", "near": "Centre-ville", "distance": 250.0},
 ]
 
 ## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du
