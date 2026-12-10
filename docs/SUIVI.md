@@ -64,6 +64,7 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      ponts (on ne traverse plus la superstructure).
    - Tests : `test_models.gd` (cotes, baies et passerelle libres, hélistation et échelle de
      poupe libres).
+   - Commit `9741379`.
 2. ✅ **Voitures**
    - Huit modèles (`models/vehicles/<nom du .tres>.glb`, 1 500 à 2 400 triangles), tous tirés
      d'un même générateur (`models/sources/cars.py`) qui lit les cotes du `.tres` (caisse,
@@ -90,7 +91,35 @@ dessin qu'avant). Couleur = couleur de base du matériau ; matériaux `lumiere*`
      d'une nouvelle couleur se construit en 0,45 ms (tableaux préparés une fois par modèle et
      recopiés d'un bloc ; 3 ms sans ça).
    - Mesure au centre-ville (`--bench=10`) : 523 appels de dessin (524 avant), 584 000
-     triangles (538 000), même temps de jeu.
+     triangles (538 000), même temps de jeu. Commit `a1046b4`.
+3. ✅ **Deux-roues, engins et bateaux**
+   - `models/sources/bikes.py` (cotes écrites dans le repère de Godot, passées par `G()` ;
+     selle, guidon, volant et mât du gyrophare aux mêmes endroits qu'avant, le pilote y est
+     posé par le jeu) : *Rayo 250* (moteur à ailettes, cadre double berceau, réservoir en
+     goutte, selle à plis, amortisseurs à ressort, chaîne, fourche à soufflets, compteurs,
+     clignotants), *Cabra 125* (ouïes à numéro, fourche dorée à fourreaux, pot relevé),
+     *Mosquito 50* (tablier galbé, tapis strié, coque bombée, top-case, petit pare-brise),
+     *Toro 350* et *Toro Policía* (triangles et amortisseurs, ailes en arc, porte-bagages,
+     coffre et antenne de la police), *Pulga Playera* (baignoire lissée, baquets cousus,
+     projecteurs sur l'arceau, moteur à plat à ailettes, pare-chocs tubulaires), *Birdie
+     Royal* (caisse à passages de roue arrondis, banquette capitonnée, panier de balles, sac
+     et couvre-bois). 960 à 1 930 triangles.
+   - `models/sources/boats.py` → `models/boats/` : coque à couples lissés, section en V à
+     bouchain, liston peint, lisse inox, pont en lattes de teck (objet « Pont » à part,
+     surface ouverte gardée vers le haut). *Delfín 900* (capot bombé, selle à deux étages,
+     rétroviseurs, tuyère, plateforme), *Cigarro Veloz* (cockpit creusé, baquets, pare-brise
+     enveloppant, volant et cadrans, capot moteur à ouïes, embases et hélices), vedette de la
+     police (arceau, projecteur, antenne, défenses), *Pescadora* (pavois à sabords, pneus de
+     défense, timonerie à porte, bouée couronne, gréement, portique et poulie, enrouleur,
+     caisses à poisson), *Bling Bling 32* (hublots, bain de soleil, balcon inox, fly-bridge et
+     radar, escalier, banquette en U, plateforme de bain et échelle, éclairage sous-marin).
+     810 à 1 750 triangles.
+   - `VehicleModel.model_path` cherche dans `models/vehicles`, `models/boats` ou
+     `models/aircraft` ; le modèle Blender passe avant tout le reste dans `_build_body_mesh`
+     (bateaux compris : `BoatModel` reste en secours).
+   - Tests (`test_models.gd`) : une selle ou un siège sous chaque pilote, rien sur sa tête,
+     coque sous la flottaison, cotes.
+   - Mesures (`--bench=10`) : 330 appels de dessin aux pontons, 359 à la plage.
 
 ## J7 : avancement
 

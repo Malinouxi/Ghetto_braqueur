@@ -18,7 +18,8 @@ procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Excepti
 modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus nombreux depuis
 la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
 cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,
-générées par `models/sources/cars.py` depuis les cotes des `.tres`, chargées par
+générées par `models/sources/cars.py` et `bikes.py` depuis les cotes des `.tres`, bateaux
+`models/boats/` par `boats.py`), chargées par
 `VehicleModel.model_path` ; matériau `peinture*` = couleur de la voiture). Chaque modèle est un script Python de
 `models/sources/` (outils communs `lowpoly.py` : `Builder`, `mat()`, `export_glb()` ; repère
 Blender +Y = avant = −Z dans Godot ; `.gdignore` : Godot ne les importe pas), lancé dans

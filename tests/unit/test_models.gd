@@ -93,12 +93,15 @@ func test_every_car_has_its_blender_model() -> void:
 	var styles := {}
 	for data in _cars():
 		styles[data.body_style] = true
-	for style: StringName in [&"sedan", &"taxi", &"wagon", &"sport", &"police", &"offroad", &"van", &"tow"]:
+	for style: StringName in [&"sedan", &"taxi", &"wagon", &"sport", &"police", &"offroad", &"van", &"tow",
+			&"moto", &"cross", &"scooter", &"quad", &"buggy", &"golfcart"]:
 		assert_true(styles.has(style), "un modèle Blender : %s" % style)
 
 
 func test_car_models_keep_their_size() -> void:
 	for data in _cars():
+		if data.is_open():
+			continue
 		var box := BlenderModel.bounds(VehicleModel.model_path(data))
 		var s := data.body_size
 		assert_between(box.size.x, s.x - 0.05, s.x + 0.45, "%s : largeur (rétroviseurs compris)" % data.display_name)
@@ -108,8 +111,11 @@ func test_car_models_keep_their_size() -> void:
 
 
 func test_car_models_show_their_wheels() -> void:
-	# Vu de profil, le flanc de chaque pneu n'est caché par aucun triangle.
+	# Vu de profil, le flanc de chaque pneu n'est caché par aucun triangle
+	# (quatre roues : voitures, quads, buggy, voiturette).
 	for data in _cars():
+		if data.two_wheels():
+			continue
 		var tris := _triangles(VehicleModel.model_path(data))
 		var r := data.wheel_radius
 		var center_y := VehicleModel.rest_ground(data) + r
@@ -155,3 +161,39 @@ static func _blocked(tris: PackedVector3Array, from: Vector3, to: Vector3) -> bo
 		if Geometry3D.segment_intersects_triangle(from, to, tris[i], tris[i + 1], tris[i + 2]) != null:
 			return true
 	return false
+
+
+func test_open_vehicles_keep_their_seats() -> void:
+	# Le pilote est posé par le jeu : la selle (ou le siège) est sous lui, rien
+	# au-dessus de lui, et le guidon reste à portée de main.
+	for data in _cars():
+		if not data.is_open():
+			continue
+		var tris := _triangles(VehicleModel.model_path(data))
+		var seat := VehicleModel.straddle_seat(data) if data.body_style not in [&"buggy", &"golfcart"] else VehicleModel.open_seat(data)
+		assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.12, 0)), "%s : une selle sous le pilote" % data.display_name)
+		var head := seat + Vector3(0, 0.25, 0)
+		var roof := 1.3 if data.body_style == &"golfcart" else 3.0
+		assert_false(_blocked(tris, head, seat + Vector3(0, minf(roof, 1.05), 0)), "%s : rien dans le dos ni sur la tête du pilote" % data.display_name)
+		var box := BlenderModel.bounds(VehicleModel.model_path(data))
+		assert_between(box.size.z, data.wheelbase, data.body_size.z + 0.8, "%s : longueur" % data.display_name)
+		assert_true(box.size.x <= data.track_width + data.wheel_width + 0.5, "%s : largeur" % data.display_name)
+
+
+func test_boats_have_their_blender_models() -> void:
+	for path in VehicleCatalog.BOAT_PATHS:
+		var data := load(path) as VehicleData
+		var model := VehicleModel.model_path(data)
+		assert_false(model.is_empty(), "%s : un modèle Blender" % data.display_name)
+		if model.is_empty():
+			continue
+		var box := BlenderModel.bounds(model)
+		var s := data.body_size
+		assert_between(box.size.z, s.z - 0.1, s.z + 1.2, "%s : longueur (plateforme, embases)" % data.display_name)
+		assert_between(box.size.x, s.x - 0.1, s.x + 0.5, "%s : largeur (défenses)" % data.display_name)
+		assert_almost(box.position.y, data.ground_clearance, 0.35, "%s : la quille (embases comprises)" % data.display_name)
+		# Le pilote est posé par le jeu : un siège sous lui.
+		var seat := BoatModel.seat(data)
+		var tris := _triangles(model)
+		assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous le pilote" % data.display_name)
+		assert_true(_blocked(tris, Vector3(0, 0.5, 0), Vector3(0, -2.0, 0)), "%s : une coque sous la flottaison" % data.display_name)

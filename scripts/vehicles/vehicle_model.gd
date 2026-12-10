@@ -82,7 +82,8 @@ static func body_mesh(data: VehicleData, paint := Color(-1, 0, 0)) -> ArrayMesh:
 static func model_path(data: VehicleData) -> String:
 	if data.resource_path.is_empty():
 		return ""
-	var path := "res://models/vehicles/%s.glb" % data.resource_path.get_file().get_basename()
+	var folder := "boats" if data.is_boat() else ("aircraft" if data.is_aircraft() else "vehicles")
+	var path := "res://models/%s/%s.glb" % [folder, data.resource_path.get_file().get_basename()]
 	return path if BlenderModel.exists(path) else ""
 
 
@@ -112,6 +113,16 @@ static func _light_bar(data: VehicleData) -> MeshInstance3D:
 
 
 static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
+	var kit := MeshKit.new()
+	var lights := MeshKit.new()
+	var glass := MeshKit.new()
+	# Modèle fait dans Blender (models/vehicles|boats|aircraft/<fichier>.glb), s'il existe.
+	var model := model_path(data)
+	if not model.is_empty() and BlenderModel.add(model, Transform3D.IDENTITY,
+			{BlenderModel.MAIN: kit, BlenderModel.LIGHTS: lights, BlenderModel.GLASS: glass}, paint):
+		var blender_mesh := kit.commit(MeshKit.vertex_color_material(0.55))
+		blender_mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), blender_mesh)
+		return glass.commit(glass_material(), blender_mesh)
 	if data.is_boat():
 		return BoatModel.build_mesh(data, paint)
 	if data.is_heli():
@@ -131,16 +142,6 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			return _build_buggy_mesh(data, paint)
 		&"golfcart":
 			return _build_cart_mesh(data, paint)
-	var kit := MeshKit.new()
-	var lights := MeshKit.new()
-	var glass := MeshKit.new()
-	# Modèle fait dans Blender (models/vehicles/<fichier>.glb), s'il existe.
-	var model := model_path(data)
-	if not model.is_empty() and BlenderModel.add(model, Transform3D.IDENTITY,
-			{BlenderModel.MAIN: kit, BlenderModel.LIGHTS: lights, BlenderModel.GLASS: glass}, paint):
-		var blender_mesh := kit.commit(MeshKit.vertex_color_material(0.55))
-		blender_mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), blender_mesh)
-		return glass.commit(glass_material(), blender_mesh)
 	var s := data.body_size
 	var bottom := data.ground_clearance
 	var body_y := bottom + s.y * 0.5
