@@ -31,6 +31,10 @@ var aggro_range := AGGRO_RANGE
 var released := false
 ## Cause de la mort affichée quand leurs balles l'achèvent.
 var kill_text := "Abattue par les Requins du Bitume"
+## &"requins" (blousons bleus) ou &"barracudas" (acte 2 : chemises à fleurs).
+var style := &"requins"
+## Postés sur un terre-plein (le quai du port) plutôt que sur des trottoirs.
+var open_ground := false
 
 var _player: Player
 var _heroine := Vector3.ZERO
@@ -102,17 +106,30 @@ static func boss_look() -> CharacterLook:
 	return l
 
 
+func set_style(new_style: StringName) -> void:
+	style = new_style
+	if style == &"barracudas":
+		name = "Barracudas"
+		kill_text = RivalBoat.KILL_TEXT
+
+
+func _member_look() -> CharacterLook:
+	return RivalBoat.look(_rng) if style == &"barracudas" else look(_rng)
+
+
 ## Place `count` Requins (et le chef si `with_boss`) sur les trottoirs autour
-## de `center`, à au moins `clear` m du centre (une voiture qu'ils gardent).
+## de `center` (ou sur le terre-plein : `open_ground`), à au moins `clear` m
+## du centre (une voiture qu'ils gardent).
 func spawn(center: Vector3, count: int, with_boss := false, clear := 0.0) -> void:
-	var spots := free_spots(center, count + (1 if with_boss else 0), clear)
+	var total := count + (1 if with_boss else 0)
+	var spots := open_spots(center, total, clear) if open_ground else free_spots(center, total, clear)
 	for i in spots.size():
 		var g := Gangster.new()
 		add_child(g)
 		var at: Vector3 = spots[i]
 		var heading := atan2(-(center.x - at.x), -(center.z - at.z)) + _rng.randf_range(-1.0, 1.0)
 		var is_boss := with_boss and i == 0
-		g.setup(self, boss_look() if is_boss else look(_rng), at, heading, is_boss)
+		g.setup(self, boss_look() if is_boss else _member_look(), at, heading, is_boss)
 		if is_boss:
 			g.name = "GrandKevin"
 		members.append(g)
@@ -147,6 +164,51 @@ func free_spots(center: Vector3, count: int, clear := 0.0) -> Array[Vector3]:
 					break
 		radius += 1.5
 	return out
+
+
+## Des places à terre autour de `center`, hors des conteneurs et des
+## bâtiments, espacées de STREET_GAP (un quai, un terre-plein).
+func open_spots(center: Vector3, count: int, clear := 0.0) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var radius := maxf(clear, 3.0)
+	while out.size() < count and radius < 40.0:
+		var n := int(TAU * radius / STREET_GAP)
+		for k in n:
+			var a := TAU * (k + 0.5 * (int(radius) % 2)) / n
+			var p := center + Vector3(cos(a), 0.0, sin(a)) * radius
+			if map and not _open_at(p):
+				continue
+			var ok := true
+			for q in out:
+				if Vector2(q.x - p.x, q.z - p.z).length() < STREET_GAP:
+					ok = false
+					break
+			if ok:
+				p.y = map.ground_at(p.x, p.z) if map else center.y
+				out.append(p)
+				if out.size() >= count:
+					break
+		radius += 2.5
+	return out
+
+
+## À terre (à 1,5 m du bord), hors des boîtes et des bâtiments.
+func _open_at(p: Vector3) -> bool:
+	if map.coast_distance_at(p.x, p.z) < 1.5:
+		return false
+	for b in map.boxes:
+		if absf(b.position.x - p.x) > 20.0 or absf(b.position.z - p.z) > 20.0:
+			continue
+		var rel := Vector2(p.x - b.position.x, p.z - b.position.z).rotated(b.yaw)
+		if absf(rel.x) < b.size.x * 0.5 + 1.0 and absf(rel.y) < b.size.z * 0.5 + 1.0:
+			return false
+	for b in map.buildings:
+		if absf(b.position.x - p.x) > 40.0 or absf(b.position.z - p.z) > 40.0:
+			continue
+		var rel := Vector2(p.x - b.position.x, p.z - b.position.z).rotated(b.yaw)
+		if absf(rel.x) < b.size.x * 0.5 + 0.8 and absf(rel.y) < b.size.z * 0.5 + 0.8:
+			return false
+	return true
 
 
 func alive_count() -> int:

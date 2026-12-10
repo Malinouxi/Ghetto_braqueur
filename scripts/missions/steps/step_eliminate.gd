@@ -14,12 +14,15 @@ extends MissionStep
 @export var aggro_range := GangCrew.AGGRO_RANGE
 ## Répliques quand la bande ouvre le feu (une fois).
 @export var provoke_lines := PackedStringArray()
+## &"requins" ou &"barracudas" (acte 2) ; `open_ground` : sur un terre-plein.
+@export var style := &"requins"
+@export var open_ground := false
 
 
 func begin(run: MissionRun) -> void:
 	if run.crew(crew) != null:
 		return
-	var c := run.spawn_crew(crew, run.resolve(place) + offset, count, boss)
+	var c := run.spawn_crew(crew, run.resolve(place) + offset, count, boss, 0.0, style, open_ground)
 	c.aggro_range = aggro_range
 	if hostile:
 		c.provoke()

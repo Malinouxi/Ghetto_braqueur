@@ -42,6 +42,9 @@ const STOP_KMH := 8.0
 @export var chasers := 0
 ## Étoiles à l'arrivée (un piège : acte 2), et la réplique qui va avec.
 @export var arrival_stars := 0
+## Écart de hauteur toléré à l'arrivée (m) : petit pour le pont d'un navire,
+## qu'on ne valide pas depuis le quai en contrebas.
+@export var height_tolerance := 6.0
 @export var arrival_toast := ""
 const CHASER_DISTANCE := 140.0
 
@@ -138,7 +141,7 @@ func flies_there(_run: MissionRun) -> bool:
 func reached(at: Vector3, goal: Vector3) -> bool:
 	if ring:
 		return at.distance_to(goal) <= radius
-	return Vector2(at.x - goal.x, at.z - goal.z).length() <= radius and absf(at.y - goal.y) <= 6.0
+	return Vector2(at.x - goal.x, at.z - goal.z).length() <= radius and absf(at.y - goal.y) <= height_tolerance
 
 
 func objective(run: MissionRun) -> String:

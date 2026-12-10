@@ -81,6 +81,9 @@ cassettes pirates. Poursuites en hors-bord de course, containers, cargos. Le Com
 Lebœuf réclame sa part.
 **Twist** : Morue vend Marisol à la police pendant une grosse livraison. Fuite, puis règlement
 de comptes sur le cargo. Marisol récupère le business du port.
+Fait (10 missions) : une bande rivale de la mer, les **Barracudas** (chemises à fleurs
+turquoise, chef « la Barracuda », qui s'entend avec Morue pour la trahison) ; Lebœuf efface
+les étoiles contre un pot-de-vin, d'une cabine ; à la fin, le port verse sa part chaque jour.
 
 ### Acte 3 — 1983-1984, « Le Centre-ville »
 

@@ -1,0 +1,91 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="2_give"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_eliminate.gd" id="3_kill"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_talk.gd" id="5_talk"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="6_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_boat_chase.gd" id="7_chase"]
+[ext_resource type="Resource" path="res://data/boats/cigarro_veloz.tres" id="8_boat"]
+
+[sub_resource type="Resource" id="gun"]
+script = ExtResource("2_give")
+weapon = &"pm"
+ammo = 150
+text = "Chucho te passe un pistolet-mitrailleur."
+lines = PackedStringArray("chucho|Le PM du cousin Paco. Il a servi dans trois révolutions, dont deux réussies.")
+
+[sub_resource type="Resource" id="quay"]
+script = ExtResource("3_kill")
+place = "Quai du cargo"
+offset = Vector3(-47, 0, 6)
+count = 6
+crew = &"barracudas"
+style = &"barracudas"
+open_ground = true
+aggro_range = 30.0
+text = "Élimine les Barracudas qui gardent le cargo"
+lines = PackedStringArray("chucho|Ils montent la garde au pied de la passerelle. Morue et Lebœuf comptent les billets sur le pont.")
+provoke_lines = PackedStringArray("barracuda|La Chispa ! Tirez, bande de mérous !")
+checkpoint = true
+
+[sub_resource type="Resource" id="deck"]
+script = ExtResource("4_goto")
+place = "Quai du cargo"
+offset = Vector3(-62.5, 3.7, -9)
+radius = 2.5
+height_tolerance = 1.5
+text = "Monte sur le cargo par la passerelle."
+lines = PackedStringArray("marisol|À nous deux, le vieux poisson.")
+
+[sub_resource type="Resource" id="talk"]
+script = ExtResource("5_talk")
+text = "Règlement de comptes"
+lines = PackedStringArray("morue|Vega ! Quelle surprise ! On parlait justement de toi. En bien. Surtout en bien.", "marisol|Tu m'as vendue aux flics, Morue.", "morue|Je t'ai prêtée. Avec intérêts. C'est différent.", "leboeuf|Mesdames, messieurs, je constate que la police n'a rien à faire ici. Je me retire. Bonne soirée.", "barracuda|Le vieux, la caisse, on file !", "morue|Attends-moi ! Mes mouettes ! Mon argent !")
+
+[sub_resource type="Resource" id="boat"]
+script = ExtResource("6_steal")
+model = ExtResource("8_boat")
+place = "Port"
+paint = Color(1, 0.35, 0.65, 1)
+tag = &"course"
+text = "Saute à l'eau et prends le hors-bord de course de Morue."
+lines = PackedStringArray("chucho|Le hors-bord de course de Morue est au pied du quai. Il ne s'en servira plus.")
+checkpoint = true
+
+[sub_resource type="Resource" id="chase"]
+script = ExtResource("7_chase")
+place = "Port"
+offset = Vector3(-260, 0, -40)
+vehicle = &"course"
+tag = &"barracuda"
+text = "Rattrape la Barracuda et Morue, et éperonne-les"
+board_text = "Moteur calé : aborde-les !"
+lines = PackedStringArray("barracuda|Tu ne nous rattraperas jamais, la Chispa ! On a dix bateaux !", "marisol|Tu en avais dix. Compte encore.")
+checkpoint = true
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "Port"
+offset = Vector3(-126, 0, -6)
+radius = 10.0
+vehicle = &"barracuda"
+direct = true
+no_wanted = true
+text = "Ramène la caisse au pied du quai."
+lines = PackedStringArray("morue|Les mouettes, Vega... Elles savaient. Elles ont toujours su.", "marisol|Nage, Morue. Le port est à moi.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_4"
+title = "Règlement de comptes sur le cargo"
+giver = &"chucho"
+act = 2
+pitch = "Ma cousine du port m'a tout dit : ce soir, sur le Santa Chatarra, Morue, Lebœuf et la Barracuda partagent ce qu'ils t'ont volé. Les Barracudas gardent la passerelle. Moi, j'ai le pistolet-mitrailleur du cousin Paco et une laverie à tenir. Toi, tu as une raison de te fâcher."
+intro = PackedStringArray("marisol|Une seule raison ? J'en ai dix mille.", "chucho|Alors prends des munitions pour dix mille.")
+outro = PackedStringArray("chucho|Morue a nagé jusqu'au ferry. La Barracuda aussi. Lebœuf dit qu'il n'a rien vu, comme d'habitude.", "chucho|Les dockers demandent qui est le nouveau patron du port. Je leur ai dit : une Chispa. Ta part tombera chaque jour.", "marisol|Et le hors-bord de course rose ?", "chucho|Il t'attend au pied du quai. Comme le port. Comme l'île, bientôt.")
+steps = [SubResource("gun"), SubResource("quay"), SubResource("deck"), SubResource("talk"), SubResource("boat"), SubResource("chase"), SubResource("back")]
+reward = 5000
+requires = Array[StringName]([&"morue_8"])
+promotes = 2

@@ -763,6 +763,11 @@ func test_act2_sea_chain() -> void:
 	missions._update_givers()
 	offered = missions.available_for(&"morue")
 	assert_true(offered != null and offered.id == &"morue_8", "puis le coup de sa vie")
+	GameState.flags["mission_morue_8"] = true
+	missions._update_givers()
+	assert_eq(missions.available_for(&"morue"), null, "plus rien chez Morue")
+	offered = missions.available_for(&"chucho")
+	assert_true(offered != null and offered.id == &"chucho_4", "Chucho propose la finale")
 
 
 ## « Le fédéral à pied » : la berline à la casse en deux minutes et demie,
@@ -983,6 +988,108 @@ func test_big_delivery_is_a_trap() -> void:
 	assert_eq(GameState.money, 50000, "sans un dollar")
 	GameState.wanted.add_star(Vector3.ZERO)
 	assert_true(Bribe.pay(), "après la mission, Lebœuf répond de nouveau")
+
+
+## Finale de l'acte 2 : Chucho après la trahison ; les Barracudas sur le
+## quai, Morue et Lebœuf sur le pont du cargo, la poursuite ; le port à elle,
+## promue Lieutenant.
+func test_final_on_the_cargo() -> void:
+	var map := _map()
+	var missions := _missions()
+	Sea.setup(map)
+	for id in [&"chucho_3", &"morue_8"]:
+		GameState.flags["mission_%s" % id] = true
+	missions._update_givers()
+	var data := missions.available_for(&"chucho")
+	assert_true(data != null and data.id == &"chucho_4", "Chucho propose la finale")
+	missions.start(data)
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(2)
+	assert_true(GameState.arsenal.has(&"pm"), "le PM du cousin Paco")
+	assert_eq(missions.run.step, 1, "au quai")
+	var crew := missions.run.crew(&"barracudas")
+	assert_true(crew != null, "les Barracudas gardent la passerelle")
+	assert_eq(crew.alive_count(), 6, "six")
+	assert_eq(crew.kill_text, RivalBoat.KILL_TEXT, "leurs balles à eux")
+	for g in crew.members:
+		var p := g.global_position
+		assert_true(map.is_land(p.x, p.z), "à terre")
+		for b in map.boxes:
+			var rel := Vector2(p.x - b.position.x, p.z - b.position.z).rotated(b.yaw)
+			assert_false(absf(rel.x) < b.size.x * 0.5 and absf(rel.y) < b.size.z * 0.5, "pas dans un conteneur")
+	_kill_all(crew)
+	await physics_frames(3)
+	while missions.is_talking():
+		missions.skip_line()
+	assert_eq(missions.run.step, 2, "la passerelle")
+	var deck: Vector3 = map.landmark("Quai du cargo")["position"] + Vector3(-62.5, 3.7, -9)
+	_place(Vector3(-1049.0, 2.7, deck.z))
+	await physics_frames(3)
+	assert_eq(missions.run.step, 2, "pas depuis le quai, en contrebas")
+	_place(deck + Vector3.UP * 0.1)
+	await physics_frames(3)
+	assert_eq(missions.run.step, 3, "sur le pont : on s'explique")
+	while missions.is_talking():
+		missions.skip_line()
+	await physics_frames(3)
+	assert_eq(missions.run.step, 4, "le hors-bord de course")
+	var mine := missions.run.vehicle(&"course")
+	assert_true(mine is Boat, "à flot")
+	_world.player.enter_vehicle(mine)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 5, "la poursuite")
+	var rival := (data.steps[5] as StepBoatChase).rival(missions.run)
+	rival.boat.damage(0.6)
+	await physics_frames(300)
+	mine.linear_velocity = Vector3.ZERO
+	mine.global_position = rival.boat.global_position + rival.boat.global_basis.x * 3.0
+	mine.forget_impacts()
+	_world.player.board(rival.boat)
+	await physics_frames(2)
+	assert_eq(missions.run.step, 6, "abordés : retour au quai")
+	_place(map.landmark("Port")["position"] + Vector3(-126, -2.8, -6))
+	await physics_frames(3)
+	assert_true(data.is_done(), "acte 2 fini")
+	assert_eq(MissionCatalog.rank_name(), "Lieutenant", "promue Lieutenant")
+	assert_true(PortBusiness.owned(), "le port est à elle")
+
+
+## Le port lui verse sa part chaque nouveau jour (pas le jour même) et son
+## hors-bord de course l'attend au quai, remis en place quand il est perdu.
+func test_port_pays_and_keeps_her_boat() -> void:
+	var map := _map()
+	_missions()
+	Sea.setup(map)
+	var port := PortBusiness.new()
+	port.world = _world
+	add_node(port)
+	GameState.day = 3
+	assert_eq(port.collect(), 0, "pas avant la fin de l'acte 2")
+	GameState.flags[PortBusiness.OWNER_FLAG] = true
+	assert_eq(port.collect(), 0, "rien le jour même")
+	assert_eq(port.collect(), 0, "toujours rien")
+	var money := GameState.money
+	GameState.day = 4
+	assert_eq(port.collect(), PortBusiness.INCOME, "le lendemain, sa part")
+	assert_eq(port.collect(), 0, "une fois par jour")
+	GameState.day = 6
+	assert_eq(port.collect(), 2 * PortBusiness.INCOME, "deux jours d'absence, deux parts")
+	assert_eq(GameState.money, money + 3 * PortBusiness.INCOME, "versé")
+	var berth := port.berth()
+	assert_true(Sea.depth_at(berth.x, berth.z) > 2.0, "le hors-bord est à flot")
+	_place(berth + Vector3(400, 0, 0))
+	port._keep_boat()
+	var boat := port.boat
+	assert_true(boat != null and boat.data.display_name == "Cigarro Veloz", "le Cigarro Veloz l'attend")
+	assert_eq(boat.paint, PortBusiness.PAINT, "rose Chispa")
+	port._keep_boat()
+	assert_eq(port.boat, boat, "un seul")
+	boat.damage(1.0)
+	port._keep_boat()
+	await physics_frames(1)
+	assert_false(is_instance_valid(boat), "épave remplacée")
+	assert_true(port.boat != null and port.boat != boat, "un neuf au quai")
 
 
 ## Le pot-de-vin : seulement après Lebœuf, recherchée, devant une cabine qui

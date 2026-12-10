@@ -20,7 +20,25 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : « Modèles » (refonte en low-poly détaillé)
+## Dernier jalon : Acte 2 « Le Port »
+
+Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
+
+- **Le Capitaine Morue recrute Marisol** : rhum entre les conteneurs du quai, caisses de
+  cigares larguées au large à repêcher en hors-bord, rhum de l'Îlot des Contrebandiers sous
+  le nez des garde-côtes, magnétoscopes japonais pour le receleur. Promotion : **Soldat**.
+- **Le Commissaire Lebœuf**, devant le commissariat, veut sa part (le fourgon des pièces à
+  conviction, la voiture du fédéral à la presse en 2 min 30). Ensuite, recherchée, devant
+  une **cabine téléphonique** : « Appeler Lebœuf » efface les étoiles contre de l'argent, un
+  peu plus cher à chaque appel.
+- **Les Barracudas**, nouvelle bande en chemises à fleurs turquoise : poursuites en
+  hors-bord (éperonner jusqu'à ce que le moteur cale, puis aborder), livraison avec deux
+  hors-bords aux trousses.
+- **La trahison**, puis le **règlement de comptes sur le cargo** : le port est à elle (sa
+  part tombe chaque jour, 1 000 $), un hors-bord de course rose l'attend au quai. Promotion :
+  **Lieutenant**.
+
+## Jalon précédent : « Modèles » (refonte en low-poly détaillé)
 
 - **Navires** : le cargo *Santa Chatarra* et le yacht *La Dolce Mafia*, refaits dans Blender,
   bien plus détaillés.
@@ -33,31 +51,12 @@ la pré-version « dev » (onglet **Releases**).
 - **Mobilier et décor** : lampadaires, bancs, cabines, abribus, poubelles, bouches
   d'incendie, parasols, épaves et palmiers refaits.
 
-## Jalon précédent : J7 « Mer et air »
+Jalons précédents, à tester sur le téléphone : J7 « Mer et air » (mer, nage, bateaux,
+hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'île » et J5
+« Missions et économie ». Prochain jalon : le **J8** (braquages, voir
+[`docs/PLAN.md`](docs/PLAN.md)).
 
-- **La mer et la nage** : houle calme près des côtes, forte au large ; Marisol nage, plonge,
-  se hisse sur les pontons et remonte par les échelles ; les voitures flottent un moment puis
-  coulent.
-- **Bateaux** : jet-ski (figures en l'air), hors-bord, chalutier, vedette ; ceux de la marina
-  se volent, les jet-skis de la plage se louent (ou se volent), les bateaux au large se
-  braquent. L'**Îlot des Contrebandiers** est enfin accessible (phare, crique, magot gardé).
-- **Hélicoptères et avions** : trois hélicoptères (aérodrome, toit de l'hôpital, yacht du
-  parrain) et trois avionnettes à l'aérodrome, pilotés au joystick et aux boutons « Monter » /
-  « Descendre » ; toute l'île vue du ciel.
-- **Police en mer et dans les airs** : garde-côtes en vedette, hélicoptère de police à quatre
-  étoiles (projecteur la nuit, tireur, abattable), port et aérodrome bouclés à cinq étoiles ;
-  plonger pour semer.
-- **Courses et sauts** : **Tour de l'île** en bateau (32 portes de bouées, 8,7 km),
-  **Circuit des Anneaux** en avion ou en hélicoptère (16 anneaux dorés), six **tremplins
-  flottants** pour sauter en jet-ski.
-
-Jalons précédents, à tester sur le téléphone : J6 « Toute l'île » (moto et petits engins,
-tout-terrain, sauts uniques et Rallye du Volcan, port, aérodrome, plage, marina, Les Hauts,
-golf, Palmiers, météo) et J5 « Missions et économie » (planque et sauvegarde, acte 1 en huit
-missions, garage de Tío Fredo, taxi et livraisons). Prochain jalon : l'**acte 2** (missions
-du Capitaine Morue, voir [`docs/SUIVI.md`](docs/SUIVI.md)).
-
-## Ce qu'il y a dans la version actuelle (jalon J7, modèles refaits)
+## Ce qu'il y a dans la version actuelle (acte 2)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -73,6 +72,19 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   une mission affiche un « ! » (aussi sur le radar et la carte) ; « Parler » ouvre la
   proposition. Mort, arrestation, voiture perdue ou trop abîmée, chrono dépassé : « Réessayer »
   ou « Abandonner ».
+- **Missions de l'acte 2** (après « Le Grand Kévin », dans l'ordre) : « Du poisson très sec »
+  (Morue), « La part du Commissaire » (Lebœuf, devant le commissariat), « Tombé du cargo », « Le
+  rhum de l'Îlot », « Magnétoscopes de Yokohama » (Morue), « Le fédéral à pied » (Lebœuf), « La
+  Barracuda », « Cigares sous escorte », « Le coup de sa vie » (Morue), « Règlement de comptes
+  sur le cargo » (Chucho). Rangs : Petite frappe, Soldat, Lieutenant (toast « Promotion »).
+- **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
+  téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
+  l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.
+- **Barracudas** : la bande de la mer, en chemises à fleurs turquoise et short blanc, sur des
+  hors-bords turquoise avec un tireur. Éperonnés assez fort, leur moteur cale : « Braquer »
+  pour sauter à bord (l'équipage plonge).
+- **Le port est à elle** (fin de l'acte 2) : 1 000 $ chaque nouveau jour, et le hors-bord de
+  course rose *Cigarro Veloz* l'attend au pied du quai (remis en place s'il est perdu).
 - **Requins du Bitume** : le gang du ghetto, en blouson bleu requin, au « QG des Requins » (sur
   la carte). Ils attaquent quand on approche, qu'on tire près d'eux ou qu'on touche l'un des
   leurs, trois tireurs à la fois au plus.

@@ -203,6 +203,10 @@ func _ready() -> void:
 	missions.name = "Missions"
 	missions.world = self
 	add_child(missions)
+	var port_business := PortBusiness.new()
+	port_business.name = "AffairesDuPort"
+	port_business.world = self
+	add_child(port_business)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions

@@ -17,12 +17,12 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| Acte 2 « Le Port » | en cours : étapes 1 à 5 sur 6 faites |
+| Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Acte 2 (4/6 et 5/6) : les Barracudas, puis la trahison ». 435 tests, 0 échec.
+Dernier commit : « Acte 2 (6/6) : règlement de comptes sur le cargo, le port à elle ». 437 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-passent avant tout. Sinon : l'étape 6 de l'acte 2 (finale sur le cargo, plus bas). Les
+et « À tester (Acte 2) » passent avant tout. Ensuite : le **J8** (braquages, `docs/PLAN.md`). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -79,7 +79,48 @@ Découpage :
    port ; Lebœuf ne répond pas : `MissionData.no_bribe`, sa réplique de répondeur ; semer
    la police, rentrer chez Chucho). `MissionData.promised` : la récompense annoncée (5 000 $)
    n'est pas la vraie (0 $).
-6. **Finale sur le cargo**, puis le port à elle (revenu quotidien, hors-bord) ; fin du jalon.
+6. ✅ **Finale sur le cargo** : `chucho_4` « Règlement de comptes sur le cargo » (Chucho,
+   après la trahison : le PM du cousin Paco, six Barracudas au pied de la passerelle
+   (`StepEliminate.style` = `&"barracudas"`, `open_ground` : `GangCrew.open_spots` sur le
+   terre-plein, hors des conteneurs), monter sur le pont (`StepGoTo.height_tolerance` : pas
+   depuis le quai en contrebas), l'explication avec Morue, Lebœuf et la Barracuda (`StepTalk`),
+   le hors-bord de course de Morue, la poursuite et l'abordage, retour au quai ; promue
+   **Lieutenant**). `PortBusiness` (« AffairesDuPort ») : 1 000 $ par nouveau jour
+   (`flags["port_jour"]`, rien le jour même), *Cigarro Veloz* rose à flot près du port, remis
+   en place quand elle est à plus de 150 m (coulé, dérivé, laissé ailleurs).
+
+## À tester sur le téléphone (Acte 2)
+
+Menu Debug : « Téléporter » pour aller vite. Il faut avoir fini l'acte 1 (« Le Grand
+Kévin ») : la suite se débloque chez Morue, au port.
+
+1. « Du poisson très sec » (Morue) : les quatre caisses de rhum se voient-elles bien entre
+   les conteneurs ? Le compteur (n/4) dans la consigne, le toast « Promotion : Soldat ! ».
+2. Lebœuf devant le commissariat (chemise bleue, casquette, moustache, lunettes) : « La
+   part du Commissaire », le fourgon blanc à voler, semer deux étoiles.
+3. Le pot-de-vin : recherchée, à pied devant une cabine qui marche, « Appeler Lebœuf : N $ ».
+   Le bouton apparaît-il au bon endroit ? Le prix monte-t-il à chaque appel ? Les répliques
+   font-elles rire ?
+4. « Tombé du cargo » : le Delfín de Morue au pied du quai, les cinq caisses qui flottent au
+   large ; les trouve-t-on facilement (repère, GPS) ? En passer une sans la prendre, la
+   reprendre.
+5. « Le rhum de l'Îlot » : accoster au ponton, monter sur l'Îlot à pied, les deux étoiles et
+   les garde-côtes, les semer en mer.
+6. « Magnétoscopes de Yokohama » puis « Le fédéral à pied » : 2 min 30 pour la presse de la
+   casse, est-ce trop serré ou trop large ?
+7. « La Barracuda » : la poursuite en hors-bord. Le rival est-il trop rapide, trop lent ?
+   Combien d'éperonnages pour qu'il cale (trois ou quatre prévus) ? « Braquer » pour sauter
+   à bord, l'équipage qui plonge.
+8. « Cigares sous escorte » : les deux Barracudas aux trousses. Trop durs, trop faciles ? Le
+   tireur touche-t-il trop souvent ?
+9. « Le coup de sa vie » : la récompense promise (5 000 $), le piège aux pontons (quatre
+   étoiles d'un coup), Lebœuf qui ne répond plus. Arrive-t-on à semer la police ?
+10. « Règlement de comptes sur le cargo » (Chucho) : les six Barracudas au pied de la
+    passerelle, monter sur le pont, la scène, sauter à l'eau jusqu'au hors-bord de course, la
+    dernière poursuite. Toast « Promotion : Lieutenant ! ».
+11. Après la finale : le lendemain (dormir à la planque), « Le port te verse ta part :
+    1 000 $ » ; le hors-bord de course rose au pied du quai.
+12. FPS pendant les poursuites en mer (deux Barracudas, garde-côtes, hélicoptère).
 
 ## Retours du joueur sur « Modèles »
 

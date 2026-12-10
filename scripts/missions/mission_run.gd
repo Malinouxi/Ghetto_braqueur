@@ -233,11 +233,16 @@ func restore_checkpoint() -> void:
 
 
 ## Une bande de Requins autour de `center` (voir GangCrew.spawn).
-func spawn_crew(tag: StringName, center: Vector3, count: int, with_boss := false, clear := 0.0) -> GangCrew:
+## `style` : &"requins" ou &"barracudas" (acte 2) ; `open_ground` : sur un
+## terre-plein (le quai), pas sur des trottoirs.
+func spawn_crew(tag: StringName, center: Vector3, count: int, with_boss := false, clear := 0.0,
+		style := &"requins", open_ground := false) -> GangCrew:
 	var old := crew(tag)
 	if old:
 		old.queue_free()
 	var c := GangCrew.create(world())
+	c.set_style(style)
+	c.open_ground = open_ground
 	missions.add_child(c)
 	c.spawn(center, count, with_boss, clear)
 	crews[tag] = c
