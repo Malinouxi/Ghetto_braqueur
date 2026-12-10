@@ -742,6 +742,31 @@ func test_act2_sea_chain() -> void:
 	missions._update_givers()
 	offered = missions.available_for(&"morue")
 	assert_true(offered != null and offered.id == &"morue_4", "puis le rhum de l'Îlot")
+	GameState.flags["mission_morue_4"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"morue")
+	assert_true(offered != null and offered.id == &"morue_5", "puis les magnétoscopes")
+	assert_eq(missions.available_for(&"leboeuf"), null, "Lebœuf attend")
+	GameState.flags["mission_morue_5"] = true
+	missions._update_givers()
+	offered = missions.available_for(&"leboeuf")
+	assert_true(offered != null and offered.id == &"leboeuf_2", "puis le fédéral à pied")
+
+
+## « Le fédéral à pied » : la berline à la casse en deux minutes et demie,
+## c'est faisable (par la route, à 60 km/h de moyenne).
+func test_federal_car_run_is_feasible() -> void:
+	var missions := _missions()
+	GameState.flags["mission_morue_5"] = true
+	var data: MissionData = load("res://data/missions/leboeuf_2.tres")
+	missions.start(data)
+	var car := missions.run.vehicle(&"federale")
+	assert_true(car != null, "la berline est garée près du commissariat")
+	var goal: Vector3 = _map().landmark("Casse du Ferrailleur")["position"]
+	var from := car.global_position
+	var length := IslandMap.RoadGraph.length_of(_map().graph.route(Vector2(from.x, from.z), Vector2(goal.x, goal.z)))
+	var limit := (data.steps[1] as StepGoTo).time_limit
+	assert_between(length / limit, 5.0, 15.0, "%.0f m en %.0f s" % [length, limit])
 
 
 ## Les rendez-vous en bateau sont dans l'eau (assez profonde), le hors-bord de

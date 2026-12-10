@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/sedanita.tres" id="4_car"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("4_car")
+place = "Commissariat"
+distance = 30.0
+paint = Color(0.06, 0.06, 0.08, 1)
+tag = &"federale"
+text = "Vole la berline noire du fédéral."
+lines = PackedStringArray("leboeuf|La berline noire, plaque de l'Agence. Il l'a garée sur une place handicapé. Ça, au moins, je peux le verbaliser.")
+checkpoint = true
+
+[sub_resource type="Resource" id="crush"]
+script = ExtResource("3_goto")
+place = "Casse du Ferrailleur"
+radius = 8.0
+vehicle = &"federale"
+leave_vehicle = true
+min_health = 0.3
+time_limit = 150.0
+late_text = "Trop tard : la réunion est finie, le fédéral cherche sa voiture."
+text = "Amène la berline à la casse avant la fin de la réunion !"
+lines = PackedStringArray("leboeuf|Je le retiens en réunion : diapositives, café tiède, organigramme. J'ai deux minutes et demie de diapositives. Fonce.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"leboeuf_2"
+title = "Le fédéral à pied"
+giver = &"leboeuf"
+act = 2
+pitch = "Vega. Le fédéral, Dupont-Smith, a trouvé le registre vide. Il ne s'en va pas. Il pose des questions, il prend des notes, il goûte mon café. Un homme sans voiture, sur cette île, c'est un homme qui rentre chez lui. Sa berline est garée devant le commissariat. Don Chatarra a une presse."
+intro = PackedStringArray("marisol|Voler une voiture devant un commissariat. Avec ta bénédiction.", "leboeuf|Avec ma bénédiction. Mais pas sous mes fenêtres, si possible. J'ai une réputation.")
+outro = PackedStringArray("leboeuf|Un cube de métal, parfait. Dupont-Smith a pris le ferry ce matin, en jurant qu'il reviendrait.", "marisol|Il reviendra ?", "leboeuf|Ils reviennent toujours. Mais d'ici là, j'ai une île à gérer. Et toi, une promotion à mériter.")
+steps = [SubResource("take"), SubResource("crush")]
+reward = 1200
+requires = Array[StringName]([&"morue_5"])

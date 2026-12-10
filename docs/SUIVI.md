@@ -17,12 +17,12 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J6 Toute l'île | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | J7 Mer et air | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
-| Acte 2 « Le Port » | en cours : étapes 1 et 2 sur 6 faites |
+| Acte 2 « Le Port » | en cours : étapes 1 à 3 sur 6 faites |
 
-Dernier commit : « Acte 2 (2/6) : contrebande en mer ». 431 tests, 0 échec.
+Dernier commit : « Acte 2 (3/6) : magnétoscopes et fédéral ». 432 tests, 0 échec.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-passent avant tout. Sinon : l'étape 3 de l'acte 2 (le port et Lebœuf, plus bas). Les
+passent avant tout. Sinon : l'étape 4 de l'acte 2 (poursuites en hors-bord, plus bas). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -57,8 +57,12 @@ Découpage :
    houle, ramenées au pied du quai) et `morue_4` « Le rhum de l'Îlot » (traversée jusqu'au
    ponton de l'Îlot, quatre caisses à pied, deux étoiles : les garde-côtes ; les semer, puis
    rentrer). Morue soupçonne une nouvelle bande (étape 4).
-3. **Le port et Lebœuf** : électronique japonaise dans les conteneurs, Lebœuf dans les
-   missions.
+3. ✅ **Le port et Lebœuf** : `morue_5` « Magnétoscopes de Yokohama » (fourgon blanc
+   « Électro Yoko », cartons entre les conteneurs du quai du cargo, un vigile appelle la
+   police : une étoile, Lebœuf téléphone « je suis à la pêche », livraison à la casse de Don
+   Chatarra) ; `leboeuf_2` « Le fédéral à pied » (voler la berline noire du fédéral devant le
+   commissariat, à la presse de la casse en 2 min 30 pendant que Lebœuf le retient en
+   réunion).
 4. **Poursuites en hors-bord** : la bande rivale, à rattraper ou à semer en mer.
 5. **La trahison** : la grosse livraison tourne au piège, police à quatre étoiles, fuite.
 6. **Finale sur le cargo**, puis le port à elle (revenu quotidien, hors-bord) ; fin du jalon.

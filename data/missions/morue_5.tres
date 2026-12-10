@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_collect.gd" id="4_collect"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="5_lose"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="6_van"]
+
+[sub_resource type="Resource" id="take"]
+script = ExtResource("2_steal")
+model = ExtResource("6_van")
+place = "Port"
+distance = 25.0
+paint = Color(0.95, 0.95, 0.92, 1)
+tag = &"camion"
+text = "Prends le fourgon blanc de Morue."
+lines = PackedStringArray("morue|Le fourgon blanc. J'ai fait peindre « Électro Yoko » dessus. Ça fait sérieux.")
+checkpoint = true
+
+[sub_resource type="Resource" id="park"]
+script = ExtResource("3_goto")
+place = "Quai du cargo"
+radius = 10.0
+vehicle = &"camion"
+text = "Gare le fourgon au quai du cargo."
+lines = PackedStringArray("morue|Le conteneur de Yokohama a été « ouvert par erreur ». Les cartons sont dans les allées.")
+
+[sub_resource type="Resource" id="cartons"]
+script = ExtResource("4_collect")
+place = "Quai du cargo"
+points = PackedVector3Array(-30, 0, -55, -16, 0, -55, -33, 0, -24, -20, 0, 8)
+noun = "cartons de magnétoscopes"
+wanted_stars = 1
+wanted_toast = "Un vigile t'a vue charger : la police est prévenue !"
+text = "Récupère les cartons de magnétoscopes"
+lines = PackedStringArray("marisol|Des magnétoscopes japonais. Avec télécommande !", "morue|Avec télécommande à fil. L'avenir.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("5_lose")
+wait = 2.0
+text = "Sème la police."
+lines = PackedStringArray("leboeuf|Ici Lebœuf. Mes hommes te cherchent, Vega. Ils sont zélés, aujourd'hui. Moi je n'y suis pour rien, je suis à la pêche.")
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Casse du Ferrailleur"
+radius = 8.0
+vehicle = &"camion"
+leave_vehicle = true
+no_wanted = true
+min_health = 0.3
+text = "Livre les magnétoscopes à la casse de Don Chatarra."
+lines = PackedStringArray("morue|Don Chatarra les revend dans tout le Ghetto. Le recel, c'est le recyclage des riches.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_5"
+title = "Magnétoscopes de Yokohama"
+giver = &"morue"
+act = 2
+pitch = "Soldat Vega, le futur est arrivé par conteneur : magnétoscopes japonais, cassettes vierges, walkmans. Toute l'île en veut, personne ne peut se les payer. Sauf chez Don Chatarra, à moitié prix. Va au quai du cargo, charge les cartons, et ne traîne pas : les vigiles du port ne sont pas tous à ma solde."
+intro = PackedStringArray("marisol|« Pas tous » ?", "morue|Les autres sont à la solde de Lebœuf. Ou de personne. Ceux-là sont dangereux : ils sont honnêtes.")
+outro = PackedStringArray("morue|Chatarra a déjà tout vendu. Il y a des magnétoscopes jusque dans l'église.", "marisol|Et Lebœuf ? Il a envoyé ses hommes.", "morue|Lebœuf prend sa part en nous chassant. Comme ça, son rapport est beau. C'est un artiste.")
+steps = [SubResource("take"), SubResource("park"), SubResource("cartons"), SubResource("lose"), SubResource("deliver")]
+reward = 1600
+requires = Array[StringName]([&"morue_4"])
