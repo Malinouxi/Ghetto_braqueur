@@ -44,6 +44,8 @@ var _radar: Radar
 var _map_screen: MapScreen
 ## Menu pause (J9), bouton « II » en haut à droite.
 var pause_menu: PauseMenu
+## Bulles d'astuces (J9).
+var tutorial: Tutorial
 var _money: Label
 var _money_delta: Label
 ## Jour et heure, au-dessus de l'argent.
@@ -141,6 +143,9 @@ func _ready() -> void:
 	add_child(HoldupHud.new())
 	add_child(MissionHud.new())
 	add_child(WorkshopMenu.new())
+	tutorial = Tutorial.new()
+	tutorial.name = "Astuces"
+	add_child(tutorial)
 	pause_menu = PauseMenu.new()
 	pause_menu.name = "Pause"
 	add_child(pause_menu)

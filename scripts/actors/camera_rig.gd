@@ -51,6 +51,14 @@ var _air_height := 0.0
 var _air_pitch := 0.0
 var _idle_time := 0.0
 var _ground_far := 0.0
+## Secousse (J9) : de 0 à 1, s'éteint en SHAKE_DECAY par seconde ; l'écart
+## suit le carré (une petite secousse reste petite).
+var trauma := 0.0
+var _shake_time := 0.0
+const SHAKE_DECAY := 1.4
+## Écart maximal de l'image (m) et rotation (rad) à trauma = 1.
+const SHAKE_OFFSET := 0.35
+const SHAKE_ROLL := 0.05
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -69,6 +77,39 @@ func _ready() -> void:
 
 
 ## Place la caméra immédiatement sur la cible (sans lissage).
+## Secoue la caméra (explosion, gros choc) : `amount` de 0 à 1, cumulé.
+func shake(amount: float) -> void:
+	trauma = clampf(trauma + amount, 0.0, 1.0)
+
+
+## La caméra de l'héroïne, secouée selon la distance à `at` (rien au-delà de `reach` m).
+static func shake_near(tree: SceneTree, at: Vector3, amount: float, reach: float) -> void:
+	var p := tree.get_first_node_in_group(&"player") as Node3D
+	if p == null:
+		return
+	var rig := p.get_node_or_null(^"CameraRig") as CameraRig
+	if rig == null:
+		return
+	var d := p.global_position.distance_to(at)
+	if d < reach:
+		rig.shake(amount * (1.0 - d / reach))
+
+
+func _apply_shake(delta: float) -> void:
+	if trauma <= 0.0:
+		if camera.h_offset != 0.0 or camera.v_offset != 0.0:
+			camera.h_offset = 0.0
+			camera.v_offset = 0.0
+			camera.rotation.z = 0.0
+		return
+	_shake_time += delta
+	var k := trauma * trauma
+	camera.h_offset = sin(_shake_time * 37.0) * cos(_shake_time * 23.0) * SHAKE_OFFSET * k
+	camera.v_offset = sin(_shake_time * 41.0 + 1.3) * SHAKE_OFFSET * k
+	camera.rotation.z = sin(_shake_time * 29.0 + 2.1) * SHAKE_ROLL * k
+	trauma = maxf(trauma - SHAKE_DECAY * delta, 0.0)
+
+
 func snap() -> void:
 	if _target:
 		global_position = _target.global_position + Vector3.UP * _current_height()
@@ -128,6 +169,7 @@ func _process(delta: float) -> void:
 		var goal := _target.get_global_transform_interpolated().origin + Vector3.UP * _current_height()
 		global_position = global_position.lerp(goal, 1.0 - exp(-follow_sharpness * delta))
 	rotation = Vector3(_pitch_above_water(), yaw, 0.0)
+	_apply_shake(delta)
 	if not _vehicle_mode:
 		camera.fov = lerpf(camera.fov, base_fov, 1.0 - exp(-2.0 * delta))
 

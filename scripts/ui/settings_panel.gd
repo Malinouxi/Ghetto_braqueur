@@ -57,6 +57,8 @@ func _ready() -> void:
 		func() -> void: Settings.vehicle_volume = Settings.next_in(Settings.VOLUME_STEPS, Settings.vehicle_volume))
 	_add(grid, func() -> String: return "Sang : %s" % _on_off(Settings.blood),
 		func() -> void: Settings.blood = not Settings.blood)
+	_add(grid, func() -> String: return "Astuces : %s" % _on_off(Settings.tips),
+		func() -> void: Settings.tips = not Settings.tips)
 	_add(grid, func() -> String: return "Statistiques : %s" % _on_off(Settings.show_stats),
 		func() -> void: Settings.show_stats = not Settings.show_stats)
 	_add(grid, func() -> String: return "Outils de test : %s" % _on_off(Settings.debug_tools),

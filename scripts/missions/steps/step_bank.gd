@@ -20,6 +20,9 @@ const BAG_REACH := 1.5
 @export var bag_value := 5000
 ## Alarme silencieuse : la police arrive, mais pas tout de suite en force.
 @export var alarm_stars := 2
+## La perceuse ne déclenche l'alarme silencieuse qu'au bout de ça (s de
+## perçage) : le temps d'avancer avant que la police n'arrive (J9).
+@export var alarm_delay := 8.0
 @export var exit_stars := 4
 @export var guards := true
 @export var drill_text := "Perce la porte de la chambre forte (derrière les guichets)"
@@ -150,8 +153,9 @@ func tick(run: MissionRun, delta: float) -> Result:
 	if not vault.is_open:
 		var d := drill_point(run) - at
 		if on_foot and Vector2(d.x, d.z).length() < DRILL_REACH and absf(d.y) < 1.5:
-			_drill_noise_alarm(run, at)
 			var done := minf(float(run.vars.get("perceuse", 0.0)) + delta / drill_time, 1.0)
+			if done * drill_time >= alarm_delay:
+				_drill_noise_alarm(run, at)
 			run.vars["perceuse"] = done
 			if done >= 1.0:
 				vault.open()

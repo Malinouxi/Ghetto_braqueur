@@ -61,6 +61,8 @@ var quality: int = Quality.MEDIUM
 var debug_tools: bool = true
 ## Lueur autour des néons, phares et feux (J9).
 var glow: bool = true
+## Bulles d'astuces la première fois (J9).
+var tips: bool = true
 
 
 func _ready() -> void:
@@ -160,7 +162,7 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
-		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow",
+		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips",
 	])
 
 

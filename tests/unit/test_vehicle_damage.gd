@@ -151,3 +151,20 @@ func test_sparks_on_hard_hits() -> void:
 	assert_eq(scene.get_children().filter(func(n: Node) -> bool: return n is Sparks).size(), 1, "réutilisée")
 	assert_true(sparks.emitters()[0].amount <= 32, "bornée")
 	tree.current_scene = before
+
+
+func test_camera_shakes_near_explosions() -> void:
+	var p := (load("res://scenes/actors/player.tscn") as PackedScene).instantiate() as Player
+	add_node(p)
+	await physics_frames(2)
+	var rig := p.camera_rig
+	CameraRig.shake_near(tree, p.global_position + Vector3(100, 0, 0), 1.0, 40.0)
+	assert_almost(rig.trauma, 0.0, 0.001, "trop loin : rien")
+	CameraRig.shake_near(tree, p.global_position + Vector3(10, 0, 0), 1.0, 40.0)
+	assert_almost(rig.trauma, 0.75, 0.01, "plus fort de près")
+	rig._apply_shake(0.05)
+	assert_true(absf(rig.camera.h_offset) + absf(rig.camera.v_offset) > 0.0, "l'image bouge")
+	for i in 60:
+		rig._apply_shake(0.05)
+	assert_almost(rig.trauma, 0.0, 0.001, "ça se calme")
+	assert_almost(rig.camera.h_offset, 0.0, 0.0001, "image recentrée")

@@ -479,6 +479,7 @@ func test_bank_heist() -> void:
 	data.id = &"test_banque"
 	var step := StepBank.new()
 	step.drill_time = 1.0
+	step.alarm_delay = 0.0
 	step.guards = false
 	step.text = "Banque"
 	var fence := StepFence.new()

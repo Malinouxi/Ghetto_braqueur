@@ -492,6 +492,8 @@ func _check_impact(delta: float) -> void:
 			# Tôle contre mur ou carrosserie : des étincelles côté choc.
 			var hit := global_position - change.normalized() * data.body_size.z * 0.4 + Vector3.UP * 0.5
 			Sparks.burst(hit, change, int(clampf(dv * 1.5, 8.0, 28.0)))
+		if is_player_driven() and dv > SPARKS_IMPACT:
+			CameraRig.shake_near(get_tree(), global_position, clampf(dv / 30.0, 0.15, 0.6), 5.0)
 	if dv > THROW_IMPACT and data.two_wheels() and driver != null:
 		throw_rider(before, dv)
 

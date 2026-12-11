@@ -71,6 +71,7 @@ func _particles(amount: int, lifetime: float, speed: float, colors: Array, size:
 func _blast() -> void:
 	var at := global_position
 	EventBus.stimulus_emitted.emit(&"coup_de_feu", at, 60.0, source)
+	CameraRig.shake_near(get_tree(), at, 0.9, 40.0)
 	for node in get_tree().get_nodes_in_group(Combat.TARGET_GROUP):
 		var n := node as Node3D
 		if n == null or not n.has_method(&"take_hit") or not n.call(&"can_take_hit"):
