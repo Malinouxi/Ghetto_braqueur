@@ -21,7 +21,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.3 : pieds des passants au ras du trottoir ». 482 tests, 0 échec.
+Dernier commit : « v1.0.4 : sons coupés = sons arrêtés ». 483 tests, 0 échec.
 
 ## Retours du joueur sur la v1.0
 
@@ -45,6 +45,15 @@ Dernier commit : « v1.0.3 : pieds des passants au ras du trottoir ». 482 tests
   **À confirmer** : quand exactement (à quel moment de la course, chute, explosion, menu,
   téléphone mis en veille ?), à chaque fois ou une fois, et la ligne « Fatal signal ...
   fault addr » du rapport.
+  Replanté en 1.0.3 (même pile, mêmes adresses : `#00 2f8f814`, `#01 34c1db4`,
+  `#02 349d77c`) dans « Le coup de sa vie » (morue_8), à l'approche du camion. Pas
+  reproduit sur le PC avec le vrai son (mission lancée, elle marche jusqu'au camion et
+  monte dedans). Point commun possible : le moteur du véhicule conduit (générateur
+  partagé de `VehicleAudio`, depuis le J1). En 1.0.4, pour trancher sur le téléphone :
+  musique ou ambiance « coupée » dans les réglages = lecteurs arrêtés (plus rien à
+  mélanger), ambiances inaudibles arrêtées (`MusicDirector._steer_ambience`,
+  `SILENT_DB`), repartent d'un point au hasard de la boucle. **À essayer** : Musique et
+  Ambiance coupées, puis la même mission ; si ça ne plante plus, c'est le son du J9.
 - « Les pieds des PNJ sont enfoncés dans le trottoir » : le trottoir qu'on voit est la
   bordure du maillage des routes (`IslandBuilder`, `SHOULDER` 1,6 m, en pente du bord de
   l'asphalte jusqu'à 3 cm au-dessus du terrain, lui-même enfoncé de `ROAD_SINK` sous les

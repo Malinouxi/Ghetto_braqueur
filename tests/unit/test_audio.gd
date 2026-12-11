@@ -94,3 +94,40 @@ func test_loops_rendered_in_threads_arrive() -> void:
 		assert_true(d._streams.get(id) is AudioStreamWAV, "boucle %s prête" % id)
 	var p: AudioStreamPlayer = d.ambience_players[&"mer"]
 	assert_eq(p.stream, d._streams[&"mer"], "ambiance branchée")
+
+
+func test_silent_sounds_do_not_play() -> void:
+	GameState.new_game()
+	var music := Settings.music_volume
+	var ambience := Settings.ambience_volume
+	var d := MusicDirector.new()
+	d.render_on_ready = false
+	add_node(d)
+	var wav := SoundKit.make(&"grillons")
+	var p: AudioStreamPlayer = d.ambience_players[&"grillons"]
+	p.stream = wav
+	d._steer_ambience(p, MusicDirector.AMBIENCE_DB)
+	assert_true(p.playing, "une ambiance utile joue")
+	for i in 20:
+		d._steer_ambience(p, MusicDirector.SILENT_DB)
+	assert_false(p.playing, "inaudible : arrêtée")
+	d._steer_ambience(p, MusicDirector.AMBIENCE_DB)
+	assert_true(p.playing, "repart quand il en faut")
+	# Musique coupée dans les réglages : plus aucune boucle ne joue.
+	d.set_stream(&"calme", MusicSynth.render(&"calme", 1))
+	d._process(0.1)
+	assert_true(d.music_players[d._active].playing, "la musique joue")
+	Settings.music_volume = 0.0
+	d._process(0.1)
+	assert_false(d.music_players[0].playing or d.music_players[1].playing, "musique coupée : rien ne joue")
+	EventBus.mission_passed.emit(null, 0)
+	assert_false(d._jingle.playing, "pas de fanfare non plus")
+	Settings.ambience_volume = 0.0
+	d._timer = 0.0
+	for i in 20:
+		d._steer_ambience(p, MusicDirector.SILENT_DB)
+	assert_false(p.playing)
+	Settings.music_volume = music
+	Settings.ambience_volume = ambience
+	d._process(0.1)
+	assert_true(d.music_players[d._active].playing, "le son revient")

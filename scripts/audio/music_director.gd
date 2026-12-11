@@ -12,6 +12,8 @@ extends Node
 ## Les boucles sont calculées dans des fils (WorkerThreadPool) : la musique
 ## commence quand la première est prête.
 
+## En dessous, une ambiance est arrêtée (dB).
+const SILENT_DB := -60.0
 const FADE := 2.5
 ## Après les étoiles semées, la poursuite continue encore (s).
 const CHASE_HOLD := 5.0
@@ -114,7 +116,6 @@ func _collect() -> void:
 				var p: AudioStreamPlayer = ambience_players[id]
 				p.stop()
 				p.stream = _streams[id]
-				p.play()
 
 
 ## L'humeur de la musique : poursuite si recherchée, mission si une mission
@@ -150,7 +151,12 @@ func _process(delta: float) -> void:
 	_chase_left = CHASE_HOLD if wanted else maxf(_chase_left - delta, 0.0)
 	var running := world != null and world.missions != null and world.missions.is_running()
 	var want := mood_for(wanted, _chase_left, running)
-	if want != mood and _streams.has(want):
+	if Settings.music_volume <= 0.0:
+		# Musique coupée : rien ne joue (rien à mélanger).
+		for p in music_players:
+			p.stop()
+		mood = &""
+	elif want != mood and _streams.has(want):
 		_switch_to(want)
 	# Fondu : la boucle active monte, l'autre descend.
 	for i in music_players.size():
@@ -193,9 +199,25 @@ func _update_ambience() -> void:
 			zone.pedestrian_density if zone else 0.0, DayNight.night, world.player.vehicle != null)
 	for id: StringName in ambience_players:
 		var p: AudioStreamPlayer = ambience_players[id]
-		var w: float = mix.get(id, 0.0)
-		var target := AMBIENCE_DB + linear_to_db(maxf(w, 0.001))
-		p.volume_db = lerpf(p.volume_db, maxf(target, -60.0), 0.3)
+		var w: float = mix.get(id, 0.0) if Settings.ambience_volume > 0.0 else 0.0
+		var target := maxf(AMBIENCE_DB + linear_to_db(maxf(w, 0.001)), SILENT_DB)
+		_steer_ambience(p, target)
+
+
+## Une ambiance inaudible ne joue pas (rien à mélanger) ; elle repart, d'un
+## endroit au hasard de la boucle, dès qu'il en faut.
+func _steer_ambience(p: AudioStreamPlayer, target: float) -> void:
+	if target <= SILENT_DB + 1.0:
+		p.volume_db = lerpf(p.volume_db, SILENT_DB, 0.3)
+		if p.playing and p.volume_db <= SILENT_DB + 1.0:
+			p.stop()
+		return
+	if not p.playing:
+		if p.stream == null:
+			return
+		p.volume_db = SILENT_DB
+		p.play(randf() * (p.stream as AudioStreamWAV).get_length())
+	p.volume_db = lerpf(p.volume_db, target, 0.3)
 
 
 func _on_mission_passed(_data: Resource, _reward: int) -> void:
@@ -207,6 +229,8 @@ func _on_mission_failed(_reason: String) -> void:
 
 
 func _play_jingle(id: StringName) -> void:
+	if Settings.music_volume <= 0.0:
+		return
 	_jingle.stop()
 	_jingle.stream = SoundKit.get_sound(id)
 	_jingle.volume_db = -4.0
