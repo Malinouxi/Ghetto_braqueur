@@ -844,9 +844,13 @@ func _bench(seconds: float) -> void:
 	var worst := Vector2.ZERO
 	var draws := 0.0
 	var triangles := 0.0
+	var gpu := 0.0
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var start := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - start < seconds * 1000.0:
 		await get_tree().process_frame
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 		var t := Vector2(Performance.get_monitor(Performance.TIME_PROCESS),
 				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 		sums += t
@@ -855,8 +859,8 @@ func _bench(seconds: float) -> void:
 		triangles += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		frames += 1
 	frames = maxi(frames, 1)
-	print("Mesure : jeu %.2f ms (pire %.1f), physique %.2f ms (pire %.1f), %d appels de dessin, %dk triangles, %d images" % [
-			sums.x / frames, worst.x, sums.y / frames, worst.y, int(draws / frames), int(triangles / frames / 1000.0), frames])
+	print("Mesure : jeu %.2f ms (pire %.1f), physique %.2f ms (pire %.1f), GPU %.2f ms, %d appels de dessin, %dk triangles, %d images" % [
+			sums.x / frames, worst.x, sums.y / frames, worst.y, gpu / frames, int(draws / frames), int(triangles / frames / 1000.0), frames])
 	get_tree().quit()
 
 
@@ -1233,3 +1237,4 @@ func _show_loading() -> void:
 	_progress.show_percentage = false
 	box.add_child(_progress)
 	box.position -= box.get_combined_minimum_size() * 0.5
+

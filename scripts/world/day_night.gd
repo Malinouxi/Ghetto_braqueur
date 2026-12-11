@@ -72,9 +72,8 @@ func _ready() -> void:
 	_env.fog_density = FOG_CLEAR.z
 	_env.fog_depth_curve = 1.4
 	_env.fog_sky_affect = 0.0
-	# Couleurs des années 80 (J9) : un peu plus saturées et contrastées.
-	# Réglé une fois au chargement (changer ces options recompile le rendu).
-	_env.adjustment_enabled = true
+	# Couleurs des années 80 (J9) : un peu plus saturées et contrastées, avec
+	# la lueur (même réglage : passes sur toute l'image, chères sur téléphone).
 	_env.adjustment_saturation = SATURATION
 	_env.adjustment_contrast = CONTRAST
 	# Lueur des néons et des phares (J9) : seulement ce qui brille vraiment.
@@ -123,6 +122,7 @@ static func glow_for(night_amount: float) -> float:
 
 func _apply_glow_setting() -> void:
 	_env.glow_enabled = Settings.glow
+	_env.adjustment_enabled = Settings.glow
 
 
 ## L'environnement (tests).

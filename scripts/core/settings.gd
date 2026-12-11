@@ -23,9 +23,13 @@ const AMBIENCE_BUS := &"Ambiance"
 ## dès qu'on touche à l'un des trois à la main.
 const QUALITY_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Perso"]
 enum Quality { LOW, MEDIUM, HIGH, CUSTOM }
+## Version des préréglages : quand elle change, les réglages enregistrés sur un
+## préréglage (pas « Perso ») le reprennent tel qu'il est maintenant.
+## 2 : la lueur seulement en Haut (trop chère sur téléphone, 30 images/s).
+const PRESETS_VERSION := 2
 const QUALITY_PRESETS := [
 	{"render_scale": 0.6, "shadows": false, "msaa": 0, "glow": false},
-	{"render_scale": 0.75, "shadows": true, "msaa": 1, "glow": true},
+	{"render_scale": 0.75, "shadows": true, "msaa": 1, "glow": false},
 	{"render_scale": 1.0, "shadows": true, "msaa": 1, "glow": true},
 ]
 
@@ -59,8 +63,9 @@ var ambience_volume: float = 0.75
 var quality: int = Quality.MEDIUM
 ## Outils de test : bouton « Debug » (menu de triche) en haut à droite.
 var debug_tools: bool = true
-## Lueur autour des néons, phares et feux (J9).
-var glow: bool = true
+## Lueur autour des néons, phares et feux (J9) : chère sur téléphone
+## (passes en plus sur toute l'image), seulement en qualité Haute.
+var glow: bool = false
 ## Bulles d'astuces la première fois (J9).
 var tips: bool = true
 
@@ -117,6 +122,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	for key: String in _keys():
 		cfg.set_value("reglages", key, get(key))
+	cfg.set_value("reglages", "presets_version", PRESETS_VERSION)
 	var err := cfg.save(PATH)
 	if err != OK:
 		push_warning("Impossible de sauvegarder les réglages (%s)" % error_string(err))
@@ -131,7 +137,15 @@ func load_settings() -> void:
 		var value: Variant = cfg.get_value("reglages", key, current)
 		if typeof(value) == typeof(current):
 			set(key, value)
+	upgrade_presets(int(cfg.get_value("reglages", "presets_version", 1)))
 	sanitize()
+
+
+## Réglages enregistrés avec d'anciens préréglages : on reprend le préréglage
+## choisi tel qu'il est maintenant (« Perso » ne bouge pas).
+func upgrade_presets(saved_version: int) -> void:
+	if saved_version < PRESETS_VERSION and quality < QUALITY_PRESETS.size():
+		set_quality(quality)
 
 
 ## Règle le volume d'un bus audio (créé s'il n'existe pas encore), de 0 à 1.

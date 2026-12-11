@@ -126,6 +126,8 @@ func test_glow_follows_presets_and_night() -> void:
 	var s: Node = SettingsScript.new()
 	s.set_quality(SettingsScript.Quality.LOW)
 	assert_false(s.glow, "bas : pas de lueur")
+	s.set_quality(SettingsScript.Quality.MEDIUM)
+	assert_false(s.glow, "moyen : pas de lueur (30 images/s sur le téléphone)")
 	s.set_quality(SettingsScript.Quality.HIGH)
 	assert_true(s.glow, "haut : lueur")
 	s.glow = false
@@ -138,7 +140,7 @@ func test_glow_follows_presets_and_night() -> void:
 	var dn := DayNight.new()
 	add_node(dn)
 	var env := dn.environment()
-	assert_true(env.adjustment_enabled, "couleurs des années 80")
+	assert_eq(env.adjustment_enabled, Settings.glow, "couleurs des années 80 avec la lueur")
 	assert_eq(env.glow_enabled, Settings.glow, "lueur selon le réglage")
 	dn.set_hour(23.0)
 	assert_almost(env.glow_intensity, DayNight.GLOW_NIGHT, 0.05, "la nuit")
@@ -151,4 +153,23 @@ func test_version_matches_export() -> void:
 	assert_eq(cfg.load("res://export_presets.cfg"), OK)
 	var exported := str(cfg.get_value("preset.0.options", "version/name", ""))
 	assert_eq(TitleScreen.version_text(), exported, "même version dans le projet et l'APK")
-	assert_true(int(cfg.get_value("preset.0.options", "version/code", 0)) >= 10, "code de version de la 1.0")
+	assert_true(int(cfg.get_value("preset.0.options", "version/code", 0)) >= 11, "code de version")
+
+
+func test_old_presets_are_upgraded() -> void:
+	var s: Node = SettingsScript.new()
+	# Enregistré avant la version 2 : Moyen avec la lueur.
+	s.quality = SettingsScript.Quality.MEDIUM
+	s.glow = true
+	s.upgrade_presets(1)
+	assert_false(s.glow, "Moyen reprend le préréglage actuel")
+	assert_eq(s.quality, SettingsScript.Quality.MEDIUM)
+	s.quality = SettingsScript.Quality.CUSTOM
+	s.glow = true
+	s.upgrade_presets(1)
+	assert_true(s.glow, "Perso : on ne touche à rien")
+	s.quality = SettingsScript.Quality.MEDIUM
+	s.glow = true
+	s.upgrade_presets(SettingsScript.PRESETS_VERSION)
+	assert_true(s.glow, "déjà à jour : rien")
+	s.free()

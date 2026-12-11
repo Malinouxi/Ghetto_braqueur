@@ -21,7 +21,19 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J9 (6/6) : version 1.0 ». 479 tests, 0 échec.
+Dernier commit : « v1.0.1 : lueur seulement en qualité Haute ». 480 tests, 0 échec.
+
+## Retours du joueur sur la v1.0
+
+- « ça lag à 30 FPS » (11 décembre 2026). Sur le PC, rien n'a bougé côté processeur
+  depuis le J8 (`--bench=10` de nuit : jeu 2,7 ms et physique 2,6 ms à la planque contre
+  2,5 et 8,9 avant le J9 ; 2,8 et 3,0 au centre-ville contre 2,7 et 9,4). Seule nouveauté
+  lourde pour un GPU de téléphone : la lueur et la correction des couleurs (passes sur
+  toute l'image), allumées par défaut en Moyen. Corrigé en 1.0.1 : seulement en Haut
+  (`QUALITY_PRESETS`, `Settings.PRESETS_VERSION` 2 : les réglages enregistrés sur un
+  préréglage le reprennent, `upgrade_presets`). `--bench` donne aussi le temps GPU.
+  **À confirmer** : les chiffres de l'affichage des statistiques sur le téléphone
+  (CPU jeu / physique / rendu, GPU), où et quand ça rame, et si « Qualité : Bas » aide.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
