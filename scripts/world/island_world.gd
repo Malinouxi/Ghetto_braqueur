@@ -461,13 +461,15 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
 		elif arg.begins_with("--arme="):
 			# Captures : une arme en main avec des munitions ; « ,tir » : elle
-			# tire droit devant 2 s après le chargement (armes lourdes, v1.1).
+			# tire droit devant 2 s après le chargement (armes lourdes, v1.1) ;
+			# « ,tir=3 » : gâchette tenue 3 s.
 			var parts := arg.trim_prefix("--arme=").split(",")
 			var data := WeaponCatalog.find(StringName(parts[0]))
 			if data:
 				GameState.arsenal.give(data.id, maxi(data.ammo_pack, 1) * 3)
-				if parts.size() > 1 and parts[1] == "tir":
-					get_tree().create_timer(2.0).timeout.connect(_debug_fire)
+				if parts.size() > 1 and parts[1].begins_with("tir"):
+					var hold := parts[1].trim_prefix("tir").trim_prefix("=").to_float()
+					get_tree().create_timer(2.0).timeout.connect(_debug_fire.bind(hold))
 		elif arg.begins_with("--degats"):
 			# Captures : deux berlines devant elle, l'une cabossée sans
 			# pare-chocs, l'autre en feu qui saute (--degats=boum : tout de suite).
@@ -821,11 +823,14 @@ func _debug_damage(now: bool) -> void:
 				v.explode()
 
 
-## Appuie sur « Tirer » le temps de deux images (--arme=...,tir).
-func _debug_fire() -> void:
+## Appuie sur « Tirer » le temps de deux images, ou `hold` s (--arme=...,tir).
+func _debug_fire(hold: float) -> void:
 	Input.action_press(&"attack")
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	if hold > 0.0:
+		await get_tree().create_timer(hold).timeout
+	else:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
 	Input.action_release(&"attack")
 
 

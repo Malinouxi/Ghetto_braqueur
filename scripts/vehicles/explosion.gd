@@ -83,6 +83,10 @@ func _blast() -> void:
 	EventBus.stimulus_emitted.emit(&"coup_de_feu", at, 60.0, offender if offender else source)
 	CameraRig.shake_near(get_tree(), at, 0.9, 40.0)
 	ScorchMarks.add_at(self, at, radius * 0.45)
+	# Lampadaires, cabines, vitres et pare-brise tout près.
+	var casse := get_tree().get_first_node_in_group(Breakables.GROUP) as Breakables
+	if casse:
+		casse.smash_around(at, radius * 0.6)
 	for node in get_tree().get_nodes_in_group(Combat.TARGET_GROUP):
 		var n := node as Node3D
 		if n == null or not n.has_method(&"take_hit") or not n.call(&"can_take_hit"):

@@ -166,6 +166,101 @@ func test_paco_sells_heavy_weapons_after_missions() -> void:
 	GameState.new_game()
 
 
+func test_flamethrower_sets_people_on_fire() -> void:
+	GameState.new_game()
+	_ground(Vector3.ZERO)
+	var player := _player(Vector3(0, 0.1, 0))
+	await physics_frames(5)
+	GameState.arsenal.give(&"lance_flammes", 160)
+	var forward := player.combat._view_forward()
+	var target := CombatTests.FakeTarget.new()
+	target.health = 1000.0
+	add_node(target)
+	target.add_to_group(Combat.TARGET_GROUP)
+	target.global_position = player.global_position + forward * 5.0
+	var behind := CombatTests.FakeTarget.new()
+	add_node(behind)
+	behind.add_to_group(Combat.TARGET_GROUP)
+	behind.global_position = player.global_position - forward * 4.0
+	await physics_frames(15)
+	Input.action_press(&"attack")
+	await physics_frames(30)
+	assert_true(player.combat._flame.emitting, "les flammes sortent")
+	assert_true(player.combat.speed_factor() < 1.0, "elle avance moins vite en arrosant")
+	Input.action_release(&"attack")
+	assert_true(target.hits.size() >= 3, "plusieurs bouffées sur la cible (%d)" % target.hits.size())
+	assert_true(behind.hits.is_empty(), "derrière elle : rien")
+	var fire: Burning = null
+	for c in target.get_children():
+		if c is Burning:
+			fire = c
+	assert_true(fire != null, "la cible prend feu")
+	assert_true(GameState.arsenal.clip_ammo() < 80, "le réservoir baisse")
+	await physics_frames(20)
+	assert_false(player.combat._flame.emitting, "gâchette lâchée : plus de flammes")
+	var before := target.hits.size()
+	await physics_frames(int(60 * 1.2))
+	assert_true(target.hits.size() > before, "elle continue de brûler")
+	GameState.new_game()
+
+
+func test_burning_kills_and_counts_as_murder() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var target := CombatTests.FakeTarget.new()
+	target.health = 20.0
+	add_node(target)
+	var by := Node3D.new()
+	add_node(by)
+	var crimes: Array[StringName] = []
+	var on_crime := func(kind: StringName, _p: Vector3, _s: int, o: Node) -> void:
+		if o == by:
+			crimes.append(kind)
+	EventBus.crime_committed.connect(on_crime)
+	var fire := Burning.ignite(target, by)
+	assert_true(fire != null, "en feu")
+	assert_eq(Burning.ignite(target, by), fire, "raviver, pas un second feu")
+	await physics_frames(int(60 * 2.0))
+	EventBus.crime_committed.disconnect(on_crime)
+	assert_true(target.health <= 0.0, "les flammes l'ont tué")
+	assert_true(crimes.has(&"meurtre"), "un meurtre")
+	assert_true(tree.get_node_count_in_group(Burning.GROUP) <= Burning.MAX_BURNING)
+
+
+func test_flame_cone() -> void:
+	var cone := cos(deg_to_rad(14.0))
+	assert_true(Combat.in_flame(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -6), 9.0, cone), "droit devant")
+	assert_false(Combat.in_flame(Vector3.ZERO, Vector3.FORWARD, Vector3(0, 0, -10), 9.0, cone), "trop loin")
+	assert_false(Combat.in_flame(Vector3.ZERO, Vector3.FORWARD, Vector3(4, 0, -4), 9.0, cone), "trop sur le côté")
+	assert_true(Combat.in_flame(Vector3.ZERO, Vector3.FORWARD, Vector3(0.6, 0, 0.3), 9.0, cone), "collé à elle")
+
+
+func test_minigun_spins_up_then_shreds() -> void:
+	GameState.new_game()
+	_ground(Vector3.ZERO)
+	var player := _player(Vector3(0, 0.1, 0))
+	await physics_frames(5)
+	GameState.arsenal.give(&"minigun", 400)
+	var forward := player.combat._view_forward()
+	var target := CombatTests.FakeTarget.new()
+	target.health = 10000.0
+	add_node(target)
+	target.add_to_group(Combat.TARGET_GROUP)
+	target.global_position = player.global_position + forward * 10.0
+	await physics_frames(15)
+	Input.action_press(&"attack")
+	await physics_frames(18)
+	assert_eq(GameState.arsenal.clip_ammo(), 200, "le canon tourne, pas encore de balle")
+	assert_true(player.combat.speed_factor() < 0.6, "elle est ralentie")
+	await physics_frames(60)
+	Input.action_release(&"attack")
+	var fired := 200 - GameState.arsenal.clip_ammo()
+	assert_true(fired >= 12 and fired <= 20, "une rafale nourrie (%d balles en une seconde)" % fired)
+	assert_true(target.hits.size() >= fired * 0.4, "une bonne part touche à 10 m (%d sur %d)" % [target.hits.size(), fired])
+	await physics_frames(60)
+	assert_almost(player.combat.speed_factor(), 1.0, 0.001, "plus tard : vitesse normale")
+	GameState.new_game()
+
+
 func _projectiles() -> Array[Node]:
 	var out: Array[Node] = []
 	for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Node3D", true, false):

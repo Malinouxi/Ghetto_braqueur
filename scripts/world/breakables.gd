@@ -123,8 +123,12 @@ static func set_point_broken(idx: int, broken: bool) -> void:
 		_broken_points.erase(idx)
 
 
+const GROUP := &"casse"
+
+
 func _ready() -> void:
 	name = "Casse"
+	add_to_group(GROUP)
 	_broken_points.clear()
 	_rng.randomize()
 	if map:

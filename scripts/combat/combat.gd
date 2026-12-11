@@ -54,6 +54,10 @@ const AIR_HULL := 3.0
 const GRENADE_DEFAULT := 14.0
 ## Elle vise ça plus court que la cible (m) : la grenade roule après.
 const GRENADE_SHORT := 2.0
+## Lance-flammes : dégâts à chaque bouffée sur un véhicule dans le jet.
+const FLAME_VEHICLE := 0.02
+## Les flammes restent allumées ça après la dernière bouffée (s).
+const FLAME_LINGER := 0.15
 
 var player: Player
 var arsenal: Arsenal
@@ -71,6 +75,11 @@ var _empty_click := 0.0
 var _noise_cd := 0.0
 var _crime_cd := {}
 var _threat_scan := 0.0
+## Canon du minigun lancé (s de gâchette tenue, jusqu'à spin_up).
+var spin := 0.0
+var _flame_time := 0.0
+var _flame: CPUParticles3D
+var _flame_sound: AudioStreamPlayer3D
 var _gun: MeshInstance3D
 var _fx: CombatFx
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -88,6 +97,13 @@ func setup(owner_player: Player) -> void:
 	_fx = CombatFx.new()
 	_fx.name = "Effets"
 	add_child(_fx)
+	_flame = _build_flame()
+	_flame_sound = AudioStreamPlayer3D.new()
+	_flame_sound.name = "Flammes"
+	_flame_sound.stream = CombatSounds.get_sound(&"flammes")
+	_flame_sound.unit_size = 10.0
+	_flame_sound.max_distance = 80.0
+	add_child(_flame_sound)
 	_gun = MeshInstance3D.new()
 	_gun.name = "Arme"
 	_gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -176,11 +192,21 @@ func step(delta: float) -> void:
 			_swing_pending = false
 			_melee_hit(w)
 	var attack := Input.is_action_pressed(&"attack")
+	_update_flame(delta)
 	if w.melee:
 		if attack and _cooldown <= 0.0:
 			_start_swing(w)
 		return
-	if attack and _cooldown <= 0.0 and reloading <= 0.0:
+	# Minigun : le canon tourne avant de tirer.
+	if w.spin_up > 0.0:
+		if attack and reloading <= 0.0 and arsenal.total_ammo() > 0:
+			if spin <= 0.0:
+				_fx.play(&"moulinet", _muzzle_world(), -4.0)
+			spin = minf(spin + delta, w.spin_up)
+			_aim_hold = maxf(_aim_hold, 0.3)
+		else:
+			spin = maxf(spin - delta * 2.0, 0.0)
+	if attack and _cooldown <= 0.0 and reloading <= 0.0 and spin >= w.spin_up:
 		_fire(w, Input.is_action_just_pressed(&"attack"))
 	if Input.is_action_pressed(&"aim"):
 		_aim_hold = maxf(_aim_hold, 0.25)
@@ -188,8 +214,19 @@ func step(delta: float) -> void:
 			_threaten(delta)
 
 
+## Ce que l'arme lui laisse de sa vitesse à pied (le minigun pèse quand elle tire).
+func speed_factor() -> float:
+	var w := weapon()
+	return w.fire_slow if _aim_hold > 0.0 or spin > 0.0 else 1.0
+
+
 ## En voiture, à terre : rien en cours.
 func idle() -> void:
+	spin = 0.0
+	_flame_time = 0.0
+	if _flame:
+		_flame.emitting = false
+		_flame_sound.stop()
 	_aim_hold = 0.0
 	_swing = 0.0
 	_swing_pending = false
@@ -407,6 +444,9 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	if w.projectile != &"":
 		_launch(w)
 		return
+	if w.flame:
+		_flame_puff(w)
+		return
 	var eye := _chest()
 	var t := target()
 	var aim: Vector3 = t.call(&"aim_point") if t else eye + _view_forward() * w.reach
@@ -420,6 +460,98 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
 	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
 		_start_reload(w)
+
+
+# --- Lance-flammes ---------------------------------------------------------------
+
+## Une bouffée de feu : tout ce qui est dans le cône, à portée et sans mur
+## devant, brûle ; les véhicules s'abîment (et finissent par sauter).
+func _flame_puff(w: WeaponData) -> void:
+	_flame_time = FLAME_LINGER
+	var eye := _chest()
+	var t := target()
+	var aim: Vector3 = t.call(&"aim_point") if t else eye + _view_forward() * w.reach
+	var dir := (aim - eye).normalized()
+	_flame.global_position = _muzzle_world()
+	_flame.direction = dir
+	var cone := cos(deg_to_rad(w.spread_deg))
+	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
+		var n := node as Node3D
+		if n == null or not n.is_visible_in_tree() or not bool(n.call(&"can_take_hit")):
+			continue
+		var p: Vector3 = n.call(&"aim_point")
+		if not in_flame(eye, dir, p, w.reach, cone) or not _line_of_sight(p):
+			continue
+		var killed: bool = n.call(&"take_hit", w.damage, player.global_position, dir, w)
+		if killed:
+			_crime(&"meurtre", n.global_position, 3, 0.0)
+		elif n.is_inside_tree():
+			Burning.ignite(n, player)
+	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
+		var v := node as Vehicle
+		if v == null or v == player.vehicle:
+			continue
+		var p := v.global_position + Vector3.UP * 0.8
+		if in_flame(eye, dir, p, w.reach + 1.5, cone * 0.98):
+			v.damage(FLAME_VEHICLE)
+			if v.driver is TrafficCar:
+				(v.driver as TrafficCar).panic(player.global_position)
+	_report(&"coup_de_feu", w.noise_radius)
+	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
+	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
+		_start_reload(w)
+
+
+## `point` est dans le jet (cône de cosinus `cone` autour de `dir`, jusqu'à `reach`) ?
+static func in_flame(eye: Vector3, dir: Vector3, point: Vector3, reach: float, cone: float) -> bool:
+	var to := point - eye
+	var d := to.length()
+	if d > reach:
+		return false
+	return d < 1.0 or dir.dot(to / d) >= cone
+
+
+## Les flammes et leur grondement, tant qu'elle arrose.
+func _update_flame(delta: float) -> void:
+	_flame_time = maxf(_flame_time - delta, 0.0)
+	var on := _flame_time > 0.0
+	_flame.emitting = on
+	if on:
+		_flame.global_position = _muzzle_world()
+		_flame_sound.global_position = _flame.global_position
+		if not _flame_sound.playing:
+			_flame_sound.play()
+	elif _flame_sound.playing:
+		_flame_sound.stop()
+
+
+func _build_flame() -> CPUParticles3D:
+	var f := VehicleModel.build_wheel_particles()
+	f.name = "Jet"
+	f.top_level = true
+	f.amount = 70
+	f.lifetime = 0.55
+	f.local_coords = false
+	f.spread = 7.0
+	f.initial_velocity_min = 13.0
+	f.initial_velocity_max = 17.0
+	f.gravity = Vector3(0, 3.0, 0)
+	f.damping_min = 6.0
+	f.damping_max = 10.0
+	f.scale_amount_min = 0.35
+	f.scale_amount_max = 0.8
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.25))
+	grow.add_point(Vector2(1.0, 1.0))
+	f.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(1.0, 0.95, 0.6), Color(1.0, 0.7, 0.2), Color(0.95, 0.3, 0.03), Color(0.2, 0.1, 0.05, 0.0)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
+	f.color_ramp = ramp
+	f.visibility_aabb = AABB(Vector3(-15, -5, -15), Vector3(30, 10, 30))
+	add_child(f)
+	f.emitting = false
+	return f
 
 
 ## Roquette (vers la cible, ou droit devant) ou grenade (en cloche, vers la

@@ -229,7 +229,7 @@ func _physics_process(delta: float) -> void:
 
 	var input := InputRouter.get_move_vector()
 	var max_speed := sprint_speed * GameState.sprint_bonus() if Input.is_action_pressed(&"sprint") else run_speed
-	max_speed *= load_factor()
+	max_speed *= load_factor() * combat.speed_factor()
 	var target := camera_rig.get_yaw_basis() * Vector3(input.x, 0.0, input.y) * max_speed
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	var accel := air_acceleration

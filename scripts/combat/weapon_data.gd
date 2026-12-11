@@ -48,6 +48,13 @@ extends Resource
 @export var projectile_speed := 0.0
 ## Rayon de l'explosion du projectile (m).
 @export var blast_radius := 7.0
+## Lance-flammes : un jet de feu continu au lieu de balles (`damage` à chaque
+## `interval` dans un cône de `spread_deg`, jusqu'à `reach`) qui met le feu.
+@export var flame := false
+## Le canon doit tourner ce temps-là (s, gâchette tenue) avant de tirer (minigun).
+@export var spin_up := 0.0
+## Vitesse à pied quand elle tire (1 : normale).
+@export var fire_slow := 1.0
 
 
 func is_gun() -> bool:

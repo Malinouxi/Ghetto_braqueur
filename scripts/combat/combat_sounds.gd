@@ -50,6 +50,12 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _whoosh(rng)
 		&"rebond":
 			return _click(rng, 0.08, 1900.0)
+		&"minigun":
+			return _shot(rng, 0.09, 26.0, 260.0, 0.6)
+		&"moulinet":
+			return _spin(rng)
+		&"flammes":
+			return _flames(rng)
 	return _click(rng, 0.05, 1500.0)
 
 
@@ -103,6 +109,41 @@ static func _rocket(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		var thump := sin(TAU * 70.0 * t) * exp(-t * 14.0)
 		samples[i] = (crack * 0.7 + hiss * 1.4 + low * exp(-t * 3.0) * 0.6 + thump * 0.6) * 0.85
 	return _wav(samples)
+
+
+## Le barillet du minigun qui se lance : un sifflement qui monte (v1.1).
+static func _spin(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 0.55)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		phase += TAU * lerpf(90.0, 420.0, t / 0.55) / RATE
+		var whine := sin(phase) * 0.5 + sin(phase * 6.0) * 0.18
+		samples[i] = (whine + rng.randf_range(-0.15, 0.15)) * smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.45, 0.55, t)) * 0.6
+	return _wav(samples)
+
+
+## Le jet du lance-flammes, en boucle : un grondement de souffle (v1.1).
+static func _flames(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := RATE
+	var fade := 1200
+	var raw := PackedFloat32Array()
+	raw.resize(n + fade)
+	var low := 0.0
+	var mid := 0.0
+	for i in raw.size():
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, noise, 0.05)
+		mid = lerpf(mid, noise, 0.3)
+		raw[i] = (low * 2.2 + (mid - low) * 0.6) * (0.85 + 0.15 * sin(TAU * 7.0 * t))
+	var samples := raw.slice(0, n)
+	for i in fade:
+		var f := float(i) / fade
+		samples[i] = raw[i] * f + raw[n + i] * (1.0 - f)
+	return SoundKit.loop(_wav(samples), n)
 
 
 ## Coup dans le vide : souffle bref.

@@ -48,6 +48,26 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_cylinder(0.045, 0.045, 0.1, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.03, -0.02)), g)
 			kit.add_cylinder(0.028, 0.045, 0.03, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.095, -0.02)), g)
 			kit.add_box(Vector3(0.02, 0.035, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.125, -0.02)), CHROME)
+		&"lance_flammes":
+			# Réservoir à l'arrière, corps, longue buse ; la veilleuse bleue au bout.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.07, 0.07, 0.3, 8, Transform3D(along, Vector3(0, 0.0, 0.2)), Color(0.65, 0.12, 0.08))
+			kit.add_box(Vector3(0.06, 0.08, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 0.06, -0.08)), STEEL)
+			kit.add_cylinder(0.022, 0.03, 0.42, 7, Transform3D(along, Vector3(0, 0.07, -0.42)), CHROME)
+			kit.add_box(Vector3(0.03, 0.12, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, -0.02, 0.0)), GRIP)
+			kit.add_box(Vector3(0.03, 0.1, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.0, -0.25)), GRIP)
+			kit.add_box(Vector3(0.025, 0.025, 0.025), Transform3D(Basis.IDENTITY, Vector3(0, 0.035, -0.64)), Color(0.3, 0.5, 1.0))
+		&"minigun":
+			# Six canons en barillet, le moteur, la poignée de transport.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			for k in 6:
+				var a := TAU * k / 6.0
+				kit.add_cylinder(0.014, 0.014, 0.62, 5, Transform3D(along, Vector3(cos(a) * 0.04, 0.07 + sin(a) * 0.04, -0.42)), STEEL)
+			kit.add_cylinder(0.06, 0.06, 0.06, 8, Transform3D(along, Vector3(0, 0.07, -0.6)), STEEL)
+			kit.add_cylinder(0.065, 0.065, 0.2, 8, Transform3D(along, Vector3(0, 0.07, -0.05)), GRIP)
+			kit.add_box(Vector3(0.1, 0.12, 0.22), Transform3D(Basis.IDENTITY, Vector3(0, 0.04, 0.14)), Color(0.3, 0.32, 0.26))
+			kit.add_box(Vector3(0.03, 0.12, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, -0.04, 0.0)), GRIP)
+			kit.add_box(Vector3(0.02, 0.02, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.17, -0.05)), STEEL)
 		&"roquettes":
 			# Tube sur l'épaule (il dépasse derrière), poignée, viseur, roquette au bout.
 			var along := Basis(Vector3.RIGHT, -PI * 0.5)
@@ -76,6 +96,10 @@ static func muzzle(id: StringName) -> Vector3:
 			return Vector3(0, 0.065, -0.71)
 		&"grenade":
 			return Vector3(0, 0.05, -0.05)
+		&"lance_flammes":
+			return Vector3(0, 0.07, -0.66)
+		&"minigun":
+			return Vector3(0, 0.07, -0.74)
 		&"roquettes":
 			return Vector3(0, 0.12, -0.8)
 	return Vector3(0, 0, -0.1)

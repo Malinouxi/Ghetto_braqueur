@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"minigun"
+display_name = "Minigun « La Abuela »"
+short_name = "MINIGUN"
+damage = 11.0
+reach = 45.0
+interval = 0.06
+clip_size = 200
+reload_time = 3.0
+spread_deg = 3.5
+pose = 16
+noise_radius = 110.0
+knockback = 4.0
+sound = &"minigun"
+price = 9000
+ammo_pack = 400
+ammo_price = 500
+ammo_word = "balles"
+spin_up = 0.5
+fire_slow = 0.45
