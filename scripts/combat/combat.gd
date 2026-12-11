@@ -50,6 +50,10 @@ const MENACE_EVERY := 6.0
 ## l'arme × ça ; la coque de la cible ne cache pas la cible (AIR_HULL m).
 const AIR_REACH := 1.8
 const AIR_HULL := 3.0
+## Grenade lancée sans cible : à cette distance devant elle (m).
+const GRENADE_DEFAULT := 14.0
+## Elle vise ça plus court que la cible (m) : la grenade roule après.
+const GRENADE_SHORT := 2.0
 
 var player: Player
 var arsenal: Arsenal
@@ -400,6 +404,9 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	arsenal.consume()
 	_cooldown = w.interval
 	_aim_hold = AIM_HOLD
+	if w.projectile != &"":
+		_launch(w)
+		return
 	var eye := _chest()
 	var t := target()
 	var aim: Vector3 = t.call(&"aim_point") if t else eye + _view_forward() * w.reach
@@ -413,6 +420,42 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
 	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
 		_start_reload(w)
+
+
+## Roquette (vers la cible, ou droit devant) ou grenade (en cloche, vers la
+## cible ou à `GRENADE_DEFAULT` m devant).
+func _launch(w: WeaponData) -> void:
+	var muzzle := _muzzle_world()
+	var t := target()
+	var velocity: Vector3
+	if w.projectile == &"grenade":
+		var spot: Vector3 = t.global_position if t else player.global_position + _view_forward() * GRENADE_DEFAULT
+		# Elle roule encore un peu : on vise un peu court.
+		var back := _flat(player.global_position - spot)
+		spot += back * minf(GRENADE_SHORT, spot.distance_to(player.global_position) * 0.2)
+		velocity = throw_velocity(muzzle, spot, Projectile.GRAVITY)
+	else:
+		var aim: Vector3 = t.call(&"aim_point") if t else _chest() + _view_forward() * w.reach
+		velocity = (aim - muzzle).normalized() * w.projectile_speed
+	var parent := player.get_parent()
+	Projectile.launch(parent, w, muzzle, velocity, player, [player.get_rid()])
+	if w.projectile == &"roquette":
+		_fx.muzzle_flash(muzzle, velocity, 1.8)
+	_fx.play(w.sound, muzzle)
+	_report(&"coup_de_feu", w.noise_radius)
+	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
+	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
+		_start_reload(w)
+
+
+## Vitesse de lancer pour retomber en `spot` : un vol plus long quand c'est
+## loin (cloche), borné.
+static func throw_velocity(from: Vector3, spot: Vector3, gravity: float) -> Vector3:
+	var flat := Vector3(spot.x - from.x, 0.0, spot.z - from.z)
+	var time := clampf(flat.length() / 14.0, 0.55, 1.5)
+	var v := flat / time
+	v.y = (spot.y - from.y) / time + 0.5 * gravity * time
+	return v
 
 
 func _start_reload(w: WeaponData) -> void:

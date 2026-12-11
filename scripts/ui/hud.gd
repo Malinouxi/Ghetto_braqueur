@@ -352,6 +352,9 @@ static func weapon_text(arsenal: Arsenal, reloading: bool) -> String:
 		return w.short_name
 	if reloading:
 		return "%s  RECHARGE" % w.short_name
+	if w.clip_size == 1:
+		# Un coup à la fois (grenades, roquettes) : le total suffit.
+		return "%s  %d" % [w.short_name, arsenal.total_ammo()]
 	return "%s  %d | %d" % [w.short_name, arsenal.clip_ammo(), arsenal.reserve_ammo()]
 
 

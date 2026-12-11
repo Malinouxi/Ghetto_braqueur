@@ -36,6 +36,18 @@ extends Resource
 @export var price := 0
 @export var ammo_pack := 0
 @export var ammo_price := 0
+## Ce qu'on appelle ses munitions (boutique) : « balles », « roquettes »...
+@export var ammo_word := "balles"
+
+@export_group("Armes lourdes")
+## Projectile tiré au lieu d'une balle (Projectile) : &"roquette" (tout
+## droit, explose au contact) ou &"grenade" (lancée en cloche, rebondit,
+## explose au bout de sa mèche). Vide : une balle.
+@export var projectile: StringName = &""
+## Vitesse de départ du projectile (m/s).
+@export var projectile_speed := 0.0
+## Rayon de l'explosion du projectile (m).
+@export var blast_radius := 7.0
 
 
 func is_gun() -> bool:

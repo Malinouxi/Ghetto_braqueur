@@ -52,7 +52,7 @@ func test_every_weapon_file_is_valid() -> void:
 		assert_eq(w.id, WeaponCatalog.ORDER[all.find(w)], "%s : bon identifiant" % w.id)
 		assert_false(w.display_name.is_empty(), "%s : nom" % w.id)
 		assert_false(w.short_name.is_empty(), "%s : nom court" % w.id)
-		assert_true(w.damage > 0.0 and w.reach > 0.0 and w.interval > 0.0, "%s : ça fait mal" % w.id)
+		assert_true((w.damage > 0.0 or w.projectile != &"") and w.reach > 0.0 and w.interval > 0.0, "%s : ça fait mal" % w.id)
 		assert_true(CharacterPoses.supports(w.pose), "%s : une pose où l'on voit l'arme" % w.id)
 		if w.is_gun():
 			assert_true(w.clip_size > 0 and w.ammo_pack > 0, "%s : chargeur et munitions" % w.id)

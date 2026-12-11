@@ -125,6 +125,8 @@ func _ready() -> void:
 	weather = Weather.new()
 	weather.name = "Meteo"
 	add_child(weather)
+	# Traces des explosions (v1.1) : prêtes avant la partie.
+	add_child(ScorchMarks.new())
 	music = MusicDirector.new()
 	music.name = "Musique"
 	music.world = self
@@ -457,6 +459,15 @@ func _apply_command_line() -> void:
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
+		elif arg.begins_with("--arme="):
+			# Captures : une arme en main avec des munitions ; « ,tir » : elle
+			# tire droit devant 2 s après le chargement (armes lourdes, v1.1).
+			var parts := arg.trim_prefix("--arme=").split(",")
+			var data := WeaponCatalog.find(StringName(parts[0]))
+			if data:
+				GameState.arsenal.give(data.id, maxi(data.ammo_pack, 1) * 3)
+				if parts.size() > 1 and parts[1] == "tir":
+					get_tree().create_timer(2.0).timeout.connect(_debug_fire)
 		elif arg.begins_with("--degats"):
 			# Captures : deux berlines devant elle, l'une cabossée sans
 			# pare-chocs, l'autre en feu qui saute (--degats=boum : tout de suite).
@@ -808,6 +819,14 @@ func _debug_damage(now: bool) -> void:
 			v.damage(2.0)
 			if now:
 				v.explode()
+
+
+## Appuie sur « Tirer » le temps de deux images (--arme=...,tir).
+func _debug_fire() -> void:
+	Input.action_press(&"attack")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_release(&"attack")
 
 
 ## Un véhicule de debug de plus ; le plus ancien s'en va (s'il est vide).
@@ -1237,4 +1256,3 @@ func _show_loading() -> void:
 	_progress.show_percentage = false
 	box.add_child(_progress)
 	box.position -= box.get_combined_minimum_size() * 0.5
-

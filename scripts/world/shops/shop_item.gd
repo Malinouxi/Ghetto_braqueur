@@ -15,3 +15,10 @@ extends Resource
 ## (WeaponData.price) ; une fois achetée, l'article ne vend plus que des
 ## munitions (WeaponData.ammo_price, ammo_pack).
 @export var weapon: StringName = &""
+## Drapeau de GameState.flags qui met l'article en vente (« mission_morue_4 »),
+## ou vide : toujours en vente.
+@export var unlock := ""
+
+
+func is_unlocked() -> bool:
+	return unlock == "" or bool(GameState.flags.get(unlock, false))

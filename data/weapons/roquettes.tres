@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"roquettes"
+display_name = "Lance-roquettes « Bonita »"
+short_name = "ROQUETTES"
+damage = 0.0
+reach = 110.0
+interval = 1.2
+clip_size = 1
+reload_time = 1.8
+pose = 16
+noise_radius = 120.0
+sound = &"roquette"
+price = 6000
+ammo_pack = 4
+ammo_price = 900
+ammo_word = "roquettes"
+projectile = &"roquette"
+projectile_speed = 42.0
+blast_radius = 8.0

@@ -10,6 +10,8 @@ const PANEL_COLOR := Color(0.07, 0.05, 0.1, 0.94)
 const MONEY_COLOR := Color(0.45, 1.0, 0.45)
 const QUIP_COLOR := Color(1.0, 0.9, 0.55)
 const POOR_COLOR := Color(1.0, 0.45, 0.45)
+## Au-delà de ce nombre d'articles, deux colonnes.
+const GRID_FROM := 5
 
 var site: ShopSite
 ## Vrai si l'héroïne a acheté de quoi manger (elle mange en sortant).
@@ -19,8 +21,10 @@ var _title: Label
 var _subtitle: Label
 var _money: Label
 var _quip: Label
-var _list: VBoxContainer
+var _list: GridContainer
 var _buttons: Array[Button] = []
+## Index (dans les articles de la boutique) de chaque bouton affiché.
+var _shown: Array[int] = []
 var _was_paused := false
 
 
@@ -63,8 +67,9 @@ func _ready() -> void:
 	box.add_child(_subtitle)
 	_money = _label(30, MONEY_COLOR)
 	box.add_child(_money)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 8)
+	_list = GridContainer.new()
+	_list.add_theme_constant_override("h_separation", 8)
+	_list.add_theme_constant_override("v_separation", 8)
 	box.add_child(_list)
 	_quip = _label(21, QUIP_COLOR)
 	_quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -93,10 +98,18 @@ func open(shop_site: ShopSite) -> void:
 	for b in _buttons:
 		b.queue_free()
 	_buttons.clear()
-	for i in data.items.size():
-		var item := data.items[i]
-		var button := _button(_item_text(i, item), data.color.darkened(0.35))
-		button.pressed.connect(_buy.bind(i))
+	_shown = shown_items(data)
+	# Beaucoup d'articles (Paco et ses armes lourdes) : deux colonnes.
+	var wide := _shown.size() > GRID_FROM
+	_list.columns = 2 if wide else 1
+	for n in _shown.size():
+		var item := data.items[_shown[n]]
+		var button := _button(_item_text(n, item), data.color.darkened(0.35))
+		if wide:
+			button.custom_minimum_size = Vector2(470, 56)
+			button.add_theme_font_size_override("font_size", 17)
+			button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.pressed.connect(_buy.bind(_shown[n]))
 		_list.add_child(button)
 		_buttons.append(button)
 	_refresh()
@@ -159,7 +172,7 @@ func _refresh() -> void:
 		return
 	_money.text = "Tu as %d $ · vie %d / %d" % [GameState.money, roundi(GameState.health), roundi(GameState.MAX_HEALTH)]
 	for i in _buttons.size():
-		var item := site.data.items[i]
+		var item := site.data.items[_shown[i]]
 		_buttons[i].text = _item_text(i, item)
 		_buttons[i].modulate = Color.WHITE if GameState.can_afford(GameState.item_price(item)) else Color(1, 1, 1, 0.45)
 
@@ -176,7 +189,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		var n := key.keycode - KEY_1
 		if n >= 0 and n < _buttons.size():
 			get_viewport().set_input_as_handled()
-			_buy(n)
+			_buy(_shown[n])
+
+
+## Articles en vente (index), dans l'ordre : ceux qui ne sont pas encore
+## débloqués n'apparaissent pas.
+static func shown_items(data: ShopData) -> Array[int]:
+	var out: Array[int] = []
+	for i in data.items.size():
+		if data.items[i].is_unlocked():
+			out.append(i)
+	return out
 
 
 ## Texte du bouton d'un article (prix et effets).
@@ -185,8 +208,8 @@ static func item_text(i: int, item: ShopItem) -> String:
 	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
 	if weapon:
 		if GameState.arsenal.has(item.weapon):
-			return "%d.  Munitions : %s   —   %d $      (+%d balles)" % [i + 1, item.display_name, price, weapon.ammo_pack]
-		return "%d.  %s   —   %d $      (%d balles)" % [i + 1, item.display_name, price, weapon.ammo_pack]
+			return "%d.  Munitions : %s   —   %d $      (+%d %s)" % [i + 1, item.display_name, price, weapon.ammo_pack, weapon.ammo_word]
+		return "%d.  %s   —   %d $      (%d %s)" % [i + 1, item.display_name, price, weapon.ammo_pack, weapon.ammo_word]
 	var effects: PackedStringArray = []
 	if item.heal > 0.0:
 		effects.append("+%d vie" % roundi(item.heal))

@@ -42,6 +42,21 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_box(Vector3(0.046, 0.04, 0.17), Transform3D(Basis.IDENTITY, Vector3(0, 0.025, -0.38)), WOOD)
 			kit.add_box(Vector3(0.042, 0.1, 0.26), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.0, 0.17)), WOOD)
 			kit.add_box(Vector3(0.03, 0.1, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, -0.02, 0.0)), GRIP)
+		&"grenade":
+			# L'ananas dans le poing.
+			var g := Projectile.GRENADE_COLOR
+			kit.add_cylinder(0.045, 0.045, 0.1, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.03, -0.02)), g)
+			kit.add_cylinder(0.028, 0.045, 0.03, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.095, -0.02)), g)
+			kit.add_box(Vector3(0.02, 0.035, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.125, -0.02)), CHROME)
+		&"roquettes":
+			# Tube sur l'épaule (il dépasse derrière), poignée, viseur, roquette au bout.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.06, 0.06, 1.1, 8, Transform3D(along, Vector3(0, 0.12, -0.12)), Projectile.ROCKET_COLOR)
+			kit.add_cylinder(0.075, 0.075, 0.12, 8, Transform3D(along, Vector3(0, 0.12, 0.38)), STEEL)
+			kit.add_box(Vector3(0.03, 0.12, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.02, 0.0)), GRIP)
+			kit.add_box(Vector3(0.03, 0.1, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.03, -0.3)), GRIP)
+			kit.add_box(Vector3(0.04, 0.05, 0.08), Transform3D(Basis.IDENTITY, Vector3(-0.07, 0.2, -0.15)), STEEL)
+			kit.add_cylinder(0.0, 0.05, 0.16, 7, Transform3D(along, Vector3(0, 0.12, -0.75)), Color(0.55, 0.12, 0.1))
 		_:
 			_meshes[id] = null
 			return null
@@ -59,4 +74,8 @@ static func muzzle(id: StringName) -> Vector3:
 			return Vector3(0, 0.055, -0.27)
 		&"pompe":
 			return Vector3(0, 0.065, -0.71)
+		&"grenade":
+			return Vector3(0, 0.05, -0.05)
+		&"roquettes":
+			return Vector3(0, 0.12, -0.8)
 	return Vector3(0, 0, -0.1)

@@ -44,6 +44,12 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _water(rng)
 		&"explosion":
 			return _shot(rng, 1.8, 2.2, 42.0, 1.0)
+		&"roquette":
+			return _rocket(rng)
+		&"lancer":
+			return _whoosh(rng)
+		&"rebond":
+			return _click(rng, 0.08, 1900.0)
 	return _click(rng, 0.05, 1500.0)
 
 
@@ -76,6 +82,26 @@ static func _thud(rng: RandomNumberGenerator, length: float, freq: float, decay:
 		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.25)
 		var tone := sin(TAU * freq * t * (1.0 - t * 2.0))
 		samples[i] = (tone * 0.8 + low * 0.9) * exp(-t * decay) * gain
+	return _wav(samples)
+
+
+## Départ d'une roquette : un claquement sec puis le souffle du moteur qui
+## s'éloigne (v1.1).
+static func _rocket(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := int(RATE * 1.1)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var low := 0.0
+	var mid := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, noise, 0.08)
+		mid = lerpf(mid, noise, 0.35)
+		var crack := noise * exp(-t * 40.0)
+		var hiss := (mid - low) * smoothstep(0.0, 0.05, t) * exp(-t * 2.2)
+		var thump := sin(TAU * 70.0 * t) * exp(-t * 14.0)
+		samples[i] = (crack * 0.7 + hiss * 1.4 + low * exp(-t * 3.0) * 0.6 + thump * 0.6) * 0.85
 	return _wav(samples)
 
 

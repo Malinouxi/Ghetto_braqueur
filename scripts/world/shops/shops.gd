@@ -20,6 +20,31 @@ func _ready() -> void:
 		add_child(site)
 		site.setup(shop, i, CharacterLook.random(style, rng), zone.wealth)
 		sites.append(site)
+	EventBus.mission_passed.connect(_on_mission_passed)
+
+
+## Une mission réussie met peut-être un article en vente (les armes lourdes
+## de Paco, v1.1) : on le dit.
+func _on_mission_passed(data: Resource, _reward: int) -> void:
+	var mission := data as MissionData
+	if mission == null:
+		return
+	for line in unlock_messages("mission_%s" % mission.id, sites):
+		EventBus.toast_requested.emit(line)
+
+
+## Les annonces des articles débloqués par le drapeau `flag`.
+static func unlock_messages(flag: String, shop_sites: Array[ShopSite]) -> PackedStringArray:
+	var out := PackedStringArray()
+	var seen := {}
+	for site in shop_sites:
+		if site.data == null or seen.has(site.data):
+			continue
+		seen[site.data] = true
+		for item in site.data.items:
+			if item.unlock == flag:
+				out.append("Nouveau chez %s : %s." % [site.data.display_name, item.display_name])
+	return out
 
 
 func _process(delta: float) -> void:

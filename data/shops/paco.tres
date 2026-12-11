@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="ShopData" load_steps=8 format=3]
 
 [ext_resource type="Script" uid="uid://dj7yfmeq1rfbg" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
 [ext_resource type="Script" uid="uid://b7yti2ko3tiqf" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
@@ -24,6 +24,22 @@ price = 350
 quip = "« Pour la chasse au canard. Gros canard. »"
 weapon = &"pompe"
 
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+display_name = "Grenades « Ananas »"
+price = 1200
+quip = "« Tu tires la goupille, tu comptes jusqu'à trois. Pas jusqu'à quatre. »"
+weapon = &"grenade"
+unlock = "mission_morue_4"
+
+[sub_resource type="Resource" id="item_4"]
+script = ExtResource("2_item")
+display_name = "Lance-roquettes « Bonita »"
+price = 6000
+quip = "« Surplus de l'armée. Quelle armée ? Ne pose pas de questions. »"
+weapon = &"roquettes"
+unlock = "mission_morue_8"
+
 [resource]
 script = ExtResource("1_data")
 kind = "stand"
@@ -34,4 +50,4 @@ color = Color(0.35, 0.32, 0.3, 1)
 hours = Vector2(0, 24)
 greeting = "« Tournevis, clous, perceuses... et pour les clients sérieux, sous le comptoir. »"
 refuse_line = "« Braquer Paco ? Range ça, chica, avant que je te vende une balle. »"
-items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2")])
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4")])
