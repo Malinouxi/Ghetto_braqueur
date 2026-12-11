@@ -178,10 +178,7 @@ static func _water(rng: RandomNumberGenerator) -> AudioStreamWAV:
 	for i in fade:
 		var f := float(i) / fade
 		samples[i] = raw[i] * f + raw[n + i] * (1.0 - f)
-	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = n
-	return wav
+	return SoundKit.loop(_wav(samples), n)
 
 
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:

@@ -15,6 +15,32 @@ static var _cache := {}
 static var _ui: AudioStreamPlayer
 
 
+## Échantillons ajoutés après la fin d'une boucle (voir `loop`).
+const LOOP_PAD := 16
+
+
+## Fait boucler un son (16 bits, mono) de `begin` à `end` (en échantillons).
+## Godot 4.7 lit la boucle jusqu'à `loop_end` compris, sans marge après les
+## données : une boucle qui finissait pile au bout de ses données lisait un
+## échantillon de trop, et sur le téléphone, quand le tampon touchait une page
+## protégée, le jeu plantait (v1.0.6). On recopie donc le début de la boucle
+## après sa fin.
+static func loop(wav: AudioStreamWAV, end: int, begin := 0) -> AudioStreamWAV:
+	var data := wav.data
+	var frames := data.size() / 2
+	var span := maxi(end - begin, 1)
+	if frames < end + LOOP_PAD:
+		data.resize((end + LOOP_PAD) * 2)
+		for j in range(frames, end + LOOP_PAD):
+			var src := begin + posmod(j - end, span)
+			data.encode_s16(j * 2, data.decode_s16(src * 2) if src < frames else 0)
+		wav.data = data
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = begin
+	wav.loop_end = end
+	return wav
+
+
 static func prepare_short() -> void:
 	for id in SHORT:
 		get_sound(id)
@@ -240,10 +266,7 @@ static func _loop(raw: PackedFloat32Array) -> AudioStreamWAV:
 		var f := float(i) / fade
 		samples[i] = raw[i] * f + raw[n + i] * (1.0 - f)
 	_normalize(samples, 0.7)
-	var wav := _wav(samples, false)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = n
-	return wav
+	return loop(_wav(samples, false), n)
 
 
 static func _normalize(samples: PackedFloat32Array, peak: float) -> void:

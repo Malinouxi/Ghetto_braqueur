@@ -192,6 +192,4 @@ static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE
 	wav.data = data
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = samples.size()
-	return wav
+	return SoundKit.loop(wav, samples.size())

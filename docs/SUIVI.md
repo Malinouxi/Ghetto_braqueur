@@ -21,7 +21,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.5 : son du moteur en boucles (plantage en conduisant) ». 484 tests, 0 échec.
+Dernier commit : « v1.0.6 : boucles sonores avec marge (le vrai plantage) ». 485 tests, 0 échec.
 
 ## Retours du joueur sur la v1.0
 
@@ -65,6 +65,18 @@ Dernier commit : « v1.0.5 : son du moteur en boucles (plantage en conduisant) �
   (`pitch_ratio`). Plus aucun générateur dans le jeu, et plus de synthèse à chaque
   image. **À confirmer** sur le téléphone : plus de plantage en conduisant, et le son
   du moteur (moins riche qu'avant : deux boucles au lieu d'une synthèse continue).
+  Replanté en 1.0.5. Séance avec le téléphone en débogage sans fil (`adb pair`, puis
+  `adb connect`, `adb logcat`) : faute à `0x…000` (début de page) dans le fil AudioTrack ;
+  les chaînes d'erreur compilées autour des adresses de la pile situent #01 dans
+  `AudioStreamPlaybackResampled::mix` et #00 dans `audio_stream_wav.cpp`
+  (`AudioStreamPlaybackWAV::_mix_internal`). Les symboles publiés par Godot sont ceux du
+  modèle « release » ; la CI exporte en debug (BuildId différent). Cause, lue dans les
+  sources de la 4.7.2 : une boucle est lue jusqu'à `loop_end` **compris** et les données
+  n'ont plus de marge ; toutes nos boucles finissaient pile au bout de leurs données →
+  un échantillon lu hors du tampon à chaque tour, fatal quand le tampon touche une page
+  protégée (grands blocs de l'allocateur d'Android). Corrigé en 1.0.6 : `SoundKit.loop`
+  (marge de `LOOP_PAD` échantillons qui reprennent le début), utilisé par toutes les
+  boucles. Le générateur du J6 n'y était probablement pour rien.
 - « Les pieds des PNJ sont enfoncés dans le trottoir » : le trottoir qu'on voit est la
   bordure du maillage des routes (`IslandBuilder`, `SHOULDER` 1,6 m, en pente du bord de
   l'asphalte jusqu'à 3 cm au-dessus du terrain, lui-même enfoncé de `ROAD_SINK` sous les

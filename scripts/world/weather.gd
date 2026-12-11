@@ -394,7 +394,4 @@ static func rain_sound() -> AudioStreamWAV:
 	_sound.format = AudioStreamWAV.FORMAT_16_BITS
 	_sound.mix_rate = SOUND_RATE
 	_sound.data = data
-	_sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_sound.loop_begin = 0
-	_sound.loop_end = n
-	return _sound
+	return SoundKit.loop(_sound, n)

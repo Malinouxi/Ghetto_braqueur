@@ -127,7 +127,4 @@ static func _record(synth: EngineSynth, seconds := LENGTH) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE
 	wav.data = data
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
+	return SoundKit.loop(wav, n)

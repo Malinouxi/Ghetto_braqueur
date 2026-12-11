@@ -76,10 +76,7 @@ static func _wail() -> AudioStreamWAV:
 		phase = fmod(phase + TAU * f / RATE, TAU)
 		samples[i] = (sin(phase) * 0.65 + sin(phase * 2.0) * 0.2 + sin(phase * 3.0) * 0.08) * 0.45
 	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
+	return SoundKit.loop(wav, n)
 
 
 ## Sonnerie d'alarme en boucle : une cloche frappée vite (18 coups par seconde),
@@ -97,10 +94,7 @@ static func _bell() -> AudioStreamWAV:
 		var tone := sin(TAU * 1180.0 * t) * 0.6 + sin(TAU * 2950.0 * t) * 0.25 + sin(TAU * 4410.0 * t) * 0.1
 		samples[i] = tone * env * 0.4
 	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
+	return SoundKit.loop(wav, n)
 
 
 ## Alarme de voiture des années 80, en boucle de deux secondes : une seconde
@@ -123,10 +117,7 @@ static func _car_alarm() -> AudioStreamWAV:
 		var tone := clampf(sin(phase) * 2.5, -1.0, 1.0) * 0.55 + sin(phase * 2.0) * 0.15
 		samples[i] = tone * 0.4
 	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
+	return SoundKit.loop(wav, n)
 
 
 static func _notes(freqs: Array, note: float) -> AudioStreamWAV:
@@ -159,10 +150,7 @@ static func _rotor() -> AudioStreamWAV:
 	for i in RATE:
 		samples[i] = buffer[i].x * 0.9
 	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = RATE
-	return wav
+	return SoundKit.loop(wav, RATE)
 
 
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:

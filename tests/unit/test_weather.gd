@@ -147,7 +147,7 @@ func test_rain_sound_loops() -> void:
 	var wav := Weather.rain_sound()
 	assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD)
 	assert_eq(wav.loop_end, int(Weather.SOUND_RATE * Weather.SOUND_SECONDS))
-	assert_eq(wav.data.size(), wav.loop_end * 2)
+	assert_eq(wav.data.size(), (wav.loop_end + SoundKit.LOOP_PAD) * 2, "marge après la boucle")
 	assert_true(Weather.rain_sound() == wav, "fabriqué une seule fois")
 
 

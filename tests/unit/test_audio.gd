@@ -6,7 +6,7 @@ func test_music_loops() -> void:
 	for mood in MusicSynth.MOODS:
 		var wav := MusicSynth.render(mood, 1)
 		var n := MusicSynth.loop_samples(mood, 1)
-		assert_eq(wav.data.size(), n * 2, "%s : une mesure" % mood)
+		assert_eq(wav.loop_end, n, "%s : une mesure" % mood)
 		assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD, "%s en boucle" % mood)
 		assert_true(_peak(wav) > 0.5, "%s : on l'entend" % mood)
 		assert_true(_peak(wav) < 0.99, "%s : sans saturer" % mood)
@@ -131,3 +131,32 @@ func test_silent_sounds_do_not_play() -> void:
 	Settings.ambience_volume = ambience
 	d._process(0.1)
 	assert_true(d.music_players[d._active].playing, "le son revient")
+
+
+## v1.0.6 : Godot lit une boucle jusqu'à `loop_end` compris. Chaque son en
+## boucle du jeu a donc des échantillons après sa fin (le téléphone plantait en
+## lisant au-delà du tampon), et ces échantillons reprennent le début.
+func test_loops_have_room_after_their_end() -> void:
+	var loops := {}
+	for id in SoundKit.AMBIENCES:
+		loops[id] = SoundKit.make(id)
+	for id: StringName in [&"sirene", &"alarme", &"alarme_auto", &"rotor"]:
+		loops[id] = PoliceSounds.get_sound(id)
+	loops[&"jet_eau"] = CombatSounds.get_sound(&"jet_eau")
+	loops[&"pluie"] = Weather.rain_sound()
+	loops[&"musique"] = MusicSynth.render(&"calme", 1)
+	var data := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var engine := EngineLoops.loops_for(data)
+	for id: StringName in engine:
+		loops[id] = engine[id]
+	loops[&"crissement"] = EngineLoops.tire(&"crissement")
+	for id: StringName in loops:
+		var wav: AudioStreamWAV = loops[id]
+		assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD, String(id))
+		assert_true(wav.data.size() / 2 >= wav.loop_end + SoundKit.LOOP_PAD, "%s : marge après la boucle" % id)
+		assert_eq(wav.data.decode_s16(wav.loop_end * 2), wav.data.decode_s16(wav.loop_begin * 2), "%s : la marge reprend le début" % id)
+	# Plus aucune boucle réglée à la main hors de SoundKit.loop.
+	for path in ["res://scripts/audio/music_synth.gd", "res://scripts/police/police_sounds.gd",
+			"res://scripts/combat/combat_sounds.gd", "res://scripts/vehicles/engine_loops.gd",
+			"res://scripts/world/weather.gd"]:
+		assert_false(FileAccess.get_file_as_string(path).contains("loop_end ="), path)

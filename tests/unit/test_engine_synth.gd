@@ -108,7 +108,7 @@ func test_engine_loops() -> void:
 		var wav: AudioStreamWAV = loops[id]
 		assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD, String(id))
 		assert_eq(wav.loop_end, int(EngineLoops.RATE * EngineLoops.LENGTH), "boucle entière")
-		assert_eq(wav.data.size(), wav.loop_end * 2, "la boucle ne déborde pas")
+		assert_eq(wav.data.size(), (wav.loop_end + SoundKit.LOOP_PAD) * 2, "marge après la boucle")
 		assert_true(_level(wav) > 0.02, "on l'entend")
 	assert_true(EngineLoops.loops_for(data) == loops, "calculées une fois")
 	assert_true(_level(EngineLoops.tire(&"crissement")) > 0.01)

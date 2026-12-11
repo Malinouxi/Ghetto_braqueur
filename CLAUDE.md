@@ -472,6 +472,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (J6), et même partagé et jamais libéré, le fil audio du téléphone plantait en le lisant
   (en conduisant, v1.0.4). Le son des moteurs est en boucles enregistrées (`EngineLoops`),
   jouées plus ou moins aiguës par `VehicleAudio`.
+- Une boucle `AudioStreamWAV` est lue jusqu'à `loop_end` **compris**, sans marge après les
+  données : régler une boucle avec `SoundKit.loop(wav, fin)` (marge recopiée du début),
+  jamais `loop_end` à la main (lecture hors du tampon : plantage sur le téléphone, v1.0.6).
+- Plantage sur le téléphone : `adb logcat` en débogage sans fil ; sans symboles (export
+  debug), les chaînes d'erreur compilées près des adresses de la pile situent le fichier.
 - Les mesures et captures avec `--audio-driver Dummy` ne mélangent aucun son : pour tester
   le son, lancer sans cet argument (vrai pilote audio).
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
