@@ -33,6 +33,8 @@ var _tasks := {}
 ## Une boîte par calcul (`SoundJob`), créée ici : un fil n'écrit que dans
 ## la sienne (jamais dans un dictionnaire partagé : pas sûr entre fils).
 var _jobs := {}
+## Calcul des boucles des moteurs (EngineLoops), -1 : aucun.
+var _engines_task := -1
 var _active := 0
 var _chase_left := 0.0
 var _duck := 0.0
@@ -71,6 +73,11 @@ func _ready() -> void:
 		_start_job(m, _render_music)
 	for a in SoundKit.AMBIENCES:
 		_start_job(a, _render_ambience)
+	# Les boucles des moteurs (v1.0.5), chargées ici, calculées dans un fil.
+	var datas: Array = VehicleCatalog.load_all() + VehicleCatalog.load_boats()
+	for path in VehicleCatalog.AIR_PATHS:
+		datas.append(load(path))
+	_engines_task = WorkerThreadPool.add_task(EngineLoops.prepare.bind(datas), false, "Sons des moteurs")
 
 
 func _start_job(id: StringName, job: Callable) -> void:
@@ -98,6 +105,11 @@ func _exit_tree() -> void:
 	for id: StringName in _tasks:
 		WorkerThreadPool.wait_for_task_completion(_tasks[id])
 	_tasks.clear()
+	if _engines_task >= 0:
+		EngineLoops.cancel = true
+		WorkerThreadPool.wait_for_task_completion(_engines_task)
+		EngineLoops.cancel = false
+		_engines_task = -1
 
 
 ## Récupère les boucles finies.

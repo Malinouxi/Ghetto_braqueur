@@ -99,29 +99,61 @@ func test_vehicle_volume_bus() -> void:
 	assert_eq(SettingsScript.volume_label(0.75), "75 %")
 
 
-## Le générateur du son moteur est commun et survit aux voitures : la lecture le
-## relit encore pendant son fondu d'arrêt. Libéré avec la voiture, il faisait
-## tourner le mixage sans fin en gardant le verrou audio (tests figés dans la CI).
-func test_engine_generator_outlives_the_cars() -> void:
-	var holder := add_node(Node3D.new())
-	var first := VehicleAudio.new()
-	var second := VehicleAudio.new()
-	holder.add_child(first)
-	holder.add_child(second)
-	assert_true(first.stream == second.stream, "un seul générateur pour toutes les voitures")
-	assert_true(first.stream == VehicleAudio.shared_generator())
-	var id := first.stream.get_instance_id()
-	for i in 20:
-		var audio := VehicleAudio.new()
-		holder.add_child(audio)
-		audio.play()
-		await tree.process_frame
-		audio.free()
-	first.free()
-	second.free()
-	await tree.process_frame
-	assert_true(is_instance_id_valid(id), "générateur toujours là après les voitures")
-	# Le verrou audio se prend encore : le mixage ne tourne pas en rond.
-	var wav := AudioStreamWAV.new()
-	wav.data = PackedByteArray([0, 0, 0, 0])
-	assert_eq(wav.data.size(), 4)
+## v1.0.5 : plus de générateur (le fil audio du téléphone plantait en le
+## lisant) : des boucles enregistrées, jouées plus ou moins aiguës.
+func test_engine_loops() -> void:
+	var data := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var loops := EngineLoops.loops_for(data)
+	for id: StringName in [&"ralenti", &"charge"]:
+		var wav: AudioStreamWAV = loops[id]
+		assert_eq(wav.loop_mode, AudioStreamWAV.LOOP_FORWARD, String(id))
+		assert_eq(wav.loop_end, int(EngineLoops.RATE * EngineLoops.LENGTH), "boucle entière")
+		assert_eq(wav.data.size(), wav.loop_end * 2, "la boucle ne déborde pas")
+		assert_true(_level(wav) > 0.02, "on l'entend")
+	assert_true(EngineLoops.loops_for(data) == loops, "calculées une fois")
+	assert_true(_level(EngineLoops.tire(&"crissement")) > 0.01)
+	assert_true(_level(EngineLoops.tire(&"gravier")) > 0.01)
+	var heli := VehicleCatalog.aircraft("colibri")
+	assert_true(EngineLoops.loops_for(heli).has(&"rotor"), "hélicoptère : le rotor")
+	assert_almost(EngineLoops.pitch_ratio(data, data.idle_rpm), 1.0)
+	assert_true(EngineLoops.pitch_ratio(data, data.redline_rpm) > 2.0, "plus aigu dans les tours")
+	# Plus aucun générateur dans le jeu.
+	for path in ["res://scripts/vehicles/vehicle_audio.gd", "res://scripts/vehicles/engine_loops.gd"]:
+		assert_false(FileAccess.get_file_as_string(path).contains("AudioStreamGenerator.new"), path)
+
+
+func test_engine_sound_follows_the_driver() -> void:
+	var data := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var car := VehicleCatalog.instantiate(data)
+	add_node(car)
+	var audio: VehicleAudio = null
+	for c in car.get_children():
+		if c is VehicleAudio:
+			audio = c
+	assert_true(audio != null, "chaque véhicule a son lecteur")
+	assert_false(audio.is_processing(), "personne au volant : rien")
+	audio.start()
+	assert_true(audio.playing, "le ralenti")
+	assert_true(audio.stream is AudioStreamWAV, "une boucle, pas un générateur")
+	car.rpm = data.idle_rpm
+	for i in 30:
+		audio._process(0.016)
+	var idle_pitch := audio.pitch_scale
+	var idle_db := audio.volume_db
+	car.rpm = data.redline_rpm * 0.9
+	car.input_throttle = 1.0
+	for i in 60:
+		audio._process(0.016)
+	assert_true(audio.pitch_scale > idle_pitch * 1.8, "monte dans les tours")
+	var load_layer := audio.get_node(^"Charge") as AudioStreamPlayer3D
+	assert_true(load_layer.volume_db > audio.volume_db, "pied au plancher : la boucle en charge")
+	assert_true(audio.volume_db < idle_db, "le ralenti s'efface")
+	audio.stop_all()
+	assert_false(audio.playing or load_layer.playing, "elle descend : silence")
+
+
+func _level(wav: AudioStreamWAV) -> float:
+	var top := 0
+	for i in range(0, wav.data.size(), 2):
+		top = maxi(top, absi(wav.data.decode_s16(i)))
+	return top / 32767.0

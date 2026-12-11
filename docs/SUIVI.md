@@ -21,7 +21,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.4 : sons coupés = sons arrêtés ». 483 tests, 0 échec.
+Dernier commit : « v1.0.5 : son du moteur en boucles (plantage en conduisant) ». 484 tests, 0 échec.
 
 ## Retours du joueur sur la v1.0
 
@@ -54,6 +54,17 @@ Dernier commit : « v1.0.4 : sons coupés = sons arrêtés ». 483 tests, 0 éch
   mélanger), ambiances inaudibles arrêtées (`MusicDirector._steer_ambience`,
   `SILENT_DB`), repartent d'un point au hasard de la boucle. **À essayer** : Musique et
   Ambiance coupées, puis la même mission ; si ça ne plante plus, c'est le son du J9.
+  Replanté en 1.0.4, musique et ambiance coupées, à pied jusqu'au camion puis **dès qu'elle
+  accélère** : pas le son du J9, mais le moteur du véhicule conduit. Son générateur
+  (`AudioStreamGenerator` partagé, rempli à chaque image par `EngineSynth`) date du J6,
+  jamais validé sur le téléphone. Remplacé en 1.0.5 : `EngineLoops` enregistre une fois
+  par moteur des boucles (`ralenti`, `charge` à `LOAD_RPM` × le ralenti, `rotor` ;
+  `crissement` et `gravier` communs), préparées dans un fil au chargement
+  (`MusicDirector`, 0,3 s sur le PC, `EngineLoops.cancel` à la sortie) ; `VehicleAudio`
+  les joue en fondu selon les gaz, plus ou moins aiguës selon le régime
+  (`pitch_ratio`). Plus aucun générateur dans le jeu, et plus de synthèse à chaque
+  image. **À confirmer** sur le téléphone : plus de plantage en conduisant, et le son
+  du moteur (moins riche qu'avant : deux boucles au lieu d'une synthèse continue).
 - « Les pieds des PNJ sont enfoncés dans le trottoir » : le trottoir qu'on voit est la
   bordure du maillage des routes (`IslandBuilder`, `SHOULDER` 1,6 m, en pente du bord de
   l'asphalte jusqu'à 3 cm au-dessus du terrain, lui-même enfoncé de `ROAD_SINK` sous les

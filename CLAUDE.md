@@ -468,10 +468,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 
 - Les tableaux `const` imbriqués typés sont buggés : utiliser des tableaux non typés.
 - Pas de lambda dans une coroutine appelée depuis un thread (crash).
-- Un `AudioStreamGenerator` ne doit jamais être libéré tant qu'une de ses lectures peut tourner
-  (même en fondu d'arrêt) : la lecture garde un pointeur nu vers lui, le fil audio mixe alors
-  sans fin et le jeu se fige au prochain verrou audio (`AudioStreamWAV.data`...). Un seul
-  générateur partagé : `VehicleAudio.shared_generator()`.
+- Pas d'`AudioStreamGenerator` : un générateur libéré pendant une lecture figeait le jeu
+  (J6), et même partagé et jamais libéré, le fil audio du téléphone plantait en le lisant
+  (en conduisant, v1.0.4). Le son des moteurs est en boucles enregistrées (`EngineLoops`),
+  jouées plus ou moins aiguës par `VehicleAudio`.
+- Les mesures et captures avec `--audio-driver Dummy` ne mélangent aucun son : pour tester
+  le son, lancer sans cet argument (vrai pilote audio).
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
 - Héroïne : son corps (`Player`) reste **sans rotation** ; seul `model` tourne, avec des angles
   du monde. La poser avec `Player.place(xform)` (ou `respawn_at`), jamais `global_transform =`

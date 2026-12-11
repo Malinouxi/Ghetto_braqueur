@@ -36,6 +36,8 @@ var throttle := 0.0
 var squeal := 0.0
 ## Roulage sur sol meuble, de 0 à 1 (selon la vitesse).
 var gravel := 0.0
+## Faux : seulement les pneus (boucles de crissement et de gravier).
+var engine_on := true
 
 var _rng := RandomNumberGenerator.new()
 var _cylinder_gain := PackedFloat32Array()
@@ -106,7 +108,7 @@ func render(frames: int, out: PackedVector2Array) -> void:
 		# Retire la composante continue (sinon le haut-parleur « pousse » pour rien).
 		_dc_out = _lp2 - _dc_in + dc * _dc_out
 		_dc_in = _lp2
-		var sample := _dc_out * engine_gain
+		var sample := _dc_out * engine_gain if engine_on else 0.0
 		if squeal_gain > 0.0:
 			sample += _squeal_sample(noise) * squeal_gain
 		if gravel_gain > 0.0:
