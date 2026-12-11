@@ -35,6 +35,11 @@ static func wanted_at_launch() -> bool:
 	return args.is_empty() and DisplayServer.get_name() != "headless"
 
 
+## Version du jeu (réglages du projet), affichée en bas à droite.
+static func version_text() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "?"))
+
+
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -79,6 +84,14 @@ func _ready() -> void:
 
 	_confirm = UiStyle.panel()
 	_confirm.visible = false
+	var version := UiStyle.label("v" + version_text(), 18, Color(1, 1, 1, 0.55))
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.offset_left = -160
+	version.offset_top = -40
+	version.offset_right = -16
+	version.offset_bottom = -12
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(version)
 	root.add_child(_confirm)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)

@@ -314,6 +314,18 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (fourgon blindé, `VehicleData.armor`), `HeistSafe`/`StepVilla` (coffre à percer, vigiles à
   cône de vue ; lieu `villa:<nom>` = `Villas.heist_villa`), `StepBank` (porte ronde, sacs :
   `Player.set_loot_bags`, `load_factor`). Voir `docs/SUIVI.md`.
+- Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
+  `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
+  (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
+  calculées dans des fils), `SoundKit` (ambiances, bruitages courts, `make()` sans état),
+  `MusicDirector` (nœud « Musique », humeur `mood_for`, ambiances `ambience_mix`, bus
+  `Musique`/`Ambiance`). Dégâts des voitures : shader `vehicle.gdshader` (paramètres
+  d'instance de `include/vehicle_damage.gdshaderinc`, toutes les carrosseries via
+  `MeshKit.vehicle_material`), `Vehicle.dent_from`/`lose_bumper`/`catch_fire`/`explode`,
+  `Explosion`, `VehicleDebris`. Effets : lueur et couleurs dans `DayNight` (`glow_for`),
+  `Sparks.burst`, `CameraRig.shake`/`shake_near`. Astuces : `Tutorial` (enfant du HUD,
+  `TIPS`, `flags["astuce_<id>"]`, `Settings.tips`). Version : `application/config/version`
+  et `export_presets.cfg` (`version/code`, `version/name`), affichée sur l'écran titre.
 - Jobs (`missions/jobs.gd`) : au volant d'un taxi (`body_style` `taxi`) ou d'un fourgon, un
   bouton du HUD lance un service ; chaque niveau est une `MissionData` construite à la volée
   (`job` non vide : pas de drapeau d'histoire), jouée par `Missions` avec son véhicule prêté

@@ -144,3 +144,11 @@ func test_glow_follows_presets_and_night() -> void:
 	assert_almost(env.glow_intensity, DayNight.GLOW_NIGHT, 0.05, "la nuit")
 	dn.set_hour(12.0)
 	assert_almost(env.glow_intensity, DayNight.GLOW_DAY, 0.05, "le jour")
+
+
+func test_version_matches_export() -> void:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://export_presets.cfg"), OK)
+	var exported := str(cfg.get_value("preset.0.options", "version/name", ""))
+	assert_eq(TitleScreen.version_text(), exported, "même version dans le projet et l'APK")
+	assert_true(int(cfg.get_value("preset.0.options", "version/code", 0)) >= 10, "code de version de la 1.0")

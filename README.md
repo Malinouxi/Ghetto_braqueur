@@ -20,7 +20,30 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Dernier jalon : J8 « Braquages » (acte 3, allégé)
+## Version 1.0 : J9 « Finitions »
+
+Le jeu est complet de bout en bout (actes 1 à 3) ; ce dernier jalon l'habille :
+
+- **Écran titre** au lancement (caméra qui tourne au-dessus de l'île) : Continuer, Nouvelle
+  partie (confirmée), Réglages, Quitter. Numéro de version en bas à droite.
+- **Pause** : bouton « II » en haut à droite, ou le bouton Retour du téléphone. Reprendre,
+  carte, réglages, retour au titre.
+- **Réglages** : qualité Basse / Moyenne / Haute (ou Perso), résolution, ombres,
+  anti-aliasing, lueurs, images/s, caméra, commandes, volumes (général, musique,
+  ambiance, véhicules), sang, astuces.
+- **Musique** synthétisée façon années 80, qui suit la situation : calme, mission,
+  poursuite. **Ambiances** selon l'endroit (ville, vagues, jungle, grillons la nuit), pas,
+  portières, fanfares de réussite et d'échec.
+- **Dégâts des voitures** : carrosserie cabossée là où elle prend le choc, pare-chocs qui
+  tombent, épave qui prend feu puis **explose** (blesse, pousse les voitures voisines).
+- **Effets** : lueur des néons et des phares la nuit, couleurs plus vives, étincelles
+  (balles sur la tôle, chocs), caméra qui tremble aux explosions.
+- **Astuces** : une bulle la première fois qu'on fait quelque chose (bouger, voler une
+  voiture, conduire, être recherchée...). On la touche pour la fermer ; réglage pour les
+  couper.
+- **Banque** : l'alarme silencieuse ne part qu'après 8 s de perçage.
+
+## Jalon précédent : J8 « Braquages » (acte 3, allégé)
 
 Cinq missions après le règlement de comptes sur le cargo, quatre coups de plus en plus gros :
 
@@ -42,7 +65,7 @@ Cinq missions après le règlement de comptes sur le cargo, quatre coups de plus
   jusqu'à l'îlot des Contrebandiers.
 - **« Le partage »** (Chucho) : à la casse, et un coup de téléphone de Don Fortuna.
 
-## Jalon précédent : Acte 2 « Le Port »
+## Avant : Acte 2 « Le Port »
 
 Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
 
@@ -75,7 +98,7 @@ Dix missions d'histoire après la finale de l'acte 1 (environ une heure) :
 
 Jalons précédents, à tester sur le téléphone : J7 « Mer et air » (mer, nage, bateaux,
 hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'île » et J5
-« Missions et économie ». Prochain jalon : le **J9** (finitions vers la v1.0, voir
+« Missions et économie ». Après la v1.0 : les personnages refaits (voir
 [`docs/PLAN.md`](docs/PLAN.md)).
 
 ## Ce qu'il y a dans la version actuelle (acte 3)

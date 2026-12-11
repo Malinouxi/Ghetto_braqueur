@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 10 décembre 2026
+## État au 11 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -19,13 +19,13 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Modèles (refonte dans Blender) | ✅ terminé (6 étapes), à tester sur le téléphone (liste plus bas) |
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
-| J9 Finitions → v1.0 | 🚧 en cours (5/6) |
+| J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « J9 (5/6) : astuces, secousses, alarme de la banque ». 478 tests, 0 échec.
+Dernier commit : « J9 (6/6) : version 1.0 ». 479 tests, 0 échec.
 
-**Par quoi reprendre** : les retours du joueur sur les listes « À tester » (Modèles, J7, J6, J5)
-, « À tester (Acte 2) » et « À tester (J8) » passent avant tout. Ensuite : le **J9**
-(finitions vers la v1.0, `docs/PLAN.md`). Les
+**Par quoi reprendre** : les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
+entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
 comme le joueur l'a choisi.
 
@@ -84,7 +84,44 @@ exploser ; tutoriel en bulles dans l'acte 1 (désactivables) ; personnages refai
    (`CameraRig.trauma`, `shake`, `shake_near` : explosions, gros chocs au volant).
    Banque : l'alarme silencieuse ne part qu'après `StepBank.alarm_delay` (8 s) de
    perçage. Le reste de l'équilibrage attend les retours du téléphone.
-6. Version 1.0 (endurance, optimisations, icône, documents, liste de tests).
+6. ✅ **Version 1.0** : `1.0.0` (code 10) dans `project.godot` et `export_presets.cfg`
+   (test `test_version_matches_export`), affichée sur l'écran titre
+   (`TitleScreen.version_text`). Icône : la cagoule de `icon.svg` (inchangée). Endurance :
+   `--endurance` fait aussi sauter une voiture toutes les cinq étapes (feu, explosion,
+   débris, étincelles). **Test de 30 minutes** (sans rendu, 45 lieux, 13 jours de jeu, toutes
+   les météos, neuf voitures qui sautent) : aucune erreur, aucun orphelin, ressources
+   stables (401 → 402), objets 35 175 → 34 992 (36 152 au plus), nœuds 5 113 → 4 857.
+   Mémoire 357 → 389 Mo (+21 les 10 premières minutes, +5, puis +6) : même allure qu'au J7
+   (303 → 322), plus haut de la musique et des ambiances calculées (gardées en mémoire).
+   Pas de fuite trouvée ; la chaleur et les images/s se jugent sur le téléphone (point 12).
+
+## À tester sur le téléphone (J9)
+
+1. **Écran titre** au lancement : la caméra tourne au-dessus de Marisol ; « Continuer »
+   reprend la partie, « Nouvelle partie » demande confirmation. La version (v1.0.0) est en
+   bas à droite.
+2. **Pause** : le bouton « II » et le bouton **Retour** du téléphone ouvrent la pause (le
+   jeu ne se ferme plus) ; Reprendre, Carte, Réglages, Écran titre.
+3. **Réglages** : les boutons sont-ils assez grands pour le doigt ? Qualité Basse /
+   Moyenne / Haute : quelle différence d'images/s et de chaleur sur le Poco F5 ?
+4. **Musique** : agréable ou agaçante à la longue ? Passe-t-elle bien en « poursuite » avec
+   des étoiles, puis revient au calme ? Volume par rapport aux moteurs ?
+5. **Ambiances et bruitages** : ville, vagues au bord de mer, jungle, grillons la nuit ; pas
+   (dur sur le trottoir, mou sur le sable), portières, clic des boutons, fanfares de
+   réussite et d'échec.
+6. **Voitures cabossées** : percuter un mur, des voitures ; les creux sont-ils au bon
+   endroit ? Le pare-chocs tombe-t-il aux gros chocs ? L'atelier efface tout ?
+7. **Explosions** : une épave qui fume prend feu puis saute au bout de quelques secondes ;
+   blessures, voitures voisines poussées, caméra qui tremble. Images/s pendant
+   l'explosion ?
+8. **Nuit** : les néons, phares et gyrophares rayonnent-ils (sans baver sur tout l'écran) ?
+   Les couleurs vous plaisent-elles, de jour comme de nuit ? Images/s en Moyen avec et
+   sans « Lueurs » ?
+9. **Étincelles** : tirer sur une voiture, frotter un mur fort.
+10. **Astuces** (nouvelle partie) : les bulles arrivent-elles au bon moment, se lisent-elles
+    bien sous le radar, ne gênent-elles pas ? Le réglage « Astuces : non » les coupe-t-il ?
+11. **Banque** : le perçage est-il maintenant faisable avant l'arrivée de la police ?
+12. **Partie longue** (30 min et plus) : chaleur du téléphone, images/s à la fin, batterie.
 
 ## J8 « Braquages » : avancement
 

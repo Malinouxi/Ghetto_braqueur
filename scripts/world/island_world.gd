@@ -934,6 +934,9 @@ func _endurance(minutes: float) -> void:
 				get_tree().create_timer(1.0).timeout.connect(_endurance_wanted)
 			if stop % 3 == 2:
 				probe = t + 5.0
+			if stop % 5 == 4:
+				# J9 : une voiture saute près d'elle (feu, explosion, débris, étincelles).
+				_debug_damage(true)
 			stop += 1
 		if t >= probe:
 			# Les étapes en mer et dans les airs ne tombent jamais sur la ligne de la minute.
