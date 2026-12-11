@@ -19,6 +19,11 @@ const ROAD_CELL := 16.0
 const ROAD_MARGIN := 3.0
 ## La chaussée affichée est un peu au-dessus de son tracé (voir IslandBuilder).
 const ROAD_LIFT := 0.02
+## Bordure des chaussées (m) : le trottoir qu'on voit fait partie du maillage
+## de la route, en pente douce du bord de l'asphalte jusqu'à SHOULDER_EDGE
+## au-dessus du terrain (enfoncé de ROAD_SINK sous les routes).
+const SHOULDER := 1.6
+const SHOULDER_EDGE := 0.03
 
 ## Toits des bâtiments.
 const ROOF_FLAT := 0
@@ -741,9 +746,21 @@ func ground_at(x: float, z: float) -> float:
 	floor_y = building_floor_at(x, z)
 	if not is_nan(floor_y):
 		return floor_y
+	return walk_height_at(x, z)
+
+
+## Altitude où l'on marche dehors : le terrain, la chaussée, ou la bordure en
+## pente qui sert de trottoir (sans ça, les pieds des passants s'enfonçaient
+## de 5 à 15 cm dans le trottoir).
+func walk_height_at(x: float, z: float) -> float:
 	var h := height_at(x, z)
 	var road := road_clearance_at(x, z)
-	return maxf(h, road.y) if road.x <= 0.0 else h
+	if road.x <= 0.0:
+		return maxf(h, road.y)
+	if road.x < SHOULDER:
+		var drop := (ROAD_LIFT + IslandGenerator.ROAD_SINK - SHOULDER_EDGE) * road.x / SHOULDER
+		return maxf(h, road.y - drop)
+	return h
 
 
 ## Altitude du plancher d'un bâtiment où l'on entre (banque, bijouterie) en

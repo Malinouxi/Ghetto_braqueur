@@ -37,7 +37,7 @@ const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
 ## Rayon de la flaque de lumière sous un lampadaire (m).
 const LIGHT_POOL_RADIUS := 5.0
 ## Bas-côté de part et d'autre de la chaussée (m).
-const SHOULDER := 1.6
+const SHOULDER := IslandMap.SHOULDER
 ## La chaussée est posée un peu au-dessus de son profil.
 const ROAD_LIFT := IslandMap.ROAD_LIFT
 
@@ -373,7 +373,7 @@ func _build_roads() -> void:
 			var right := Vector3(-dir.z, 0, dir.x)
 			var y := p.y + ROAD_LIFT
 			var base := Vector3(p.x, y, p.z)
-			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - 0.03), 0)
+			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - IslandMap.SHOULDER_EDGE), 0)
 			var cross := [
 				base - right * (hw + SHOULDER) + shoulder_y,
 				base - right * hw,

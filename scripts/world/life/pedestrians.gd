@@ -533,7 +533,7 @@ func claim_point(idx: int, ped: Pedestrian) -> void:
 
 
 func ground_height(p: Vector3) -> float:
-	return map.height_at(p.x, p.z)
+	return map.walk_height_at(p.x, p.z)
 
 
 ## Comme ground_height, mais sur la chaussée si on y est.

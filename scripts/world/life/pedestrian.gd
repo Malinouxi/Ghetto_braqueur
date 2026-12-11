@@ -713,7 +713,7 @@ func _place(p: Vector3, on_water := false) -> void:
 		# Dans la supérette : sur son plancher.
 		p.y = manager.map.scenario_points[point].position.y
 	elif state == State.WALK or state == State.USE or state == State.WANDER:
-		# Sur le trottoir ou le sable : le terrain suffit (et coûte moins cher).
+		# Sur le trottoir (bordure en pente de la route) ou le sable.
 		p.y = manager.ground_height(p)
 	else:
 		# Peut-être sur la chaussée, un peu plus haute que le terrain dessous.

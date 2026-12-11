@@ -630,3 +630,30 @@ static func _projected_radius(b: IslandMap.Building, axis: Vector2) -> float:
 
 static func _color_distance(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
+
+
+func test_walk_height_follows_sidewalk() -> void:
+	# Le trottoir visible = bordure de la route, en pente du bord de l'asphalte
+	# (route + ROAD_LIFT) jusqu'à SHOULDER_EDGE au-dessus du terrain enfoncé.
+	var map := _map()
+	var checked := 0
+	for road in map.roads:
+		if road.length() < 30.0 or road.trim_start + road.trim_end > road.length() - 20.0:
+			continue
+		var at: Array = IslandBuilder.road_point(road, road.length() * 0.5)
+		var p: Vector3 = at[0]
+		var dir: Vector3 = at[1]
+		var right := Vector3(-dir.z, 0, dir.x)
+		for d: float in [0.4, 0.8, 1.2]:
+			var q := p + right * (road.half_width + d)
+			var clearance := map.road_clearance_at(q.x, q.z)
+			if absf(clearance.x - d) > 0.05:
+				continue  # une autre route plus proche
+			var drawn := p.y + IslandMap.ROAD_LIFT - (IslandMap.ROAD_LIFT + IslandGenerator.ROAD_SINK - IslandMap.SHOULDER_EDGE) * d / IslandMap.SHOULDER
+			assert_almost(map.walk_height_at(q.x, q.z), maxf(drawn, map.height_at(q.x, q.z)), 0.02,
+					"pieds au ras du trottoir à %.1f m du bord" % d)
+			assert_true(map.walk_height_at(q.x, q.z) >= map.height_at(q.x, q.z), "jamais sous le terrain")
+			checked += 1
+		if checked > 60:
+			break
+	assert_true(checked > 30, "assez de trottoirs vérifiés (%d)" % checked)

@@ -21,7 +21,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.2 : sons plus sûrs (plantage en moto) ». 481 tests, 0 échec.
+Dernier commit : « v1.0.3 : pieds des passants au ras du trottoir ». 482 tests, 0 échec.
 
 ## Retours du joueur sur la v1.0
 
@@ -45,6 +45,14 @@ Dernier commit : « v1.0.2 : sons plus sûrs (plantage en moto) ». 481 tests, 0
   **À confirmer** : quand exactement (à quel moment de la course, chute, explosion, menu,
   téléphone mis en veille ?), à chaque fois ou une fois, et la ligne « Fatal signal ...
   fault addr » du rapport.
+- « Les pieds des PNJ sont enfoncés dans le trottoir » : le trottoir qu'on voit est la
+  bordure du maillage des routes (`IslandBuilder`, `SHOULDER` 1,6 m, en pente du bord de
+  l'asphalte jusqu'à 3 cm au-dessus du terrain, lui-même enfoncé de `ROAD_SINK` sous les
+  routes) ; les passants étaient posés sur le terrain (`height_at`) : 4 à 11 cm sous la
+  surface (mesuré par rayon sur les collisions, médiane 6 cm au centre-ville). Corrigé en
+  1.0.3 : `IslandMap.walk_height_at` (terrain, chaussée ou bordure), utilisé par les
+  passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
+  surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
