@@ -79,3 +79,18 @@ func _peak(wav: AudioStreamWAV) -> float:
 	for i in range(0, wav.data.size(), 2):
 		top = maxi(top, absi(wav.data.decode_s16(i)))
 	return top / 32767.0
+
+
+func test_loops_rendered_in_threads_arrive() -> void:
+	var d := MusicDirector.new()
+	d.render_on_ready = true
+	add_node(d)
+	var start := Time.get_ticks_msec()
+	while not d._tasks.is_empty() and Time.get_ticks_msec() - start < 30000:
+		await tree.process_frame
+	assert_true(d._tasks.is_empty(), "tous les calculs finis")
+	assert_true(d._jobs.is_empty(), "boîtes vidées")
+	for id in MusicSynth.MOODS + SoundKit.AMBIENCES:
+		assert_true(d._streams.get(id) is AudioStreamWAV, "boucle %s prête" % id)
+	var p: AudioStreamPlayer = d.ambience_players[&"mer"]
+	assert_eq(p.stream, d._streams[&"mer"], "ambiance branchée")

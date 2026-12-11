@@ -28,6 +28,8 @@ var music_players: Array[AudioStreamPlayer] = []
 var ambience_players := {}
 var _streams := {}
 var _tasks := {}
+## Une boîte par calcul (`SoundJob`), créée ici : un fil n'écrit que dans
+## la sienne (jamais dans un dictionnaire partagé : pas sûr entre fils).
 var _jobs := {}
 var _active := 0
 var _chase_left := 0.0
@@ -64,22 +66,29 @@ func _ready() -> void:
 		return
 	# Calme d'abord : c'est la première qu'on entend.
 	for m in MusicSynth.MOODS:
-		_start_job(m, _render_music.bind(m))
+		_start_job(m, _render_music)
 	for a in SoundKit.AMBIENCES:
-		_start_job(a, _render_ambience.bind(a))
+		_start_job(a, _render_ambience)
 
 
 func _start_job(id: StringName, job: Callable) -> void:
-	_jobs[id] = null
-	_tasks[id] = WorkerThreadPool.add_task(job, false, "Son %s" % id)
+	var box := SoundJob.new()
+	_jobs[id] = box
+	_tasks[id] = WorkerThreadPool.add_task(job.bind(id, box), false, "Son %s" % id)
 
 
-func _render_music(id: StringName) -> void:
-	_jobs[id] = MusicSynth.render(id)
+## Résultat d'un calcul fait dans un fil.
+class SoundJob:
+	extends RefCounted
+	var result: AudioStreamWAV
 
 
-func _render_ambience(id: StringName) -> void:
-	_jobs[id] = SoundKit.make(id)
+static func _render_music(id: StringName, box: SoundJob) -> void:
+	box.result = MusicSynth.render(id)
+
+
+static func _render_ambience(id: StringName, box: SoundJob) -> void:
+	box.result = SoundKit.make(id)
 
 
 func _exit_tree() -> void:
@@ -95,10 +104,15 @@ func _collect() -> void:
 		if WorkerThreadPool.is_task_completed(_tasks[id]):
 			WorkerThreadPool.wait_for_task_completion(_tasks[id])
 			_tasks.erase(id)
-			_streams[id] = _jobs[id]
+			var box: SoundJob = _jobs[id]
+			_jobs.erase(id)
+			if box.result == null:
+				continue
+			_streams[id] = box.result
 			print("Son « %s » prêt après %d ms" % [id, Time.get_ticks_msec() - _born])
 			if ambience_players.has(id):
 				var p: AudioStreamPlayer = ambience_players[id]
+				p.stop()
 				p.stream = _streams[id]
 				p.play()
 
@@ -163,6 +177,8 @@ func _switch_to(next: StringName) -> void:
 	mood = next
 	_active = 1 - _active
 	var p := music_players[_active]
+	# Jamais changer le son d'un lecteur qui joue encore (fin de fondu).
+	p.stop()
 	p.stream = _streams[next]
 	p.volume_db = -40.0
 	p.play()
@@ -191,6 +207,7 @@ func _on_mission_failed(_reason: String) -> void:
 
 
 func _play_jingle(id: StringName) -> void:
+	_jingle.stop()
 	_jingle.stream = SoundKit.get_sound(id)
 	_jingle.volume_db = -4.0
 	_jingle.play()

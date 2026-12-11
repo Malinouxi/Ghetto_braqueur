@@ -54,9 +54,17 @@ static func ui(id := &"clic", volume_db := -8.0) -> void:
 		_ui = AudioStreamPlayer.new()
 		_ui.process_mode = Node.PROCESS_MODE_ALWAYS
 		tree.root.add_child.call_deferred(_ui)
-	_ui.stream = get_sound(id)
 	_ui.volume_db = volume_db
-	_ui.play.call_deferred()
+	_play_ui.call_deferred(get_sound(id))
+
+
+## Dans l'arbre seulement (ajouté en différé), arrêté avant de changer de son.
+static func _play_ui(sound: AudioStreamWAV) -> void:
+	if not is_instance_valid(_ui) or not _ui.is_inside_tree():
+		return
+	_ui.stop()
+	_ui.stream = sound
+	_ui.play()
 
 
 # --- Boucles d'ambiance -------------------------------------------------------------

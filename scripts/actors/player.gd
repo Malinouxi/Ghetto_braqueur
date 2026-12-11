@@ -1243,6 +1243,7 @@ func _footsteps(grounded: bool, speed: float) -> void:
 	if not grounded or speed < 0.8 or _swimming or vehicle != null:
 		return
 	steps += 1
+	foley.stop()
 	foley.stream = SoundKit.get_sound(&"pas_dur" if hard_ground() else &"pas_mou")
 	foley.volume_db = -16.0 + minf(speed / run_speed, 1.6) * 5.0
 	foley.pitch_scale = randf_range(0.9, 1.1)
@@ -1268,6 +1269,7 @@ func hard_ground() -> bool:
 func _door_sound(car: Vehicle, id: StringName) -> void:
 	if car == null or car.data == null or car.data.is_open():
 		return
+	foley.stop()
 	foley.stream = SoundKit.get_sound(id)
 	foley.volume_db = -6.0
 	foley.pitch_scale = randf_range(0.95, 1.05)

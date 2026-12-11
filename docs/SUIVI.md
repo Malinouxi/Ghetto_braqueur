@@ -21,7 +21,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.1 : lueur seulement en qualité Haute ». 480 tests, 0 échec.
+Dernier commit : « v1.0.2 : sons plus sûrs (plantage en moto) ». 481 tests, 0 échec.
 
 ## Retours du joueur sur la v1.0
 
@@ -34,6 +34,17 @@ Dernier commit : « v1.0.1 : lueur seulement en qualité Haute ». 480 tests, 0 
   préréglage le reprennent, `upgrade_presets`). `--bench` donne aussi le temps GPU.
   **À confirmer** : les chiffres de l'affichage des statistiques sur le téléphone
   (CPU jeu / physique / rendu, GPU), où et quand ça rame, et si « Qualité : Bas » aide.
+- « Le jeu plante » en moto (v1.0.1) : pile Android dans le fil audio (OpenSL →
+  mélangeur de Godot → lecture d'un son), sans symboles. Pas reproduit sur le PC avec le
+  vrai pilote audio (île à pied, endurance de 10 min, moto détruite sous elle, circuit
+  d'essai). Avant, toutes les captures et mesures tournaient avec `--audio-driver Dummy` :
+  le mélange des sons du J9 n'avait jamais vraiment tourné. Corrigé par précaution en
+  1.0.2 (sans preuve que c'est la cause) : les fils de `MusicDirector` n'écrivent plus
+  dans un dictionnaire partagé (une `SoundJob` par calcul) ; un lecteur est arrêté avant
+  de changer de son (fondus de musique, fanfares, clics `SoundKit.ui`, pas et portières).
+  **À confirmer** : quand exactement (à quel moment de la course, chute, explosion, menu,
+  téléphone mis en veille ?), à chaque fois ou une fois, et la ligne « Fatal signal ...
+  fault addr » du rapport.
 
 **Par quoi reprendre** : les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
