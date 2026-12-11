@@ -20,6 +20,22 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.1 : armes lourdes
+
+Quatre armes de destruction massive chez **Paco**, très chères, qui arrivent avec l'histoire :
+
+- **Grenades « Ananas »** (après « Le rhum de l'Îlot ») : lancées en cloche vers la cible,
+  elles rebondissent et sautent au bout de trois secondes.
+- **Lance-flammes « Barbacoa »** (après « La Barracuda ») : un jet de feu à courte portée ;
+  les gens prennent feu, les voitures arrosées finissent par sauter.
+- **Lance-roquettes « Bonita »** (après « Le coup de sa vie ») : la roquette file droit et
+  explose au contact ; les voitures volent, même celles qui roulent.
+- **Minigun « La Abuela »** (après « Le casse de la Banque Centrale ») : le barillet se lance,
+  puis une rafale énorme ; elle marche lentement en tirant.
+- Les explosions cassent lampadaires, cabines, vitrines et pare-brise, et laissent des
+  **traces noires** au sol pendant deux minutes. Trop près de sa propre explosion, elle est
+  blessée. La police réagit comme aux autres armes, mais chaque mort compte.
+
 ## Version 1.0 : J9 « Finitions »
 
 Le jeu est complet de bout en bout (actes 1 à 3) ; ce dernier jalon l'habille :
@@ -238,7 +254,8 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 
 - **Armes** : une **batte** gratuite posée devant la planque ; pistolet « El Chulo » (80 $),
   pistolet-mitrailleur « Tchac-Tchac » (250 $) et fusil à pompe « Bonne Nuit » (350 $), plus
-  les munitions, chez la **Ferretería Paco**, à 90 m de la planque, ouverte jour et nuit.
+  les munitions, chez la **Ferretería Paco**, à 90 m de la planque, ouverte jour et nuit ;
+  plus tard, grenades, lance-flammes, lance-roquettes et minigun (voir la version 1.1).
 - **Combat** : visée automatique sur la menace la plus proche (toucher une cible pour la
   verrouiller), bouton **Frapper** ou **Tirer**, bouton **Viser** pour tenir quelqu'un en
   joue, toucher le panneau de l'arme (en haut à droite) pour en changer. Passants blessés,

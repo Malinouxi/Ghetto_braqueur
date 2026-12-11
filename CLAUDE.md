@@ -65,7 +65,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--titre` (écran titre), `--pause` (menu pause),
-  `--reglages` (ses réglages), `--degats[=boum]` (une berline cabossée et une en feu devant
+  `--reglages` (ses réglages), `--arme=<id>[,tir[=secondes]]` (une arme en main avec
+  des munitions ; elle tire droit devant 2 s après le chargement), `--degats[=boum]` (une berline cabossée et une en feu devant
   elle ; `boum` : elle saute tout de suite), `--no-shadows`, `--weather=pluie|brouillard|beau`
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
@@ -387,6 +388,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   ordinaires.
 - Combat (`scripts/combat/`) : `Combat` (enfant du joueur), armes en `.tres` (`data/weapons`),
   cibles = groupe `Combat.TARGET_GROUP` avec l'interface décrite dans `combat.gd`.
+  Armes lourdes (v1.1) : `WeaponData.projectile` → `Projectile` (roquette, grenade) →
+  `Explosion` (`radius`, `offender`), `ScorchMarks` (traces au sol), `WeaponData.flame` →
+  `Combat._flame_puff` et `Burning` (gens en feu), `spin_up`/`fire_slow` (minigun). Vente
+  chez Paco : `ShopItem.unlock` (drapeau de mission), annoncée par `Shops`.
 - Boutiques (`scripts/world/shops/`) : `ShopSite` (une par boutique, comptoir, vendeur
   `ShopClerk` qui est une cible) ; braquage express = `Holdup` (jauge d'intimidation, sac,
   alarme), affiché par `ui/holdup_hud.gd`. `ShopSite.robbing` = le braquage en cours (le

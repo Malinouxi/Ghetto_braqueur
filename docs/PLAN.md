@@ -635,6 +635,7 @@ puis le contenu.
 | **Acte 2** ✅ (6 étapes, voir [`SUIVI.md`](SUIVI.md) ; 10 missions) | Le Port | missions du Capitaine Morue et du Commissaire Lebœuf (contrebande à terre et en mer, caisses à ramasser), rangs, pot-de-vin aux cabines, bande rivale des Barracudas en hors-bord (fuite, chasse, abordage), trahison à quatre étoiles, finale sur le cargo ; revenu quotidien du port et hors-bord de course | une heure de contenu de plus, la mer sert à quelque chose |
 | **J8** ✅ (6 étapes, voir [`SUIVI.md`](SUIVI.md) ; acte 3 allégé, 5 missions) | Braquages | cadre préparation / exécution / fuite ; bijouterie, fourgon blindé, villa, **banque** (grand final de la v1) ; banque et bijouterie avec intérieurs, butin marqué chez le receleur, complices écrits | le braquage de la banque est mémorable |
 | **J9** ✅ (6 étapes, voir [`SUIVI.md`](SUIVI.md) ; version 1.0.0 ; personnages refaits après) | Finitions → v1.0 | audio complet, effets visuels, dégâts des véhicules, réglages et presets graphiques, tutoriel, équilibrage, test thermique de 30 min | prêt à être diffusé |
+| **v1.1** ✅ (3 étapes, demandé après la v1.0) | Armes lourdes | grenades, lance-flammes, lance-roquettes, minigun chez Paco, débloqués par les missions ; explosions qui cassent le mobilier, traces noires au sol, gens en feu | la destruction est spectaculaire et tient les 60 FPS |
 
 Les missions de l'histoire arrivent avec les quartiers : l'acte 1 au J5 (ghetto), l'acte 2
 (port et mer) en jalon à part juste après le J7 (choix du joueur : piloter d'abord), l'acte 3

@@ -20,8 +20,57 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Acte 2 « Le Port » | ✅ terminé (6 étapes, 10 missions), à tester sur le téléphone (liste plus bas) |
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
+| v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.0.6 : boucles sonores avec marge (le vrai plantage) ». 485 tests, 0 échec.
+Dernier commit : « v1.1 (3/3) : armes lourdes, version 1.1.0 ». 496 tests, 0 échec.
+
+## v1.1 « Armes lourdes » : avancement
+
+Demandé par le joueur après la v1.0.6 (« ajoute quelques armes de destruction massive ») ;
+ses choix : les quatre armes proposées, vendues très cher chez Paco et débloquées par des
+missions, la police réagit comme aux autres armes (seuls les morts comptent en plus),
+destruction des véhicules, des gens, du mobilier, et traces noires au sol.
+
+- (1/3) Grenades et lance-roquettes. `WeaponData` : `projectile` (`&"roquette"`,
+  `&"grenade"`), `projectile_speed`, `blast_radius`, `ammo_word`. `Projectile` : rayon de
+  l'ancienne position à la nouvelle à chaque image de physique ; la roquette explose au
+  premier obstacle (décor, véhicule, capsule d'une cible, l'eau) ; la grenade (lancée par
+  `Combat.throw_velocity`, un peu court : `GRENADE_SHORT`) rebondit (`BOUNCE`, `SLIDE`),
+  explose au bout de `FUSE`, coule dans l'eau. `Explosion` : `radius`, `offender` (ses morts
+  = `meurtre`), souffle = `blast_weapon()` (corps projetés), voitures de la circulation
+  passées en physique (`TrafficCar.to_physics`). `ScorchMarks` (« Brulures », créé au
+  chargement par `IslandWorld`) : 24 taches dans un MultiMesh, `LIFE` 120 s. Boutique :
+  `ShopItem.unlock` (drapeau), `ShopMenu.shown_items`, deux colonnes au-delà de
+  `GRID_FROM` articles, annonce `Shops.unlock_messages` à la mission réussie. HUD : arme à
+  un coup = le total. Capture : `--arme=<id>[,tir[=secondes]]`.
+- (2/3) Lance-flammes et minigun. `WeaponData.flame` : `Combat._flame_puff` à chaque
+  `interval` (cône `spread_deg`, `reach`, ligne de vue), `Burning` (enfant de la cible,
+  `DAMAGE` toutes les `TICK` s pendant `DURATION`, au plus `MAX_BURNING`), véhicules
+  `FLAME_VEHICLE` par bouffée ; jet en `CPUParticles3D` (matériau des fumées de roues),
+  grondement en boucle. `spin_up` (minigun, son `moulinet`) et `fire_slow`
+  (`Combat.speed_factor`, lu par `Player`). Les explosions appellent
+  `Breakables.smash_around` (groupe `Breakables.GROUP`).
+- (3/3) Version 1.1.0, documentation.
+
+Déblocages : grenades après `morue_4`, lance-flammes après `morue_6`, lance-roquettes
+après `morue_8`, minigun après `chucho_6`.
+
+## À tester sur le téléphone (v1.1)
+
+1. Après « Le rhum de l'Îlot », un message annonce les grenades chez Paco ; le magasin
+   passe sur deux colonnes et reste lisible.
+2. Grenades : le lancer (vers la cible, ou devant elle), les rebonds, l'explosion au bout
+   de trois secondes ; la portée est-elle bonne ?
+3. Lance-roquettes : la roquette part bien d'où elle vise, explose au contact ; voitures
+   soufflées, passants projetés, lampadaires et vitres cassés.
+4. Traces noires au sol après une explosion : visibles, pas trop claires, elles
+   disparaissent au bout de deux minutes.
+5. Lance-flammes : le jet est-il beau et lisible vu de derrière ? Les gens qui brûlent
+   (flammes sur eux, ils fuient), les voitures arrosées qui finissent par sauter.
+6. Minigun : la demi-seconde de lancement, la rafale, elle ralentit en tirant ; le son.
+7. Les prix (1 200 $, 3 500 $, 6 000 $, 9 000 $ et les munitions) : trop chers ? pas assez ?
+8. Les images/s pendant une grosse explosion ou un long jet de flammes.
+9. Se faire sauter avec sa propre roquette contre un mur proche : elle est blessée (voulu).
 
 ## Retours du joueur sur la v1.0
 
@@ -34,6 +83,7 @@ Dernier commit : « v1.0.6 : boucles sonores avec marge (le vrai plantage) ». 4
   préréglage le reprennent, `upgrade_presets`). `--bench` donne aussi le temps GPU.
   **À confirmer** : les chiffres de l'affichage des statistiques sur le téléphone
   (CPU jeu / physique / rendu, GPU), où et quand ça rame, et si « Qualité : Bas » aide.
+- **Plantage audio : corrigé en 1.0.6, confirmé par le joueur** (« Corrigé. »).
 - « Le jeu plante » en moto (v1.0.1) : pile Android dans le fil audio (OpenSL →
   mélangeur de Godot → lecture d'un son), sans symboles. Pas reproduit sur le PC avec le
   vrai pilote audio (île à pied, endurance de 10 min, moto détruite sous elle, circuit
