@@ -358,6 +358,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   fuyard devient un vrai passant (`spawn_fleeing`), abattu il lâche l'argent
   (`Pickups.drop_cash`). Jobs `ambulance` (`StepPickup.pose` LIE → `Jobs.hospital_curb`) et
   `pompier` (`StepExtinguish` : arrêtée près du feu, la lance du toit l'éteint), sirène.
+  Sons de la rue (étape 6) : `StreetSounds` (« BruitsDeRue », sel 157) : trois lecteurs
+  déplacés vers la source la plus proche (salsa filtrée derrière les fenêtres le soir,
+  `SoundKit` « neon » près des enseignes la nuit, sirène au loin).
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
@@ -474,7 +477,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
-    131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`) pour ne
+    131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`, 157 `StreetSounds`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,

@@ -20,7 +20,7 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## En cours : « Puerto Ghetto vivant » (étape 5 sur 6)
+## Version 1.3 : « Puerto Ghetto vivant »
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
   hanches, s'évente, regarde autour d'elle, ajuste son haut ; elle **salue** les passants
@@ -39,6 +39,8 @@ la pré-version « dev » (onglet **Releases**).
   Ezequiel et sa fin du monde, le tournage d'une télénovela.
 - **Petits boulots** : **ambulancière** (le blessé à l'hôpital au chrono) et **pompière**
   (éteindre les poubelles au jet du camion), sirène hurlante.
+- **Sons de la rue** : le soir, de la salsa étouffée derrière les fenêtres ; la nuit, les
+  néons qui bourdonnent et des sirènes au loin.
 
 ## Version 1.2 : refonte « Rétro » (style console des années 90, Miami 1986)
 

@@ -9,7 +9,7 @@ extends RefCounted
 const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
-		&"clic", &"reussite", &"echec", &"radio", &"compacteur"]
+		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -17,6 +17,8 @@ static var _ui: AudioStreamPlayer
 
 ## Échantillons ajoutés après la fin d'une boucle (voir `loop`).
 const LOOP_PAD := 16
+## Durée de la boucle du bourdonnement des néons (s).
+const NEON_TIME := 2.0
 ## Durée du grésillement de l'autoradio (s).
 const RADIO_TIME := 0.7
 
@@ -70,6 +72,7 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"clic": return _wav(_click())
 		&"radio": return _wav(_radio(rng))
 		&"compacteur": return _wav(_compactor(rng))
+		&"neon": return _loop(_neon(rng, NEON_TIME))
 		&"reussite": return _wav(_fanfare([60, 64, 67, 72, 76], 0.09, 0.6))
 		&"echec": return _wav(_fanfare([67, 63, 60, 55], 0.16, 0.7))
 	return _wav(_click())
@@ -313,6 +316,27 @@ static func _fanfare(notes: Array, note_len: float, tail: float) -> PackedFloat3
 # --- Encodage -----------------------------------------------------------------------
 
 ## Boucle : la fin se fond dans le début (pas de claquement).
+## Bourdonnement d'une enseigne au néon (jalon « Vie », étape 6) : le 120 Hz
+## du transformateur et ses harmoniques, et de temps en temps un grésillement
+## (le tube qui hésite).
+static func _neon(rng: RandomNumberGenerator, seconds: float) -> PackedFloat32Array:
+	var n := int(RATE * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var crackle := 0.0
+	var hiss := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var hum := sin(TAU * 120.0 * t) * 0.5 + sin(TAU * 240.0 * t) * 0.3 + sin(TAU * 360.0 * t) * 0.12
+		hum += sign(sin(TAU * 120.0 * t)) * 0.06
+		if rng.randf() < 0.00012:
+			crackle = rng.randf_range(0.6, 1.0)
+		crackle *= 0.9993
+		hiss += (rng.randf_range(-1.0, 1.0) - hiss) * 0.5
+		out[i] = hum * 0.6 + hiss * crackle * (0.5 + 0.5 * sign(sin(TAU * 60.0 * t)))
+	return out
+
+
 static func _loop(raw: PackedFloat32Array) -> AudioStreamWAV:
 	var fade := mini(RATE / 4, raw.size() / 4)
 	var n := raw.size() - fade

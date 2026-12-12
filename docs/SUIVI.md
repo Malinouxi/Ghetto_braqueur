@@ -21,10 +21,10 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
-| Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
-| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 5 sur 6 faites, à tester sur le téléphone (listes plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Vie (5/6) : histoires et petits boulots ». 562 tests, 0 échec.
+Dernier commit : « Vie (6/6) : sons de la rue, version 1.3.0 ». 566 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -209,121 +209,100 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    chrono) ; sirène allumée pendant le service. Records `record_ambulance`,
    `record_pompier`. Captures : `--urgence=voleur|montres|mariage|predicateur|tournage`,
    `--job=ambulance|pompier`.
-6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
-   mesures sur la durée, version.
+6. ✅ **Sons de la rue, mesures, version 1.3.0.** `StreetSounds` (`life/street_sounds.gd`,
+   nœud « BruitsDeRue », trois lecteurs en tout, déplacés vers ce qui est le plus près
+   d'elle) : la boucle « salsa » derrière une façade sur cinq des quartiers à néons
+   (`WINDOW_SHARE`, sel 157, à l'étage, de 18 h 30 à 2 h 30, filtrée à 650 Hz : on
+   l'entend à travers la vitre) ; le bourdonnement des néons la nuit (`SoundKit` « neon » :
+   120 Hz et harmoniques, grésillements ; plus fort sur une enseigne qui grésille) ; une
+   sirène au loin toutes les 70 à 160 s, la nuit en ville, quand elle n'est pas recherchée.
+   Endurance de 12 minutes (`--endurance=12`, sans rendu, 18 lieux, toutes les météos,
+   véhicules de service compris) : aucune erreur de script, aucun nœud orphelin,
+   ressources stables (435 → 436), objets 37 959 → 38 184 ; mémoire 372 → 397 Mo, de moins
+   en moins vite (392, 392, 396, 395, 397 les cinq dernières minutes), comme au J6 (réserve
+   de passants, urgences et histoires qui se remplissent). Version 1.3.0 (code 19).
 
-## À tester sur le téléphone (Vie 5/6)
+## À tester sur le téléphone (Rétro et Vie, version 1.3.0)
 
-1. **Histoires** en se promenant en ville : vol de sac (rattraper le voleur, le sac tombe),
-   vendeur de montres (rester devant lui : −20 $, il file), mariage, prédicateur, tournage.
-   Les répliques font-elles sourire ? Trop souvent, pas assez ?
-2. Tirer en l'air à côté d'une histoire : tout le monde s'enfuit.
-3. **Ambulancière** : voler l'ambulance, toucher « Ambulancière », charger le blessé
-   allongé, l'hôpital au chrono, sirène ; « Fin du service » coupe la sirène.
-4. **Pompière** : voler le camion de pompiers, « Pompière », s'arrêter près de la poubelle
-   en feu : la lance du toit arrose, le feu baisse ; partir : il reprend.
+Une seule liste pour les deux plans (Rétro 1 à 5, Vie 1 à 6). Les numéros servent pour
+répondre (« 7 : trop fort »...). Commandes de Debug utiles : téléporter, heure, météo.
 
-## À tester sur le téléphone (Vie 4/6)
+**Rendu rétro (Réglages, « Rétro »)**
 
-1. **Feu** : de temps en temps, une poubelle en feu pas loin ; le camion de pompiers
-   arrive sirène hurlante, deux pompiers arrosent, fumée blanche, ils repartent.
-2. **Épave** : faire sauter une voiture ; les pompiers viennent éteindre l'épave.
-3. **Malaise** : quelqu'un à terre, un témoin au téléphone ; l'ambulance arrive, civière,
-   départ en trombe. Après avoir abattu un passant, l'ambulance vient parfois le chercher.
-4. **Contrôle de police** : voiture de travers gyrophares allumés, suspect contre le mur ;
-   il détale, se fait plaquer, et tout le monde monte. Tirer à côté : tout le monde fuit.
-5. **Voler** le camion de pompiers ou l'ambulance (l'équipe s'enfuit). Les secours freinent
-   devant elle au lieu de l'écraser ?
-6. Trop souvent ? Pas assez ? (une urgence toutes les 1 à 3 minutes)
+1. Images/s en Hybride (affichage des statistiques : « rétro 800×360 », temps GPU) au
+   ghetto, au centre-ville de jour et la nuit sur le front de mer ; chaleur après 20 min.
+2. Lisibilité en Hybride (passants, voitures, panneaux au loin) ; le mode PS1 est-il
+   jouable ? « Rétro : Non » rend-il exactement l'ancien rendu (avec les vraies ombres) ?
+3. Tremblement des bâtiments et voitures quand la caméra tourne, et tramage du ciel (grain
+   fin plutôt que des bandes) : agréable ou fatigant ?
+4. Coucher de soleil (17 h 30 à 18 h, face à l'ouest) : grand soleil rayé, bande rose ; nuit
+   violette et étoiles ; brume rose le jour, trop forte ?
+5. HUD : argent vert fluo, vie rose, heure dorée, italique gras, étoiles rose et bleu ;
+   lisible en plein soleil ?
+6. Néons la nuit (HOTEL, CLUB, DISCO... au front de mer, au centre, à la marina ; BODEGA,
+   TACOS fatigués au ghetto, lettres qui grésillent) ; lampadaires orange sodium au ghetto,
+   rosés en bord de mer ; spots colorés au pied des palmiers.
+7. Couleurs de jour : pastel à la plage, à la marina, dans Les Hauts ; béton et rouille au
+   ghetto et au port. Contraste assez fort ?
+8. Décor : cartons, herbes, linge qui bouge au vent, voitures sur parpaings au ghetto ;
+   étals, terrasses, kiosques devant les boutiques ; caisses de poisson au port. On passe
+   toujours sur le trottoir, aucune porte bloquée ?
+9. Ombres en disques sous les personnages et les voitures ; la nuit, halos des phares et
+   traînées rouges à vive allure ; explosion en gros pixels sans saccade ; reflets peints
+   sur les vitres.
+10. Musique synthwave (au calme, en mission, en poursuite) et grésillement de l'autoradio en
+    montant en voiture (pas à moto, en bateau ni en avion). Trop forte, répétitive ?
 
-## À tester sur le téléphone (Vie 3/6)
+**Marisol et les passants**
 
-1. **Camion poubelle** : le jour, en ville, un camion vert qui s'arrête tous les 50 à 80 m ;
-   deux éboueurs en gilet orange descendent, ramassent les sacs noirs, les jettent, remontent ;
-   la benne se lève et grince, il repart.
-2. **Le voler** : chauffeur et éboueurs s'enfuient ; il se conduit lourdement (6,5 t, 95 km/h).
-3. Menu Debug : « Basurero Rey », « Bomba Furiosa », « Ambulancia Milagro » apparaissent.
-4. Centre-ville : encore assez de gens qui marchent (pas tous assis ou en groupes) ?
+11. Lâcher le joystick 5 s : mains sur les hanches, s'évente (de jour), regarde autour,
+    ajuste son haut. Naturel ? Trop souvent ?
+12. Immobile près d'un passant qui se promène : elle le salue, il répond.
+13. En courant : elle penche dans les virages, rentre les épaules dans la foule ; départs et
+    arrêts plus doux, toujours assez nerveuse ?
+14. Groupes qui discutent sur les trottoirs ; dominos (ghetto, port) ; assis sur les perrons,
+    adossés aux murs ; personne devant une porte de boutique.
+15. Boombox : deux danseurs et de la salsa en s'approchant (le jour) ; sous la pluie, tout ce
+    monde rentre ; le centre-ville garde assez de gens qui marchent ?
 
-## À tester sur le téléphone (Vie 2/6)
+**Services et urgences**
 
-1. **Groupes** : sur les trottoirs du ghetto et du centre, des gens qui discutent à deux,
-   trois ou quatre, tournés les uns vers les autres, en gesticulant.
-2. **Dominos** : tables sur touret de câble au ghetto et au port, quatre joueurs assis.
-3. **Perrons et murs** : assis sur les marches de béton des immeubles, adossés au mur les
-   bras croisés ; personne devant une porte de boutique.
-4. **Boombox** : deux danseurs autour d'une radiocassette ; de la salsa en s'approchant
-   (le jour, pas sous la pluie). Volume ?
-5. Sous la pluie, tout ce monde rentre ; la nuit, les boombox se taisent.
+16. Camion poubelle (le jour, en ville) : arrêts, deux éboueurs ramassent et jettent les
+    sacs, la benne se lève et grince. Le voler : tout le monde s'enfuit ; il est lourd.
+17. Feu de poubelle : le camion de pompiers arrive sirène hurlante, deux lances, fumée
+    blanche. Faire sauter une voiture : les pompiers viennent éteindre l'épave.
+18. Malaise : quelqu'un à terre, un témoin au téléphone ; l'ambulance, la civière, départ en
+    trombe. Un passant abattu : l'ambulance vient parfois le chercher.
+19. Contrôle de police contre un mur : le suspect détale, se fait plaquer, tout le monde
+    monte. Tirer à côté : tout le monde s'enfuit.
+20. Les secours freinent devant elle au lieu de l'écraser ? Ils se volent (l'équipe fuit) ?
+21. Fréquence des urgences (une toutes les 1 à 3 minutes) : trop, pas assez ?
 
-## À tester sur le téléphone (Vie 1/6)
+**Histoires et petits boulots**
 
-1. **Attentes** : lâcher le joystick 5 s ; Marisol met les mains sur les hanches, s'évente
-   (de jour), regarde autour d'elle, ajuste son haut. Naturel ? Trop souvent ?
-2. **Salut** : immobile près d'un passant qui se promène, elle lui fait signe et il répond.
-3. **Virages** : elle penche dans les virages en courant ; dans la foule, elle rentre les
-   épaules.
-4. **Inertie** : départs et arrêts un peu plus doux ; toujours assez nerveuse pour esquiver ?
+22. Vol de sac : en s'approchant, la dame crie, le voleur détale ; l'abattre fait tomber le
+    sac (60 à 150 $).
+23. Vendeur de « Rolux » : rester devant lui coûte 20 $ et il file ; le rattraper rend
+    l'argent.
+24. Mariage qui danse (le jour), frère Ezequiel sur sa caisse, tournage d'une télénovela
+    (le jour) : les répliques font-elles sourire ? Fréquence des histoires ?
+25. Ambulancière : au volant de l'ambulance, « Ambulancière » ; charger le blessé allongé,
+    l'hôpital au chrono, sirène ; « Fin du service » coupe la sirène.
+26. Pompière : au volant du camion, « Pompière » ; arrêtée près de la poubelle en feu, la
+    lance du toit arrose et le feu baisse ; partir : il reprend.
 
-## À tester sur le téléphone (Rétro 5/5, version 1.2.0)
+**Sons de la rue (Vie 6)**
 
-1. **Musique** : basse qui saute d'octave, grosse caisse claire « années 80 », nappes qui
-   pompent ; au calme, en mission, en poursuite. Trop forte, répétitive ?
-2. **Autoradio** : en montant dans une voiture, un grésillement court puis la musique
-   reprend ailleurs ; rien à moto, en bateau ni en avion.
-3. L'écran titre affiche bien la version 1.2.0 ; la mise à jour s'installe par-dessus.
+27. Le soir (après 18 h 30) au centre-ville, au front de mer, à la marina : de la musique
+    latine étouffée derrière certaines fenêtres en passant devant. Trop fort, trop rare ?
+28. La nuit, tout près d'une enseigne : le bourdonnement du néon (plus fort si elle
+    grésille). Gênant ?
+29. La nuit en ville, sans être recherchée : une sirène au loin de temps en temps.
 
-## À tester sur le téléphone (Rétro 4/5)
+**Version**
 
-1. **Ombres en disques** sous Marisol, les passants et les voitures (rendu rétro) : bien
-   posées ? Pas d'ombre au volant ni à la nage. Avec « Rétro : Non », les vraies ombres
-   reviennent.
-2. **La nuit** : halos des phares (surtout vus de face) et des feux arrière ; à vive allure,
-   **traînées rouges** derrière les voitures. Trop forts, trop faibles ?
-3. **Explosion** (une voiture en feu, une roquette) : boule de feu en gros pixels, comme un
-   vieux jeu ; pas de saccade à la première.
-4. **Reflets peints** sur les fenêtres des immeubles et les vitres des voitures.
-5. Images/s au centre-ville, de jour et de nuit, comparées à la version précédente.
-
-## À tester sur le téléphone (Rétro 3/5)
-
-1. **Ghetto** : cartons et sacs contre les murs, herbes au pied des façades, linge qui
-   sèche aux étages et **bouge au vent**, voitures sur parpaings dans les terrains vagues.
-2. **Devant les boutiques** : étals de fruits sous les auvents (ghetto, campagne, centre),
-   terrasses de café sous parasol délavé (centre, plage, marina), kiosques à journaux.
-   On passe toujours sur le trottoir ? Rien qui bloque une porte ?
-3. **Port** : caisses de poisson, filets et pneus au bord du quai, à côté des échelles.
-4. Images/s au ghetto et au centre-ville (plus d'objets à l'écran).
-
-## À tester sur le téléphone (Rétro 2/5)
-
-1. **Néons la nuit** : enseignes en lame (HOTEL, CLUB, DISCO, SURF...) sur le front de mer,
-   au centre-ville et à la marina ; lisibles de la rue ? assez lumineuses, ou trop ?
-2. **Ghetto** : quelques enseignes fatiguées (BODEGA, LIQUOR, TACOS...) dont des lettres
-   grésillent ou sont éteintes ; drôle ou agaçant ?
-3. **Lampadaires** : lumière orange sodium au ghetto et au port, rosée en bord de mer.
-4. **Palmiers** de la plage et de la marina : spots roses, cyan et violets à leur pied la nuit.
-5. **Couleurs de jour** : façades pastel à la plage, à la marina et dans Les Hauts ;
-   béton et rouille au ghetto et au port. Le contraste est-il assez fort ?
-6. Images/s la nuit sur le front de mer (beaucoup de néons d'un coup).
-
-## À tester sur le téléphone (Rétro 1/5)
-
-1. **Images/s** : le jeu tient-il mieux les 60 images/s qu'avant (« ça lag à 30 FPS ») ?
-   L'affichage des statistiques donne maintenant « rétro 800×360 » et le temps GPU des deux
-   images. Chaleur après 20 minutes ?
-2. **Lisibilité** : en Hybride, voit-on assez bien les passants, les voitures et les
-   panneaux au loin ? Le mode PS1 (Réglages, « Rétro ») est-il jouable ou trop flou ?
-3. **Tremblement** des bâtiments et des voitures quand la caméra tourne : agréable,
-   discret, ou fatigant ? (en PS1 il est volontairement fort).
-4. **Tramage** : les dégradés du ciel ont-ils un grain fin plutôt que des bandes ? Est-ce
-   que ça fait « sale » sur l'écran du téléphone ?
-5. **Coucher de soleil** (vers 17 h 30 à 18 h, face à l'ouest, par exemple depuis Les Hauts
-   ou la plage) : le grand soleil rayé, la bande rose, la mer ; la nuit violette et les étoiles.
-6. **Brume** rose le jour : trop forte (tout paraît délavé au loin) ou juste ?
-7. **HUD** : l'argent vert fluo, la vie rose, l'heure dorée, l'italique gras ; les étoiles de
-   recherche rose et bleu. Lisible en plein soleil ?
-8. Réglage « Rétro : Non » : on retrouve exactement l'ancien rendu.
+30. L'écran titre affiche 1.3.0, la mise à jour s'installe par-dessus et garde la partie.
+31. Une longue session (30 min) : pas de plantage, pas de ralentissement qui s'installe.
 
 ## v1.1 « Armes lourdes » : avancement
 
@@ -437,7 +416,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 6/6 : sons, mesures, version) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : les retours du joueur sur la liste « Rétro et Vie » (version 1.3.0), puis sur les listes « À tester » plus anciennes (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
