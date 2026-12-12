@@ -1155,7 +1155,8 @@ func test_job_vehicles() -> void:
 	assert_true(VehicleCatalog.PATHS.has(taxi.resource_path), "le taxi est au catalogue")
 	assert_true(taxi.livery, "il garde son jaune")
 	assert_true(VehicleCatalog.is_car(taxi), "une voiture (la dépanneuse peut l'emmener)")
-	for pair: Array in [["taxi", &"taxi"], ["furgon", &"livraison"], ["sedanita", &""], ["patrulla", &""]]:
+	for pair: Array in [["taxi", &"taxi"], ["furgon", &"livraison"], ["sedanita", &""], ["patrulla", &""],
+			["ambulancia_milagro", &"ambulance"], ["bomba_furiosa", &"pompier"], ["basurero", &""]]:
 		var v := Vehicle.create(load("res://data/vehicles/%s.tres" % pair[0]))
 		assert_eq(Jobs.kind_for(v), pair[1], "%s : job %s" % pair)
 		v.free()
@@ -1226,6 +1227,80 @@ func test_taxi_shift() -> void:
 	jobs.press(taxi)
 	assert_eq(missions.run, null, "fin du service")
 	assert_eq(jobs.kind, &"", "plus de job")
+
+
+## Jalon « Vie » (5/6) : ambulancière. Un blessé allongé, sirène, l'hôpital.
+func test_ambulance_shift() -> void:
+	var missions := _missions()
+	var jobs := _jobs(missions)
+	var amb := _drive("res://data/vehicles/ambulancia_milagro.tres")
+	assert_eq(jobs.button_text(amb), "Ambulancière")
+	var money := GameState.money
+	jobs.press(amb)
+	assert_true(missions.is_running(), "première urgence")
+	assert_true(amb.siren_on, "sirène hurlante")
+	var pickup := missions.run.current() as StepPickup
+	var patient := missions.run.props[0] as CharacterVisual
+	assert_eq(patient.get_target_pose(), CharacterVisual.Pose.LIE, "le blessé est allongé")
+	_place(pickup.point + Vector3(2, 0.3, 0))
+	await physics_frames(3)
+	assert_eq(missions.run.step, 1, "chargé")
+	var drop := missions.run.current() as StepGoTo
+	var hospital := _world.map.service(ServiceModel.HOPITAL)
+	assert_true(drop.point.distance_to(hospital.exit) < 50.0, "direction l'hôpital")
+	_place(drop.point + Vector3(2, 0.3, 0))
+	amb.speed = 0.0
+	await physics_frames(4)
+	assert_eq(missions.run, null, "patient livré")
+	assert_true(GameState.money > money, "payée")
+	assert_eq(int(GameState.flags.get("record_ambulance", 0)), 1, "record")
+	jobs.stop()
+	assert_false(amb.siren_on, "fin du service : sirène coupée")
+
+
+## Pompière : arrêtée près de la poubelle en feu, la lance l'éteint ; partie
+## trop loin, le feu reprend.
+func test_firefighter_shift() -> void:
+	var missions := _missions()
+	var jobs := _jobs(missions)
+	var truck := _drive("res://data/vehicles/bomba_furiosa.tres")
+	assert_eq(jobs.button_text(truck), "Pompière")
+	var money := GameState.money
+	jobs.press(truck)
+	assert_true(missions.is_running(), "première intervention")
+	var fire := missions.run.current() as StepExtinguish
+	assert_true(fire != null, "un feu à éteindre")
+	assert_true(fire.time_limit > 0.0, "chrono")
+	fire.duration = 0.5
+	assert_eq(fire.tick(missions.run, 0.2), MissionStep.Result.RUNNING, "loin : rien")
+	assert_almost(fire.strength(missions.run), 1.0, 0.001, "le feu ne baisse pas")
+	_place(fire.point + Vector3(6, 0.3, 0))
+	truck.speed = 14.0
+	fire.tick(missions.run, 0.2)
+	assert_almost(fire.strength(missions.run), 1.0, 0.001, "en roulant : on n'arrose pas")
+	truck.speed = 0.0
+	await physics_frames(3)
+	var jet := (missions.run.vars["feu_0"] as Node).get_node("Lance") as CPUParticles3D
+	assert_true(fire.strength(missions.run) < 1.0, "arrêtée à côté : le feu baisse")
+	assert_true(jet.emitting, "la lance arrose")
+	await physics_frames(45)
+	assert_eq(missions.run, null, "feu éteint")
+	assert_true(GameState.money > money, "payée")
+	assert_eq(int(GameState.flags.get("record_pompier", 0)), 1, "record")
+	jobs.stop()
+
+
+## Trop lente : la poubelle a fini de brûler.
+func test_fire_burns_out_when_late() -> void:
+	var missions := _missions()
+	var jobs := _jobs(missions)
+	var truck := _drive("res://data/vehicles/bomba_furiosa.tres")
+	jobs.press(truck)
+	var fire := missions.run.current() as StepExtinguish
+	assert_eq(fire.tick(missions.run, fire.time_limit + 1.0), MissionStep.Result.FAILED, "trop tard")
+	assert_eq(missions.run.fail_reason, fire.late_text)
+	missions.abandon()
+	await physics_frames(1)
 
 
 func test_failed_fare_keeps_the_taxi() -> void:

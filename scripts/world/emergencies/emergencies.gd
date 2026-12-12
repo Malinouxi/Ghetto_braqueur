@@ -28,15 +28,23 @@ const DISTURB := 30.0
 const BODY_PICKUP := 0.5
 ## Urgences au hasard : [type, poids le jour, poids la nuit].
 const KINDS := [[&"feu", 0.35, 0.4], [&"malaise", 0.4, 0.25], [&"bagarre", 0.25, 0.45]]
+## Les petites histoires (`StreetStory`, étape 5) : entre deux, la première,
+## au plus en même temps. Le jour seulement pour le mariage et le tournage.
+const STORY_EVERY := Vector2(80.0, 170.0)
+const STORY_FIRST := 25.0
+const MAX_STORIES := 2
+const DAY_STORIES: Array[StringName] = [&"mariage", &"tournage"]
 
 var map: IslandMap
 var traffic: Traffic
 var pedestrians: Pedestrians
+var pickups: Pickups
 var target: Node3D
 var incidents: Array[Incident] = []
 ## Débrayé (tests, menu Debug).
 var auto := true
 var _next := FIRST
+var _next_story := STORY_FIRST
 var _calls := {}
 var _rng := RandomNumberGenerator.new()
 
@@ -67,11 +75,16 @@ func _process(delta: float) -> void:
 			remove(inc)
 	if not auto or target == null:
 		return
+	_next_story -= delta
+	if _next_story <= 0.0:
+		_next_story = _rng.randf_range(STORY_EVERY.x, STORY_EVERY.y)
+		if story_count() < MAX_STORIES:
+			start(pick_story(DayNight.night > 0.5), camera)
 	_next -= delta
 	if _next > 0.0:
 		return
 	_next = _rng.randf_range(EVERY.x, EVERY.y)
-	if incidents.size() >= MAX_INCIDENTS:
+	if incidents.size() - story_count() >= MAX_INCIDENTS:
 		return
 	start(pick_kind(DayNight.night > 0.5, GameState.wanted.stars if GameState.wanted else 0), camera)
 
@@ -94,7 +107,25 @@ func pick_kind(night: bool, stars: int) -> StringName:
 	return &"feu"
 
 
-## Lance une urgence de type `kind` hors de la vue de `camera` (null : où que
+func story_count() -> int:
+	var n := 0
+	for inc in incidents:
+		if inc is StreetStory:
+			n += 1
+	return n
+
+
+## L'histoire tirée au sort (pas de mariage ni de tournage la nuit).
+func pick_story(night: bool) -> StringName:
+	var pool: Array[StringName] = []
+	for k in StreetStory.KINDS:
+		if night and k in DAY_STORIES:
+			continue
+		pool.append(k)
+	return pool[_rng.randi() % pool.size()]
+
+
+## Lance une urgence (ou une histoire, `StreetStory.KINDS`) de type `kind` hors de la vue de `camera` (null : où que
 ## ce soit, `at` imposé si donné). Renvoie l'urgence, ou null.
 func start(kind: StringName, camera: Camera3D, at := Vector3.INF) -> Incident:
 	var here := target.global_position if target else Vector3.ZERO
@@ -122,7 +153,17 @@ func start(kind: StringName, camera: Camera3D, at := Vector3.INF) -> Incident:
 			arrest.heroine = target
 			inc = arrest
 		_:
-			return null
+			if not kind in StreetStory.KINDS:
+				return null
+			var spot := at if at != Vector3.INF else _sidewalk_spot(here, camera, 1.4)
+			if spot == Vector3.INF:
+				return null
+			var story := StreetStory.new()
+			story.kind = kind
+			story.position = spot
+			story.heroine = target
+			story.pickups = pickups
+			inc = story
 	_adopt(inc)
 	return inc
 
@@ -250,9 +291,9 @@ func _wall_point(here: Vector3, camera: Camera3D, at: Vector3) -> IslandMap.Scen
 
 func _on_stimulus(kind: StringName, origin: Vector3, _radius: float, source: Node) -> void:
 	if kind == &"coup_de_feu" or kind == &"agression" or kind == &"mort":
-		for inc in incidents:
-			if inc is ArrestIncident and inc.global_position.distance_to(origin) < DISTURB:
-				(inc as ArrestIncident).disturb(origin)
+		for inc: Incident in incidents.duplicate():
+			if inc.global_position.distance_to(origin) < DISTURB:
+				inc.disturb(origin)
 	if kind == &"mort" and source is Pedestrian and target:
 		if origin.distance_to(target.global_position) > FAR * 1.5 or _rng.randf() > BODY_PICKUP:
 			return

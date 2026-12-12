@@ -1,15 +1,19 @@
 class_name Jobs
 extends Node
-## Jobs répétables : courses de taxi (au volant d'un taxi) et livraisons
-## express (au volant d'un fourgon). Le HUD montre un bouton quand elle
+## Jobs répétables : courses de taxi (au volant d'un taxi), livraisons
+## express (au volant d'un fourgon), et depuis le jalon « Vie » (étape 5)
+## ambulancière (un blessé à conduire à l'hôpital) et pompière (des feux de
+## poubelle à éteindre au jet du camion), sirène hurlante. Le HUD montre un bouton quand elle
 ## conduit l'un des deux ; chaque niveau est une petite mission construite à
 ## la volée (MissionData.job) et jouée par Missions. Réussie, la suivante
 ## démarre tant qu'elle reste au volant, un peu plus loin et un peu plus vite.
 ## Meilleur niveau : GameState.flags["record_<job>"].
 
 const KINDS := {
-	&"taxi": {"styles": [&"taxi"], "tag": &"taxi", "start": "Faire le taxi", "unit": "course"},
-	&"livraison": {"styles": [&"van"], "tag": &"fourgon", "start": "Livraisons express", "unit": "tournée"},
+	&"taxi": {"styles": [&"taxi"], "tag": &"taxi", "start": "Faire le taxi", "done": ["course réussie", "courses réussies"]},
+	&"livraison": {"styles": [&"van"], "tag": &"fourgon", "start": "Livraisons express", "done": ["tournée réussie", "tournées réussies"]},
+	&"ambulance": {"styles": [&"ambulance"], "tag": &"ambulance", "start": "Ambulancière", "done": ["patient sauvé", "patients sauvés"]},
+	&"pompier": {"styles": [&"fire"], "tag": &"camion", "start": "Pompière", "done": ["intervention réussie", "interventions réussies"]},
 }
 ## Pause entre deux niveaux (s).
 const NEXT_DELAY := 2.5
@@ -29,6 +33,17 @@ const PARCEL_LINES := [
 	"marisol|Des cassettes pirates. Tout le monde veut le dernier Julio.",
 	"marisol|Un colis pour le Maire. Ça sent le jambon et les pots-de-vin.",
 	"marisol|Douze flamants roses en plastique. Express, bien sûr.",
+]
+const AMBULANCE_LINES := [
+	"patient|Je suis tombé du balcon. Enfin, on m'a aidé à tomber.",
+	"patient|C'est grave, docteur ? ... Vous êtes docteur ? Vous avez un pistolet.",
+	"patient|Doucement dans les virages, j'ai encore un bout de dauphin dans le ventre.",
+	"patient|Mettez la sirène ! J'ai toujours rêvé d'entendre ma propre sirène.",
+]
+const FIRE_LINES := [
+	"marisol|Une poubelle en feu. Le seul barbecue gratuit de Puerto Ghetto.",
+	"marisol|Le camion fait du 40 en côte, mais il a une sirène. Ça compense.",
+	"marisol|Éteindre des feux. Pour une fois, ce n'est pas moi qui les allume.",
 ]
 
 static var current: Jobs
@@ -98,12 +113,15 @@ func stop() -> void:
 	if kind == &"":
 		return
 	var done := level - 1
-	var unit: String = KINDS[kind]["unit"]
+	var words: Array = KINDS[kind]["done"]
+	var p := missions.world.player if missions and missions.world else null
+	if p and p.vehicle and p.vehicle.data.is_emergency():
+		p.vehicle.set_siren(false)
 	kind = &""
 	_next_timer = -1.0
 	if missions and missions.run and missions.run.data.job != &"":
 		missions.abandon()
-	EventBus.toast_requested.emit("Fin du service : %d %s%s réussie%s." % [done, unit, "s" if done > 1 else "", "s" if done > 1 else ""])
+	EventBus.toast_requested.emit("Fin du service : %d %s." % [done, words[1] if done > 1 else words[0]])
 
 
 func _launch(v: Vehicle) -> void:
@@ -113,6 +131,8 @@ func _launch(v: Vehicle) -> void:
 		EventBus.toast_requested.emit("Pas de client dans le coin. Essaie en ville.")
 		kind = &""
 		return
+	if v.data.is_emergency():
+		v.set_siren(true)
 	missions.start(data, {KINDS[kind]["tag"]: v})
 
 
@@ -178,6 +198,54 @@ static func build(k: StringName, lvl: int, from: Vector3, map: IslandMap, rng: R
 		data.steps = [pick, go]
 		data.reward = snappedi(30 + roundi(route_length(map, pickup[0], drop[0]) * 0.08) + 10 * lvl, 5)
 		data.outro = PackedStringArray(["client|Merci ! Gardez la monnaie. Enfin, ce qu'il en reste."])
+	elif k == &"ambulance":
+		data.title = "Urgence n°%d" % lvl
+		var hospital := hospital_curb(map, rng)
+		var victim := curb_point(map, rng, from, 120.0, 380.0 + 30.0 * mini(lvl, 8))
+		if victim.is_empty() or hospital == Vector3.INF:
+			return null
+		var pick := StepPickup.new()
+		pick.point = victim[0]
+		pick.heading = victim[1]
+		pick.vehicle = tag
+		pick.look_seed = rng.randi()
+		pick.pose = CharacterVisual.Pose.LIE
+		pick.style = [&"moyen", &"ghetto", &"affaires", &"plage"][rng.randi() % 4]
+		pick.text = "Un blessé t'attend (repère jaune). Fonce !"
+		pick.board_text = "Arrête-toi : on charge le blessé."
+		pick.checkpoint = true
+		var go := _drop(hospital, tag, route_length(map, victim[0], hospital) / pace + 15.0)
+		go.text = "Conduis-le à l'hôpital San Judas !"
+		go.stop_text = "Arrête-toi devant l'hôpital !"
+		go.late_text = "Trop tard : le patient est guéri tout seul et refuse de payer."
+		go.min_health = 0.25
+		go.lines = PackedStringArray([AMBULANCE_LINES[rng.randi() % AMBULANCE_LINES.size()]])
+		data.steps = [pick, go]
+		data.reward = snappedi(45 + roundi(route_length(map, victim[0], hospital) * 0.08) + 12 * lvl, 5)
+		data.outro = PackedStringArray(["patient|Merci, docteur ! ... Ah non, c'est la fille qui a volé l'ambulance."])
+	elif k == &"pompier":
+		data.title = "Intervention n°%d" % lvl
+		var fires := mini(1 + (lvl - 1) / 2, 3)
+		var at := from
+		var steps: Array = []
+		for i in fires:
+			var spot := curb_point(map, rng, at, 120.0, 380.0)
+			if spot.is_empty():
+				return null
+			var fire := StepExtinguish.new()
+			fire.point = spot[0]
+			fire.vehicle = tag
+			fire.duration = 6.0
+			fire.time_limit = ceilf(route_length(map, at, spot[0]) / pace + 24.0)
+			fire.text = "Une poubelle flambe (%d/%d) ! Arrête-toi à côté pour l'arroser." % [i + 1, fires] if fires > 1 \
+					else "Une poubelle flambe ! Arrête-toi à côté pour l'arroser."
+			if i == 0:
+				fire.lines = PackedStringArray([FIRE_LINES[rng.randi() % FIRE_LINES.size()]])
+			fire.checkpoint = i == 0
+			steps.append(fire)
+			at = spot[0]
+		data.steps = steps
+		data.reward = snappedi(50 * fires + 15 * lvl, 5)
 	else:
 		data.title = "Tournée n°%d" % lvl
 		var drops := mini(1 + (lvl - 1) / 2, 3)
@@ -244,6 +312,48 @@ static func curb_point(map: IslandMap, rng: RandomNumberGenerator, near: Vector3
 		var to_road := -across * side
 		return [p, atan2(-to_road.x, -to_road.z)]
 	return []
+
+
+## Le bord du trottoir le plus proche de la porte de l'hôpital (INF : pas
+## d'hôpital).
+static func hospital_curb(map: IslandMap, _rng: RandomNumberGenerator) -> Vector3:
+	if map == null:
+		return Vector3.INF
+	var svc := map.service(ServiceModel.HOPITAL)
+	if svc == null:
+		return Vector3.INF
+	return nearest_curb(map, svc.exit)
+
+
+## Le point de bord de trottoir (rue, avenue ou route) le plus proche de `near`.
+static func nearest_curb(map: IslandMap, near: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var best_d := INF
+	for road in map.roads:
+		if road.type == &"piste":
+			continue
+		var lo := road.trim_start + 4.0
+		var hi := road.length() - road.trim_end - 4.0
+		var s := lo
+		while s <= hi:
+			var at: Array = IslandBuilder.road_point(road, s)
+			s += 3.0
+			var center: Vector3 = at[0]
+			if Vector2(center.x - near.x, center.z - near.z).length() > best_d + road.half_width + 2.0:
+				continue
+			var along: Vector3 = at[1]
+			var across := Vector3(-along.z, 0.0, along.x).normalized()
+			for side: float in [-1.0, 1.0]:
+				var p := center + across * side * (road.half_width + 1.0)
+				var d := Vector2(p.x - near.x, p.z - near.z).length()
+				if d >= best_d:
+					continue
+				var clearance := map.road_clearance_at(p.x, p.z).x
+				if clearance < 0.4 or clearance > IslandGenerator.SIDEWALK - 0.4:
+					continue
+				best_d = d
+				best = Vector3(p.x, map.ground_at(p.x, p.z), p.z)
+	return best
 
 
 ## Longueur du trajet par les routes (à vol d'oiseau × 1,4 sans graphe).

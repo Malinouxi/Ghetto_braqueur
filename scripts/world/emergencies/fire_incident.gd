@@ -120,6 +120,27 @@ func _spray_spot(i: int) -> Vector3:
 
 ## Le jet d'une lance : gouttes blanches tirées vers le feu, qui retombent.
 func _jet(v: CharacterVisual) -> CPUParticles3D:
+	var j := jet_particles()
+	add_child(j)
+	j.top_level = true
+	var hand := v.global_position + Vector3(0, 1.15, 0) + (-v.global_basis.z) * 0.5
+	j.global_position = hand
+	aim_jet(j, global_position + Vector3(0, 0.9, 0) - hand)
+	j.emitting = true
+	return j
+
+
+## Le jet tiré dans la direction `to` (du monde), un peu au-dessus (il retombe).
+static func aim_jet(j: CPUParticles3D, to: Vector3) -> void:
+	var d := to
+	d.y += to.length() * 0.18
+	j.direction = d.normalized()
+	j.initial_velocity_min = clampf(to.length() * 0.85 + 3.0, 8.0, 18.0)
+	j.initial_velocity_max = j.initial_velocity_min * 1.15
+
+
+## Les gouttes d'une lance (à poser, orienter avec `aim_jet`, puis allumer).
+static func jet_particles() -> CPUParticles3D:
 	var j := VehicleModel.build_wheel_particles()
 	j.name = "Lance"
 	j.amount = 36
@@ -135,14 +156,6 @@ func _jet(v: CharacterVisual) -> CPUParticles3D:
 	var ramp := Gradient.new()
 	ramp.colors = PackedColorArray([Color(0.85, 0.95, 1.0, 0.9), Color(0.7, 0.85, 1.0, 0.0)])
 	j.color_ramp = ramp
-	add_child(j)
-	j.top_level = true
-	var hand := v.global_position + Vector3(0, 1.15, 0) + (-v.global_basis.z) * 0.5
-	j.global_position = hand
-	var to := global_position + Vector3(0, 0.9, 0) - hand
-	to.y += to.length() * 0.18
-	j.direction = to.normalized()
-	j.emitting = true
 	return j
 
 

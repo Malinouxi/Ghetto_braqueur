@@ -23,7 +23,7 @@ extends Node3D
 ## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
 ## bateau amarré), helistation (à côté de l'hélicoptère d'une aire), avion
 ## (à côté d'une avionnette de l'aérodrome), echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
-## --eboueurs (un camion poubelle part juste devant elle), --urgence=feu|malaise|bagarre,
+## --eboueurs (un camion poubelle part juste devant elle), --urgence=feu|malaise|bagarre (ou une histoire : voleur, montres, mariage...),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -189,6 +189,7 @@ func _ready() -> void:
 	pickups.name = "Ramassage"
 	pickups.map = map
 	add_child(pickups)
+	emergencies.pickups = pickups
 	if not GameState.arsenal.has(&"batte"):
 		pickups.place_weapon(&"batte", bat_spot())
 	var cabin: Dictionary = map.wild_spots.get(Wilds.CABIN, {})
@@ -443,7 +444,7 @@ func _apply_command_line() -> void:
 			var what := arg.trim_prefix("--mission=")
 			get_tree().create_timer(1.0).timeout.connect(_debug_mission.bind(what))
 		elif arg.begins_with("--job="):
-			# Captures : au volant d'un taxi (ou d'un fourgon), service lancé.
+			# Captures : au volant d'un taxi (fourgon, ambulance, camion de pompiers), service lancé.
 			get_tree().create_timer(1.0).timeout.connect(_debug_job.bind(arg.trim_prefix("--job=")))
 		elif arg.begins_with("--rallye"):
 			# Captures : au départ du rallye, dans un véhicule (cabra_125...), course lancée.
@@ -565,7 +566,8 @@ func _debug_mission(what: String) -> void:
 
 
 func _debug_job(what: String) -> void:
-	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % ("taxi" if what == "taxi" else "furgon")))
+	var files := {"taxi": "taxi", "livraison": "furgon", "ambulance": "ambulancia_milagro", "pompier": "bomba_furiosa"}
+	var v := Vehicle.create(load("res://data/vehicles/%s.tres" % files.get(what, "furgon")))
 	var forward := player.facing()
 	v.transform = Transform3D(player.model.global_basis, player.global_position + forward * 4.0 + Vector3.UP * 0.5)
 	add_child(v)

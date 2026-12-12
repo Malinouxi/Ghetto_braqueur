@@ -10,6 +10,11 @@ const STOP_KMH := 8.0
 @export var heading := 0.0
 @export var vehicle: StringName = &"taxi"
 @export var look_seed := 0
+## Pose du client (`CharacterVisual.Pose`, 0 : debout) et tenue imposée
+## (vide : au hasard). Ambulance : un blessé allongé.
+@export var pose := 0
+@export var style: StringName = &""
+@export var board_text := "Arrête-toi : le client monte."
 
 
 func begin(run: MissionRun) -> void:
@@ -22,7 +27,10 @@ func begin(run: MissionRun) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = look_seed
 	var styles := ["moyen", "affaires", "plage", "ghetto"]
-	client.setup(CharacterLook.random(StringName(styles[rng.randi() % styles.size()]), rng))
+	var chosen := style if style != &"" else StringName(styles[rng.randi() % styles.size()])
+	client.setup(CharacterLook.random(chosen, rng))
+	if pose != 0:
+		client.set_pose(pose as CharacterVisual.Pose, true)
 	client.visibility_range_end = 160.0
 	run.missions.add_child(client)
 	client.global_position = point
@@ -44,7 +52,7 @@ func objective(run: MissionRun) -> String:
 		return "Remonte dans ton %s !" % run.vehicle_name(vehicle)
 	var at := run.actor_position()
 	if Vector2(at.x - point.x, at.z - point.z).length() < RADIUS:
-		return "Arrête-toi : le client monte."
+		return board_text
 	return text
 
 

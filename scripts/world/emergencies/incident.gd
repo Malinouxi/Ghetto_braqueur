@@ -147,6 +147,12 @@ func _flee(v: Variant, look: CharacterLook, danger: Vector3) -> void:
 	visual.queue_free()
 
 
+## Un coup de feu ou une agression à côté (`Emergencies._on_stimulus`) :
+## rien par défaut.
+func disturb(_danger: Vector3) -> void:
+	pass
+
+
 func _on_stolen(danger: Vector3) -> void:
 	scatter(danger)
 

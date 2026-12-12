@@ -180,6 +180,112 @@ func test_exploded_car_calls_firefighters() -> void:
 	assert_eq(em.incidents.size(), 1, "un seul feu par épave")
 
 
+# --- Les petites histoires (étape 5) ----------------------------------------------
+
+## Pas de mariage ni de tournage la nuit ; les histoires ne comptent pas
+## dans le plafond des urgences.
+func test_story_kinds() -> void:
+	var em := Emergencies.new()
+	var seen := {}
+	for k in 300:
+		var kind := em.pick_story(true)
+		assert_false(kind in Emergencies.DAY_STORIES, "la nuit : %s" % kind)
+		seen[em.pick_story(false)] = true
+	assert_eq(seen.size(), StreetStory.KINDS.size(), "le jour, toutes")
+	em.free()
+
+
+## Une histoire posée près d'elle : ses personnages, ses répliques.
+func test_wedding_has_cast_and_lines() -> void:
+	var w := _setup()
+	var em: Emergencies = w["em"]
+	var heroine: Node3D = w["heroine"]
+	var wedding := em.start(&"mariage", null) as StreetStory
+	assert_true(wedding != null, "un mariage")
+	if wedding == null:
+		return
+	assert_eq(wedding.cast.size(), 6, "les mariés et quatre invités")
+	assert_eq(wedding.responder_file(), "", "pas de secours")
+	var toasts: Array[String] = []
+	var on_toast := func(t: String) -> void: toasts.append(t)
+	EventBus.toast_requested.connect(on_toast)
+	wedding.tick(DT)
+	assert_true(toasts.is_empty(), "trop loin pour entendre")
+	heroine.global_position = wedding.global_position + Vector3(6, 0, 0)
+	wedding.tick(DT)
+	wedding.tick(StreetStory.LINE_EVERY + 0.1)
+	EventBus.toast_requested.disconnect(on_toast)
+	assert_eq(toasts.size(), 2, "une réplique de temps en temps")
+	assert_true(toasts[0] != toasts[1], "pas deux fois la même")
+	var dancers := 0
+	for c: Dictionary in wedding.cast:
+		if (c["visual"] as CharacterVisual).get_target_pose() == CharacterVisual.Pose.DANCE:
+			dancers += 1
+	assert_eq(dancers, 4, "les invités dansent")
+
+
+## Le vol de sac : quand elle approche, le voleur détale ; abattu, il laisse
+## tomber le sac.
+func test_bag_snatcher_drops_the_bag() -> void:
+	var w := _setup()
+	var em: Emergencies = w["em"]
+	var heroine: Node3D = w["heroine"]
+	var pickups := Pickups.new()
+	pickups.map = w["map"]
+	add_node(pickups)
+	em.pickups = pickups
+	var story := em.start(&"voleur", null) as StreetStory
+	if story == null:
+		assert_true(false, "pas d'histoire")
+		return
+	story.tick(DT)
+	assert_eq(story.runner, null, "elle est loin : rien")
+	heroine.global_position = story.global_position + Vector3(12, 0, 0)
+	story.tick(DT)
+	assert_true(story.runner != null, "le voleur détale")
+	assert_true(story.runner.alive)
+	var before := pickups.count()
+	story.runner.alive = false
+	story.tick(DT)
+	assert_true(story.finished)
+	assert_eq(pickups.count(), before + 1, "le sac tombe")
+	assert_between(pickups.total(), 60, 150, "de l'argent dedans")
+
+
+## Le vendeur de montres : rester devant lui coûte 20 $ et il file.
+func test_watch_seller_scams_her() -> void:
+	var w := _setup()
+	var em: Emergencies = w["em"]
+	var heroine: Node3D = w["heroine"]
+	GameState.new_game()
+	var story := em.start(&"montres", null) as StreetStory
+	if story == null:
+		assert_true(false, "pas d'histoire")
+		return
+	var money := GameState.money
+	heroine.global_position = story.global_position + Vector3(2, 0, 0)
+	for k in 10:
+		story.tick(0.3)
+	assert_eq(GameState.money, money - StreetStory.SCAM_PRICE, "20 $ pour l'avoir regardée")
+	assert_true(story.runner != null, "il file")
+	GameState.new_game()
+
+
+## Un coup de feu à côté : la noce s'enfuit.
+func test_gunshot_scatters_a_story() -> void:
+	var w := _setup()
+	var em: Emergencies = w["em"]
+	var peds: Pedestrians = w["peds"]
+	var story := em.start(&"predicateur", null) as StreetStory
+	if story == null:
+		assert_true(false, "pas d'histoire")
+		return
+	var before := peds.active_count()
+	em._on_stimulus(&"coup_de_feu", story.global_position + Vector3(4, 0, 0), 40.0, null)
+	assert_true(story.finished)
+	assert_eq(peds.active_count(), before + 4, "le prédicateur et ses fidèles s'enfuient")
+
+
 func _send(em: Emergencies, inc: Incident) -> bool:
 	for attempt in 10:
 		if em.send_responder(inc, 60.0, 140.0, null):

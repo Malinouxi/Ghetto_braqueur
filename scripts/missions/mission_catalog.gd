@@ -66,6 +66,7 @@ const GIVERS := {
 const SPEAKERS := {
 	&"kevin": {"name": "Le Grand Kévin", "color": Color(0.35, 0.75, 1.0)},
 	&"client": {"name": "Client", "color": Color(0.85, 0.85, 0.8)},
+	&"patient": {"name": "Patient", "color": Color(0.95, 0.75, 0.75)},
 	# Acte 2 : la chef des Barracudas, par radio.
 	&"barracuda": {"name": "La Barracuda", "color": Color(0.25, 0.9, 0.85)},
 	# Acte 3 : le vieux bijoutier de la Joyería Oro Puro.

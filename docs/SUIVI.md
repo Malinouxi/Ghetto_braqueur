@@ -22,9 +22,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
-| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 4 sur 6 faites, à tester sur le téléphone (listes plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 5 sur 6 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Vie (4/6) : les urgences ». 554 tests, 0 échec.
+Dernier commit : « Vie (5/6) : histoires et petits boulots ». 562 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -193,10 +193,35 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    Camion de pompiers « Bomba Furiosa » et ambulance « Ambulancia Milagro » en boîtes
    (pas de Blender ici) ; volables (l'équipe s'enfuit). Capture :
    `--urgence=feu|malaise|bagarre` (devant elle, elle regarde depuis le trottoir).
-5. Événements au hasard qui racontent une petite histoire (à écrire, ton parodique) et
-   petits boulots ambulancière et pompière (comme le taxi).
+5. ✅ **Histoires et petits boulots.** `StreetStory` (`world/emergencies/`, hérite
+   d'`Incident`, sans secours) : toutes les 80 à 170 s, une petite scène sur un trottoir hors
+   de sa vue (deux au plus) : **voleur** (une dame se fait arracher son sac quand elle
+   approche ; le voleur détale, vrai passant ; abattu, le sac tombe : 60 à 150 $),
+   **montres** (vendeur de « Rolux » en imperméable : rester 2,5 s devant lui coûte 20 $,
+   il file ; le rattraper rend l'argent), **mariage** (les mariés, quatre invités qui
+   dansent), **prédicateur** (frère Ezequiel sur sa caisse, la fin du monde pour 1987),
+   **tournage** d'une télénovela (réalisateur, caméra sur trépied) ; pas de mariage ni de
+   tournage la nuit ; répliques en bulles à moins de 24 m ; un coup de feu à côté et tout
+   le monde s'enfuit (`Incident.disturb`). Petits boulots (bouton du HUD, comme le taxi) :
+   **ambulancière** (un blessé allongé à charger, puis l'hôpital San Judas au chrono ;
+   `Jobs.hospital_curb`) et **pompière** (`StepExtinguish` : une à trois poubelles en feu,
+   arrêtée à moins de 16 m la lance du toit l'éteint en 6 s, le feu reprend si elle s'en va ;
+   chrono) ; sirène allumée pendant le service. Records `record_ambulance`,
+   `record_pompier`. Captures : `--urgence=voleur|montres|mariage|predicateur|tournage`,
+   `--job=ambulance|pompier`.
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Vie 5/6)
+
+1. **Histoires** en se promenant en ville : vol de sac (rattraper le voleur, le sac tombe),
+   vendeur de montres (rester devant lui : −20 $, il file), mariage, prédicateur, tournage.
+   Les répliques font-elles sourire ? Trop souvent, pas assez ?
+2. Tirer en l'air à côté d'une histoire : tout le monde s'enfuit.
+3. **Ambulancière** : voler l'ambulance, toucher « Ambulancière », charger le blessé
+   allongé, l'hôpital au chrono, sirène ; « Fin du service » coupe la sirène.
+4. **Pompière** : voler le camion de pompiers, « Pompière », s'arrêter près de la poubelle
+   en feu : la lance du toit arrose, le feu baisse ; partir : il reprend.
 
 ## À tester sur le téléphone (Vie 4/6)
 
@@ -412,7 +437,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 5/6 : histoires et petits boulots) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 6/6 : sons, mesures, version) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

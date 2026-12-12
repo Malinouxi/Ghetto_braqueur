@@ -20,7 +20,7 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## En cours : « Puerto Ghetto vivant » (étape 4 sur 6)
+## En cours : « Puerto Ghetto vivant » (étape 5 sur 6)
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
   hanches, s'évente, regarde autour d'elle, ajuste son haut ; elle **salue** les passants
@@ -34,6 +34,11 @@ la pré-version « dev » (onglet **Releases**).
   malaises sur le trottoir (l'**ambulance** charge la victime sur une civière), **contrôles
   de police** qui tournent à la course-poursuite à pied. Camion de pompiers et ambulance
   se volent.
+- **Petites histoires** dans les rues : un vol de sac (rattraper le voleur), un vendeur de
+  fausses montres qui se paie tout seul, un mariage qui danse sur le trottoir, frère
+  Ezequiel et sa fin du monde, le tournage d'une télénovela.
+- **Petits boulots** : **ambulancière** (le blessé à l'hôpital au chrono) et **pompière**
+  (éteindre les poubelles au jet du camion), sirène hurlante.
 
 ## Version 1.2 : refonte « Rétro » (style console des années 90, Miami 1986)
 
