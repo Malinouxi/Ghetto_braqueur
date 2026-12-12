@@ -74,6 +74,8 @@ func _ready() -> void:
 		_start_job(m, _render_music)
 	for a in SoundKit.AMBIENCES:
 		_start_job(a, _render_ambience)
+	for e: StringName in MusicSynth.EXTRA:
+		_start_job(e, _render_music)
 	# Les boucles des moteurs (v1.0.5), chargées ici, calculées dans un fil.
 	var datas: Array = VehicleCatalog.load_all() + VehicleCatalog.load_boats()
 	for path in VehicleCatalog.AIR_PATHS:
@@ -94,7 +96,12 @@ class SoundJob:
 
 
 static func _render_music(id: StringName, box: SoundJob) -> void:
-	box.result = MusicSynth.render(id)
+	box.result = MusicSynth.render(id, MusicSynth.EXTRA.get(id, 8))
+
+
+## Une boucle prête (humeur, ambiance, `MusicSynth.EXTRA`), ou null.
+func stream(id: StringName) -> AudioStreamWAV:
+	return _streams.get(id)
 
 
 static func _render_ambience(id: StringName, box: SoundJob) -> void:

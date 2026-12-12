@@ -131,6 +131,11 @@ func _ready() -> void:
 	music.name = "Musique"
 	music.world = self
 	add_child(music)
+	var boomboxes := Boomboxes.create(map)
+	boomboxes.music = music
+	boomboxes.day_night = day_night
+	boomboxes.target = player
+	add_child(boomboxes)
 	parked_cars = ParkedCars.new()
 	parked_cars.name = "VoituresGarees"
 	parked_cars.map = map

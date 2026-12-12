@@ -118,6 +118,14 @@ extends Resource
 @export_range(0.0, 1.0) var kiosk_chance := 0.0
 ## Part des immeubles avec du linge qui sèche en façade.
 @export_range(0.0, 1.0) var laundry := 0.0
+## Vie des trottoirs (jalon « Vie ») : groupes qui discutent, tables de
+## dominos, perrons où s'asseoir (part des immeubles), gens adossés aux murs
+## (part des immeubles), boombox.
+@export_range(0.0, 1.0) var talk_groups := 0.0
+@export_range(0.0, 1.0) var domino_tables := 0.0
+@export_range(0.0, 1.0) var stoops := 0.0
+@export_range(0.0, 1.0) var wall_leaners := 0.0
+@export_range(0.0, 1.0) var boomboxes := 0.0
 
 @export_group("Équipements de la rue")
 ## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :

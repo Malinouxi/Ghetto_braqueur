@@ -7,10 +7,12 @@ extends MeshInstance3D
 ## Le « devant » est l'axe -Z, les pieds à l'origine.
 
 enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, SWIM, DANCE, JUMP, FLAIL,
-		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING, RIDE, IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST, WAVE }
+		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING, RIDE, IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST, WAVE,
+		LEAN_WALL }
 ## De AIM_ONE à SWING, seul le haut du corps bouge : on peut marcher en visant.
 ## RIDE (à moto) est une pose complète. Jalon « Vie » : attentes de l'héroïne
-## (IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST) et salut (WAVE).
+## (IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST), salut (WAVE), adossé au mur
+## (LEAN_WALL).
 const FIRST_UPPER_POSE := Pose.AIM_ONE
 const LAST_UPPER_POSE := Pose.SWING
 

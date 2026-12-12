@@ -32,10 +32,12 @@ const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
 		&"etal": 140.0, &"kiosque": 200.0, &"terrasse": 180.0, &"bistrot": 120.0, &"cartons": 100.0, &"linge": 160.0,
-		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0}
+		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0,
+		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0}
 ## Petits objets sans ombre portée.
 const PROP_NO_SHADOW: Array[StringName] = [&"serviette", &"bouche_incendie", &"sacs", &"pneus", &"cartons",
-		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot"]
+		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot",
+		&"dominos", &"boombox"]
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")

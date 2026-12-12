@@ -35,7 +35,17 @@ const SONGS := {
 		"hat": "xxxxxxxxxxxxxxxx", "arp": "xxxxxxxxxxxxxxxx", "lead": false, "pad": 0.18, "seed": 37,
 		"octave": false, "gated": true, "duck": 0.5,
 	},
+	# Vie (2/6) : la salsa des boombox (`Boomboxes`) ; montuno de piano en
+	# arpège, clave en caisse claire, basse qui anticipe.
+	&"salsa": {
+		"bpm": 104.0, "chords": [[55, true], [50, false], [48, false], [50, false]],
+		"bass": "x..x..x.x..x..x.", "kick": "x.......x.......", "snare": "x..x..x...x.x...",
+		"hat": "x.x.x.x.x.x.x.x.", "arp": "x.xx.xx.x.xx.xx.", "lead": false, "pad": 0.12, "seed": 41,
+		"octave": false, "gated": false, "duck": 0.0,
+	},
 }
+## Les boucles calculées au chargement en plus des humeurs : (id, mesures).
+const EXTRA := {&"salsa": 4}
 
 
 static func midi_hz(note: float) -> float:

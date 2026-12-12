@@ -132,5 +132,6 @@ func test_clutter_is_the_last_pass() -> void:
 			break
 	assert_true(first > 0)
 	for i in range(first, map.props.size()):
-		assert_true(map.props[i].kind in StreetClutter.KINDS or map.props[i].kind == &"pneus",
+		assert_true(map.props[i].kind in StreetClutter.KINDS or map.props[i].kind == &"pneus"
+				or map.props[i].kind in StreetLife.LIFE_KINDS,
 				"objet %s après le décor" % map.props[i].kind)

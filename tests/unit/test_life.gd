@@ -126,11 +126,12 @@ func test_scenario_points_sit_on_their_furniture() -> void:
 	var orphans := 0
 	for point in map.scenario_points:
 		if point.kind in Docks.WORK_POINTS or point.kind in Seaside.POINT_KINDS or point.kind in GolfCourse.POINT_KINDS \
-				or point.kind in Villas.POINT_KINDS or point.kind in LandmarkModel.POINT_KINDS:
+				or point.kind in Villas.POINT_KINDS or point.kind in LandmarkModel.POINT_KINDS \
+				or point.kind in StreetLife.POINT_KINDS:
 			# Dockers et mécanos : debout sur le quai (voir test_port) ;
 			# sauveteurs, paillotes, marins (voir test_seaside) ; golfeurs,
 			# transats, bords de piscine, clients de la galerie (voir
-			# test_uptown).
+			# test_uptown) ; vie des trottoirs (voir test_street_life).
 			continue
 		if point.shop >= 0:
 			# Client d'une boutique : au comptoir du stand ou dans la supérette.

@@ -20,11 +20,14 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## En cours : « Puerto Ghetto vivant » (étape 1 sur 6)
+## En cours : « Puerto Ghetto vivant » (étape 2 sur 6)
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
   hanches, s'évente, regarde autour d'elle, ajuste son haut ; elle **salue** les passants
   (qui répondent), penche dans les virages et rentre les épaules dans la foule.
+- **Trottoirs vivants** : des gens qui discutent en groupe, des parties de **dominos**, des
+  voisins assis sur les **perrons** ou adossés aux murs, des **boombox** qui passent de la
+  salsa avec deux danseurs autour.
 
 ## Version 1.2 : refonte « Rétro » (style console des années 90, Miami 1986)
 

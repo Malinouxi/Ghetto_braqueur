@@ -103,6 +103,15 @@ static func collision(kind: StringName) -> Array:
 			var b := BoxShape3D.new()
 			b.size = Vector3(1.4, 2.3, 1.2)
 			return [b, Vector3(0, 1.15, 0)]
+		&"dominos":
+			var c := CylinderShape3D.new()
+			c.radius = 0.42
+			c.height = 0.75
+			return [c, Vector3(0, 0.375, 0)]
+		&"perron":
+			var b := BoxShape3D.new()
+			b.size = Vector3(2.2, 0.45, StreetLife.STOOP_DEPTH)
+			return [b, Vector3(0, 0.225, 0)]
 	return []
 
 
@@ -317,7 +326,7 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 			for k in 3:
 				var off := Vector3(0.04 * (k % 2), 0.12 + k * 0.23, -0.03 * k)
 				kit.add_cylinder(0.33, 0.33, 0.22, 10, _at(off.x, off.y, off.z), Color(0.07, 0.07, 0.07), true, Color(0.2, 0.2, 0.2))
-		&"etal", &"kiosque", &"terrasse", &"bistrot", &"cartons", &"linge", &"herbes", &"cales", &"caisses_poisson", &"filets":
+		&"etal", &"kiosque", &"terrasse", &"bistrot", &"cartons", &"linge", &"herbes", &"cales", &"caisses_poisson", &"filets", &"dominos", &"perron", &"boombox":
 			_build_clutter(kind, variant, kit, cloth)
 		&"carcasse":
 			# Épave brûlée posée sur ses jantes : caisse rouillée, habitacle noirci,
@@ -509,6 +518,68 @@ static func _build_clutter(kind: StringName, variant: int, kit: MeshKit, cloth: 
 					kit.add_box(Vector3(0.04, 0.32, 0.75), _at(x, 0.72, z), Color(0.06, 0.06, 0.06))
 			kit.add_box(Vector3(1.9, 0.14, 0.1), _at(0, 0.7, 2.17), METAL)
 			kit.add_box(Vector3(0.55, 0.12, 0.02), _at(0, 0.9, 2.16), Color(0.95, 0.85, 0.2))
+		&"dominos":
+			# Table de dominos en contreplaqué sur un touret de câble, quatre
+			# tabourets (caisses retournées), dominos en jeu, bouteilles de rhum
+			# et de bière, un seau à glaçons.
+			var reel := Color(0.5, 0.36, 0.22)
+			kit.add_cylinder(0.32, 0.32, 0.06, 10, _at(0, 0.03, 0), reel.darkened(0.2))
+			kit.add_cylinder(0.14, 0.14, 0.6, 8, _at(0, 0.36, 0), reel)
+			kit.add_box(Vector3(0.86, 0.04, 0.86), _at(0, 0.7, 0), Color(0.72, 0.58, 0.4))
+			kit.add_box(Vector3(0.9, 0.02, 0.9), _at(0, 0.68, 0), Color(0.4, 0.3, 0.2))
+			for k in 4:
+				var a := PI * 0.5 * k
+				var dir := Vector3(sin(a), 0, cos(a))
+				var stool := dir * 0.78
+				kit.add_box(Vector3(0.4, 0.42, 0.32), _at(stool.x, 0.21, stool.z, Basis(Vector3.UP, a + 0.2 * (k % 2))),
+						[Color(0.85, 0.2, 0.15), Color(0.2, 0.45, 0.8), Color(0.95, 0.75, 0.15), Color(0.3, 0.6, 0.3)][k])
+				# Dominos posés devant chaque joueur, debout (sa main).
+				for d in 3:
+					var side := Vector3(dir.z, 0, -dir.x) * (-0.1 + d * 0.1)
+					var hand := dir * 0.33 + side
+					kit.add_box(Vector3(0.05, 0.1, 0.025), _at(hand.x, 0.77, hand.z, Basis(Vector3.UP, a)), Color(0.95, 0.94, 0.88))
+			# La chaîne au milieu, couchée.
+			for d in 7:
+				var turn := 0.0 if d < 4 else PI * 0.5
+				var c := Vector3(-0.21 + 0.1 * mini(d, 3), 0.725, 0.0 if d < 4 else -0.08 * (d - 3))
+				kit.add_box(Vector3(0.1, 0.012, 0.05), _at(c.x, c.y, c.z, Basis(Vector3.UP, turn)), Color(0.95, 0.94, 0.88))
+				kit.add_box(Vector3(0.012, 0.014, 0.012), _at(c.x, c.y + 0.002, c.z), Color(0.1, 0.1, 0.1))
+			kit.add_cylinder(0.035, 0.035, 0.24, 6, _at(0.3, 0.84, 0.28), Color(0.45, 0.22, 0.08))
+			kit.add_cylinder(0.03, 0.03, 0.18, 6, _at(-0.3, 0.81, 0.3), Color(0.25, 0.45, 0.15))
+			kit.add_cylinder(0.11, 0.09, 0.2, 8, _at(1.0, 0.1, 0.55), METAL.lightened(0.15))
+			kit.add_box(Vector3(0.14, 0.03, 0.14), _at(1.0, 0.2, 0.55), Color(0.85, 0.92, 0.98))
+		&"perron":
+			# Perron de béton contre la façade (+Z) : deux marches, une rampe
+			# rouillée, un pot de géranium, des mégots.
+			var concrete := Color(0.62, 0.6, 0.56)
+			kit.add_box(Vector3(2.2, 0.45, StreetLife.STOOP_DEPTH), _at(0, 0.225, 0), concrete)
+			kit.add_box(Vector3(2.0, 0.22, 0.32), _at(0, 0.11, -StreetLife.STOOP_DEPTH * 0.5 - 0.16), concrete.darkened(0.08))
+			kit.add_box(Vector3(2.22, 0.03, StreetLife.STOOP_DEPTH + 0.02), _at(0, 0.45, 0), concrete.lightened(0.08))
+			for x: float in [-1.05, 1.05]:
+				kit.add_box(Vector3(0.04, 0.85, 0.04), _at(x, 0.87, -0.15), METAL.darkened(0.3))
+			kit.add_box(Vector3(0.04, 0.04, 0.55), _at(1.05, 1.28, 0.05), Color(0.42, 0.24, 0.13))
+			kit.add_box(Vector3(0.04, 0.04, 0.55), _at(-1.05, 1.28, 0.05), Color(0.42, 0.24, 0.13))
+			kit.add_cylinder(0.12, 0.09, 0.2, 8, _at(-0.85, 0.55, 0.1), Color(0.7, 0.35, 0.2))
+			kit.add_box(Vector3(0.2, 0.14, 0.2), _at(-0.85, 0.7, 0.1), Color(0.2, 0.5, 0.2))
+			kit.add_box(Vector3(0.08, 0.06, 0.08), _at(-0.85, 0.79, 0.1), Color(0.95, 0.15, 0.2))
+			for k in 3:
+				kit.add_box(Vector3(0.03, 0.012, 0.012), _at(0.3 + 0.12 * k, 0.465, -0.15 + 0.07 * k, Basis(Vector3.UP, k)),
+						Color(0.95, 0.9, 0.75))
+		&"boombox":
+			# Radiocassette géant (deux haut-parleurs, poignée chromée) posé
+			# sur une caisse de lait, -Z vers les danseurs ; un carton plat au
+			# sol pour danser dessus.
+			kit.add_box(Vector3(0.45, 0.32, 0.35), _at(0, 0.16, 0), Color(0.15, 0.3, 0.7))
+			kit.add_box(Vector3(0.7, 0.32, 0.18), _at(0, 0.48, 0), Color(0.08, 0.08, 0.09))
+			for x: float in [-0.21, 0.21]:
+				kit.add_cylinder(0.11, 0.11, 0.02, 10, _at(x, 0.48, -0.09, Basis(Vector3.RIGHT, PI * 0.5)), METAL.lightened(0.25))
+				kit.add_cylinder(0.07, 0.07, 0.03, 8, _at(x, 0.48, -0.1, Basis(Vector3.RIGHT, PI * 0.5)), Color(0.04, 0.04, 0.05))
+			kit.add_box(Vector3(0.18, 0.1, 0.02), _at(0, 0.5, -0.095), Color(0.55, 0.6, 0.62))
+			kit.add_box(Vector3(0.6, 0.03, 0.02), _at(0, 0.36, -0.095), Color(1.0, 0.3, 0.7))
+			kit.add_box(Vector3(0.6, 0.03, 0.03), _at(0, 0.71, 0), METAL.lightened(0.3))
+			for x: float in [-0.29, 0.29]:
+				kit.add_box(Vector3(0.03, 0.09, 0.03), _at(x, 0.67, 0), METAL.lightened(0.3))
+			kit.add_box(Vector3(1.6, 0.01, 1.1), _at(0, 0.005, -1.0, Basis(Vector3.UP, 0.1)), Color(0.66, 0.5, 0.32))
 		&"caisses_poisson":
 			# Caisses en plastique empilées, glace pilée et poissons argentés.
 			var blues: Array[Color] = [Color(0.15, 0.4, 0.8), Color(0.9, 0.92, 0.95), Color(0.2, 0.55, 0.85)]

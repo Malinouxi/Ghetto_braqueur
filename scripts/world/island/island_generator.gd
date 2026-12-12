@@ -162,6 +162,7 @@ func generate() -> IslandMap:
 	Helipads.place(self)
 	_lap("hélistations")
 	StreetClutter.new().place(self)
+	StreetLife.new().place(self)
 	return map
 
 

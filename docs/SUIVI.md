@@ -22,9 +22,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
-| Vie (plan « Puerto Ghetto vivant ») | 🔨 étape 1 sur 6 faite, à tester sur le téléphone (listes plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 et 2 sur 6 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Vie (1/6) : Marisol plus vivante ». 533 tests, 0 échec.
+Dernier commit : « Vie (2/6) : la vie des trottoirs ». 542 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -144,8 +144,21 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    Inertie plus douce : `ground_acceleration` 24 (35), `ground_deceleration` 30 (45),
    `turn_sharpness` 10 (14). Pas fait : la main contre un mur (il faudrait trouver le mur
    et son côté ; à voir si ça manque).
-2. Passants : groupes de discussion (2 à 4, tournés les uns vers les autres), tables de
-   dominos, marches d'immeubles, murs où s'adosser, boombox.
+2. ✅ **La vie des trottoirs.** `StreetLife` (`island/street_life.gd`, hérite de
+   `StreetClutter` pour sa grille d'obstacles, passe juste après, sel 151, graine par route
+   ou par immeuble) : groupes de deux à quatre qui discutent (points `groupe`, pose TALK,
+   tournés vers le centre), tables de dominos sur touret de câble (objet `dominos`, quatre
+   points assis), perrons de béton contre les façades (objet `perron`, un ou deux assis),
+   gens adossés au mur (point `mur`, nouvelle pose 25 `LEAN_WALL` : bras croisés, un pied
+   contre la façade), boombox sur caisse de lait avec deux danseurs (objet `boombox`, pose
+   DANCE). Jamais sur le trottoir ni devant une boutique, rue bien devant (`_faces_street`).
+   Probabilités par quartier : `ZoneData.talk_groups`, `domino_tables`, `stoops`,
+   `wall_leaners`, `boomboxes` (ghetto plein, marina presque rien). La pluie vide groupes,
+   dominos, perrons et boombox (`RAIN_SHY_POINTS`). Musique : `Boomboxes` (une source 3D sur
+   la boombox la plus proche à moins de 38 m, de 9 h à 23 h, pas sous la pluie) joue la
+   boucle « salsa » de `MusicSynth` (`EXTRA`, calculée dans un fil par `MusicDirector`).
+   Environ 340 points de groupes, 16 tables, 110 perrons, 75 murs, 8 boombox. 447 appels de
+   dessin à la planque (428 avant).
 3. Camion poubelle (modèle Blender) : tournée, arrêts aux sacs, deux éboueurs, benne qui
    compacte ; volable.
 4. Urgences : `EmergencyDispatcher` (hors de sa vue, entre 40 et 90 m) ; pompiers (poubelle
@@ -156,6 +169,17 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Vie 2/6)
+
+1. **Groupes** : sur les trottoirs du ghetto et du centre, des gens qui discutent à deux,
+   trois ou quatre, tournés les uns vers les autres, en gesticulant.
+2. **Dominos** : tables sur touret de câble au ghetto et au port, quatre joueurs assis.
+3. **Perrons et murs** : assis sur les marches de béton des immeubles, adossés au mur les
+   bras croisés ; personne devant une porte de boutique.
+4. **Boombox** : deux danseurs autour d'une radiocassette ; de la salsa en s'approchant
+   (le jour, pas sous la pluie). Volume ?
+5. Sous la pluie, tout ce monde rentre ; la nuit, les boombox se taisent.
 
 ## À tester sur le téléphone (Vie 1/6)
 
@@ -338,7 +362,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 2/6 : passants en groupes, dominos, marches, boombox) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 3/6 : camion poubelle) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

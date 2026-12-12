@@ -364,6 +364,16 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.bends.y = 0.55 + 0.45 * sin(t * 10.0);
 		p.head = vec2(-0.05, 0.0);
 		p.torso.y = -0.08;
+	} else if (id == 25) {
+		// Adossé au mur : bras croisés, un pied à plat contre la façade.
+		p.lift = vec3(0.0, -0.02, 0.06);
+		p.torso.x = -0.1;
+		p.arm_l = vec2(0.55, -0.35);
+		p.arm_r = vec2(0.5, -0.4);
+		p.bends.xy = vec2(1.75, 1.8);
+		p.hip_r = vec2(0.55, 0.05);
+		p.bends.w = -1.5;
+		p.head = vec2(-0.05, 0.4 * sin(t * 0.3 + seed * 13.0));
 	} else if (id == 13) {
 		// Projeté en l'air : tout s'agite.
 		float f = t * 13.0 + seed * 9.0;

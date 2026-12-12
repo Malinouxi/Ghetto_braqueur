@@ -332,7 +332,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   couleur d'instance), `palm_spots` (`IslandBuilder.palm_spots`). Décor des rues : `StreetClutter`
   (dernière passe du générateur, sel 149) : étals, terrasses, kiosques devant les vitrines
   (`ZoneData.stall_chance`...), cartons, herbes, linge (`laundry.gdshader`, alpha = pend),
-  voitures sur cales, caisses du port ; du mobilier ordinaire (`StreetClutter.KINDS`). Effets
+  voitures sur cales, caisses du port ; du mobilier ordinaire (`StreetClutter.KINDS`). Vie des trottoirs : `StreetLife` (juste après, sel 151) :
+  points `groupe`, `dominos`, `perron`, `mur` (pose `LEAN_WALL`), `boombox` et leurs objets
+  (`LIFE_KINDS`), probabilités `ZoneData.talk_groups`... ; musique `Boomboxes` (boucle « salsa »
+  de `MusicSynth.EXTRA`). Effets
   (étape 4) : `BlobShadow` (ombre en disque des personnages et véhicules, remplace leur
   ombre portée en rétro), `CarLights` (halos et traînées des feux, caché éteint),
   `Explosion.fireball` (`fireball.gdshader`), reflets peints (`glass`, `building`) ; tout
@@ -431,7 +434,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `Generic6DOFJoint3D` en physique, remorque qui suit sur rails dans la circulation.
 - Poses : `CharacterVisual.Pose` = les `special_pose(id)` de `character.gdshader` ; les poses
   du haut du corps vont de `FIRST_UPPER_POSE` à `LAST_UPPER_POSE` (15 à 18), `RIDE` (19, à
-  moto) est une pose entière, attentes de l'héroïne 20 à 23 et salut `WAVE` (24) aussi
+  moto) est une pose entière, attentes de l'héroïne 20 à 23, salut `WAVE` (24) et adossé au mur `LEAN_WALL` (25) aussi
   (`PlayerIdle`). Uniform d'instance `body` (inclinaison, épaules rentrées) :
   `CharacterVisual.set_body`. Ajouter une pose = l'ajouter aux deux endroits.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
@@ -453,7 +456,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
-    131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`) pour ne
+    131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
