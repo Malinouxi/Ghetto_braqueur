@@ -59,13 +59,44 @@ sur quoi jouer (couleurs par sommet), elle attend.
   nuit. HUD : `UiStyle.MONEY`/`HEALTH`/`ENERGY`/`GOLD`, `retro_font()` (police du moteur
   penchée et grasse, `FontVariation`) sur les titres et les chiffres ; `WantedHud.star_color`
   (gyrophare rose et bleu), contour cyan des étoiles vides. Capture : `--retro=0|1|2`.
-- (2/4) Quartiers : façades pastel et néons (HOTEL, CLUB, BAR) à la plage, à la marina et
-  dans Les Hauts, spots colorés sous les palmiers ; ghetto et port bruts (béton, rouille,
-  lampadaires au sodium).
+- (2/4) **Quartiers et décors** (fusionnée avec l'axe 1 du plan « Puerto Ghetto vivant »,
+  choix du joueur) : plage, marina et Les Hauts en pastel et néons (enseignes HOTEL, CLUB,
+  BAR qui grésillent dans le shader, sans lumière en plus), spots colorés sous les palmiers ;
+  ghetto et port bruts (lampadaires au sodium, sacs poubelles et cartons, linge qui bouge au
+  vent dans le shader, climatiseurs qui gouttent, épaves sur cales, graffitis peints) ;
+  avenues : terrasses à parasols délavés, présentoirs de journaux, étals de fruits ; quais :
+  caisses de poissons, filets, pneus ; herbes folles dans le bitume. MultiMesh par morceau,
+  `visibility_range_end`.
 - (3/4) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
   et traînées rouges la nuit, explosions en images pixelisées, reflets peints sur les vitres.
 - (4/4) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
   claire), grésillement de radio en montant en voiture, version 1.2.0.
+
+## Jalon suivant : « Vie » (plan « Puerto Ghetto vivant », après Rétro)
+
+Second plan du joueur (12 décembre). Ses choix : animations **par le shader actuel** (pas
+de squelette : pas de pieds posés sur les marches), services **camion poubelle, pompiers,
+ambulance, bagarres avec la police**, plus des **événements au hasard sur la carte qui
+racontent de petites histoires** ; véhicules de service **volables, avec petits boulots**
+(comme le taxi). Adapté au projet : pas de navmesh ni de `NavigationAgent3D` (l'île est
+générée ; les passants gardent les trottoirs et les points existants), pas de `.tscn` par
+personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
+
+1. Marisol : attentes après 5 s sans toucher (mains sur les hanches, s'évente, regarde
+   autour, ajuste ses vêtements), buste penché dans les virages, inertie marche/course plus
+   douce, main contre un mur ou épaules rentrées dans la foule, saluer un passant (il répond).
+2. Passants : groupes de discussion (2 à 4, tournés les uns vers les autres), tables de
+   dominos, marches d'immeubles, murs où s'adosser, boombox.
+3. Camion poubelle (modèle Blender) : tournée, arrêts aux sacs, deux éboueurs, benne qui
+   compacte ; volable.
+4. Urgences : `EmergencyDispatcher` (hors de sa vue, entre 40 et 90 m) ; pompiers (poubelle
+   ou voiture en feu, y compris celles qu'elle a fait brûler : jet d'eau), ambulance
+   (malaise ou blessé : brancard, soins), bagarre (voiture de police en biais, contrôle
+   contre un mur) ; camion de pompiers et ambulance en modèles Blender, volables.
+5. Événements au hasard qui racontent une petite histoire (à écrire, ton parodique) et
+   petits boulots ambulancière et pompière (comme le taxi).
+6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
+   mesures sur la durée, version.
 
 ## À tester sur le téléphone (Rétro 1/4)
 
