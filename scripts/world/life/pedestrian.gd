@@ -281,6 +281,25 @@ func _step_call(delta: float) -> void:
 		_stand_up()
 
 
+## Peut répondre à un salut : vivant, tranquille, en promenade.
+func can_greet() -> bool:
+	return alive and state in [State.WALK, State.WANDER, State.IDLE] and visual.pose == CharacterVisual.Pose.NONE \
+			and not _racketed
+
+
+## L'héroïne lui fait signe : il s'arrête, se tourne vers elle et répond de
+## la main (jalon « Vie »), puis reprend son chemin.
+func greet(from: Vector3) -> void:
+	if not can_greet():
+		return
+	var to := from - global_position
+	_heading = atan2(-to.x, -to.z)
+	rotation.y = _heading
+	visual.set_pose(CharacterVisual.Pose.WAVE)
+	timer = PlayerIdle.GREET_TIME
+	state = State.IDLE
+
+
 func is_busy_with_point() -> bool:
 	return point >= 0
 

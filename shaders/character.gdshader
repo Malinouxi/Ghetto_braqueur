@@ -19,6 +19,9 @@ uniform sampler2D palette : source_color, filter_nearest;
 instance uniform vec4 anim = vec4(0.0);
 // Partie entière : ligne de la palette ; partie décimale : graine (variations).
 instance uniform float look = 0.0;
+// Jalon « Vie » (héroïne) : x = inclinaison dans les virages (radians, vers
+// sa gauche si positif), y = épaules rentrées dans la foule (0 à 1).
+instance uniform vec4 body = vec4(0.0);
 
 varying vec3 tint;
 
@@ -321,6 +324,46 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.arm_r = vec2(1.05, 0.22);
 		p.torso.x = -0.3;
 		p.head.x = 0.25;
+	} else if (id == 20) {
+		// Attente : mains sur les hanches, le poids sur une jambe.
+		p.arm_l = vec2(-0.25, 0.6);
+		p.arm_r = vec2(-0.25, 0.6);
+		p.bends.xy = vec2(1.95);
+		p.pelvis.z = 0.07;
+		p.hip_l.y = 0.12;
+		p.bends.w = -0.25;
+		p.torso.x = -0.04;
+		p.head = vec2(-0.05, 0.3 * sin(t * 0.45 + seed * 9.0));
+	} else if (id == 21) {
+		// Attente : s'évente de la main, il fait chaud.
+		p.arm_r = vec2(0.55, -0.05);
+		p.bends.y = 2.3 + 0.35 * sin(t * 11.0);
+		p.arm_l = vec2(-0.1, 0.55);
+		p.bends.x = 1.9;
+		p.head = vec2(-0.18, -0.15);
+		p.torso.x = -0.05;
+	} else if (id == 22) {
+		// Attente : regarde autour d'elle, la main en visière.
+		float look_around = sin(t * 0.8 + seed * 5.0);
+		p.head = vec2(-0.05, 0.85 * look_around);
+		p.torso.y = 0.3 * look_around;
+		p.arm_r = vec2(1.0, -0.45);
+		p.bends.y = 2.05;
+		p.pelvis.y = 0.1 * look_around;
+	} else if (id == 23) {
+		// Attente : ajuste son haut, regarde ses vêtements.
+		float tug = sin(t * 4.0);
+		p.arm_l = vec2(0.35, 0.05);
+		p.arm_r = vec2(0.35, 0.05);
+		p.bends.xy = vec2(1.45 + 0.15 * tug, 1.45 - 0.15 * tug);
+		p.head.x = 0.45;
+		p.torso.x = 0.06 + 0.03 * tug;
+	} else if (id == 24) {
+		// Salut de la main (et le passant lui répond).
+		p.arm_r = vec2(0.25, 2.55);
+		p.bends.y = 0.55 + 0.45 * sin(t * 10.0);
+		p.head = vec2(-0.05, 0.0);
+		p.torso.y = -0.08;
 	} else if (id == 13) {
 		// Projeté en l'air : tout s'agite.
 		float f = t * 13.0 + seed * 9.0;
@@ -353,6 +396,16 @@ void vertex() {
 		p = upper ? mix_upper(p, s, anim.w) : mix_pose(p, s, anim.w);
 	}
 
+	// Dans la foule : épaules rentrées, bras serrés, petits pas.
+	float tuck = clamp(body.y, 0.0, 1.0);
+	if (tuck > 0.001) {
+		p.arm_l = mix(p.arm_l, vec2(p.arm_l.x * 0.35, -0.12), tuck);
+		p.arm_r = mix(p.arm_r, vec2(p.arm_r.x * 0.35, -0.12), tuck);
+		p.bends.xy = mix(p.bends.xy, vec2(1.2), tuck);
+		p.torso.x += 0.14 * tuck;
+		p.head.x += 0.1 * tuck;
+	}
+
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
 	// Du bout des membres vers le bassin : chaque pièce suit ses parents.
@@ -380,7 +433,12 @@ void vertex() {
 		turn(v, n, P_WAIST, rot_y(p.torso.y) * rot_x(p.torso.x));
 	}
 	turn(v, n, P_PELVIS, rot_y(p.pelvis.y) * rot_x(p.pelvis.x) * rot_z(p.pelvis.z));
-	VERTEX = v + p.lift;
+	v += p.lift;
+	// Penchée dans les virages, autour des pieds.
+	if (abs(body.x) > 0.001) {
+		turn(v, n, vec3(0.0), rot_z(body.x));
+	}
+	VERTEX = v;
 	NORMAL = n;
 	RETRO_VERTEX
 }

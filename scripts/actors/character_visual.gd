@@ -7,9 +7,10 @@ extends MeshInstance3D
 ## Le « devant » est l'axe -Z, les pieds à l'origine.
 
 enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, SWIM, DANCE, JUMP, FLAIL,
-		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING, RIDE }
+		HANDS_UP_SEATED, AIM_ONE, AIM_TWO, PUNCH, SWING, RIDE, IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST, WAVE }
 ## De AIM_ONE à SWING, seul le haut du corps bouge : on peut marcher en visant.
-## RIDE (à moto) est une pose complète.
+## RIDE (à moto) est une pose complète. Jalon « Vie » : attentes de l'héroïne
+## (IDLE_HIPS, IDLE_FAN, IDLE_LOOK, IDLE_ADJUST) et salut (WAVE).
 const FIRST_UPPER_POSE := Pose.AIM_ONE
 const LAST_UPPER_POSE := Pose.SWING
 
@@ -38,6 +39,7 @@ var blend_speed := 4.0
 var blob: BlobShadow
 var _row := -1
 var _seed := 0.0
+var _body := Vector2.ZERO
 var _target := Pose.NONE
 var _weight := 0.0
 
@@ -123,6 +125,19 @@ func animate(delta: float, speed: float) -> void:
 	if blob:
 		blob.set_suppressed(_target in NO_BLOB_POSES or pose in NO_BLOB_POSES)
 	_push()
+
+
+## Inclinaison dans les virages (radians, vers sa gauche si positif) et
+## épaules rentrées (0 à 1) : héroïne seulement. Envoyé seulement s'il change.
+func set_body(lean: float, tuck: float) -> void:
+	var b := Vector2(snappedf(lean, 0.005), snappedf(tuck, 0.02))
+	if b != _body:
+		_body = b
+		set_instance_shader_parameter(&"body", Vector4(b.x, b.y, 0.0, 0.0))
+
+
+func body() -> Vector2:
+	return _body
 
 
 func _push() -> void:

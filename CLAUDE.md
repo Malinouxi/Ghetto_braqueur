@@ -431,7 +431,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `Generic6DOFJoint3D` en physique, remorque qui suit sur rails dans la circulation.
 - Poses : `CharacterVisual.Pose` = les `special_pose(id)` de `character.gdshader` ; les poses
   du haut du corps vont de `FIRST_UPPER_POSE` à `LAST_UPPER_POSE` (15 à 18), `RIDE` (19, à
-  moto) est une pose entière. Ajouter une pose = l'ajouter aux deux endroits.
+  moto) est une pose entière, attentes de l'héroïne 20 à 23 et salut `WAVE` (24) aussi
+  (`PlayerIdle`). Uniform d'instance `body` (inclinaison, épaules rentrées) :
+  `CharacterVisual.set_body`. Ajouter une pose = l'ajouter aux deux endroits.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

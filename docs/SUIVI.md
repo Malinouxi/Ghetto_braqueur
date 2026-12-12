@@ -22,8 +22,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | 🔨 étape 1 sur 6 faite, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Rétro (5/5) : musique synthwave, autoradio, version 1.2.0 ». 525 tests, 0 échec.
+Dernier commit : « Vie (1/6) : Marisol plus vivante ». 533 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -121,7 +122,7 @@ sur quoi jouer (couleurs par sommet), elle attend.
   fermées seulement : `radio_in`) ; la musique s'efface le temps du grésillement puis
   reprend d'un endroit au hasard de la boucle. Version 1.2.0 (code 18).
 
-## Jalon suivant : « Vie » (plan « Puerto Ghetto vivant », après Rétro)
+## Jalon « Vie » (plan « Puerto Ghetto vivant », après Rétro)
 
 Second plan du joueur (12 décembre). Ses choix : animations **par le shader actuel** (pas
 de squelette : pas de pieds posés sur les marches), services **camion poubelle, pompiers,
@@ -131,9 +132,18 @@ racontent de petites histoires** ; véhicules de service **volables, avec petits
 générée ; les passants gardent les trottoirs et les points existants), pas de `.tscn` par
 personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
 
-1. Marisol : attentes après 5 s sans toucher (mains sur les hanches, s'évente, regarde
-   autour, ajuste ses vêtements), buste penché dans les virages, inertie marche/course plus
-   douce, main contre un mur ou épaules rentrées dans la foule, saluer un passant (il répond).
+1. ✅ **Marisol plus vivante.** `PlayerIdle` (`actors/player_idle.gd`, appelé par
+   `Player._animate`) : immobile `IDLE_DELAY` (5 s), une attente à la fois (`ACTIONS` :
+   poses 20 à 23 du shader, mains sur les hanches, s'évente (au chaud : `hot()`), regarde
+   autour la main en visière, ajuste son haut), pauses entre deux ; un passant tranquille à
+   moins de `GREET_RANGE` : elle se tourne et le salue (pose 24 `WAVE`), il s'arrête et
+   répond (`Pedestrian.can_greet`/`greet`), un salut toutes les `GREET_COOLDOWN` s.
+   Inclinaison dans les virages (vitesse de rotation × vitesse, `MAX_LEAN`) et épaules
+   rentrées à deux passants ou plus à moins de `CROWD_RADIUS` : nouvel uniform d'instance
+   `body` de `character.gdshader` (`CharacterVisual.set_body`, envoyé s'il change).
+   Inertie plus douce : `ground_acceleration` 24 (35), `ground_deceleration` 30 (45),
+   `turn_sharpness` 10 (14). Pas fait : la main contre un mur (il faudrait trouver le mur
+   et son côté ; à voir si ça manque).
 2. Passants : groupes de discussion (2 à 4, tournés les uns vers les autres), tables de
    dominos, marches d'immeubles, murs où s'adosser, boombox.
 3. Camion poubelle (modèle Blender) : tournée, arrêts aux sacs, deux éboueurs, benne qui
@@ -146,6 +156,15 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Vie 1/6)
+
+1. **Attentes** : lâcher le joystick 5 s ; Marisol met les mains sur les hanches, s'évente
+   (de jour), regarde autour d'elle, ajuste son haut. Naturel ? Trop souvent ?
+2. **Salut** : immobile près d'un passant qui se promène, elle lui fait signe et il répond.
+3. **Virages** : elle penche dans les virages en courant ; dans la foule, elle rentre les
+   épaules.
+4. **Inertie** : départs et arrêts un peu plus doux ; toujours assez nerveuse pour esquiver ?
 
 ## À tester sur le téléphone (Rétro 5/5, version 1.2.0)
 
@@ -319,7 +338,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 1/6 : Marisol plus organique) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 2/6 : passants en groupes, dominos, marches, boombox) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

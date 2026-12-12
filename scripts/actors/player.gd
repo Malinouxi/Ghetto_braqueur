@@ -24,13 +24,13 @@ const SHOUT_HINT := "Crier : « Le fric, vite ! »"
 
 @export var run_speed := 5.5
 @export var sprint_speed := 8.5
-@export var ground_acceleration := 35.0
-@export var ground_deceleration := 45.0
+@export var ground_acceleration := 24.0
+@export var ground_deceleration := 30.0
 @export var air_acceleration := 8.0
 @export var jump_velocity := 6.2
 ## Part de la vitesse verticale gardée si on lâche le saut tôt (petit saut).
 @export var jump_cut := 0.5
-@export var turn_sharpness := 14.0
+@export var turn_sharpness := 10.0
 @export var coyote_time := 0.12
 @export var jump_buffer_time := 0.15
 ## Force avec laquelle on pousse les objets dynamiques (caisses...).
@@ -134,6 +134,9 @@ var _hit_cooldown := 0.0
 var _left_vehicle: Vehicle = null
 var _left_time := 0.0
 var _eat_time := 0.0
+## Attentes, salut, inclinaison, foule (jalon « Vie »).
+var idle := PlayerIdle.new()
+var _last_yaw := 0.0
 var _rng := RandomNumberGenerator.new()
 ## En mer : elle nage (et plonge tant que `_dive_time` > 0).
 var _swimming := false
@@ -189,6 +192,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if vehicle:
 		combat.idle()
+		idle.reset()
+		visual.set_body(0.0, 0.0)
 		_drive()
 		return
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
@@ -701,6 +706,18 @@ func _animate(delta: float, on_floor: bool) -> void:
 		blend = 14.0
 	elif _eat_time > 0.0:
 		pose = CharacterVisual.Pose.EAT
+	# Attentes et salut (immobile), inclinaison dans les virages, foule.
+	var yaw_rate := wrapf(model.rotation.y - _last_yaw, -PI, PI) / maxf(delta, 0.0001)
+	_last_yaw = model.rotation.y
+	var world := IslandWorld.current
+	var walkers: Array = world.pedestrians.active() if is_instance_valid(world) and world.pedestrians else []
+	var waiting := idle.update(delta, global_position, speed, yaw_rate, pose != CharacterVisual.Pose.NONE or not on_floor, walkers)
+	if pose == CharacterVisual.Pose.NONE and waiting != CharacterVisual.Pose.NONE:
+		pose = waiting
+		blend = 3.0
+		if not is_nan(idle.face_yaw):
+			model.rotation.y = lerp_angle(model.rotation.y, idle.face_yaw, 1.0 - exp(-8.0 * delta))
+	visual.set_body(idle.lean, idle.tuck)
 	visual.set_pose(pose, false, airborne or upper != CharacterVisual.Pose.NONE)
 	visual.blend_speed = blend
 	visual.animate(delta, speed)
