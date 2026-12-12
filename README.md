@@ -20,9 +20,8 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## En cours : refonte « Rétro » (style console des années 90, Miami 1986)
+## Version 1.2 : refonte « Rétro » (style console des années 90, Miami 1986)
 
-Étapes 1 à 4 sur 5 :
 
 - **Image rétro** : la 3D est dessinée en petit (360 lignes) puis agrandie en **pixels
   nets**, avec des couleurs tramées comme sur une vieille console. Les bâtiments, les voitures
@@ -47,6 +46,9 @@ la pré-version « dev » (onglet **Releases**).
 - **Effets d'époque** : ombres rondes sous les gens et les voitures, halos des phares et
   **traînées rouges** des feux arrière la nuit, explosions en gros pixels, reflets peints sur
   les fenêtres et les vitres.
+- **Musique synthwave** : basse qui saute d'octave, grosse caisse claire de 1986, nappes
+  qui « pompent » ; en montant en voiture, l'**autoradio grésille** et la musique reprend
+  ailleurs, comme si on changeait de station.
 
 ## Version 1.1 : armes lourdes
 

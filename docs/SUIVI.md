@@ -21,9 +21,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
-| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 à 4 sur 5 faites, à tester sur le téléphone (listes plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Rétro (4/5) : ombres en disques, feux la nuit, explosions pixelisées ». 523 tests, 0 échec.
+Dernier commit : « Rétro (5/5) : musique synthwave, autoradio, version 1.2.0 ». 525 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -112,8 +112,14 @@ sur quoi jouer (couleurs par sommet), elle attend.
   ces shaders sont dessinés sous l'écran de chargement (pas de compilation en jeu). Coût :
   522 appels de dessin au centre-ville à midi (508 avant ; 535 sans le rendu rétro, avec
   les ombres portées).
-- (5/5) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
-  claire), grésillement de radio en montant en voiture, version 1.2.0.
+- (5/5) **Musique synthwave, autoradio, version 1.2.0.** `MusicSynth.SONGS` : `octave`
+  (basse grave, aiguë, grave, aiguë en croches au calme, en doubles-croches en mission),
+  `gated` (caisse claire accentuée à réverbération coupée net à 0,28 s : `_gated_snare`),
+  `duck` (nappe rendue à part et creusée après chaque grosse caisse : `_mix_ducked`,
+  « pompage »). Autoradio : `SoundKit` « radio » (souffle en bande, craquements, sifflement
+  qui glisse, `RADIO_TIME` 0,7 s) joué par `MusicDirector._on_vehicle_entered` (voitures
+  fermées seulement : `radio_in`) ; la musique s'efface le temps du grésillement puis
+  reprend d'un endroit au hasard de la boucle. Version 1.2.0 (code 18).
 
 ## Jalon suivant : « Vie » (plan « Puerto Ghetto vivant », après Rétro)
 
@@ -140,6 +146,14 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Rétro 5/5, version 1.2.0)
+
+1. **Musique** : basse qui saute d'octave, grosse caisse claire « années 80 », nappes qui
+   pompent ; au calme, en mission, en poursuite. Trop forte, répétitive ?
+2. **Autoradio** : en montant dans une voiture, un grésillement court puis la musique
+   reprend ailleurs ; rien à moto, en bateau ni en avion.
+3. L'écran titre affiche bien la version 1.2.0 ; la mise à jour s'installe par-dessus.
 
 ## À tester sur le téléphone (Rétro 4/5)
 
@@ -305,7 +319,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : la refonte « Rétro » (étape 5/5 : musique synthwave, radio, version 1.2.0) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 1/6 : Marisol plus organique) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

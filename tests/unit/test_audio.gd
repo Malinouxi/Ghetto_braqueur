@@ -160,3 +160,59 @@ func test_loops_have_room_after_their_end() -> void:
 			"res://scripts/combat/combat_sounds.gd", "res://scripts/vehicles/engine_loops.gd",
 			"res://scripts/world/weather.gd"]:
 		assert_false(FileAccess.get_file_as_string(path).contains("loop_end ="), path)
+
+
+## Synthwave (Rétro 5/5) : la nappe « pompe » sous la grosse caisse, la
+## caisse claire « gated » est coupée net, la basse saute d'octave.
+func test_synthwave_colors() -> void:
+	var out := PackedFloat32Array()
+	out.resize(4000)
+	var pads := PackedFloat32Array()
+	pads.resize(4000)
+	pads.fill(1.0)
+	MusicSynth._mix_ducked(out, pads, PackedInt32Array([1000, 3000]), 0.5, 2000.0)
+	assert_almost(out[1000], 0.5, 0.01, "creusée juste après la grosse caisse")
+	assert_true(out[2900] > 0.9, "remontée avant la suivante")
+	assert_true(out[500] > out[1000], "la fin de la boucle reprend la dernière grosse caisse")
+	var gated := PackedFloat32Array()
+	gated.resize(int(MusicSynth.RATE * 0.6))
+	var rng := RandomNumberGenerator.new()
+	MusicSynth._gated_snare(gated, 0, rng, 0.4)
+	var cut := int(MusicSynth.RATE * 0.28)
+	var before := 0.0
+	for i in range(cut - 600, cut - 200):
+		before = maxf(before, absf(gated[i]))
+	assert_true(before > 0.02, "encore de la réverbération juste avant la coupure")
+	for i in range(cut, gated.size()):
+		assert_eq(gated[i], 0.0, "coupée net")
+	for mood in MusicSynth.MOODS:
+		assert_true(MusicSynth.SONGS[mood].get("gated", false), "%s : caisse claire gated" % mood)
+
+
+## L'autoradio grésille en montant en voiture (pas à moto ni en bateau) et la
+## musique reprend ailleurs dans la boucle.
+func test_radio_static() -> void:
+	var car := load("res://data/vehicles/sedanita.tres") as VehicleData
+	var moto := load("res://data/vehicles/rayo_250.tres") as VehicleData
+	var sedan := VehicleCatalog.instantiate(car)
+	var bike := VehicleCatalog.instantiate(moto)
+	add_node(sedan)
+	add_node(bike)
+	assert_true(MusicDirector.radio_in(sedan))
+	assert_false(MusicDirector.radio_in(bike), "pas d'autoradio sur une moto")
+	assert_false(MusicDirector.radio_in(null))
+	var radio := SoundKit.get_sound(&"radio")
+	assert_almost(radio.get_length(), SoundKit.RADIO_TIME, 0.01)
+	GameState.new_game()
+	var d := MusicDirector.new()
+	d.render_on_ready = false
+	add_node(d)
+	d.set_stream(&"calme", MusicSynth.render(&"calme", 1))
+	d._process(0.1)
+	EventBus.vehicle_entered.emit(sedan)
+	assert_true(d._jingle.stream == radio, "grésillement")
+	assert_true(d._duck > 0.0, "la musique s'efface le temps du grésillement")
+	d._jingle.stop()
+	d._duck = 0.0
+	EventBus.vehicle_entered.emit(bike)
+	assert_false(d._jingle.playing, "à moto : rien")

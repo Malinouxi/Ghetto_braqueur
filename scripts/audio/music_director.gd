@@ -66,6 +66,7 @@ func _ready() -> void:
 	CombatSounds.get_sound(&"explosion")
 	EventBus.mission_passed.connect(_on_mission_passed)
 	EventBus.mission_failed.connect(_on_mission_failed)
+	EventBus.vehicle_entered.connect(_on_vehicle_entered)
 	if not render_on_ready:
 		return
 	# Calme d'abord : c'est la première qu'on entend.
@@ -238,6 +239,28 @@ func _on_mission_passed(_data: Resource, _reward: int) -> void:
 
 func _on_mission_failed(_reason: String) -> void:
 	_play_jingle(&"echec")
+
+
+## Elle monte en voiture : l'autoradio grésille, puis la musique reprend
+## ailleurs dans la boucle (on a changé de station). Pas sur une moto, un
+## bateau ou ce qui vole : pas d'autoradio.
+func _on_vehicle_entered(vehicle: Node3D) -> void:
+	if not radio_in(vehicle) or Settings.music_volume <= 0.0 or mood == &"":
+		return
+	_jingle.stop()
+	_jingle.stream = SoundKit.get_sound(&"radio")
+	_jingle.volume_db = -10.0
+	_jingle.play()
+	_duck = SoundKit.RADIO_TIME
+	var p := music_players[_active]
+	if p.stream:
+		p.volume_db = -40.0
+		p.play(randf() * (p.stream as AudioStreamWAV).get_length())
+
+
+static func radio_in(vehicle: Node3D) -> bool:
+	var car := vehicle as Vehicle
+	return car != null and car.data != null and not car.data.is_open() and not car.data.is_aircraft() and not car.data.is_boat()
 
 
 func _play_jingle(id: StringName) -> void:

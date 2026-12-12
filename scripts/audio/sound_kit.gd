@@ -9,7 +9,7 @@ extends RefCounted
 const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
-		&"clic", &"reussite", &"echec"]
+		&"clic", &"reussite", &"echec", &"radio"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -17,6 +17,8 @@ static var _ui: AudioStreamPlayer
 
 ## Échantillons ajoutés après la fin d'une boucle (voir `loop`).
 const LOOP_PAD := 16
+## Durée du grésillement de l'autoradio (s).
+const RADIO_TIME := 0.7
 
 
 ## Fait boucler un son (16 bits, mono) de `begin` à `end` (en échantillons).
@@ -66,6 +68,7 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"portiere_ouvre": return _wav(_door(rng, false))
 		&"portiere_ferme": return _wav(_door(rng, true))
 		&"clic": return _wav(_click())
+		&"radio": return _wav(_radio(rng))
 		&"reussite": return _wav(_fanfare([60, 64, 67, 72, 76], 0.09, 0.6))
 		&"echec": return _wav(_fanfare([67, 63, 60, 55], 0.16, 0.7))
 	return _wav(_click())
@@ -221,6 +224,29 @@ static func _door(rng: RandomNumberGenerator, slam: bool) -> PackedFloat32Array:
 					v += sin(TAU * 2300.0 * (t - at)) * exp(-(t - at) * 140.0) * 0.6
 			v += low * exp(-t * 25.0) * 0.4
 		out[i] = v * 0.8
+	return out
+
+
+## Grésillement de l'autoradio quand elle monte en voiture (refonte
+## « Rétro ») : souffle et craquements dans une petite bande, sifflement qui
+## glisse en cherchant la station, puis plus rien (la musique revient).
+static func _radio(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * RADIO_TIME)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	var band := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.35
+		band += ((noise - low) - band) * 0.5
+		var crackle := (rng.randf_range(-1.0, 1.0) if rng.randf() < 0.004 else 0.0) * 1.6
+		phase += lerpf(1400.0, 380.0, t / RADIO_TIME) / RATE
+		var whistle := sin(TAU * phase) * 0.18 * (0.5 + 0.5 * sin(TAU * 7.0 * t))
+		var env := minf(t / 0.02, 1.0) * minf((RADIO_TIME - t) / 0.12, 1.0)
+		out[i] = (band * 0.55 + crackle + whistle) * env * 0.6
 	return out
 
 
