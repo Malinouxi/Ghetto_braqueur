@@ -85,6 +85,10 @@ var _yaw_inertia := 1.0
 var _pitch_inertia := 1.0
 var _ray_query := PhysicsRayQueryParameters3D.new()
 var _visual: Node3D
+## Ombre en disque (rendu rétro) et halos des feux (CarLights), ou null.
+var blob: BlobShadow
+var _light_fx: CarLights
+var _trail := 0.0
 ## Sirène et gyrophares (voitures de police).
 var siren_on := false
 ## Dépanneuse : son attelage (null pour les autres véhicules).
@@ -233,6 +237,13 @@ func _ready() -> void:
 		_force_lift = maxf(data.center_of_mass_height - rest_compression(), 0.0)
 	seat_parent().add_child(_visual)
 	_build_wheels()
+	# Rétro (étape 4) : ombre en disque, halos des phares et traînées des
+	# feux la nuit (voitures et deux-roues : pas les bateaux ni ce qui vole).
+	if not data.is_boat() and not data.is_aircraft():
+		var s2 := data.body_size
+		blob = BlobShadow.attach(self, Vector2(s2.x + 0.5, s2.z + 0.6), _visual as GeometryInstance3D)
+		_light_fx = CarLights.build(data)
+		seat_parent().add_child(_light_fx)
 	if data.body_style == &"tow":
 		tow = TowHitch.new()
 		tow.name = "Attelage"
@@ -422,6 +433,16 @@ func _update_headlights() -> void:
 	if on != _lights_on:
 		_lights_on = on
 		(_visual as GeometryInstance3D).set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
+		if _light_fx:
+			# Caché quand c'est éteint : pas d'appel de dessin de jour.
+			_light_fx.visible = on
+			_light_fx.set_instance_shader_parameter(&"lights_on", 1.0 if on else 0.0)
+	# Traînées des feux arrière : par paliers (un envoi au rendu par palier).
+	if _light_fx and _lights_on:
+		var trail := CarLights.trail_for(speed)
+		if trail != _trail:
+			_trail = trail
+			_light_fx.set_instance_shader_parameter(&"trail", trail)
 
 
 ## Les feux tout de suite (voiture endormie comprise).

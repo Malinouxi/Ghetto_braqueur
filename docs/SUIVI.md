@@ -21,9 +21,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
-| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 à 3 sur 5 faites, à tester sur le téléphone (listes plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 à 4 sur 5 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Rétro (3/5) : décor des rues ». 515 tests, 0 échec.
+Dernier commit : « Rétro (4/5) : ombres en disques, feux la nuit, explosions pixelisées ». 523 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -93,8 +93,25 @@ sur quoi jouer (couleurs par sommet), elle attend.
   voitures sur cales ont une collision. Captures : `--near=etal`, `kiosque`, `terrasse`,
   `bistrot`, `linge`, `cales`, `caisses_poisson`... Pas fait : climatiseurs qui gouttent
   (petit effet, coûteux en particules : plus tard s'il manque).
-- (4/5) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
-  et traînées rouges la nuit, explosions en images pixelisées, reflets peints sur les vitres.
+- (4/5) **Ombres en disques, feux la nuit, explosions, reflets.** `BlobShadow`
+  (`world/blob_shadow.gd`, `shaders/blob_shadow.gdshader` : disque en trois paliers, plus
+  pâle la nuit) sous les personnages (`CharacterVisual.blob`, sauf ceux qui n'ont pas
+  d'ombre portée : chauffeurs de la circulation ; caché au volant, à moto, à la nage :
+  `NO_BLOB_POSES`) et sous les voitures et deux-roues (`Vehicle.blob`) ; en rendu rétro il
+  remplace leur ombre portée (`BlobShadow.set_enabled`, appelé par
+  `RetroRenderer.apply_settings`, rend le réglage d'origine sans rétro). `CarLights`
+  (`vehicles/car_lights.gd`, `shaders/car_lights.gdshader`, un maillage par modèle) : halos
+  des phares et des feux arrière tournés vers la caméra (plus forts vus de face, en
+  paliers), traînées rouges qui s'allongent avec la vitesse (`trail_for`, huit paliers : un
+  envoi au rendu par palier) ; caché quand les feux sont éteints (pas d'appel de dessin de
+  jour). Explosions : boule de feu en gros pixels (`shaders/fireball.gdshader`, 18 pixels
+  de côté, jaune, orange, rouge puis fumée trouée ; `Explosion.fireball`, 1,6 s). Reflets
+  peints : bandes claires en biais et haut de vitre plus clair sur les fenêtres des
+  immeubles (`building.gdshader`, rose le jour, violet la nuit) et sur les vitres des
+  voitures et des vitrines (`glass.gdshader`). `ShaderWarmup` (`world/shader_warmup.gd`) :
+  ces shaders sont dessinés sous l'écran de chargement (pas de compilation en jeu). Coût :
+  522 appels de dessin au centre-ville à midi (508 avant ; 535 sans le rendu rétro, avec
+  les ombres portées).
 - (5/5) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
   claire), grésillement de radio en montant en voiture, version 1.2.0.
 
@@ -123,6 +140,18 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Rétro 4/5)
+
+1. **Ombres en disques** sous Marisol, les passants et les voitures (rendu rétro) : bien
+   posées ? Pas d'ombre au volant ni à la nage. Avec « Rétro : Non », les vraies ombres
+   reviennent.
+2. **La nuit** : halos des phares (surtout vus de face) et des feux arrière ; à vive allure,
+   **traînées rouges** derrière les voitures. Trop forts, trop faibles ?
+3. **Explosion** (une voiture en feu, une roquette) : boule de feu en gros pixels, comme un
+   vieux jeu ; pas de saccade à la première.
+4. **Reflets peints** sur les fenêtres des immeubles et les vitres des voitures.
+5. Images/s au centre-ville, de jour et de nuit, comparées à la version précédente.
 
 ## À tester sur le téléphone (Rétro 3/5)
 
@@ -276,7 +305,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : la refonte « Rétro » (étape 4/5 : ombres en disques, phares, explosions) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : la refonte « Rétro » (étape 5/5 : musique synthwave, radio, version 1.2.0) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

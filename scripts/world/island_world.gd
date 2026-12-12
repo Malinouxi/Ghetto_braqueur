@@ -268,6 +268,7 @@ func _ready() -> void:
 	_apply_command_line()
 	# La pluie se prépare sous l'écran de chargement (shaders compilés).
 	weather.warm_up()
+	ShaderWarmup.start(self)
 	for i in 3:
 		await get_tree().process_frame
 	_loading.queue_free()

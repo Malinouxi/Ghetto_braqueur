@@ -14,12 +14,19 @@ const PERSON_DAMAGE := 120.0
 const PLAYER_DAMAGE := 90.0
 const VEHICLE_DAMAGE := 0.6
 const LIFE := 5.0
+## Boule de feu pixelisée (refonte « Rétro ») : durée, taille par mètre de rayon.
+const FIREBALL_TIME := 1.6
+const FIREBALL_SCALE := 1.1
+const FIREBALL_SHADER := preload("res://shaders/fireball.gdshader")
+
+static var _fireball_mesh: QuadMesh
 
 var source: Node3D
 ## Qui l'a provoquée (l'héroïne, pour ses armes lourdes), ou null.
 var offender: Node3D
 var radius := RADIUS
 var _flash: OmniLight3D
+var _fireball: MeshInstance3D
 var _age := 0.0
 
 
@@ -42,6 +49,9 @@ func _ready() -> void:
 	var smoke := _particles(26, 4.0, 3.5, [Color(0.2, 0.17, 0.15), Color(0.07, 0.07, 0.07)], 4.5)
 	smoke.gravity = Vector3(0, 2.5, 0)
 	smoke.position.y = 1.0
+	_fireball = fireball(radius * FIREBALL_SCALE)
+	_fireball.position.y = 1.4
+	add_child(_fireball)
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.6, 0.25)
 	_flash.light_energy = 9.0
@@ -56,6 +66,28 @@ func _ready() -> void:
 	add_child(boom)
 	boom.play()
 	_blast.call_deferred()
+
+
+## La boule de feu (carré face à la caméra, matériau partagé, préparé au
+## chargement : `warm_up_material`).
+static func fireball(size: float) -> MeshInstance3D:
+	var ball := MeshInstance3D.new()
+	ball.name = "BouleDeFeu"
+	ball.mesh = fireball_mesh()
+	ball.scale = Vector3.ONE * size
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.extra_cull_margin = size
+	ball.set_instance_shader_parameter(&"seed", randf())
+	return ball
+
+
+static func fireball_mesh() -> QuadMesh:
+	if _fireball_mesh == null:
+		_fireball_mesh = QuadMesh.new()
+		var m := ShaderMaterial.new()
+		m.shader = FIREBALL_SHADER
+		_fireball_mesh.material = m
+	return _fireball_mesh
 
 
 func _particles(amount: int, lifetime: float, speed: float, colors: Array, size: float) -> CPUParticles3D:
@@ -139,5 +171,11 @@ static func blast_weapon() -> WeaponData:
 func _process(delta: float) -> void:
 	_age += delta
 	_flash.light_energy = maxf(9.0 * (1.0 - _age / 0.6), 0.0)
+	if _fireball:
+		if _age < FIREBALL_TIME:
+			_fireball.set_instance_shader_parameter(&"age", _age / FIREBALL_TIME)
+		else:
+			_fireball.queue_free()
+			_fireball = null
 	if _age >= LIFE:
 		queue_free()

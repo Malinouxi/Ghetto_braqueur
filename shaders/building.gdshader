@@ -54,6 +54,13 @@ void fragment() {
 			glass = 1.0;
 			float sky = clamp(world_normal.y + 0.5, 0.0, 1.0);
 			col = mix(vec3(0.1, 0.14, 0.2), vec3(0.42, 0.55, 0.7), 0.3 + 0.2 * hash(id));
+			// Reflets peints (refonte « Rétro ») : ciel plus clair en haut de
+			// la vitre, et une bande en biais qui court d'une fenêtre à l'autre.
+			float sheen = (f.y - 0.3) / 0.55;
+			float band = fract((along + up * 0.8) / 11.0 + custom.g);
+			float streak = step(band, 0.09) + 0.5 * step(0.14, band) * step(band, 0.17);
+			vec3 sky_tint = mix(vec3(1.0, 0.82, 0.9), vec3(0.45, 0.3, 0.62), night);
+			col = mix(col, sky_tint, clamp(0.12 * sheen + 0.45 * streak, 0.0, 0.6));
 			lit = step(0.5, hash(id + 0.37)) * night;
 			col = mix(col, vec3(1.0, 0.82, 0.5), lit);
 		}

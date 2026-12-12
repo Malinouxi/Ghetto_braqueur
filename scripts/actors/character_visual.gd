@@ -13,6 +13,11 @@ enum Pose { NONE, SIT, LIE, PHONE, HANDS_UP, SUNBATHE, DRIVE, EAT, TALK, COWER, 
 const FIRST_UPPER_POSE := Pose.AIM_ONE
 const LAST_UPPER_POSE := Pose.SWING
 
+## Diamètre de l'ombre en disque (m).
+const BLOB_SIZE := 0.85
+## Poses sans ombre au sol : assise dans un véhicule, à la nage.
+const NO_BLOB_POSES: Array[Pose] = [Pose.DRIVE, Pose.RIDE, Pose.HANDS_UP_SEATED, Pose.SWIM]
+
 ## Longueur d'un cycle de pas (deux pas) en marchant et en courant (m).
 const WALK_STRIDE := 1.35
 const RUN_STRIDE := 2.6
@@ -28,6 +33,9 @@ var pose := Pose.NONE
 ## Vitesse de passage d'une pose à l'autre (poids par seconde).
 var blend_speed := 4.0
 
+## Ombre en disque (rendu rétro), ou null (assis dans un véhicule de la
+## circulation : pas d'ombre portée non plus).
+var blob: BlobShadow
 var _row := -1
 var _seed := 0.0
 var _target := Pose.NONE
@@ -47,7 +55,15 @@ func setup(new_look: CharacterLook, row := -1) -> void:
 	_seed = randf() * 0.98
 	scale = Vector3.ONE * look.height
 	set_instance_shader_parameter(&"look", _row + _seed)
+	if blob:
+		blob.resize(Vector2(BLOB_SIZE, BLOB_SIZE) / look.height)
 	_push()
+
+
+func _ready() -> void:
+	if cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and blob == null:
+		var h := look.height if look else 1.0
+		blob = BlobShadow.attach(self, Vector2(BLOB_SIZE, BLOB_SIZE) / h, self)
 
 
 ## Rend la ligne de palette (à appeler avant de libérer le personnage).
@@ -104,6 +120,8 @@ func animate(delta: float, speed: float) -> void:
 		_weight = move_toward(_weight, 1.0, delta * blend_speed)
 	else:
 		_weight = 0.0
+	if blob:
+		blob.set_suppressed(_target in NO_BLOB_POSES or pose in NO_BLOB_POSES)
 	_push()
 
 

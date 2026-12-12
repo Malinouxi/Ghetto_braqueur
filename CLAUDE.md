@@ -332,7 +332,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   couleur d'instance), `palm_spots` (`IslandBuilder.palm_spots`). Décor des rues : `StreetClutter`
   (dernière passe du générateur, sel 149) : étals, terrasses, kiosques devant les vitrines
   (`ZoneData.stall_chance`...), cartons, herbes, linge (`laundry.gdshader`, alpha = pend),
-  voitures sur cales, caisses du port ; du mobilier ordinaire (`StreetClutter.KINDS`).
+  voitures sur cales, caisses du port ; du mobilier ordinaire (`StreetClutter.KINDS`). Effets
+  (étape 4) : `BlobShadow` (ombre en disque des personnages et véhicules, remplace leur
+  ombre portée en rétro), `CarLights` (halos et traînées des feux, caché éteint),
+  `Explosion.fireball` (`fireball.gdshader`), reflets peints (`glass`, `building`) ; tout
+  shader d'effet qui n'existe pas au chargement va dans `ShaderWarmup`.
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
