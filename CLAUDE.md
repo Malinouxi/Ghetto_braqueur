@@ -325,7 +325,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `retro_snap`, `#include "res://shaders/include/retro.gdshaderinc"` après `render_mode` et
   `RETRO_VERTEX` à la toute fin de `vertex()` dans tout nouveau shader d'objet (pas sur ce qui
   est posé à plat sur le sol). Ciel : `shaders/sky.gdshader` (`DayNight`), palette HUD
-  `UiStyle.MONEY`... et `UiStyle.retro_font()`.
+  `UiStyle.MONEY`... et `UiStyle.retro_font()`. Néons : `NeonSigns` (`plan(map)` puis
+  `build`, sel 139 : lames et rubans, `shaders/neon.gdshader` avec la police 5 × 7, lettre
+  et état dans les UV) ; `ZoneData.neon_*`, `lamp_tint` (flaques des lampadaires en
+  couleur d'instance), `palm_spots` (`IslandBuilder.palm_spots`).
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
@@ -440,7 +443,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
-    131 météo, 137 `Islet`) pour ne
+    131 météo, 137 `Islet`, 139 `NeonSigns`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,

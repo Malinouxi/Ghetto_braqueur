@@ -34,6 +34,8 @@ const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
+## Taille des spots des palmiers par rapport à la flaque d'un lampadaire.
+const PALM_SPOT_SCALE := 0.55
 ## Rayon de la flaque de lumière sous un lampadaire (m).
 const LIGHT_POOL_RADIUS := 5.0
 ## Bas-côté de part et d'autre de la chaussée (m).
@@ -121,6 +123,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	_build_palms()
 	_build_props()
 	StreetInfraBuilder.build(self)
+	NeonSigns.build(self)
 	WildsBuilder.build(self)
 	DocksBuilder.build(self)
 	SeasideBuilder.build(self)
@@ -922,16 +925,20 @@ func _build_props() -> void:
 	_build_light_pools(node)
 
 
-## Une flaque de lumière au sol sous chaque lampadaire (visible la nuit).
+## Une flaque de lumière au sol sous chaque lampadaire (visible la nuit),
+## teintée selon le quartier (sodium orange au ghetto et au port : refonte
+## « Rétro »), et des spots colorés au pied des palmiers de la plage, de la
+## marina et des Hauts (`ZoneData.palm_spots`, couleurs des néons).
 func _build_light_pools(parent: Node3D) -> void:
 	var by_chunk := {}
 	for prop in map.props:
 		if prop.kind != &"lampadaire":
 			continue
-		var chunk := _chunk_of(prop.position)
-		if not by_chunk.has(chunk):
-			by_chunk[chunk] = []
-		by_chunk[chunk].append(prop)
+		var zone := map.zone_at(prop.position.x, prop.position.z)
+		_add_pool(by_chunk, prop, prop.position + Basis(Vector3.UP, prop.yaw) * Vector3(0, 0, -1.75),
+				zone.lamp_tint if zone else Color(1.0, 0.72, 0.4), 1.0)
+	for spot: Array in palm_spots(map):
+		_add_pool(by_chunk, null, spot[0], spot[1], PALM_SPOT_SCALE)
 	var quad := PlaneMesh.new()
 	quad.size = Vector2.ONE * LIGHT_POOL_RADIUS * 2.0
 	var material := ShaderMaterial.new()
@@ -941,22 +948,24 @@ func _build_light_pools(parent: Node3D) -> void:
 		var list: Array = by_chunk[chunk]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
 		mm.mesh = quad
 		mm.instance_count = list.size()
 		for i in list.size():
-			var prop: IslandMap.Prop = list[i]
-			# Sous la tête de la lampe, au bout de la potence (1,75 m côté rue).
-			var c := prop.position + Basis(Vector3.UP, prop.yaw) * Vector3(0, 0, -1.75)
+			var entry: Array = list[i]
+			var c: Vector3 = entry[1]
 			# Incliné comme le sol, posé juste au-dessus.
 			var dx := map.height_at(c.x + 2.0, c.z) - map.height_at(c.x - 2.0, c.z)
 			var dz := map.height_at(c.x, c.z + 2.0) - map.height_at(c.x, c.z - 2.0)
 			var up := Vector3(-dx / 4.0, 1.0, -dz / 4.0).normalized()
 			var right := up.cross(Vector3.FORWARD).normalized()
-			var basis := Basis(right, up, right.cross(up)).orthonormalized()
+			var basis := Basis(right, up, right.cross(up)).orthonormalized().scaled(Vector3.ONE * float(entry[3]))
 			# Sur la chaussée (un peu plus haute que le terrain dessous).
 			var xform := Transform3D(basis, Vector3(c.x, map.ground_at(c.x, c.z) + 0.05, c.z))
 			mm.set_instance_transform(i, xform)
-			pool_slots[prop] = [mm, i, xform]
+			mm.set_instance_color(i, entry[2])
+			if entry[0] != null:
+				pool_slots[entry[0]] = [mm, i, xform]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Halo_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm
@@ -964,6 +973,29 @@ func _build_light_pools(parent: Node3D) -> void:
 		instance.visibility_range_end = 180.0
 		instance.add_to_group(STREET_LIGHTS)
 		parent.add_child(instance)
+
+
+func _add_pool(by_chunk: Dictionary, prop: Variant, at: Vector3, tint: Color, scale: float) -> void:
+	var chunk := _chunk_of(at)
+	if not by_chunk.has(chunk):
+		by_chunk[chunk] = []
+	by_chunk[chunk].append([prop, at, tint, scale])
+
+
+## Spots colorés au pied des palmiers : [position, couleur] (graine propre à
+## chaque palmier).
+static func palm_spots(island: IslandMap) -> Array:
+	var spots := []
+	for xform: Transform3D in island.palms:
+		var p := xform.origin
+		var zone := island.zone_at(p.x, p.z)
+		if zone == null or zone.palm_spots <= 0.0 or zone.neon_colors.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = IslandGenerator.spot_seed(NeonSigns.SALT, p, 1)
+		if rng.randf() < zone.palm_spots:
+			spots.append([p, zone.neon_colors[rng.randi() % zone.neon_colors.size()]])
+	return spots
 
 
 ## Palmier low-poly (tronc courbé + 7 palmes), environ 7 m de haut.

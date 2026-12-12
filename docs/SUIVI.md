@@ -21,9 +21,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
-| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étape 1/4 faite, à tester sur le téléphone (liste plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 et 2 sur 5 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Rétro (1/4) : image rétro, ciel de Miami, HUD néon ». 503 tests, 0 échec.
+Dernier commit : « Rétro (2/5) : néons, quartiers pastel et ghetto au sodium ». 509 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -36,7 +36,7 @@ police, ni atlas de textures, ni sprites : tout dans les shaders), pas de copie 
 la police Pricedown, ni le logo) ; la déformation des textures « affine » n'a presque rien
 sur quoi jouer (couleurs par sommet), elle attend.
 
-- (1/4) **Image rétro, ciel, HUD.** `RetroRenderer` (autoload, `scripts/core/retro_renderer.gd`) :
+- (1/5) **Image rétro, ciel, HUD.** `RetroRenderer` (autoload, `scripts/core/retro_renderer.gd`) :
   `SubViewport` « ImageRetro » qui partage le monde de la fenêtre (`find_world_3d()`), sa
   `Camera3D` recopie à chaque image la caméra en cours de la fenêtre (`copy_camera`,
   `process_priority` 1000 : après la caméra de l'héroïne et celle du titre) ; la fenêtre ne
@@ -59,17 +59,30 @@ sur quoi jouer (couleurs par sommet), elle attend.
   nuit. HUD : `UiStyle.MONEY`/`HEALTH`/`ENERGY`/`GOLD`, `retro_font()` (police du moteur
   penchée et grasse, `FontVariation`) sur les titres et les chiffres ; `WantedHud.star_color`
   (gyrophare rose et bleu), contour cyan des étoiles vides. Capture : `--retro=0|1|2`.
-- (2/4) **Quartiers et décors** (fusionnée avec l'axe 1 du plan « Puerto Ghetto vivant »,
-  choix du joueur) : plage, marina et Les Hauts en pastel et néons (enseignes HOTEL, CLUB,
-  BAR qui grésillent dans le shader, sans lumière en plus), spots colorés sous les palmiers ;
-  ghetto et port bruts (lampadaires au sodium, sacs poubelles et cartons, linge qui bouge au
-  vent dans le shader, climatiseurs qui gouttent, épaves sur cales, graffitis peints) ;
-  avenues : terrasses à parasols délavés, présentoirs de journaux, étals de fruits ; quais :
-  caisses de poissons, filets, pneus ; herbes folles dans le bitume. MultiMesh par morceau,
-  `visibility_range_end`.
-- (3/4) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
+- (2/5) **Néons et couleurs des quartiers.** Palettes (même nombre de couleurs, les tirages
+  ne bougent pas) : plage, marina et Les Hauts en pastel (flamant, lagon, citron, lavande,
+  menthe) ; ghetto et port bruts (béton, rouille, sarcelle passée). `NeonSigns`
+  (`world/island/neon_signs.gd`, sel 139, graine par bâtiment) : enseignes en lame au coin
+  des bâtiments sur rue (au-dessus de `BLADE_BOTTOM` pour laisser les enseignes des
+  boutiques, sous le toit), lettres des deux côtés ; rubans de néon sous le toit des hôtels
+  (`neon_strips`, bâtiments d'au moins 9 m). `shaders/neon.gdshader` : une lettre par carré,
+  police 5 × 7 dans le shader (lettre et état codés dans les UV : `u + 2 × lettre`,
+  `v + 2 × état`, graine en alpha de la couleur), tubes de verre teinté le jour, allumés la
+  nuit (`lights_on`, groupe STREET_LIGHTS) ; lettres qui grésillent ou mortes
+  (`neon_broken` : ghetto 35 %, port 30 %). `ZoneData` : `neon_signs`, `neon_words`,
+  `neon_colors`, `neon_broken`, `neon_strips`, `lamp_tint`, `palm_spots`. Flaques des
+  lampadaires teintées par quartier (couleur d'instance du MultiMesh, `light_pool.gdshader`) :
+  sodium orange au ghetto, au port et à l'aérodrome, rosé à la plage et à la marina. Spots
+  colorés au pied des palmiers (`IslandBuilder.palm_spots`, couleurs des néons, plus petits :
+  `PALM_SPOT_SCALE`).
+- (3/5) **Décors** (axe 1 du plan « Puerto Ghetto vivant ») : ghetto et port (sacs
+  poubelles et cartons, linge qui bouge au vent dans le shader, climatiseurs qui gouttent,
+  épaves sur cales), avenues (terrasses à parasols délavés, présentoirs de journaux, étals
+  de fruits), quais (caisses de poissons, filets, pneus), herbes folles dans le bitume.
+  MultiMesh par morceau, `visibility_range_end`.
+- (4/5) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
   et traînées rouges la nuit, explosions en images pixelisées, reflets peints sur les vitres.
-- (4/4) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
+- (5/5) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
   claire), grésillement de radio en montant en voiture, version 1.2.0.
 
 ## Jalon suivant : « Vie » (plan « Puerto Ghetto vivant », après Rétro)
@@ -98,7 +111,19 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
 
-## À tester sur le téléphone (Rétro 1/4)
+## À tester sur le téléphone (Rétro 2/5)
+
+1. **Néons la nuit** : enseignes en lame (HOTEL, CLUB, DISCO, SURF...) sur le front de mer,
+   au centre-ville et à la marina ; lisibles de la rue ? assez lumineuses, ou trop ?
+2. **Ghetto** : quelques enseignes fatiguées (BODEGA, LIQUOR, TACOS...) dont des lettres
+   grésillent ou sont éteintes ; drôle ou agaçant ?
+3. **Lampadaires** : lumière orange sodium au ghetto et au port, rosée en bord de mer.
+4. **Palmiers** de la plage et de la marina : spots roses, cyan et violets à leur pied la nuit.
+5. **Couleurs de jour** : façades pastel à la plage, à la marina et dans Les Hauts ;
+   béton et rouille au ghetto et au port. Le contraste est-il assez fort ?
+6. Images/s la nuit sur le front de mer (beaucoup de néons d'un coup).
+
+## À tester sur le téléphone (Rétro 1/5)
 
 1. **Images/s** : le jeu tient-il mieux les 60 images/s qu'avant (« ça lag à 30 FPS ») ?
    L'affichage des statistiques donne maintenant « rétro 800×360 » et le temps GPU des deux
@@ -228,7 +253,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : la refonte « Rétro » (étape 2/4, les quartiers) après les retours
+**Par quoi reprendre** : la refonte « Rétro » (étape 3/5, les décors) après les retours
 sur sa première étape ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les

@@ -75,6 +75,19 @@ extends Resource
 @export_group("Décor")
 ## Palmiers le long des routes, tous les ~15 m.
 @export_range(0.0, 1.0) var palm_chance := 0.0
+## Néons (refonte « Rétro », NeonSigns) : probabilité qu'un bâtiment sur rue
+## porte une enseigne, ses mots (lettres A à Z, 7 au plus), ses couleurs.
+@export_range(0.0, 1.0) var neon_signs := 0.0
+@export var neon_words := PackedStringArray()
+@export var neon_colors := PackedColorArray([Color(1.0, 0.2, 0.6), Color(0.1, 0.9, 1.0)])
+## Part des lettres en mauvais état (qui grésillent ou sont mortes).
+@export_range(0.0, 1.0) var neon_broken := 0.0
+## Rubans de néon le long du toit des bâtiments hauts sur rue (hôtels).
+@export_range(0.0, 1.0) var neon_strips := 0.0
+## Teinte de la lumière des lampadaires au sol (sodium orange au ghetto).
+@export var lamp_tint := Color(1.0, 0.72, 0.4)
+## Spots colorés au pied des palmiers, la nuit (couleurs des néons).
+@export_range(0.0, 1.0) var palm_spots := 0.0
 
 @export_group("Vie des rues")
 ## Piétons pour 100 m de trottoir, en journée.

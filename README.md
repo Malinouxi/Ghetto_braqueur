@@ -22,7 +22,7 @@ la pré-version « dev » (onglet **Releases**).
 
 ## En cours : refonte « Rétro » (style console des années 90, Miami 1986)
 
-Étape 1 sur 4 :
+Étapes 1 et 2 sur 5 :
 
 - **Image rétro** : la 3D est dessinée en petit (360 lignes) puis agrandie en **pixels
   nets**, avec des couleurs tramées comme sur une vieille console. Les bâtiments, les voitures
@@ -34,6 +34,12 @@ la pré-version « dev » (onglet **Releases**).
 - **HUD néon** : argent vert fluo, vie rose, énergie bleu électrique, heure dorée, titres et
   chiffres en italique gras ; les étoiles de recherche passent du rose au bleu comme un
   gyrophare, les étoiles vides ont un contour cyan.
+- **Néons** : enseignes verticales HOTEL, CLUB, DISCO, SURF... sur le front de mer, au
+  centre-ville et à la marina, rubans de néon sous le toit des hôtels ; au ghetto, des
+  enseignes fatiguées dont des lettres grésillent ou sont mortes.
+- **Quartiers contrastés** : façades pastel à la plage, à la marina et dans Les Hauts ;
+  béton et rouille au ghetto et au port, éclairés la nuit par des lampadaires au **sodium
+  orange** ; spots roses, cyan et violets au pied des palmiers.
 
 ## Version 1.1 : armes lourdes
 

@@ -5,7 +5,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 // Allumé par JourNuit (comme la tête des lampadaires).
 instance uniform float lights_on = 0.0;
-uniform vec3 color : source_color = vec3(1.0, 0.72, 0.4);
+// Teinte de chaque flaque : couleur d'instance du MultiMesh (quartier, spot).
+uniform vec3 color : source_color = vec3(1.0);
 uniform float energy = 0.36;
 // Route mouillée (Weather, J6) : la flaque de lumière brille plus et s'étire
 // en reflet vers la caméra, comme sur l'asphalte sous la pluie.
@@ -37,5 +38,5 @@ void fragment() {
 		float streak = exp(-across * across * 60.0) * smoothstep(1.0, 0.1, abs(along)) * smoothstep(-0.4, 0.5, along);
 		glow += streak * w * 1.6;
 	}
-	ALBEDO = color * (energy * glow * lights_on);
+	ALBEDO = color * COLOR.rgb * (energy * glow * lights_on);
 }
