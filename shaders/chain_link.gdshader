@@ -4,6 +4,7 @@
 // grillage reste à moitié transparent au lieu de scintiller.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/include/retro.gdshaderinc"
 
 #define LIGHT_NO_SPECULAR
 
@@ -19,6 +20,7 @@ void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	plane = vec2(dot(world.xz, vec2(-n.z, n.x)), world.y);
+	RETRO_VERTEX
 }
 
 void fragment() {

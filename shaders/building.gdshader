@@ -5,6 +5,7 @@
 // a = altitude du toit.
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 
 global uniform float night;
 
@@ -28,6 +29,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	custom = INSTANCE_CUSTOM;
+	RETRO_VERTEX
 }
 
 void fragment() {

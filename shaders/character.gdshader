@@ -11,6 +11,7 @@
 // Chaque personnage a sa ligne de couleurs dans la texture `palette`.
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 
 uniform sampler2D palette : source_color, filter_nearest;
 // x : phase du pas (radians), y : allure (0 arrêt, 1 marche, 2 course),
@@ -381,6 +382,7 @@ void vertex() {
 	turn(v, n, P_PELVIS, rot_y(p.pelvis.y) * rot_x(p.pelvis.x) * rot_z(p.pelvis.z));
 	VERTEX = v + p.lift;
 	NORMAL = n;
+	RETRO_VERTEX
 }
 
 void fragment() {

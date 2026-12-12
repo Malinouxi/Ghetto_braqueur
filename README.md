@@ -20,6 +20,21 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## En cours : refonte « Rétro » (style console des années 90, Miami 1986)
+
+Étape 1 sur 4 :
+
+- **Image rétro** : la 3D est dessinée en petit (360 lignes) puis agrandie en **pixels
+  nets**, avec des couleurs tramées comme sur une vieille console. Les bâtiments, les voitures
+  et les gens **tremblent** légèrement quand la caméra bouge. L'interface reste nette.
+  Réglage « **Rétro** » : Hybride (360 lignes, par défaut), PS1 (240 lignes, tremblement fort)
+  ou Non (l'ancien rendu). Moins de pixels à calculer : le téléphone devrait moins chauffer.
+- **Ciel de Miami** : brume rose pâle le jour, heure dorée puis rose qui dure de 17 h à
+  19 h 30, **grand soleil rayé** qui se couche sur l'horizon, ciel violet et **étoiles** la nuit.
+- **HUD néon** : argent vert fluo, vie rose, énergie bleu électrique, heure dorée, titres et
+  chiffres en italique gras ; les étoiles de recherche passent du rose au bleu comme un
+  gyrophare, les étoiles vides ont un contour cyan.
+
 ## Version 1.1 : armes lourdes
 
 Quatre armes de destruction massive chez **Paco**, très chères, qui arrivent avec l'histoire :

@@ -6,26 +6,29 @@ extends Node3D
 ## de shader `night` (0 = plein jour, 1 = nuit noire) allume les fenêtres et
 ## assombrit la mer ; les autres systèmes lisent `DayNight.night`.
 
-## Heure, ciel en haut, horizon, couleur et énergie du soleil, lumière ambiante.
-## Le coucher de soleil est volontairement rose et violet : années 80 oblige.
+## Heure, ciel en haut, horizon, couleur et énergie du soleil, lumière ambiante,
+## bande au-dessus de l'horizon, teinte du brouillard (refonte « Rétro »).
+## Miami 1986 : brume rose pâle le jour, heure dorée puis rose qui dure
+## (17 h à 19 h 30), ciel violet profond et brume violette la nuit.
 const KEYS := [
-	[0.0, Color(0.01, 0.015, 0.05), Color(0.05, 0.05, 0.13), Color(1, 1, 1), 0.0, 0.25],
-	[5.0, Color(0.04, 0.04, 0.12), Color(0.15, 0.1, 0.2), Color(1, 0.6, 0.4), 0.0, 0.3],
-	[6.0, Color(0.25, 0.3, 0.55), Color(0.95, 0.55, 0.45), Color(1, 0.6, 0.4), 0.6, 0.45],
-	[8.0, Color(0.28, 0.5, 0.85), Color(0.8, 0.82, 0.85), Color(1, 0.93, 0.82), 1.0, 0.55],
-	[12.0, Color(0.22, 0.48, 0.9), Color(0.75, 0.85, 0.92), Color(1, 0.98, 0.92), 1.05, 0.55],
-	[16.5, Color(0.28, 0.45, 0.82), Color(0.92, 0.82, 0.65), Color(1, 0.88, 0.7), 1.05, 0.55],
-	[18.2, Color(0.3, 0.22, 0.55), Color(1.0, 0.45, 0.35), Color(1, 0.5, 0.3), 0.7, 0.55],
-	[19.2, Color(0.1, 0.06, 0.25), Color(0.5, 0.18, 0.38), Color(1, 0.4, 0.3), 0.0, 0.4],
-	[20.5, Color(0.02, 0.02, 0.07), Color(0.07, 0.05, 0.16), Color(1, 1, 1), 0.0, 0.28],
-	[24.0, Color(0.01, 0.015, 0.05), Color(0.05, 0.05, 0.13), Color(1, 1, 1), 0.0, 0.25],
+	[0.0, Color(0.02, 0.01, 0.07), Color(0.12, 0.05, 0.22), Color(1, 1, 1), 0.0, 0.25, Color(0.07, 0.03, 0.16), Color(0.1, 0.07, 0.24)],
+	[5.0, Color(0.05, 0.03, 0.14), Color(0.32, 0.12, 0.32), Color(1, 0.5, 0.45), 0.0, 0.3, Color(0.16, 0.06, 0.26), Color(0.26, 0.12, 0.3)],
+	[6.0, Color(0.22, 0.2, 0.5), Color(1.0, 0.55, 0.4), Color(1, 0.58, 0.45), 0.6, 0.45, Color(0.95, 0.42, 0.62), Color(0.95, 0.6, 0.62)],
+	[8.0, Color(0.25, 0.5, 0.88), Color(0.93, 0.83, 0.86), Color(1, 0.93, 0.84), 1.0, 0.55, Color(0.68, 0.74, 0.93), Color(0.95, 0.82, 0.87)],
+	[12.0, Color(0.18, 0.47, 0.92), Color(0.86, 0.88, 0.95), Color(1, 0.98, 0.92), 1.05, 0.55, Color(0.58, 0.77, 0.96), Color(0.94, 0.86, 0.91)],
+	[16.0, Color(0.24, 0.44, 0.86), Color(0.98, 0.84, 0.76), Color(1, 0.9, 0.75), 1.05, 0.55, Color(0.76, 0.72, 0.9), Color(0.98, 0.8, 0.8)],
+	[17.4, Color(0.3, 0.3, 0.7), Color(1.0, 0.62, 0.36), Color(1, 0.66, 0.42), 0.9, 0.55, Color(1.0, 0.42, 0.62), Color(1.0, 0.64, 0.6)],
+	[18.2, Color(0.17, 0.06, 0.33), Color(1.0, 0.4, 0.3), Color(1, 0.48, 0.34), 0.6, 0.52, Color(1.0, 0.37, 0.62), Color(0.92, 0.42, 0.55)],
+	[19.4, Color(0.08, 0.03, 0.2), Color(0.58, 0.16, 0.4), Color(1, 0.4, 0.3), 0.0, 0.4, Color(0.32, 0.08, 0.32), Color(0.42, 0.16, 0.42)],
+	[20.5, Color(0.02, 0.015, 0.08), Color(0.11, 0.06, 0.22), Color(1, 1, 1), 0.0, 0.28, Color(0.06, 0.03, 0.15), Color(0.1, 0.08, 0.25)],
+	[24.0, Color(0.02, 0.01, 0.07), Color(0.12, 0.05, 0.22), Color(1, 1, 1), 0.0, 0.25, Color(0.07, 0.03, 0.16), Color(0.1, 0.07, 0.24)],
 ]
 const TIME_SCALES: Array[float] = [1.0, 10.0, 0.0]
 ## Brouillard : début, fin (m) et opacité au loin, par beau temps, sous la
 ## pluie et dans le brouillard du matin.
 ## Teinte de la mer lointaine, sous l'horizon (fois la couleur de l'horizon).
 const SEA_HAZE := Color(0.5, 0.72, 0.92)
-const FOG_CLEAR := Vector3(350.0, 1500.0, 0.01)
+const FOG_CLEAR := Vector3(200.0, 1400.0, 0.25)
 const FOG_RAIN := Vector3(25.0, 420.0, 0.55)
 const FOG_THICK := Vector3(4.0, 140.0, 0.92)
 
@@ -47,15 +50,16 @@ var time_scale := 1.0
 
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
-var _sky: ProceduralSkyMaterial
+var _sky: ShaderMaterial
 var _env: Environment
 var _street_lights := false
 
 
 func _ready() -> void:
 	add_to_group(&"day_night")
-	_sky = ProceduralSkyMaterial.new()
-	_sky.sun_angle_max = 20.0
+	# Ciel des années 80 (refonte « Rétro ») : shader préparé au chargement.
+	_sky = ShaderMaterial.new()
+	_sky.shader = preload("res://shaders/sky.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = _sky
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -151,12 +155,14 @@ func _apply() -> void:
 	var grey := maxf(Weather.rain, Weather.fog * 0.85)
 	var top := overcast(k[1], grey)
 	var horizon := overcast(k[2], grey)
-	_sky.sky_top_color = top
-	_sky.sky_horizon_color = horizon
+	var band := overcast(k[6], grey)
+	_sky.set_shader_parameter(&"top_color", top)
+	_sky.set_shader_parameter(&"band_color", band)
+	_sky.set_shader_parameter(&"horizon_color", horizon)
 	# Sous l'horizon (vu de haut, au-delà de la mer dessinée) : la mer au loin.
-	_sky.ground_horizon_color = horizon
-	_sky.ground_bottom_color = Color(horizon.r * SEA_HAZE.r, horizon.g * SEA_HAZE.g, horizon.b * SEA_HAZE.b)
-	_env.fog_light_color = horizon
+	_sky.set_shader_parameter(&"ground_horizon", horizon)
+	_sky.set_shader_parameter(&"ground_bottom", Color(horizon.r * SEA_HAZE.r, horizon.g * SEA_HAZE.g, horizon.b * SEA_HAZE.b))
+	_env.fog_light_color = overcast(k[7], grey)
 	var fog_range := fog_distances(Weather.rain, Weather.fog)
 	_env.fog_depth_begin = fog_range.x
 	_env.fog_depth_end = fog_range.y
@@ -177,7 +183,11 @@ func _apply() -> void:
 	_moon.visible = night > 0.3
 	if _moon.visible:
 		_moon.basis = Basis.looking_at(Vector3(-0.3, -0.8, 0.5).normalized(), Vector3.UP)
-	_sky.sun_curve = 0.1
+	_sky.set_shader_parameter(&"sun_dir", to_sun)
+	_sky.set_shader_parameter(&"sun_color", k[3])
+	_sky.set_shader_parameter(&"sun_visible", clampf(1.0 - grey * 1.1, 0.0, 1.0))
+	_sky.set_shader_parameter(&"sunset", sunset_amount(to_sun.y))
+	_sky.set_shader_parameter(&"stars", smoothstep(0.55, 1.0, night) * (1.0 - grey))
 	RenderingServer.global_shader_parameter_set(&"night", night)
 	var lights := night > 0.3
 	if lights != _street_lights and is_inside_tree():
@@ -219,9 +229,17 @@ static func _keyframe(at_hour: float) -> Array:
 		if at_hour <= b[0]:
 			var a: Array = KEYS[i - 1]
 			var t := inverse_lerp(a[0], b[0], at_hour)
-			return [at_hour, (a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t),
-					(a[3] as Color).lerp(b[3], t), lerpf(a[4], b[4], t), lerpf(a[5], b[5], t)]
+			var out := [at_hour]
+			for j in range(1, a.size()):
+				out.append(lerp(a[j], b[j], t))
+			return out
 	return KEYS[0]
+
+
+## Soleil couchant (0 = haut dans le ciel, 1 = sur l'horizon) : grand disque
+## rayé du ciel rétro.
+static func sunset_amount(sun_height: float) -> float:
+	return 1.0 - smoothstep(0.04, 0.4, sun_height)
 
 
 ## Texte de l'heure pour le menu (« 17 h 30 »).

@@ -5,13 +5,18 @@ extends Control
 ## quelques secondes. Les étoiles clignotent quand la police ne la voit pas, et
 ## la dernière gagnée grossit un instant. Un policier la tient : jauge des
 ## menottes (il faut s'arracher avant qu'elle soit pleine).
+## Refonte « Rétro » : étoiles éteintes au contour cyan, étoiles gagnées qui
+## passent du rose au bleu comme un gyrophare.
 
 const STAR_RADIUS := 21.0
 const GAP := 50.0
-const ON := Color(1.0, 0.82, 0.15)
+const ON := UiStyle.NEON_PINK
+const ON_ALT := Color(0.25, 0.55, 1.0)
+## Changements de couleur par seconde (gyrophare).
+const FLASH_RATE := 3.0
 const OFF := Color(0.0, 0.0, 0.0, 0.18)
 const OUTLINE := Color(0.08, 0.03, 0.06, 0.95)
-const OFF_OUTLINE := Color(1.0, 1.0, 1.0, 0.35)
+const OFF_OUTLINE := Color(UiStyle.NEON_CYAN, 0.6)
 const TEXT := Color(1.0, 0.95, 0.85)
 const CUFFS := Color(0.35, 0.6, 1.0)
 const BAR_SIZE := Vector2(240.0, 12.0)
@@ -107,12 +112,18 @@ func _draw() -> void:
 			continue
 		var alpha := 0.35 if dim else 1.0
 		draw_colored_polygon(star_points(c, r + 3.5), Color(OUTLINE, OUTLINE.a * alpha))
-		draw_colored_polygon(star_points(c, r), Color(ON, alpha))
+		draw_colored_polygon(star_points(c, r), Color(star_color(_time, i), alpha))
 	var arrest := _arrest_progress()
 	if arrest > 0.0:
 		var bar := Rect2(Vector2((size.x - BAR_SIZE.x) * 0.5, 88.0), BAR_SIZE)
 		draw_rect(bar.grow(3.0), OUTLINE)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * arrest, bar.size.y)), CUFFS)
+
+
+## Couleur d'une étoile gagnée : rose et bleu en alternance, une étoile sur
+## deux décalée (gyrophare).
+static func star_color(time: float, index: int) -> Color:
+	return ON if (int(time * FLASH_RATE) + index) % 2 == 0 else ON_ALT
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:

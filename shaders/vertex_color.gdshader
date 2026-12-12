@@ -3,12 +3,17 @@
 // que si l'instance a `lights_on` à 1 (voiture conduite, de nuit).
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 
 uniform float roughness = 0.8;
 // Pluie (Weather, J6) : ce qui regarde le ciel est mouillé (trottoirs, toits, capots).
 global uniform float wetness;
 uniform float emission_energy = 0.0;
 instance uniform float lights_on = 0.0;
+
+void vertex() {
+	RETRO_VERTEX
+}
 
 void fragment() {
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;

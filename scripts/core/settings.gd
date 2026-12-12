@@ -21,6 +21,12 @@ const MUSIC_BUS := &"Musique"
 const AMBIENCE_BUS := &"Ambiance"
 ## Préréglages graphiques (J9) : résolution 3D, ombres, anti-aliasing. « Perso »
 ## dès qu'on touche à l'un des trois à la main.
+## Rendu rétro (refonte « Rétro », RetroRenderer) : 3D dessinée en petit et
+## agrandie en pixels nets, couleurs tramées, sommets qui tremblent.
+## « Hybride » : 360 lignes, tremblement léger ; « PS1 » : 240 lignes, fort ;
+## « Non » : rendu d'avant (résolution 3D, anti-aliasing).
+const RETRO_LABELS: Array[String] = ["Non", "Hybride", "PS1"]
+enum Retro { OFF, HYBRID, PURE }
 const QUALITY_LABELS: Array[String] = ["Bas", "Moyen", "Haut", "Perso"]
 enum Quality { LOW, MEDIUM, HIGH, CUSTOM }
 ## Version des préréglages : quand elle change, les réglages enregistrés sur un
@@ -68,6 +74,8 @@ var debug_tools: bool = true
 var glow: bool = false
 ## Bulles d'astuces la première fois (J9).
 var tips: bool = true
+## Rendu rétro (voir Retro).
+var retro: int = Retro.HYBRID
 
 
 func _ready() -> void:
@@ -79,6 +87,10 @@ func _ready() -> void:
 	# « -- --no-shadows » : coupe les ombres (comparaisons de rendu).
 	if "--no-shadows" in OS.get_cmdline_user_args():
 		shadows = false
+	# « -- --retro=0|1|2 » : rendu rétro forcé (Non, Hybride, PS1), comparaisons.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--retro="):
+			retro = clampi(arg.trim_prefix("--retro=").to_int(), 0, RETRO_LABELS.size() - 1)
 	apply()
 
 
@@ -96,6 +108,7 @@ func sanitize() -> void:
 	music_volume = clampf(music_volume, 0.0, 1.0)
 	ambience_volume = clampf(ambience_volume, 0.0, 1.0)
 	quality = clampi(quality, 0, QUALITY_LABELS.size() - 1)
+	retro = clampi(retro, 0, RETRO_LABELS.size() - 1)
 	if quality != Quality.CUSTOM and not matches_preset(quality):
 		quality = Quality.CUSTOM
 
@@ -176,7 +189,7 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
-		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips",
+		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips", "retro",
 	])
 
 

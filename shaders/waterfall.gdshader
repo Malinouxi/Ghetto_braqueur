@@ -3,6 +3,7 @@
 // Un peu transparente, sans éclairage (bon marché), assombrie la nuit.
 shader_type spatial;
 render_mode cull_disabled, unshaded, depth_draw_opaque;
+#include "res://shaders/include/retro.gdshaderinc"
 
 uniform vec3 water_color : source_color = vec3(0.5, 0.74, 0.86);
 uniform vec3 foam_color : source_color = vec3(0.94, 0.97, 1.0);
@@ -12,6 +13,10 @@ uniform float flow = 1.6;
 uniform vec2 streaks = vec2(23.0, 3.0);
 uniform float opacity = 0.85;
 global uniform float night;
+
+void vertex() {
+	RETRO_VERTEX
+}
 
 void fragment() {
 	float lane = sin(UV.x * streaks.x + sin(UV.x * 7.0) * 2.0) * 0.5 + 0.5;

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 // Lampes des feux tricolores (voir TrafficSignals) : la couleur du sommet dit
 // quelle lampe (rouge, orange, verte). Par instance (MultiMesh) :
 // INSTANCE_CUSTOM.x = décalage du cycle du carrefour, .y = groupe (2 = en panne,
@@ -14,6 +15,7 @@ varying flat vec2 v_signal;
 
 void vertex() {
 	v_signal = INSTANCE_CUSTOM.xy;
+	RETRO_VERTEX
 }
 
 void fragment() {

@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 11 décembre 2026
+## État au 12 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -21,8 +21,69 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étape 1/4 faite, à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « v1.1 (3/3) : armes lourdes, version 1.1.0 ». 496 tests, 0 échec.
+Dernier commit : « Rétro (1/4) : image rétro, ciel de Miami, HUD néon ». 503 tests, 0 échec.
+
+## Rétro : avancement
+
+Demandé par le joueur après la v1.1 : son plan « Refonte esthétique PS1 / Vice City »
+(rendu de console des années 90, direction artistique Miami 1986). Ses choix : rendu
+**hybride** (640 × 360 environ, tremblement léger, ombres en disques plus tard), rendu et
+ambiance dans la même première étape, **fort contraste** entre quartiers (ghetto et port
+bruts, plage et marina en pastel et néons). Adapté au projet : pas d'asset externe (ni
+police, ni atlas de textures, ni sprites : tout dans les shaders), pas de copie de GTA (ni
+la police Pricedown, ni le logo) ; la déformation des textures « affine » n'a presque rien
+sur quoi jouer (couleurs par sommet), elle attend.
+
+- (1/4) **Image rétro, ciel, HUD.** `RetroRenderer` (autoload, `scripts/core/retro_renderer.gd`) :
+  `SubViewport` « ImageRetro » qui partage le monde de la fenêtre (`find_world_3d()`), sa
+  `Camera3D` recopie à chaque image la caméra en cours de la fenêtre (`copy_camera`,
+  `process_priority` 1000 : après la caméra de l'héroïne et celle du titre) ; la fenêtre ne
+  dessine plus de 3D (`disable_3d`). Image affichée par un `TextureRect` en
+  `TEXTURE_FILTER_NEAREST` sur un `CanvasLayer` à −100 (derrière toute l'interface), shader
+  `retro_screen.gdshader` (32 niveaux par canal, Bayer 4 × 4). `Settings.retro` (Non,
+  Hybride, PS1 : `HEIGHTS` 0, 360, 240 lignes ; `internal_size` garde la forme de l'écran :
+  800 × 360 sur le Poco F5) ; en rétro, résolution 3D et anti-aliasing ne servent plus.
+  Tremblement : globale `retro_snap` (`snap_grid` : une case de 1 pixel en hybride, 2 en
+  PS1), macro `RETRO_VERTEX` à la fin de `vertex()` (`shaders/include/retro.gdshaderinc` :
+  écrit toujours `POSITION`, n'arrondit pas la vue orthographique des ombres) dans les
+  bâtiments, véhicules, vitres, personnages, mobilier, grillages, feux, cascade ; **pas**
+  dans le terrain, les routes, le sang ni la mer (arrondis différemment, le terrain perçait
+  les routes au loin). Mesures : `RetroRenderer.render_viewports()` (temps GPU et rendu des
+  deux images), `describe()` dans les statistiques. Ciel : `shaders/sky.gdshader` remplace
+  le `ProceduralSkyMaterial` (bande rose au-dessus de l'horizon, grand soleil rayé quand il
+  est bas : `DayNight.sunset_amount`, coupé par l'horizon ; halo ; étoiles la nuit ; les
+  reflets n'ont que le dégradé). `DayNight.KEYS` : huit valeurs (bande, teinte de la brume),
+  brume `FOG_CLEAR` plus présente (200 à 1 400 m, 25 %), rose pâle le jour, violette la
+  nuit. HUD : `UiStyle.MONEY`/`HEALTH`/`ENERGY`/`GOLD`, `retro_font()` (police du moteur
+  penchée et grasse, `FontVariation`) sur les titres et les chiffres ; `WantedHud.star_color`
+  (gyrophare rose et bleu), contour cyan des étoiles vides. Capture : `--retro=0|1|2`.
+- (2/4) Quartiers : façades pastel et néons (HOTEL, CLUB, BAR) à la plage, à la marina et
+  dans Les Hauts, spots colorés sous les palmiers ; ghetto et port bruts (béton, rouille,
+  lampadaires au sodium).
+- (3/4) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
+  et traînées rouges la nuit, explosions en images pixelisées, reflets peints sur les vitres.
+- (4/4) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
+  claire), grésillement de radio en montant en voiture, version 1.2.0.
+
+## À tester sur le téléphone (Rétro 1/4)
+
+1. **Images/s** : le jeu tient-il mieux les 60 images/s qu'avant (« ça lag à 30 FPS ») ?
+   L'affichage des statistiques donne maintenant « rétro 800×360 » et le temps GPU des deux
+   images. Chaleur après 20 minutes ?
+2. **Lisibilité** : en Hybride, voit-on assez bien les passants, les voitures et les
+   panneaux au loin ? Le mode PS1 (Réglages, « Rétro ») est-il jouable ou trop flou ?
+3. **Tremblement** des bâtiments et des voitures quand la caméra tourne : agréable,
+   discret, ou fatigant ? (en PS1 il est volontairement fort).
+4. **Tramage** : les dégradés du ciel ont-ils un grain fin plutôt que des bandes ? Est-ce
+   que ça fait « sale » sur l'écran du téléphone ?
+5. **Coucher de soleil** (vers 17 h 30 à 18 h, face à l'ouest, par exemple depuis Les Hauts
+   ou la plage) : le grand soleil rayé, la bande rose, la mer ; la nuit violette et les étoiles.
+6. **Brume** rose le jour : trop forte (tout paraît délavé au loin) ou juste ?
+7. **HUD** : l'argent vert fluo, la vie rose, l'heure dorée, l'italique gras ; les étoiles de
+   recherche rose et bleu. Lisible en plein soleil ?
+8. Réglage « Rétro : Non » : on retrouve exactement l'ancien rendu.
 
 ## v1.1 « Armes lourdes » : avancement
 
@@ -136,7 +197,8 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : la refonte « Rétro » (étape 2/4, les quartiers) après les retours
+sur sa première étape ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

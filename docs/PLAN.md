@@ -636,6 +636,7 @@ puis le contenu.
 | **J8** ✅ (6 étapes, voir [`SUIVI.md`](SUIVI.md) ; acte 3 allégé, 5 missions) | Braquages | cadre préparation / exécution / fuite ; bijouterie, fourgon blindé, villa, **banque** (grand final de la v1) ; banque et bijouterie avec intérieurs, butin marqué chez le receleur, complices écrits | le braquage de la banque est mémorable |
 | **J9** ✅ (6 étapes, voir [`SUIVI.md`](SUIVI.md) ; version 1.0.0 ; personnages refaits après) | Finitions → v1.0 | audio complet, effets visuels, dégâts des véhicules, réglages et presets graphiques, tutoriel, équilibrage, test thermique de 30 min | prêt à être diffusé |
 | **v1.1** ✅ (3 étapes, demandé après la v1.0) | Armes lourdes | grenades, lance-flammes, lance-roquettes, minigun chez Paco, débloqués par les missions ; explosions qui cassent le mobilier, traces noires au sol, gens en feu | la destruction est spectaculaire et tient les 60 FPS |
+| **Rétro** 🔨 (4 étapes, demandé après la v1.1, voir [`SUIVI.md`](SUIVI.md)) | Refonte esthétique « console des années 90 + Miami 1986 » | 3D en basse résolution en pixels nets, tramage 15 bits, sommets qui tremblent ; ciel couchant rose et soleil rayé ; HUD néon ; quartiers pastel et néons contre ghetto brut ; ombres en disques, phares et traînées ; musique synthwave | le jeu a l'air d'un jeu de 1999 dans le Miami des années 80, et tient les 60 FPS |
 
 Les missions de l'histoire arrivent avec les quartiers : l'acte 1 au J5 (ghetto), l'acte 2
 (port et mer) en jalon à part juste après le J7 (choix du joueur : piloter d'abord), l'acte 3

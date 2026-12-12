@@ -13,11 +13,11 @@ const ZONE_COLOR := Color(1.0, 0.45, 0.75)
 const ZONE_OUTLINE := Color(0.12, 0.02, 0.18)
 const ZONE_SHADOW := Color(0.15, 0.85, 0.95)
 const BANNER_TIME := 3.0
-const MONEY_COLOR := Color(0.42, 1.0, 0.42)
+const MONEY_COLOR := UiStyle.MONEY
 const MONEY_OUTLINE := Color(0.02, 0.12, 0.03)
-const HEALTH_COLOR := Color(1.0, 0.25, 0.4)
+const HEALTH_COLOR := UiStyle.HEALTH
 const HEALTH_LOW := Color(1.0, 0.1, 0.1)
-const ENERGY_COLOR := Color(1.0, 0.85, 0.2)
+const ENERGY_COLOR := UiStyle.ENERGY
 const BAR_WIDTH := 220.0
 const BAR_TOP := 244.0
 const DEATH_TITLES: Array[String] = ["¡ AY, CARAMBA !", "¡ MADRE MÍA !", "C'EST LA FIN... OU PAS"]
@@ -77,7 +77,7 @@ var shop_menu: ShopMenu
 
 
 func _ready() -> void:
-	_speedo = _make_label(44, SPEEDO_COLOR)
+	_speedo = _make_label(44, SPEEDO_COLOR, true)
 	_speedo.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_speedo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_speedo.offset_left = -160
@@ -111,7 +111,7 @@ func _ready() -> void:
 	_prompt.offset_bottom = -100
 	add_child(_prompt)
 
-	_zone_label = _make_label(40, ZONE_COLOR)
+	_zone_label = _make_label(40, ZONE_COLOR, true)
 	_zone_label.label_settings.outline_color = ZONE_OUTLINE
 	_zone_label.label_settings.outline_size = 10
 	_zone_label.label_settings.shadow_color = ZONE_SHADOW
@@ -171,7 +171,7 @@ func _ready() -> void:
 
 ## Argent, barres de vie et d'énergie, écran rouge, bandeau de mort, menu d'achat.
 func _build_status() -> void:
-	_money = _make_label(38, MONEY_COLOR)
+	_money = _make_label(38, MONEY_COLOR, true)
 	_money.label_settings.outline_color = MONEY_OUTLINE
 	_money.label_settings.outline_size = 10
 	_money.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -181,7 +181,7 @@ func _build_status() -> void:
 	_money.offset_top = 60
 	_money.offset_bottom = 108
 	add_child(_money)
-	_clock = _make_label(22, Color(0.85, 0.95, 1.0))
+	_clock = _make_label(22, UiStyle.GOLD, true)
 	_clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# À gauche des boutons Pause et Debug (voir _refresh).
@@ -190,7 +190,7 @@ func _build_status() -> void:
 	_clock.offset_top = 18
 	_clock.offset_bottom = 48
 	add_child(_clock)
-	_money_delta = _make_label(26, MONEY_COLOR)
+	_money_delta = _make_label(26, MONEY_COLOR, true)
 	_money_delta.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_money_delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_money_delta.offset_left = -320
@@ -230,7 +230,7 @@ func _build_status() -> void:
 	_flash.modulate.a = 0.0
 	add_child(_flash)
 
-	_death = _make_label(72, DEATH_COLOR)
+	_death = _make_label(72, DEATH_COLOR, true)
 	_death.label_settings.outline_color = Color(0.1, 0.0, 0.02)
 	_death.label_settings.outline_size = 16
 	_death.label_settings.shadow_color = Color(1.0, 0.8, 0.2)
@@ -581,9 +581,12 @@ func _fade(label: Label, previous: Tween, hold: float) -> Tween:
 	return tween
 
 
-func _make_label(font_size: int, color: Color) -> Label:
+## `retro` : police penchée des titres et des chiffres (UiStyle.retro_font).
+func _make_label(font_size: int, color: Color, retro := false) -> Label:
 	var label := Label.new()
 	var settings := LabelSettings.new()
+	if retro:
+		settings.font = UiStyle.retro_font()
 	settings.font_size = font_size
 	settings.font_color = color
 	settings.outline_size = 6

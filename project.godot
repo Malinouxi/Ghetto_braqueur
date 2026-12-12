@@ -19,6 +19,7 @@ EventBus="*res://scripts/core/event_bus.gd"
 GameState="*res://scripts/core/game_state.gd"
 InputRouter="*res://scripts/core/input_router.gd"
 Settings="*res://scripts/core/settings.gd"
+RetroRenderer="*res://scripts/core/retro_renderer.gd"
 DebugOverlay="*res://scripts/ui/debug_overlay.gd"
 
 [display]
@@ -67,4 +68,8 @@ night={
 wetness={
 "type": "float",
 "value": 0.0
+}
+retro_snap={
+"type": "vec2",
+"value": Vector2(0, 0)
 }

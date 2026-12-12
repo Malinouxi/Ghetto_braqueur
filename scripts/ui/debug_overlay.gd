@@ -115,13 +115,16 @@ func _process(delta: float) -> void:
 
 
 func _stats_text() -> String:
-	var vp := get_tree().root.get_viewport_rid()
 	var fps := Performance.get_monitor(Performance.TIME_FPS)
 	var frame_ms := 1000.0 / maxf(fps, 1.0)
 	var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	var physics_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-	var render_cpu_ms := RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
-	var gpu_ms := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	# Rendu rétro : la 3D est dessinée dans une autre image (RetroRenderer).
+	var render_cpu_ms := RenderingServer.get_frame_setup_time_cpu()
+	var gpu_ms := 0.0
+	for vp: RID in RetroRenderer.render_viewports():
+		render_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var objects := int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	var prims := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0
@@ -134,7 +137,7 @@ func _stats_text() -> String:
 		"GPU : %.1f ms" % gpu_ms,
 		"Draw calls %d · objets %d · %.0fk triangles" % [draws, objects, prims],
 		"RAM %.0f Mo · VRAM %.0f Mo" % [ram, vram],
-		"%s · %dx%d · 3D %d %%" % [RenderingServer.get_current_rendering_method(), win.x, win.y, roundi(Settings.render_scale * 100.0)],
+		"%s · %dx%d · %s" % [RenderingServer.get_current_rendering_method(), win.x, win.y, RetroRenderer.describe()],
 	])
 	var island := _island()
 	if island and island.pedestrians:

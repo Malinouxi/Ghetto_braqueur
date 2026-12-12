@@ -4,6 +4,7 @@ shader_type spatial;
 // rayon, voir Vehicle.shatter_glass et ShopSite.shatter) : un trou au milieu,
 // des éclats fendillés de blanc sur les bords.
 render_mode blend_mix, depth_draw_opaque, cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 
 uniform float opacity = 0.45;
 instance uniform vec4 shatter = vec4(0.0, 0.0, 0.0, -1.0);
@@ -16,6 +17,7 @@ varying vec3 v_local;
 void vertex() {
 	VERTEX = damaged_vertex(VERTEX);
 	v_local = VERTEX;
+	RETRO_VERTEX
 }
 
 vec3 hash3(vec3 p) {

@@ -29,7 +29,9 @@ func _ready() -> void:
 	box.add_child(grid)
 	_add(grid, func() -> String: return "Qualité : %s" % Settings.QUALITY_LABELS[Settings.quality],
 		Settings.next_quality)
-	_add(grid, func() -> String: return "Résolution 3D : %d %%" % roundi(Settings.render_scale * 100.0),
+	_add(grid, func() -> String: return "Rétro : %s" % Settings.RETRO_LABELS[Settings.retro],
+		func() -> void: Settings.retro = (Settings.retro + 1) % Settings.RETRO_LABELS.size())
+	_add(grid, _resolution_label,
 		func() -> void: Settings.render_scale = Settings.next_in(Settings.RENDER_SCALES, Settings.render_scale))
 	_add(grid, func() -> String: return "Ombres : %s" % _on_off(Settings.shadows),
 		func() -> void: Settings.shadows = not Settings.shadows)
@@ -67,6 +69,13 @@ func _ready() -> void:
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(close)
 	box.add_child(back)
+
+
+## Libellé de la résolution : en rétro, c'est le nombre de lignes qui compte.
+static func _resolution_label() -> String:
+	if Settings.retro != Settings.Retro.OFF:
+		return "Résolution 3D : %d lignes" % RetroRenderer.HEIGHTS[Settings.retro]
+	return "Résolution 3D : %d %%" % roundi(Settings.render_scale * 100.0)
 
 
 func open() -> void:

@@ -4,6 +4,7 @@
 // À part pour ne pas donner ces paramètres d'instance à toute la ville.
 shader_type spatial;
 render_mode cull_back;
+#include "res://shaders/include/retro.gdshaderinc"
 
 uniform float roughness = 0.8;
 global uniform float wetness;
@@ -17,6 +18,7 @@ varying vec3 v_local;
 void vertex() {
 	VERTEX = damaged_vertex(VERTEX);
 	v_local = VERTEX;
+	RETRO_VERTEX
 }
 
 void fragment() {

@@ -64,7 +64,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
-  `--touch` (commandes tactiles sur PC), `--titre` (écran titre), `--pause` (menu pause),
+  `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause),
   `--reglages` (ses réglages), `--arme=<id>[,tir[=secondes]]` (une arme en main avec
   des munitions ; elle tire droit devant 2 s après le chargement), `--degats[=boum]` (une berline cabossée et une en feu devant
   elle ; `boum` : elle saute tout de suite), `--no-shadows`, `--weather=pluie|brouillard|beau`
@@ -315,6 +315,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (fourgon blindé, `VehicleData.armor`), `HeistSafe`/`StepVilla` (coffre à percer, vigiles à
   cône de vue ; lieu `villa:<nom>` = `Villas.heist_villa`), `StepBank` (porte ronde, sacs :
   `Player.set_loot_bags`, `load_factor`). Voir `docs/SUIVI.md`.
+- Rétro (refonte « console des années 90 + Miami 1986 », après la v1.1) : `RetroRenderer`
+  (autoload) dessine la 3D dans un `SubViewport` qui partage le monde de la fenêtre (sa
+  caméra recopie `root.get_camera_3d()` à chaque image ; la fenêtre a `disable_3d`), agrandi
+  en pixels nets sous l'interface (`CanvasLayer` −100, `retro_screen.gdshader` : tramage 15
+  bits). `Settings.retro` (Non, Hybride 360 lignes, PS1 240). Le jeu continue d'utiliser la
+  caméra de la fenêtre (`get_viewport().get_camera_3d()`, `unproject_position`). Mesures
+  GPU : sommer `RetroRenderer.render_viewports()`. Tremblement des sommets : globale
+  `retro_snap`, `#include "res://shaders/include/retro.gdshaderinc"` après `render_mode` et
+  `RETRO_VERTEX` à la toute fin de `vertex()` dans tout nouveau shader d'objet (pas sur ce qui
+  est posé à plat sur le sol). Ciel : `shaders/sky.gdshader` (`DayNight`), palette HUD
+  `UiStyle.MONEY`... et `UiStyle.retro_font()`.
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
