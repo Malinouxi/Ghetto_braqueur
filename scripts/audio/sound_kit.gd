@@ -9,7 +9,7 @@ extends RefCounted
 const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
-		&"clic", &"reussite", &"echec", &"radio"]
+		&"clic", &"reussite", &"echec", &"radio", &"compacteur"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -69,6 +69,7 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"portiere_ferme": return _wav(_door(rng, true))
 		&"clic": return _wav(_click())
 		&"radio": return _wav(_radio(rng))
+		&"compacteur": return _wav(_compactor(rng))
 		&"reussite": return _wav(_fanfare([60, 64, 67, 72, 76], 0.09, 0.6))
 		&"echec": return _wav(_fanfare([67, 63, 60, 55], 0.16, 0.7))
 	return _wav(_click())
@@ -247,6 +248,34 @@ static func _radio(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		var whistle := sin(TAU * phase) * 0.18 * (0.5 + 0.5 * sin(TAU * 7.0 * t))
 		var env := minf(t / 0.02, 1.0) * minf((RADIO_TIME - t) / 0.12, 1.0)
 		out[i] = (band * 0.55 + crackle + whistle) * env * 0.6
+	return out
+
+
+## Benne qui compacte (jalon « Vie ») : vérin hydraulique qui geint en
+## montant, craquements de ce qu'on écrase, choc sourd à la fin.
+const COMPACTOR_TIME := 2.4
+
+
+static func _compactor(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * COMPACTOR_TIME)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var phase := 0.0
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := t / COMPACTOR_TIME
+		# Le vérin : une note qui monte puis redescend, un peu de souffle.
+		phase += lerpf(90.0, 150.0, sin(PI * u)) / RATE
+		var whine := (sin(TAU * phase) + 0.35 * sin(TAU * phase * 2.02)) * 0.25
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.08
+		var crunch := 0.0
+		if u > 0.35 and u < 0.85 and rng.randf() < 0.006:
+			crunch = rng.randf_range(-1.0, 1.0) * 1.4
+		var thud := sin(TAU * 55.0 * t) * exp(-maxf(t - COMPACTOR_TIME * 0.88, 0.0) * 18.0) * (1.0 if u > 0.88 else 0.0)
+		var env := minf(t / 0.1, 1.0) * minf((COMPACTOR_TIME - t) / 0.15, 1.0)
+		out[i] = (whine + low * 0.6 + crunch * 0.3 + thud * 0.7) * env * 0.7
 	return out
 
 

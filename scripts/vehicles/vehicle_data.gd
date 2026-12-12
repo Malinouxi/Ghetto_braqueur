@@ -16,7 +16,8 @@ enum Drivetrain { FWD, RWD, AWD }
 @export_group("Carrosserie")
 ## Style du modèle : sedan, wagon, sport, offroad, police, van (camionnette),
 ## tow (dépanneuse, qui remorque), taxi ; deux-roues : moto, cross
-## (moto-cross), scooter ; engins ouverts : quad, buggy, golfcart (voiturette).
+## (moto-cross), scooter ; engins ouverts : quad, buggy, golfcart (voiturette) ;
+## services (jalon « Vie ») : garbage (camion poubelle), fire (pompiers), ambulance.
 @export var body_style: StringName = &"sedan"
 @export var body_color := Color(0.8, 0.8, 0.8)
 ## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
@@ -141,6 +142,21 @@ const OPEN_STYLES: Array[StringName] = [&"moto", &"cross", &"scooter", &"quad", 
 const BOAT_STYLES: Array[StringName] = [&"jetski", &"cigarette", &"fishing", &"cruiser"]
 ## Aéronefs (J7) : l'hélicoptère et l'avion léger.
 const AIR_STYLES: Array[StringName] = [&"heli", &"avion"]
+
+
+## Véhicules des services de la ville (jalon « Vie ») : camion poubelle,
+## camion de pompiers, ambulance. Pas dans la circulation ordinaire ni à
+## l'export ; ils ont leur propre tournée.
+const SERVICE_STYLES: Array[StringName] = [&"garbage", &"fire", &"ambulance"]
+
+
+func is_service() -> bool:
+	return body_style in SERVICE_STYLES
+
+
+## Pompiers et ambulance : gyrophare et sirène.
+func is_emergency() -> bool:
+	return body_style == &"fire" or body_style == &"ambulance"
 
 
 ## Un véhicule de la police (voiture de patrouille ou quad de la plage).

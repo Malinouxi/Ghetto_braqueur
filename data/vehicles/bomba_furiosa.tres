@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Bomba Furiosa"
+wealth_tier = 3
+body_style = &"fire"
+body_color = Color(0.82, 0.07, 0.05, 1)
+livery = true
+body_size = Vector3(2.3, 0.78, 7.6)
+ground_clearance = 0.5
+cabin_size = Vector3(2.2, 1.3, 2.3)
+cabin_offset_z = -2.5
+mass = 7000.0
+center_of_mass_height = 1.1
+power_kw = 240.0
+max_drive_force = 36000.0
+top_speed_kmh = 120.0
+reverse_speed_kmh = 22.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 600.0
+redline_rpm = 3800.0
+cylinders = 8
+engine_brake = 2600.0
+brake_force = 64000.0
+handbrake_force = 16000.0
+max_steer_deg = 36.0
+steer_rate = 2.4
+high_speed_steer = 0.45
+wheel_radius = 0.52
+wheel_width = 0.34
+wheelbase = 4.3
+track_width = 1.95
+suspension_rest = 0.3
+suspension_frequency = 1.45
+suspension_damping = 0.5
+anti_roll = 45000.0
+grip = 1.1
+lateral_response = 0.45
+handbrake_grip = 0.35
+stability = 0.75
+downforce = 0.2

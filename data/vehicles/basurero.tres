@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Basurero Rey"
+wealth_tier = 3
+body_style = &"garbage"
+body_color = Color(0.16, 0.42, 0.24, 1)
+livery = true
+body_size = Vector3(2.3, 0.72, 7.0)
+ground_clearance = 0.55
+cabin_size = Vector3(2.2, 1.25, 1.8)
+cabin_offset_z = -2.25
+mass = 6500.0
+center_of_mass_height = 1.15
+power_kw = 180.0
+max_drive_force = 30000.0
+top_speed_kmh = 95.0
+reverse_speed_kmh = 22.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 600.0
+redline_rpm = 3800.0
+cylinders = 8
+engine_brake = 2600.0
+brake_force = 60000.0
+handbrake_force = 16000.0
+max_steer_deg = 36.0
+steer_rate = 2.4
+high_speed_steer = 0.45
+wheel_radius = 0.52
+wheel_width = 0.34
+wheelbase = 4.0
+track_width = 1.95
+suspension_rest = 0.3
+suspension_frequency = 1.45
+suspension_damping = 0.5
+anti_roll = 45000.0
+grip = 1.1
+lateral_response = 0.45
+handbrake_grip = 0.35
+stability = 0.75
+downforce = 0.2

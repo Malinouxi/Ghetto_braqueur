@@ -166,6 +166,33 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 			if rng.randf() < 0.5:
 				l.hat = &"casquette"
 				l.colors[Slot.HAT] = _pick(rng, WORK_TOPS)
+		&"eboueur":
+			# Éboueurs (jalon « Vie ») : combinaison vert sapin, gilet orange fluo.
+			l.top = &"tshirt"
+			l.bottom = &"pantalon"
+			l.colors[Slot.TOP] = Color(1.0, 0.5, 0.05)
+			l.colors[Slot.BOTTOM] = Color(0.12, 0.35, 0.2)
+			l.colors[Slot.SHOES] = Color(0.12, 0.1, 0.08)
+			if rng.randf() < 0.6:
+				l.hat = &"casquette"
+				l.colors[Slot.HAT] = Color(0.12, 0.35, 0.2)
+		&"pompier":
+			# Pompiers : veste sable à bandes, pantalon sable, casque rouge.
+			l.top = &"chemise"
+			l.bottom = &"pantalon"
+			l.colors[Slot.TOP] = Color(0.78, 0.66, 0.38)
+			l.colors[Slot.BOTTOM] = Color(0.72, 0.6, 0.34)
+			l.colors[Slot.SHOES] = Color(0.08, 0.08, 0.08)
+			l.hat = &"casquette"
+			l.colors[Slot.HAT] = Color(0.85, 0.08, 0.06)
+		&"ambulancier":
+			# Ambulanciers : blouse blanche, pantalon blanc, baskets blanches.
+			l.top = &"chemise"
+			l.bottom = &"pantalon"
+			l.colors[Slot.TOP] = Color(0.96, 0.96, 0.94)
+			l.colors[Slot.BOTTOM] = Color(0.92, 0.92, 0.9)
+			l.colors[Slot.SHOES] = Color(0.96, 0.96, 0.96)
+			l.glasses = rng.randf() < 0.15
 		&"sauveteur":
 			# Maîtres-nageurs : tout en rouge, lunettes de soleil.
 			l.top = &"debardeur" if female else _pick_name(rng, [&"nu", &"nu", &"debardeur"])

@@ -26,6 +26,20 @@ const PATHS: Array[String] = [
 ]
 
 
+## Services de la ville (jalon « Vie ») : à part, comme les bateaux (ni la
+## circulation ordinaire, ni les voitures garées, ni l'export ne les tirent).
+const SERVICE_PATHS: Array[String] = [
+	"res://data/vehicles/basurero.tres",
+	"res://data/vehicles/bomba_furiosa.tres",
+	"res://data/vehicles/ambulancia_milagro.tres",
+]
+
+
+## Un véhicule des services par nom de fichier (sans .tres).
+static func service(file: String) -> VehicleData:
+	return load("res://data/vehicles/%s.tres" % file) as VehicleData
+
+
 ## Bateaux (J7) : à part, pour que rien de ce qui roule (circulation, voitures
 ## garées, export, garage) ne les tire.
 const BOAT_PATHS: Array[String] = [
@@ -67,6 +81,7 @@ const AIR_PATHS: Array[String] = [
 ## Ce que propose le menu de debug : ce qui roule, les bateaux, puis ce qui vole.
 static func debug_paths() -> Array[String]:
 	var paths := PATHS.duplicate()
+	paths.append_array(SERVICE_PATHS)
 	paths.append_array(BOAT_PATHS)
 	paths.append_array(AIR_PATHS)
 	return paths
@@ -75,6 +90,13 @@ static func debug_paths() -> Array[String]:
 ## Un aéronef par son nom de fichier (« colibri »), ou null.
 static func aircraft(file: String) -> VehicleData:
 	return load("res://data/aircraft/%s.tres" % file) as VehicleData
+
+
+static func load_services() -> Array[VehicleData]:
+	var result: Array[VehicleData] = []
+	for path in SERVICE_PATHS:
+		result.append(load(path) as VehicleData)
+	return result
 
 
 static func load_boats() -> Array[VehicleData]:

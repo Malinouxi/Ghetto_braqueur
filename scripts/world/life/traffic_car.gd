@@ -84,6 +84,9 @@ var offset := Vector3.ZERO
 var yaw_offset := 0.0
 ## Arrêté à cause de l'héroïne (secondes restantes), et depuis combien de temps.
 var held := 0.0
+## Arrêt voulu à cette distance devant (camion poubelle, ambulance : voir
+## GarbageCar) ; INF sinon.
+var stop_gap := INF
 var held_total := 0.0
 var ignore_time := 0.0
 ## Une arme braquée sur lui (secondes restantes) : il lève les mains.
@@ -274,6 +277,9 @@ func step_rail(delta: float) -> void:
 	var gap_speed := leader_speed
 	if obstacle_gap < gap:
 		gap = obstacle_gap
+		gap_speed = 0.0
+	if stop_gap < gap:
+		gap = stop_gap
 		gap_speed = 0.0
 	if not in_junction:
 		var to_end := distance_to_end()

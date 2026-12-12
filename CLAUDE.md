@@ -59,7 +59,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `data/aircraft`, rotor lancé, 12 m devant elle à cette altitude), `--avion=<fichier>[,altitude]`
   (aux commandes d'un avion de `data/aircraft` : au bout de la piste, dans l'axe, ou en vol
   devant elle à cette altitude, à sa vitesse de croisière),
-  `--shop=N[,back[,menu]]`, `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
+  `--shop=N[,back[,menu]]`, `--eboueurs` (un camion poubelle part devant elle), `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
   `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--atelier` (menu du garage), `--job=taxi|livraison` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
@@ -340,6 +340,12 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   ombre portée en rétro), `CarLights` (halos et traînées des feux, caché éteint),
   `Explosion.fireball` (`fireball.gdshader`), reflets peints (`glass`, `building`) ; tout
   shader d'effet qui n'existe pas au chargement va dans `ShaderWarmup`.
+- Services (jalon « Vie ») : véhicules à part (`VehicleCatalog.SERVICE_PATHS`,
+  `VehicleData.is_service()`/`is_emergency()`, modèles en boîtes `garbage`, `fire`,
+  `ambulance` dans `VehicleModel`). Camion poubelle : `GarbageRound` (« Eboueurs ») crée un
+  `GarbageCar` (hérite de `TrafficCar` ; arrêt par `TrafficCar.stop_gap`, éboueurs en
+  `CharacterVisual` enfants du conducteur = coordonnées du monde, `release_crew`).
+  Passants installés plafonnés (`Pedestrians.MAX_SEATED`). Capture : `--eboueurs`.
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles

@@ -22,9 +22,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
-| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 et 2 sur 6 faites, à tester sur le téléphone (listes plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 3 sur 6 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Vie (2/6) : la vie des trottoirs ». 542 tests, 0 échec.
+Dernier commit : « Vie (3/6) : le camion poubelle ». 547 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -159,8 +159,22 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    boucle « salsa » de `MusicSynth` (`EXTRA`, calculée dans un fil par `MusicDirector`).
    Environ 340 points de groupes, 16 tables, 110 perrons, 75 murs, 8 boombox. 447 appels de
    dessin à la planque (428 avant).
-3. Camion poubelle (modèle Blender) : tournée, arrêts aux sacs, deux éboueurs, benne qui
-   compacte ; volable.
+3. ✅ **Camion poubelle.** Pas de Blender dans l'environnement de travail : modèle en boîtes
+   dans `VehicleModel` (`body_style` `garbage` : caisse à nervures, bande orange, marchepieds,
+   trémie arrière à part, nœud « Benne », lettrage « LIMPIEZA MUNICIPAL ») ; à refaire dans
+   Blender plus tard si le joueur veut (`models/vehicles/basurero.glb` serait pris tout seul).
+   Véhicules des services à part (`VehicleCatalog.SERVICE_PATHS`, `VehicleData.is_service()`,
+   `is_emergency()` : gyrophare et lettrage) : `basurero`, et déjà `bomba_furiosa` et
+   `ambulancia_milagro` (étape 4) ; ni garés, ni à l'export, au menu Debug. `GarbageRound`
+   (nœud « Eboueurs ») : un camion de 6 h à 20 h, sur les avenues et rues, entre 70 et 160 m
+   d'elle hors de vue, un autre 45 s après sa disparition. `GarbageCar` (hérite de
+   `TrafficCar`, sur rails) : arrêt tous les 45 à 85 m (`TrafficCar.stop_gap`, jamais dans un
+   carrefour), un à trois sacs posés sur le trottoir à 35 m avant, deux éboueurs (tenue
+   `eboueur`) qui descendent du marchepied, ramassent (pose COWER), jettent (WAVE), remontent ;
+   la trémie se lève et le compacteur geint (`SoundKit` « compacteur », 2,4 s). Volé ou cogné :
+   chauffeur et éboueurs s'enfuient (`release_crew`). Tenues `pompier` et `ambulancier`
+   ajoutées pour l'étape 4. Capture : `--eboueurs`. Passants installés plafonnés à
+   `Pedestrians.MAX_SEATED` (22) : les points de l'étape 2 vidaient les trottoirs du centre.
 4. Urgences : `EmergencyDispatcher` (hors de sa vue, entre 40 et 90 m) ; pompiers (poubelle
    ou voiture en feu, y compris celles qu'elle a fait brûler : jet d'eau), ambulance
    (malaise ou blessé : brancard, soins), bagarre (voiture de police en biais, contrôle
@@ -169,6 +183,15 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Vie 3/6)
+
+1. **Camion poubelle** : le jour, en ville, un camion vert qui s'arrête tous les 50 à 80 m ;
+   deux éboueurs en gilet orange descendent, ramassent les sacs noirs, les jettent, remontent ;
+   la benne se lève et grince, il repart.
+2. **Le voler** : chauffeur et éboueurs s'enfuient ; il se conduit lourdement (6,5 t, 95 km/h).
+3. Menu Debug : « Basurero Rey », « Bomba Furiosa », « Ambulancia Milagro » apparaissent.
+4. Centre-ville : encore assez de gens qui marchent (pas tous assis ou en groupes) ?
 
 ## À tester sur le téléphone (Vie 2/6)
 
@@ -362,7 +385,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 3/6 : camion poubelle) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 4/6 : urgences) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

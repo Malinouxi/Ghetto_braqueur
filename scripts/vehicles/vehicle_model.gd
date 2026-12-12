@@ -58,13 +58,17 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	var instance := MeshInstance3D.new()
 	instance.name = "Modele"
 	instance.mesh = body_mesh(data, paint)
-	if data.is_police() and not data.is_aircraft():
+	if (data.is_police() or data.is_emergency()) and not data.is_aircraft():
 		instance.add_child(_light_bar(data))
+		_service_lettering(instance, data)
 		if data.body_style == &"police":
 			_police_lettering(instance, data)
 	elif data.body_style == &"tow":
 		instance.add_child(_tow_lift(data))
 		_tow_lettering(instance, data)
+	elif data.body_style == &"garbage":
+		instance.add_child(_garbage_hopper(data))
+		_service_lettering(instance, data)
 	return instance
 
 
@@ -154,7 +158,7 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			_add_bulge(kit, box, paint)
 		else:
 			kit.add_box(box.size, _at(box.get_center().x, box.get_center().y, box.get_center().z), DARK if part[1] == &"sombre" else paint)
-	if data.body_style == &"van":
+	if data.body_style == &"van" or data.body_style == &"ambulance":
 		_add_van_cabin(kit, glass, data, paint)
 	else:
 		_add_cabin(kit, glass, data, paint)
@@ -226,6 +230,12 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			kit.add_box(Vector3(s.x * 0.5, 0.05, 0.22), _at(0, bottom + 0.06, s.z * 0.5 + 0.12), DARK)
 		&"tow":
 			_add_tow_body(kit, lights, data, paint)
+		&"garbage":
+			_add_garbage_body(kit, lights, data, paint)
+		&"fire":
+			_add_fire_body(kit, lights, data, paint)
+		&"ambulance":
+			_add_ambulance_body(kit, lights, data, paint)
 	var mesh := kit.commit(MeshKit.vehicle_material(0.55))
 	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
@@ -273,6 +283,187 @@ static func _add_tow_body(kit: MeshKit, lights: MeshKit, data: VehicleData, pain
 	kit.add_box(Vector3(cabin.x * 0.86, 0.06, 0.3), _at(0, roof + 0.03, cz - 0.15), DARK)
 	for k in 3:
 		lights.add_box(Vector3(0.38, 0.13, 0.22), _at((k - 1) * 0.52, roof + 0.125, cz - 0.15), AMBER)
+
+
+## Camion poubelle : caisse de la benne derrière la cabine, nervures, bande
+## orange fluo, marchepieds et poignées des éboueurs à l'arrière, gyrophare
+## orange. La trémie arrière est un nœud à part (`_garbage_hopper`).
+static func _add_garbage_body(kit: MeshKit, lights: MeshKit, data: VehicleData, paint: Color) -> void:
+	var s := data.body_size
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var top := data.ground_clearance + s.y
+	var front := cz + cabin.z * 0.5 + 0.12
+	var rear := s.z * 0.5 - GARBAGE_HOPPER_DEPTH
+	var length := rear - front
+	var box_h := GARBAGE_BOX_HEIGHT
+	kit.add_box(Vector3(s.x, box_h, length), _at(0, top + box_h * 0.5, front + length * 0.5), paint)
+	kit.add_box(Vector3(s.x - 0.2, 0.12, length - 0.2), _at(0, top + box_h + 0.06, front + length * 0.5), paint.darkened(0.15))
+	var ribs := 5
+	for k in ribs:
+		var z := front + 0.3 + (length - 0.6) * k / (ribs - 1)
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.05, box_h - 0.1, 0.1), _at(side * (s.x * 0.5 + 0.025), top + box_h * 0.5, z), paint.darkened(0.25))
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.03, 0.16, length), _at(side * (s.x * 0.5 + 0.04), top + 0.55, front + length * 0.5), Color(1.0, 0.5, 0.05))
+	# Marchepieds et poignées des éboueurs, de part et d'autre de la trémie.
+	for side: float in [-1.0, 1.0]:
+		var step := garbage_step(data, side)
+		kit.add_box(Vector3(0.42, 0.05, 0.34), _at(step.x, step.y - 0.025, step.z), METAL_GRATE)
+		kit.add_box(Vector3(0.04, 0.4, 0.04), _at(step.x, step.y - 0.2, step.z - 0.15), TRIM)
+		_beam(kit, Vector3(step.x, step.y + 1.0, s.z * 0.5 - 0.05), Vector3(step.x, step.y + 1.55, s.z * 0.5 - 0.05), 0.04, CHROME)
+	# Échappement vertical et gyrophare orange.
+	kit.add_cylinder(0.06, 0.06, 1.4, 8, _at(s.x * 0.5 - 0.12, top + 0.7, front - 0.06), CHROME)
+	var roof := top + cabin.y
+	kit.add_box(Vector3(0.4, 0.06, 0.3), _at(0, roof + 0.03, cz), DARK)
+	lights.add_box(Vector3(0.26, 0.16, 0.22), _at(0, roof + 0.14, cz), AMBER)
+
+
+## Benne : hauteur de la caisse, profondeur de la trémie arrière.
+const GARBAGE_BOX_HEIGHT := 2.0
+const GARBAGE_HOPPER_DEPTH := 0.95
+const METAL_GRATE := Color(0.5, 0.5, 0.52)
+
+
+## Où se tient un éboueur sur le marchepied (`side` -1 à gauche, 1 à droite).
+static func garbage_step(data: VehicleData, side: float) -> Vector3:
+	return Vector3(side * (data.body_size.x * 0.5 - 0.15), data.ground_clearance + 0.32, data.body_size.z * 0.5 + 0.2)
+
+
+## La gueule de la benne, où l'on jette les sacs (repère du véhicule).
+static func garbage_mouth(data: VehicleData) -> Vector3:
+	return Vector3(0.0, data.ground_clearance + 1.0, data.body_size.z * 0.5 + 0.1)
+
+
+## Trémie arrière (nœud « Benne ») : charnière en haut de la caisse ; elle se
+## lève et redescend quand le camion compacte (`GarbageCar`).
+static func _garbage_hopper(data: VehicleData) -> MeshInstance3D:
+	var key := "benne/%s" % data.resource_path
+	var s := data.body_size
+	var top := data.ground_clearance + s.y
+	var hinge := Vector3(0.0, top + GARBAGE_BOX_HEIGHT - 0.1, s.z * 0.5 - GARBAGE_HOPPER_DEPTH)
+	if not _meshes.has(key):
+		var kit := MeshKit.new()
+		var paint := data.body_color
+		var d := GARBAGE_HOPPER_DEPTH
+		var h := GARBAGE_BOX_HEIGHT + s.y - 0.3
+		# Coque de la trémie (en repère de la charnière : vers le bas et l'arrière).
+		kit.add_box(Vector3(s.x * 0.96, h, 0.12), _at(0, -h * 0.5, d - 0.06), paint.darkened(0.1))
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.1, h, d), _at(side * (s.x * 0.48 - 0.05), -h * 0.5, d * 0.5), paint.darkened(0.1))
+		kit.add_box(Vector3(s.x * 0.96, 0.12, d), _at(0, 0.0, d * 0.5), paint.darkened(0.2))
+		# Gueule noire et sa lèvre.
+		kit.add_box(Vector3(s.x * 0.8, 0.75, 0.02), _at(0, -h + 0.55, d + 0.005), DARK)
+		kit.add_box(Vector3(s.x * 0.86, 0.08, 0.2), _at(0, -h + 0.16, d - 0.05), METAL_GRATE)
+		# Bandes de danger rouge et blanc.
+		for k in 6:
+			kit.add_box(Vector3(s.x * 0.16, 0.12, 0.02), _at(-s.x * 0.4 + k * s.x * 0.16, -h + 1.02, d + 0.005),
+					Color(0.9, 0.1, 0.08) if k % 2 == 0 else Color(0.95, 0.95, 0.92))
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.16, 0.1, 0.04), _at(side * s.x * 0.4, -h + 0.3, d + 0.01), TAILLIGHT)
+		_meshes[key] = kit.commit(MeshKit.vehicle_material(0.55))
+	var hopper := MeshInstance3D.new()
+	hopper.name = "Benne"
+	hopper.mesh = _meshes[key]
+	hopper.position = hinge
+	return hopper
+
+
+## Camion de pompiers : coffres à rideaux sur les flancs, échelle sur le toit,
+## dévidoir, bande blanche, pare-chocs chromé ; rampe de gyrophares (build).
+static func _add_fire_body(kit: MeshKit, lights: MeshKit, data: VehicleData, paint: Color) -> void:
+	var s := data.body_size
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var top := data.ground_clearance + s.y
+	var front := cz + cabin.z * 0.5 + 0.1
+	var rear := s.z * 0.5
+	var length := rear - front
+	var box_h := 1.25
+	kit.add_box(Vector3(s.x, box_h, length), _at(0, top + box_h * 0.5, front + length * 0.5), paint)
+	var doors := 3
+	for side: float in [-1.0, 1.0]:
+		for k in doors:
+			var z := front + 0.15 + (length - 0.3) * (k + 0.5) / doors
+			kit.add_box(Vector3(0.03, box_h - 0.25, (length - 0.3) / doors - 0.12), _at(side * (s.x * 0.5 + 0.015), top + box_h * 0.5, z), Color(0.72, 0.72, 0.74))
+			for r in 4:
+				kit.add_box(Vector3(0.035, 0.02, (length - 0.3) / doors - 0.16), _at(side * (s.x * 0.5 + 0.03), top + 0.3 + r * 0.22, z), Color(0.55, 0.55, 0.57))
+		kit.add_box(Vector3(0.03, 0.1, s.z), _at(side * (s.x * 0.5 + 0.02), data.ground_clearance + 0.12, 0.0), Color(0.95, 0.95, 0.92))
+	# Échelle sur le toit (deux montants, barreaux), posée sur deux chevalets.
+	var ladder_y := top + box_h + 0.25
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.06, 0.08, length + 1.4), _at(side * 0.35, ladder_y, front + length * 0.5 - 0.7), Color(0.85, 0.85, 0.86))
+	for k in 16:
+		kit.add_box(Vector3(0.7, 0.04, 0.04), _at(0, ladder_y, front - 1.3 + k * (length + 1.2) / 15.0), Color(0.75, 0.75, 0.76))
+	for z: float in [front + 0.4, rear - 0.4]:
+		kit.add_box(Vector3(0.9, 0.22, 0.1), _at(0, top + box_h + 0.1, z), DARK)
+	# Dévidoir à l'arrière, tuyau jaune enroulé.
+	kit.add_cylinder(0.32, 0.32, 0.6, 12, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, top + 0.6, rear + 0.2)), Color(0.95, 0.8, 0.15), true, Color(0.6, 0.5, 0.1))
+	kit.add_box(Vector3(s.x * 0.9, 0.06, 0.3), _at(0, data.ground_clearance + 0.25, rear + 0.2), METAL_GRATE)
+	# Pare-chocs avant et cloche (pour la frime).
+	kit.add_box(Vector3(s.x * 1.02, 0.28, 0.16), _at(0, data.ground_clearance + 0.18, -s.z * 0.5 - 0.1), CHROME)
+	kit.add_cylinder(0.09, 0.13, 0.16, 8, _at(s.x * 0.3, top + 0.3, -s.z * 0.5 + 0.05), Color(0.85, 0.7, 0.25))
+
+
+## Ambulance : bande rouge, croix sur les flancs et à l'arrière, feux à éclats
+## (rampe de gyrophares posée par build).
+static func _add_ambulance_body(kit: MeshKit, lights: MeshKit, data: VehicleData, paint: Color) -> void:
+	var s := data.body_size
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var floor_y := data.ground_clearance + s.y
+	var red := Color(0.85, 0.08, 0.08)
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.03, 0.16, s.z - 0.3), _at(side * (s.x * 0.5 + 0.015), floor_y - 0.05, 0.0), red)
+		var c := Vector3(side * (cabin.x * 0.5 + 0.015), floor_y + cabin.y * 0.55, cz + cabin.z * 0.25)
+		kit.add_box(Vector3(0.02, 0.5, 0.16), _at(c.x, c.y, c.z), red)
+		kit.add_box(Vector3(0.02, 0.16, 0.5), _at(c.x, c.y, c.z), red)
+	var back := Vector3(0, floor_y + cabin.y * 0.6, cz + cabin.z * 0.5 + 0.015)
+	kit.add_box(Vector3(0.4, 0.13, 0.02), _at(back.x, back.y, back.z), red)
+	kit.add_box(Vector3(0.13, 0.4, 0.02), _at(back.x, back.y, back.z), red)
+	# Feux à éclats aux coins hauts de la caisse.
+	for side: float in [-1.0, 1.0]:
+		lights.add_box(Vector3(0.12, 0.1, 0.06), _at(side * (cabin.x * 0.5 - 0.1), floor_y + cabin.y - 0.08, cz + cabin.z * 0.5 + 0.02), TAILLIGHT)
+
+
+## Lettrage des services : « POLICÍA » à part (voir _police_lettering).
+static func _service_lettering(instance: Node3D, data: VehicleData) -> void:
+	var text := ""
+	var color := Color(0.95, 0.95, 0.92)
+	var y := data.ground_clearance + data.body_size.y
+	var z := 0.0
+	match data.body_style:
+		&"garbage":
+			text = "LIMPIEZA MUNICIPAL\nPUERTO GHETTO · « TODO VA AL MAR »"
+			y += 1.2
+			z = 0.9
+		&"fire":
+			text = "BOMBEROS\nPUERTO GHETTO"
+			color = Color(1.0, 0.85, 0.3)
+			y += 0.95
+			z = 0.95
+		&"ambulance":
+			text = "AMBULANCIA\nHOSPITAL SAN JUDAS"
+			color = Color(0.85, 0.08, 0.08)
+			y += 0.35
+			z = data.cabin_offset_z + data.cabin_size.z * 0.05 - 0.2
+		_:
+			return
+	for side: float in [-1.0, 1.0]:
+		var label := Label3D.new()
+		label.name = "Lettrage"
+		label.text = text
+		label.font_size = 64
+		label.pixel_size = 0.0045 if data.body_style != &"ambulance" else 0.0034
+		label.line_spacing = -8.0
+		label.modulate = color
+		label.outline_size = 0
+		label.shaded = true
+		label.double_sided = false
+		label.visibility_range_end = 50.0
+		label.position = Vector3(side * (data.body_size.x * 0.5 + 0.03), y, z)
+		label.rotation.y = side * PI * 0.5
+		instance.add_child(label)
 
 
 ## Bras de levage (traverse et berceaux) : un nœud à part que l'attelage monte

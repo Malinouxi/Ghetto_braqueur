@@ -77,7 +77,7 @@ func _ready() -> void:
 	for e: StringName in MusicSynth.EXTRA:
 		_start_job(e, _render_music)
 	# Les boucles des moteurs (v1.0.5), chargées ici, calculées dans un fil.
-	var datas: Array = VehicleCatalog.load_all() + VehicleCatalog.load_boats()
+	var datas: Array = VehicleCatalog.load_all() + VehicleCatalog.load_services() + VehicleCatalog.load_boats()
 	for path in VehicleCatalog.AIR_PATHS:
 		datas.append(load(path))
 	_engines_task = WorkerThreadPool.add_task(EngineLoops.prepare.bind(datas), false, "Sons des moteurs")

@@ -23,6 +23,7 @@ extends Node3D
 ## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
 ## bateau amarré), helistation (à côté de l'hélicoptère d'une aire), avion
 ## (à côté d'une avionnette de l'aérodrome), echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
+## --eboueurs (un camion poubelle part juste devant elle),
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -83,6 +84,8 @@ var map_texture: ImageTexture
 var is_ready := false
 ## Musique et ambiances (J9).
 var music: MusicDirector
+## Tournée du camion poubelle (jalon « Vie »).
+var garbage: GarbageRound
 ## Écran titre (J9), créé au premier affichage.
 var title_screen: TitleScreen
 
@@ -160,6 +163,10 @@ func _ready() -> void:
 	traffic.map = map
 	traffic.pedestrians = pedestrians
 	add_child(traffic)
+	garbage = GarbageRound.new()
+	garbage.traffic = traffic
+	garbage.day_night = day_night
+	add_child(garbage)
 	shops = Shops.new()
 	shops.name = "Boutiques"
 	shops.map = map
@@ -404,6 +411,8 @@ func _apply_command_line() -> void:
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
+		elif arg == "--eboueurs":
+			get_tree().create_timer(1.0).timeout.connect(_watch_garbage)
 		elif arg.begins_with("--watch-traffic"):
 			get_tree().create_timer(4.0).timeout.connect(_watch_traffic.bind(StringName(arg.trim_prefix("--watch-traffic").trim_prefix("="))))
 		elif arg.begins_with("--near="):
@@ -764,6 +773,21 @@ func go_to_shop(index: int, back := 0.0) -> void:
 
 
 ## Captures : fige la circulation et se poste près de la voiture la plus proche.
+## --eboueurs : un camion poubelle part juste devant elle (premier arrêt
+## tout près) ; elle se place sur le trottoir, derrière, pour regarder.
+func _watch_garbage() -> void:
+	if not garbage.spawn(20.0, 60.0, null):
+		return
+	var truck := garbage.truck
+	truck.to_stop = 16.0
+	var stop := truck.point_ahead(truck.to_stop - truck.half_length())
+	var xf := truck.vehicle.global_transform
+	var at := stop + xf.basis.x * 7.0 + xf.basis.z * 7.0
+	at.y = map.ground_at(at.x, at.z) + 0.1
+	var look := stop - at
+	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at), false)
+
+
 func _watch_traffic(style: StringName) -> void:
 	traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	var best: TrafficCar = null

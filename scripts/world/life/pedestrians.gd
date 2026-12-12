@@ -18,6 +18,9 @@ signal caller_despawned(call_id: int, eta: float)
 
 const MAX_ACTIVE := 44
 const MAX_WALKERS := 26
+## Gens installés sur des points au plus (Vie 2 : avec les groupes, perrons et
+## dominos, ils prenaient toute la place des promeneurs en centre-ville).
+const MAX_SEATED := 22
 const MAX_BEACH := 10
 const MAX_SWIMMERS := 3
 const SPAWN_NEAR := 45.0
@@ -190,7 +193,7 @@ func _tick(budget: int, hide_from_camera: bool) -> void:
 	for ped in _active:
 		counts[_kind[ped]] += 1
 	# Gens déjà installés (bancs, serviettes...).
-	budget = _roll_points(budget, camera)
+	budget = _roll_points(budget, camera, MAX_SEATED - counts[&"point"])
 	if budget <= 0 or _active.size() >= MAX_ACTIVE:
 		return
 	var wanted := _wanted_walkers()
@@ -328,9 +331,9 @@ func _shelter(camera: Camera3D) -> void:
 
 
 ## Tire au sort une fois chaque banc / serviette / cabine proche : occupé ou non.
-func _roll_points(budget: int, camera: Camera3D) -> int:
+func _roll_points(budget: int, camera: Camera3D, room := MAX_SEATED) -> int:
 	for idx in _grid_near(_point_grid, _player_pos, SPAWN_FAR):
-		if budget <= 0 or _active.size() >= MAX_ACTIVE:
+		if budget <= 0 or room <= 0 or _active.size() >= MAX_ACTIVE:
 			break
 		if _point_rolled.has(idx) or _point_user.has(idx):
 			continue
@@ -351,6 +354,7 @@ func _roll_points(budget: int, camera: Camera3D) -> int:
 		_point_user[idx] = ped
 		ped.start_using(idx, use_duration(idx) * _rng.randf_range(0.3, 1.0))
 		budget -= 1
+		room -= 1
 	return budget
 
 
