@@ -23,7 +23,7 @@ extends Node3D
 ## pied d'une échelle de quai), location (le stand des jet-skis), bateau (un
 ## bateau amarré), helistation (à côté de l'hélicoptère d'une aire), avion
 ## (à côté d'une avionnette de l'aérodrome), echelle_toit (au pied de l'échelle du toit de l'hôpital)), --rallye[=véhicule] (course lancée),
-## --eboueurs (un camion poubelle part juste devant elle),
+## --eboueurs (un camion poubelle part juste devant elle), --urgence=feu|malaise|bagarre,
 ## --watch-traffic[=style] (fige la circulation au bout de 4 s et
 ## regarde la voiture la plus proche, du style donné : tow, moto, van...), --bench=<secondes> (mesure moyenne,
 ## puis quitte), --quit-after-ready=<images> (quitte
@@ -84,6 +84,8 @@ var map_texture: ImageTexture
 var is_ready := false
 ## Musique et ambiances (J9).
 var music: MusicDirector
+## Pompiers, ambulance, contrôles de police (jalon « Vie »).
+var emergencies: Emergencies
 ## Tournée du camion poubelle (jalon « Vie »).
 var garbage: GarbageRound
 ## Écran titre (J9), créé au premier affichage.
@@ -163,6 +165,12 @@ func _ready() -> void:
 	traffic.map = map
 	traffic.pedestrians = pedestrians
 	add_child(traffic)
+	emergencies = Emergencies.new()
+	emergencies.map = map
+	emergencies.traffic = traffic
+	emergencies.pedestrians = pedestrians
+	emergencies.target = player
+	add_child(emergencies)
 	garbage = GarbageRound.new()
 	garbage.traffic = traffic
 	garbage.day_night = day_night
@@ -411,6 +419,8 @@ func _apply_command_line() -> void:
 			var l := map.landmark(arg.trim_prefix("--gps="))
 			if not l.is_empty():
 				gps_target = Vector2(l["position"].x, l["position"].z)
+		elif arg.begins_with("--urgence="):
+			get_tree().create_timer(1.0).timeout.connect(_watch_emergency.bind(StringName(arg.trim_prefix("--urgence="))))
 		elif arg == "--eboueurs":
 			get_tree().create_timer(1.0).timeout.connect(_watch_garbage)
 		elif arg.begins_with("--watch-traffic"):
@@ -786,6 +796,50 @@ func _watch_garbage() -> void:
 	at.y = map.ground_at(at.x, at.z) + 0.1
 	var look := stop - at
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at), false)
+
+
+## --urgence=feu|malaise|bagarre : une urgence à 14 m devant elle, les
+## secours partent de 60 à 110 m.
+func _watch_emergency(kind: StringName) -> void:
+	emergencies.auto = false
+	var ahead := player.global_position + player.facing() * 14.0
+	var spot := Vector3.INF
+	if kind != &"bagarre":
+		var best := INF
+		for k in 24:
+			var a := TAU * k / 24.0
+			for r: float in [0.0, 3.0, 6.0, 9.0]:
+				var q := ahead + Vector3(cos(a), 0, sin(a)) * r
+				var c := map.road_clearance_at(q.x, q.z).x
+				if c > 0.6 and c < 2.0 and map.is_land(q.x, q.z):
+					var d := q.distance_to(ahead)
+					if d < best:
+						best = d
+						spot = q
+		if spot == Vector3.INF:
+			return
+		spot.y = map.walk_height_at(spot.x, spot.z)
+	else:
+		spot = ahead
+	var inc := emergencies.start(kind, null, spot)
+	if inc == null:
+		return
+	if inc.responder_file() != "":
+		for attempt in 6:
+			if emergencies.send_responder(inc, 60.0, 110.0, null):
+				break
+	# Elle regarde la scène, à 9 m, sur le trottoir.
+	var c := inc.global_position
+	var best := c + Vector3(9, 0, 0)
+	for k in 16:
+		var a := TAU * k / 16.0
+		var q := c + Vector3(cos(a), 0, sin(a)) * 9.0
+		if map.road_clearance_at(q.x, q.z).x > 0.5 and map.road_clearance_at(q.x, q.z).x < 3.0:
+			best = q
+			break
+	best.y = map.ground_at(best.x, best.z) + 0.1
+	var look := c - best
+	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), best), false)
 
 
 func _watch_traffic(style: StringName) -> void:

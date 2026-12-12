@@ -297,6 +297,15 @@ func set_siren(on: bool) -> void:
 			_siren.stop()
 
 
+## Gyrophares seuls, sans sirène (voiture de police garée d'une scène :
+## Emergencies).
+func set_beacons(on: bool) -> void:
+	var bar := _visual.get_node_or_null(^"Gyrophare") as GeometryInstance3D if _visual else null
+	if bar:
+		bar.set_instance_shader_parameter(&"active", 1.0 if on else 0.0)
+		bar.set_instance_shader_parameter(&"phase", float(get_instance_id() % 97) / 97.0)
+
+
 ## Nœud auquel accrocher le conducteur (il penche avec un deux-roues).
 func seat_parent() -> Node3D:
 	return _lean_pivot if _lean_pivot else self
@@ -1124,6 +1133,7 @@ func explode() -> void:
 	if _fire:
 		_fire.emitting = false
 	health = 0.0
+	EventBus.vehicle_exploded.emit(self)
 	cut = Vector2(data.body_size.z * 0.5 - 0.22, data.body_size.z * 0.5 - 0.22)
 	add_dent(Vector3(0.0, data.ground_clearance + data.body_size.y + 0.3, 0.0), 0.2)
 	_apply_damage_visuals()

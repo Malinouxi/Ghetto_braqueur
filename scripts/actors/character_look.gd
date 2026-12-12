@@ -166,6 +166,21 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 			if rng.randf() < 0.5:
 				l.hat = &"casquette"
 				l.colors[Slot.HAT] = _pick(rng, WORK_TOPS)
+		&"policier":
+			# Uniforme de la police : chemise bleu ciel, pantalon et casquette
+			# bleu marine (PoliceUnits.cop_look, et les scènes d'Emergencies).
+			l.top = &"chemise"
+			l.bottom = &"pantalon"
+			l.hat = &"casquette"
+			l.chain = false
+			l.earrings = false
+			if l.hair in [&"long", &"permanente", &"afro"]:
+				l.hair = &"chignon" if l.body == &"femme" else &"court"
+			l.glasses = rng.randf() < 0.35
+			l.colors[Slot.TOP] = Color(0.55, 0.7, 0.9)
+			l.colors[Slot.BOTTOM] = Color(0.1, 0.13, 0.28)
+			l.colors[Slot.HAT] = Color(0.1, 0.13, 0.28)
+			l.colors[Slot.SHOES] = Color(0.06, 0.06, 0.07)
 		&"eboueur":
 			# Éboueurs (jalon « Vie ») : combinaison vert sapin, gilet orange fluo.
 			l.top = &"tshirt"

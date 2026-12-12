@@ -162,6 +162,9 @@ func _tick() -> void:
 		# La police gère ses voitures (PoliceUnits) ; une mission, les siennes.
 		if car.vehicle.is_player_driven() or car is PoliceCar or car.vehicle.has_meta(&"mission"):
 			continue
+		# Les secours en route ou sur place : seulement une fois repartis.
+		if car is ResponderCar and (car as ResponderCar).task != ResponderCar.Task.LEAVING:
+			continue
 		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
 			_remove(car)
 	var wanted := mini(_wanted_cars(), MAX_CARS)

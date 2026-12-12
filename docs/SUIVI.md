@@ -22,9 +22,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (listes plus bas) |
-| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 3 sur 6 faites, à tester sur le téléphone (listes plus bas) |
+| Vie (plan « Puerto Ghetto vivant ») | 🔨 étapes 1 à 4 sur 6 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Vie (3/6) : le camion poubelle ». 547 tests, 0 échec.
+Dernier commit : « Vie (4/6) : les urgences ». 554 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -175,14 +175,41 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    chauffeur et éboueurs s'enfuient (`release_crew`). Tenues `pompier` et `ambulancier`
    ajoutées pour l'étape 4. Capture : `--eboueurs`. Passants installés plafonnés à
    `Pedestrians.MAX_SEATED` (22) : les points de l'étape 2 vidaient les trottoirs du centre.
-4. Urgences : `EmergencyDispatcher` (hors de sa vue, entre 40 et 90 m) ; pompiers (poubelle
-   ou voiture en feu, y compris celles qu'elle a fait brûler : jet d'eau), ambulance
-   (malaise ou blessé : brancard, soins), bagarre (voiture de police en biais, contrôle
-   contre un mur) ; camion de pompiers et ambulance en modèles Blender, volables.
+4. ✅ **Urgences.** `Emergencies` (`world/emergencies/`, nœud « Urgences ») : toutes les 70
+   à 160 s, une urgence entre 40 et 90 m d'elle, hors de sa vue (`Incident`, posée là, ses
+   personnages en `CharacterVisual` du monde) : **feu** (`FireIncident` : poubelle qui flambe,
+   ou l'épave d'une voiture qui a sauté, la sienne comprise : `EventBus.vehicle_exploded`),
+   **malaise** (`MedicalIncident` : quelqu'un à terre, un témoin au téléphone ; aussi, une
+   fois sur deux, un passant qu'elle a tué), **contrôle de police** (`ArrestIncident` : sur un
+   point « mur » ou « perron », voiture de patrouille garée de travers gyrophares allumés
+   (`Vehicle.set_beacons`), suspect mains en l'air contre le mur, il détale, l'agent le
+   rattrape, mêlée, tout le monde en voiture ; une réplique s'affiche si elle est tout près ;
+   un coup de feu à 30 m et chacun s'enfuit ; jamais quand elle est recherchée). Secours :
+   `ResponderCar` (hérite de `TrafficCar`, en physique, itinéraire du GPS comme la police,
+   sirène, pile devant elle, se gare à 12 m) part de 110 à 190 m 5 s après l'appel ;
+   pompiers (tenue `pompier`) : deux lances (gouttes en `CPUParticles3D`), le feu faiblit
+   en 7 s, fumée blanche, ils remballent ; ambulanciers : civière, à genoux, la victime
+   passe sur la civière (le vrai passant disparaît), chargée, départ sirène hurlante.
+   Camion de pompiers « Bomba Furiosa » et ambulance « Ambulancia Milagro » en boîtes
+   (pas de Blender ici) ; volables (l'équipe s'enfuit). Capture :
+   `--urgence=feu|malaise|bagarre` (devant elle, elle regarde depuis le trottoir).
 5. Événements au hasard qui racontent une petite histoire (à écrire, ton parodique) et
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Vie 4/6)
+
+1. **Feu** : de temps en temps, une poubelle en feu pas loin ; le camion de pompiers
+   arrive sirène hurlante, deux pompiers arrosent, fumée blanche, ils repartent.
+2. **Épave** : faire sauter une voiture ; les pompiers viennent éteindre l'épave.
+3. **Malaise** : quelqu'un à terre, un témoin au téléphone ; l'ambulance arrive, civière,
+   départ en trombe. Après avoir abattu un passant, l'ambulance vient parfois le chercher.
+4. **Contrôle de police** : voiture de travers gyrophares allumés, suspect contre le mur ;
+   il détale, se fait plaquer, et tout le monde monte. Tirer à côté : tout le monde fuit.
+5. **Voler** le camion de pompiers ou l'ambulance (l'équipe s'enfuit). Les secours freinent
+   devant elle au lieu de l'écraser ?
+6. Trop souvent ? Pas assez ? (une urgence toutes les 1 à 3 minutes)
 
 ## À tester sur le téléphone (Vie 3/6)
 
@@ -385,7 +412,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : le jalon « Vie » (étape 4/6 : urgences) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : le jalon « Vie » (étape 5/6 : histoires et petits boulots) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

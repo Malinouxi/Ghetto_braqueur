@@ -522,20 +522,7 @@ func _new_cop(at: Vector3, heading: float) -> Cop:
 
 ## Uniforme : chemise bleu ciel, pantalon et casquette bleu marine.
 func cop_look() -> CharacterLook:
-	var l := CharacterLook.random(&"moyen", _rng)
-	l.top = &"chemise"
-	l.bottom = &"pantalon"
-	l.hat = &"casquette"
-	l.chain = false
-	l.earrings = false
-	if l.hair in [&"long", &"permanente", &"afro"]:
-		l.hair = &"chignon" if l.body == &"femme" else &"court"
-	l.glasses = _rng.randf() < 0.35
-	l.colors[CharacterLook.Slot.TOP] = Color(0.55, 0.7, 0.9)
-	l.colors[CharacterLook.Slot.BOTTOM] = Color(0.1, 0.13, 0.28)
-	l.colors[CharacterLook.Slot.HAT] = Color(0.1, 0.13, 0.28)
-	l.colors[CharacterLook.Slot.SHOES] = Color(0.06, 0.06, 0.07)
-	return l
+	return CharacterLook.random(&"policier", _rng)
 
 
 # --- La poursuite -------------------------------------------------------------------
