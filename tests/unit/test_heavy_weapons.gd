@@ -240,6 +240,9 @@ func test_minigun_spins_up_then_shreds() -> void:
 	var player := _player(Vector3(0, 0.1, 0))
 	await physics_frames(5)
 	GameState.arsenal.give(&"minigun", 400)
+	# Dispersion tirée au hasard : graine fixe, sinon un tirage sur vingt
+	# mettait trop de balles à côté.
+	player.combat._rng.seed = 1986
 	var forward := player.combat._view_forward()
 	var target := CombatTests.FakeTarget.new()
 	target.health = 10000.0
