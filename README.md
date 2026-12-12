@@ -22,7 +22,7 @@ la pré-version « dev » (onglet **Releases**).
 
 ## En cours : refonte « Rétro » (style console des années 90, Miami 1986)
 
-Étapes 1 et 2 sur 5 :
+Étapes 1 à 3 sur 5 :
 
 - **Image rétro** : la 3D est dessinée en petit (360 lignes) puis agrandie en **pixels
   nets**, avec des couleurs tramées comme sur une vieille console. Les bâtiments, les voitures
@@ -40,6 +40,10 @@ la pré-version « dev » (onglet **Releases**).
 - **Quartiers contrastés** : façades pastel à la plage, à la marina et dans Les Hauts ;
   béton et rouille au ghetto et au port, éclairés la nuit par des lampadaires au **sodium
   orange** ; spots roses, cyan et violets au pied des palmiers.
+- **Rues encombrées** : étals de fruits, terrasses de café sous parasols délavés et kiosques
+  à journaux devant les boutiques ; au ghetto, cartons, herbes folles, **linge qui sèche**
+  aux étages (il bouge au vent) et voitures sur parpaings ; au port, caisses de poisson,
+  filets et pneus au bord du quai.
 
 ## Version 1.1 : armes lourdes
 

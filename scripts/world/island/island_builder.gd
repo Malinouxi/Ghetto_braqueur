@@ -30,7 +30,12 @@ const DETAIL_RELIEF_VISIBILITY := 110.0
 const ROOF_VISIBILITY := 700.0
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
-		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0}
+		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
+		&"etal": 140.0, &"kiosque": 200.0, &"terrasse": 180.0, &"bistrot": 120.0, &"cartons": 100.0, &"linge": 160.0,
+		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0}
+## Petits objets sans ombre portée.
+const PROP_NO_SHADOW: Array[StringName] = [&"serviette", &"bouche_incendie", &"sacs", &"pneus", &"cartons",
+		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot"]
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -915,7 +920,7 @@ func _build_props() -> void:
 		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
 		instance.multimesh = mm
 		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
-		if kind == &"serviette" or kind == &"bouche_incendie" or kind == &"sacs" or kind == &"pneus":
+		if kind in PROP_NO_SHADOW:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
 			instance.add_to_group(STREET_LIGHTS)

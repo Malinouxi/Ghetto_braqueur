@@ -32,6 +32,8 @@ const TOWELS := [
 ]
 
 static var _cache := {}
+static var _laundry: ShaderMaterial
+const LAUNDRY_SHADER := preload("res://shaders/laundry.gdshader")
 
 
 ## Maillage d'un type d'objet (`variant` : coloris des serviettes et parasols).
@@ -54,6 +56,8 @@ static func dead_mesh(kind: StringName) -> ArrayMesh:
 static func variants(kind: StringName) -> int:
 	if kind == &"serviette" or kind == &"parasol":
 		return TOWELS.size()
+	if kind == &"terrasse" or kind == &"cales" or kind == &"linge":
+		return 3
 	# Un poteau sur trois porte un transformateur.
 	return 3 if kind == &"poteau" else 1
 
@@ -87,6 +91,18 @@ static func collision(kind: StringName) -> Array:
 			var b := BoxShape3D.new()
 			b.size = Vector3(1.8, 1.2, 4.3)
 			return [b, Vector3(0, 0.6, 0)]
+		&"cales":
+			var b := BoxShape3D.new()
+			b.size = Vector3(1.8, 1.45, 4.3)
+			return [b, Vector3(0, 0.72, 0)]
+		&"etal":
+			var b := BoxShape3D.new()
+			b.size = Vector3(1.9, 1.0, 0.95)
+			return [b, Vector3(0, 0.5, 0)]
+		&"kiosque":
+			var b := BoxShape3D.new()
+			b.size = Vector3(1.4, 2.3, 1.2)
+			return [b, Vector3(0, 1.15, 0)]
 	return []
 
 
@@ -95,6 +111,7 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 	var glow := MeshKit.new()
 	# Lampes éteintes : avec le reste, assombries.
 	var lamps := MeshKit.new() if not dead else kit
+	var cloth := MeshKit.new()
 	match kind:
 		&"feu":
 			# Mât au bord du trottoir, potence au-dessus de la voie (-Z), feux
@@ -300,6 +317,8 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 			for k in 3:
 				var off := Vector3(0.04 * (k % 2), 0.12 + k * 0.23, -0.03 * k)
 				kit.add_cylinder(0.33, 0.33, 0.22, 10, _at(off.x, off.y, off.z), Color(0.07, 0.07, 0.07), true, Color(0.2, 0.2, 0.2))
+		&"etal", &"kiosque", &"terrasse", &"bistrot", &"cartons", &"linge", &"herbes", &"cales", &"caisses_poisson", &"filets":
+			_build_clutter(kind, variant, kit, cloth)
 		&"carcasse":
 			# Épave brûlée posée sur ses jantes : caisse rouillée, habitacle noirci,
 			# montants sans vitres, capot entrouvert, pare-chocs pendant.
@@ -332,6 +351,8 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 				kit.add_box(Vector3(1.81, 0.45, 0.02), _at(0, 0.5, z), char_c)
 			kit.add_box(Vector3(1.0, 0.02, 1.2), _at(0.1, 0.785, -1.4), char_c)
 	var result := kit.commit(MeshKit.vertex_color_material(0.75))
+	if not cloth.is_empty():
+		result = cloth.commit(laundry_material(), result)
 	if not glow.is_empty():
 		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)
 	if not dead and not lamps.is_empty():
@@ -354,6 +375,208 @@ static func _signal_head(kit: MeshKit, lamps: MeshKit, at: Vector3, scale: float
 		# Visière au-dessus de chaque lampe.
 		kit.add_box(Vector3(0.2, 0.025, 0.28 * scale), _at(at.x - 0.24, y + 0.12 * scale, at.z), DARK)
 
+
+## Linge qui sèche (refonte « Rétro ») : balancé au vent par son shader.
+static func laundry_material() -> ShaderMaterial:
+	if _laundry == null:
+		_laundry = ShaderMaterial.new()
+		_laundry.shader = LAUNDRY_SHADER
+	return _laundry
+
+
+## Décor des rues (`StreetClutter`) : -Z vers la rue, +Z contre le mur.
+static func _build_clutter(kind: StringName, variant: int, kit: MeshKit, cloth: MeshKit) -> void:
+	match kind:
+		&"etal":
+			# Tréteaux, plateau incliné vers la rue, trois cagettes de fruits,
+			# ardoise des prix, cagettes vides dessous.
+			for x: float in [-0.85, 0.85]:
+				for z: float in [-0.38, 0.38]:
+					kit.add_box(Vector3(0.06, 0.8, 0.06), _at(x, 0.4, z), WOOD.darkened(0.3))
+			kit.add_box(Vector3(1.85, 0.05, 0.95), _at(0, 0.82, 0, Basis(Vector3.RIGHT, -0.18)), WOOD)
+			var fruits: Array[Color] = [Color(1.0, 0.55, 0.08), Color(0.85, 0.08, 0.1), Color(1.0, 0.88, 0.2)]
+			for i in 3:
+				var x := -0.6 + 0.6 * i
+				var crate := _at(x, 0.93, 0.0, Basis(Vector3.RIGHT, -0.18))
+				kit.add_box(Vector3(0.55, 0.16, 0.8), crate, Color(0.78, 0.62, 0.38))
+				for fx in 4:
+					for fz in 5:
+						var f := crate * Vector3(-0.19 + fx * 0.125, 0.1, -0.3 + fz * 0.15)
+						kit.add_box(Vector3(0.1, 0.09, 0.1), _at(f.x, f.y, f.z, Basis(Vector3.UP, 0.4 * (fx + fz))),
+								fruits[i].darkened(0.12 * ((fx + fz) % 2)))
+			kit.add_box(Vector3(0.36, 0.26, 0.03), _at(0.55, 1.22, -0.5, Basis(Vector3.RIGHT, 0.25)), Color(0.08, 0.1, 0.08))
+			kit.add_box(Vector3(0.28, 0.02, 0.035), _at(0.55, 1.26, -0.5, Basis(Vector3.RIGHT, 0.25)), Color(0.9, 0.9, 0.85))
+			kit.add_box(Vector3(0.55, 0.3, 0.4), _at(-0.4, 0.15, 0.1), Color(0.72, 0.56, 0.34))
+			kit.add_box(Vector3(0.55, 0.3, 0.4), _at(0.35, 0.15, 0.15, Basis(Vector3.UP, 0.3)), Color(0.66, 0.5, 0.3))
+		&"kiosque":
+			# Kiosque vert : caisse, toit débordant, présentoir de revues sur le
+			# devant, journaux pincés sur les côtés, bandeau rouge.
+			var green := Color(0.12, 0.38, 0.24)
+			kit.add_box(Vector3(1.3, 1.9, 1.1), _at(0, 0.95, 0.05), green)
+			kit.add_box(Vector3(1.55, 0.1, 1.4), _at(0, 2.0, 0.0), green.darkened(0.35))
+			kit.add_box(Vector3(1.4, 0.28, 0.06), _at(0, 1.78, -0.53), Color(0.85, 0.12, 0.12))
+			kit.add_box(Vector3(1.0, 0.04, 0.05), _at(0, 1.78, -0.565), Color(0.95, 0.92, 0.8))
+			kit.add_box(Vector3(1.1, 0.6, 0.05), _at(0, 1.25, -0.53), Color(0.06, 0.06, 0.07))
+			kit.add_box(Vector3(1.3, 0.06, 0.4), _at(0, 0.85, -0.68), green.darkened(0.2))
+			var covers: Array[Color] = [Color(1.0, 0.3, 0.6), Color(0.2, 0.7, 1.0), Color(1.0, 0.85, 0.2),
+					Color(0.95, 0.95, 0.9), Color(0.4, 0.9, 0.4)]
+			for i in 6:
+				kit.add_box(Vector3(0.18, 0.24, 0.015), _at(-0.5 + i * 0.2, 1.0, -0.8, Basis(Vector3.RIGHT, 0.35)),
+						covers[i % covers.size()])
+			for side: float in [-1.0, 1.0]:
+				for k in 3:
+					kit.add_box(Vector3(0.015, 0.32, 0.24), _at(side * 0.66, 1.45 - k * 0.38, -0.2 + 0.1 * k),
+							Color(0.92, 0.9, 0.82) if k != 1 else covers[(k + 2) % covers.size()])
+		&"terrasse", &"bistrot":
+			# Table ronde, chaises en plastique, cendrier ; sous parasol délavé
+			# (terrasse) ou à l'abri de l'auvent (bistrot).
+			var metal := METAL.lightened(0.2)
+			kit.add_cylinder(0.25, 0.25, 0.03, 8, _at(0, 0.015, 0), metal.darkened(0.3))
+			kit.add_cylinder(0.035, 0.035, 0.72, 5, _at(0, 0.37, 0), metal)
+			kit.add_cylinder(0.38, 0.38, 0.03, 10, _at(0, 0.74, 0), Color(0.93, 0.93, 0.9))
+			kit.add_cylinder(0.05, 0.06, 0.03, 6, _at(0.1, 0.77, 0.08), Color(0.3, 0.3, 0.32))
+			kit.add_box(Vector3(0.07, 0.12, 0.07), _at(-0.12, 0.81, -0.05), Color(0.85, 0.5, 0.15))
+			var chair := Color(0.92, 0.9, 0.84) if kind == &"terrasse" else Color(0.25, 0.25, 0.28)
+			for a: float in ([0.0, PI] if kind == &"bistrot" else [0.3, PI - 0.2, PI * 1.5]):
+				var d := Vector3(sin(a), 0, cos(a))
+				var b := Basis(Vector3.UP, a)
+				var c := d * 0.62
+				kit.add_box(Vector3(0.42, 0.05, 0.42), _at(c.x, 0.45, c.z, b), chair)
+				kit.add_box(Vector3(0.42, 0.42, 0.05), _at(c.x + d.x * 0.2, 0.68, c.z + d.z * 0.2, b * Basis(Vector3.RIGHT, -0.12)), chair)
+				for lx: float in [-0.17, 0.17]:
+					for lz: float in [-0.17, 0.17]:
+						var leg := c + b * Vector3(lx, 0, lz)
+						kit.add_box(Vector3(0.04, 0.44, 0.04), _at(leg.x, 0.22, leg.z), chair.darkened(0.15))
+			if kind == &"terrasse":
+				# Toile passée au soleil (les couleurs des serviettes, en pâle).
+				var colors := PackedColorArray(TOWELS[variant % TOWELS.size()])
+				kit.add_cylinder(0.025, 0.025, 2.2, 5, _at(0, 1.1, 0), Color(0.85, 0.85, 0.82))
+				var top := Vector3(0, 2.3, 0)
+				for k in 8:
+					var a0 := TAU * k / 8.0
+					var a1 := TAU * (k + 1) / 8.0
+					var p0 := Vector3(cos(a0) * 1.1, 1.95, sin(a0) * 1.1)
+					var p1 := Vector3(cos(a1) * 1.1, 1.95, sin(a1) * 1.1)
+					var c := colors[k % 2].lerp(Color(0.92, 0.88, 0.8), 0.45)
+					kit.add_triangle(top, p1, p0, c)
+					kit.add_triangle(top, p0, p1, c.darkened(0.25))
+					var lo := Vector3((p0.x + p1.x) * 0.5, 1.84, (p0.z + p1.z) * 0.5)
+					kit.add_triangle(p0, p1, lo, c)
+					kit.add_triangle(p0, lo, p1, c.darkened(0.25))
+		&"cartons":
+			# Cartons empilés, un aplati, un sac poubelle crevé.
+			var card := Color(0.62, 0.48, 0.3)
+			kit.add_box(Vector3(0.6, 0.45, 0.5), _at(-0.2, 0.225, 0.05, Basis(Vector3.UP, 0.15)), card)
+			kit.add_box(Vector3(0.45, 0.35, 0.4), _at(-0.15, 0.62, 0.08, Basis(Vector3.UP, -0.25)), card.darkened(0.12))
+			kit.add_box(Vector3(0.62, 0.04, 0.02), _at(-0.2, 0.45, -0.2, Basis(Vector3.UP, 0.15)), Color(0.78, 0.7, 0.5))
+			kit.add_box(Vector3(0.9, 0.03, 0.7), _at(0.45, 0.015, -0.05, Basis(Vector3.UP, 0.6)), card.lightened(0.08))
+			kit.add_frustum(Vector2(0.42, 0.38), Vector2(0.22, 0.2), 0.0, 0.5, Color(0.07, 0.07, 0.08), 0.45, 0.2)
+			kit.add_box(Vector3(0.07, 0.09, 0.07), _at(0.45, 0.53, 0.2), Color(0.07, 0.07, 0.08))
+			kit.add_box(Vector3(0.12, 0.02, 0.08), _at(0.7, 0.01, -0.25, Basis(Vector3.UP, 1.1)), Color(0.85, 0.82, 0.7))
+		&"herbes":
+			# Touffe de brins (deux faces chacun), vert sale et paille.
+			var greens: Array[Color] = [Color(0.32, 0.45, 0.14), Color(0.45, 0.48, 0.18), Color(0.62, 0.56, 0.28)]
+			for k in 7:
+				var a := TAU * k / 7.0 + 0.4 * (k % 2)
+				var r := 0.05 + 0.04 * (k % 3)
+				var h := 0.22 + 0.07 * ((k * 5) % 4)
+				var base := Vector3(cos(a) * r, 0.0, sin(a) * r)
+				var side := Vector3(-sin(a), 0, cos(a)) * 0.035
+				var tip := base * 2.2 + Vector3(0, h, 0)
+				var c := greens[k % greens.size()]
+				kit.add_triangle(base - side, tip, base + side, c)
+				kit.add_triangle(base - side, base + side, tip, c.darkened(0.2))
+		&"cales":
+			# Voiture sur parpaings, sans roues (volées), capot levé, portière
+			# d'une autre couleur.
+			var paints: Array[Color] = [Color(0.45, 0.5, 0.55), Color(0.55, 0.32, 0.22), Color(0.3, 0.42, 0.3)]
+			var paint := paints[variant % paints.size()]
+			var block := Color(0.55, 0.54, 0.5)
+			for x: float in [-0.7, 0.7]:
+				for z: float in [-1.35, 1.35]:
+					kit.add_box(Vector3(0.4, 0.42, 0.2), _at(x, 0.21, z), block)
+					kit.add_box(Vector3(0.4, 0.2, 0.2), _at(x, 0.52, z, Basis(Vector3.UP, PI * 0.5)), block.darkened(0.1))
+					kit.add_cylinder(0.1, 0.1, 0.12, 6, _at(x * 1.25, 0.72, z, Basis(Vector3.BACK, PI * 0.5)), METAL.darkened(0.3))
+			kit.add_box(Vector3(1.8, 0.55, 4.3), _at(0, 0.9, 0), paint)
+			kit.add_box(Vector3(1.6, 0.5, 2.0), _at(0, 1.42, 0.3), paint.darkened(0.08))
+			kit.add_box(Vector3(1.62, 0.36, 1.9), _at(0, 1.4, 0.3), Color(0.14, 0.16, 0.18))
+			kit.add_box(Vector3(1.6, 0.06, 1.95), _at(0, 1.69, 0.3), paint.darkened(0.15))
+			kit.add_box(Vector3(1.7, 0.06, 1.2), _at(0, 1.55, -1.6, Basis(Vector3.RIGHT, -0.9)), paint.darkened(0.05))
+			kit.add_box(Vector3(1.2, 0.3, 0.8), _at(0, 1.22, -1.5), Color(0.15, 0.14, 0.13))
+			kit.add_box(Vector3(0.02, 0.5, 1.0), _at(0.905, 0.95, 0.0), paints[(variant + 1) % paints.size()])
+			for z: float in [-1.35, 1.35]:
+				for x: float in [-0.9, 0.9]:
+					kit.add_box(Vector3(0.04, 0.32, 0.75), _at(x, 0.72, z), Color(0.06, 0.06, 0.06))
+			kit.add_box(Vector3(1.9, 0.14, 0.1), _at(0, 0.7, 2.17), METAL)
+			kit.add_box(Vector3(0.55, 0.12, 0.02), _at(0, 0.9, 2.16), Color(0.95, 0.85, 0.2))
+		&"caisses_poisson":
+			# Caisses en plastique empilées, glace pilée et poissons argentés.
+			var blues: Array[Color] = [Color(0.15, 0.4, 0.8), Color(0.9, 0.92, 0.95), Color(0.2, 0.55, 0.85)]
+			var spots := [Vector3(-0.35, 0.0, 0.0), Vector3(0.35, 0.0, 0.05), Vector3(-0.32, 0.3, 0.02)]
+			for i in spots.size():
+				var p: Vector3 = spots[i]
+				kit.add_box(Vector3(0.62, 0.28, 0.42), _at(p.x, p.y + 0.14, p.z, Basis(Vector3.UP, 0.08 * i)), blues[i])
+				kit.add_box(Vector3(0.56, 0.02, 0.36), _at(p.x, p.y + 0.27, p.z), Color(0.88, 0.94, 0.98))
+				for f in 3:
+					kit.add_box(Vector3(0.36, 0.05, 0.08), _at(p.x - 0.02 + 0.03 * f, p.y + 0.3, p.z - 0.11 + f * 0.11,
+							Basis(Vector3.UP, 0.3 * (f - 1))), Color(0.7, 0.74, 0.78).darkened(0.1 * f))
+			kit.add_box(Vector3(0.3, 0.06, 0.08), _at(0.5, 0.03, -0.4, Basis(Vector3.UP, 0.9)), Color(0.7, 0.74, 0.78))
+		&"filets":
+			# Tas de filet vert, flotteurs orange, glène de cordage.
+			var net := Color(0.16, 0.32, 0.22)
+			kit.add_frustum(Vector2(1.1, 0.8), Vector2(0.6, 0.4), 0.0, 0.35, net, 0.0, 0.0)
+			kit.add_frustum(Vector2(0.6, 0.45), Vector2(0.3, 0.2), 0.35, 0.55, net.darkened(0.15), 0.1, 0.05)
+			for i in 5:
+				var a := TAU * i / 5.0
+				kit.add_cylinder(0.08, 0.08, 0.12, 6, _at(cos(a) * 0.45, 0.32 + 0.05 * (i % 2), sin(a) * 0.3,
+						Basis(Vector3.BACK, PI * 0.5)), Color(1.0, 0.45, 0.08))
+			kit.add_cylinder(0.32, 0.32, 0.12, 10, _at(0.75, 0.06, 0.45), Color(0.75, 0.68, 0.5), true, Color(0.5, 0.45, 0.32))
+		&"linge":
+			# Fil tendu entre deux potences, devant le mur (+Z) ; draps,
+			# chemises, slips et chaussettes pendus. Alpha de la couleur =
+			# combien le sommet pend sous le fil (le shader le balance).
+			var line_z := -0.55
+			for x: float in [-StreetClutter.LINE_LENGTH * 0.5, StreetClutter.LINE_LENGTH * 0.5]:
+				kit.add_box(Vector3(0.05, 0.05, 0.6), _at(x, 0.0, -0.3), METAL.darkened(0.2))
+			kit.add_box(Vector3(StreetClutter.LINE_LENGTH, 0.015, 0.015), _at(0, 0.0, line_z), Color(0.85, 0.85, 0.8))
+			var sets := [
+				[Color(0.95, 0.95, 0.92), Color(1.0, 0.45, 0.65), Color(0.3, 0.6, 1.0), Color(1.0, 0.85, 0.3)],
+				[Color(0.9, 0.25, 0.25), Color(0.95, 0.95, 0.92), Color(0.35, 0.8, 0.5), Color(0.2, 0.25, 0.5)],
+				[Color(0.6, 0.35, 0.85), Color(1.0, 0.6, 0.2), Color(0.95, 0.95, 0.92), Color(0.25, 0.75, 0.8)],
+			]
+			var palette: Array = sets[variant % sets.size()]
+			# [largeur, longueur] : drap, chemise, serviette, chaussettes...
+			var pieces := [[1.3, 1.5], [0.7, 0.85], [0.8, 1.1], [0.25, 0.4], [0.55, 0.4], [1.0, 1.2]]
+			var x := -StreetClutter.LINE_LENGTH * 0.5 + 0.2
+			var i := variant
+			while true:
+				var piece: Array = pieces[i % pieces.size()]
+				var w: float = piece[0]
+				if x + w > StreetClutter.LINE_LENGTH * 0.5 - 0.15:
+					break
+				var color: Color = palette[i % palette.size()]
+				_hang(cloth, x, x + w, -float(piece[1]), line_z, color)
+				kit.add_box(Vector3(0.03, 0.06, 0.03), _at(x + 0.04, 0.0, line_z), Color(0.9, 0.75, 0.4))
+				kit.add_box(Vector3(0.03, 0.06, 0.03), _at(x + w - 0.04, 0.0, line_z), Color(0.9, 0.75, 0.4))
+				x += w + 0.08
+				i += 1
+
+
+## Un linge pendu au fil, de `x0` à `x1`, jusqu'à `bottom` (négatif), en
+## deux bandes pour qu'il ondule (alpha = 0 au fil, 1 en bas).
+static func _hang(cloth: MeshKit, x0: float, x1: float, bottom: float, z: float, color: Color) -> void:
+	var rows := [0.0, bottom * 0.5, bottom]
+	for r in 2:
+		var y0: float = rows[r]
+		var y1: float = rows[r + 1]
+		var a0 := Color(color, y0 / bottom)
+		var a1 := Color(color, y1 / bottom)
+		var base := cloth.vertices.size()
+		cloth.add_quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), color)
+		# add_quad donne la même couleur aux quatre coins : on remet l'alpha
+		# de chaque sommet selon sa hauteur.
+		for k in range(base, cloth.vertices.size()):
+			cloth.colors[k] = a0 if is_equal_approx(cloth.vertices[k].y, y0) else a1
 
 static func _at(x: float, y: float, z: float, basis := Basis.IDENTITY) -> Transform3D:
 	return Transform3D(basis, Vector3(x, y, z))

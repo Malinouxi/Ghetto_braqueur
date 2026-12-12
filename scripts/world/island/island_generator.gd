@@ -160,6 +160,8 @@ func generate() -> IslandMap:
 	Islet.new().place(self)
 	_lap("îlot")
 	Helipads.place(self)
+	_lap("hélistations")
+	StreetClutter.new().place(self)
 	return map
 
 

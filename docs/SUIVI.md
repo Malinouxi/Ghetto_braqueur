@@ -21,9 +21,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | J8 Braquages | ✅ terminé (6 étapes, acte 3 allégé : 5 missions), à tester sur le téléphone (liste plus bas) |
 | J9 Finitions → v1.0 | ✅ terminé (6 étapes, **version 1.0.0**), à tester sur le téléphone (liste plus bas) |
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
-| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 et 2 sur 5 faites, à tester sur le téléphone (listes plus bas) |
+| Rétro (refonte « console des années 90 + Miami 1986 ») | 🔨 étapes 1 à 3 sur 5 faites, à tester sur le téléphone (listes plus bas) |
 
-Dernier commit : « Rétro (2/5) : néons, quartiers pastel et ghetto au sodium ». 509 tests, 0 échec.
+Dernier commit : « Rétro (3/5) : décor des rues ». 515 tests, 0 échec.
 
 ## Rétro : avancement
 
@@ -75,11 +75,24 @@ sur quoi jouer (couleurs par sommet), elle attend.
   sodium orange au ghetto, au port et à l'aérodrome, rosé à la plage et à la marina. Spots
   colorés au pied des palmiers (`IslandBuilder.palm_spots`, couleurs des néons, plus petits :
   `PALM_SPOT_SCALE`).
-- (3/5) **Décors** (axe 1 du plan « Puerto Ghetto vivant ») : ghetto et port (sacs
-  poubelles et cartons, linge qui bouge au vent dans le shader, climatiseurs qui gouttent,
-  épaves sur cales), avenues (terrasses à parasols délavés, présentoirs de journaux, étals
-  de fruits), quais (caisses de poissons, filets, pneus), herbes folles dans le bitume.
-  MultiMesh par morceau, `visibility_range_end`.
+- (3/5) **Décor des rues** (axe 1 du plan « Puerto Ghetto vivant »). `StreetClutter`
+  (`world/island/street_clutter.gd`, **dernière passe** du générateur, sel 149, graine par
+  vitrine, immeuble, route ou échelle) ajoute du mobilier (`IslandMap.props`, nouveaux types
+  de `PropMeshes`, `StreetClutter.KINDS`) : devant les vitrines (`ZoneData.stall_chance`,
+  `terrace_chance`, `kiosk_chance`) un étal de fruits sous l'auvent, une terrasse sous
+  parasol délavé (`TERRACE_ROOM` devant la façade) ou des tables sous l'auvent
+  (« bistrot »), un kiosque à journaux ; contre les façades des quartiers sales (`grime`)
+  cartons et sacs (jamais devant une vitrine), herbes folles au pied des murs ; linge en
+  façade (`ZoneData.laundry`, fil à 5 m au moins, loin des coins où sont les néons) :
+  toile à part, `shaders/laundry.gdshader` (alpha de la couleur = combien ça pend, le vent
+  balance d'autant, phase par instance) ; voitures sur parpaings au ghetto et au port
+  (`cales`, solides, posées par `_put_prop` dans la grille d'occupation) ; au port, caisses
+  de poisson, filets et pneus sur la dalle du quai, au pied des échelles. Rien sur le
+  trottoir (`KEEP_OFF_WALK`), ni sur un objet, un point de scénario, une boutique, un
+  bâtiment public, une pub ou une échelle (`_free`, grille de 4 m). Étals, kiosques et
+  voitures sur cales ont une collision. Captures : `--near=etal`, `kiosque`, `terrasse`,
+  `bistrot`, `linge`, `cales`, `caisses_poisson`... Pas fait : climatiseurs qui gouttent
+  (petit effet, coûteux en particules : plus tard s'il manque).
 - (4/5) Ombres en disques sous les gens et les véhicules (gain d'images/s), halos des phares
   et traînées rouges la nuit, explosions en images pixelisées, reflets peints sur les vitres.
 - (5/5) Musique synthwave (basse en croches, nappes, boîte à rythmes à grosse caisse
@@ -110,6 +123,16 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    petits boulots ambulancière et pompière (comme le taxi).
 6. Sons (musique latine étouffée par les fenêtres, sirènes, grésillement des néons),
    mesures sur la durée, version.
+
+## À tester sur le téléphone (Rétro 3/5)
+
+1. **Ghetto** : cartons et sacs contre les murs, herbes au pied des façades, linge qui
+   sèche aux étages et **bouge au vent**, voitures sur parpaings dans les terrains vagues.
+2. **Devant les boutiques** : étals de fruits sous les auvents (ghetto, campagne, centre),
+   terrasses de café sous parasol délavé (centre, plage, marina), kiosques à journaux.
+   On passe toujours sur le trottoir ? Rien qui bloque une porte ?
+3. **Port** : caisses de poisson, filets et pneus au bord du quai, à côté des échelles.
+4. Images/s au ghetto et au centre-ville (plus d'objets à l'écran).
 
 ## À tester sur le téléphone (Rétro 2/5)
 
@@ -253,8 +276,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : la refonte « Rétro » (étape 3/5, les décors) après les retours
-sur sa première étape ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
+**Par quoi reprendre** : la refonte « Rétro » (étape 4/5 : ombres en disques, phares, explosions) ; les retours du joueur sur les listes « À tester » (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,

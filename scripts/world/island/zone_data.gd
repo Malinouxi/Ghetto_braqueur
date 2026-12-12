@@ -111,6 +111,13 @@ extends Resource
 @export var storefront_names := PackedStringArray()
 ## Saleté : tags sur les murs, sacs poubelle, épaves de voitures (0 = propre).
 @export_range(0.0, 1.0) var grime := 0.0
+## Décor des trottoirs (refonte « Rétro ») : part des vitrines avec un étal
+## de fruits, une terrasse de café, un kiosque à journaux.
+@export_range(0.0, 1.0) var stall_chance := 0.0
+@export_range(0.0, 1.0) var terrace_chance := 0.0
+@export_range(0.0, 1.0) var kiosk_chance := 0.0
+## Part des immeubles avec du linge qui sèche en façade.
+@export_range(0.0, 1.0) var laundry := 0.0
 
 @export_group("Équipements de la rue")
 ## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :

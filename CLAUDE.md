@@ -51,7 +51,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
   (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
-  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital), `service` (dans la rue devant un
+  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital), le décor des rues (`etal`,
+  `terrasse`, `kiosque`, `linge`, `cales`, `caisses_poisson`...), `service` (dans la rue devant un
   bâtiment public, `--near=service,24`)), `--boat=<fichier>` (à bord d'un
   bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
   large le plus proche), `--heli=<fichier>[,altitude]` (aux commandes d'un hélicoptère de
@@ -328,7 +329,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `UiStyle.MONEY`... et `UiStyle.retro_font()`. Néons : `NeonSigns` (`plan(map)` puis
   `build`, sel 139 : lames et rubans, `shaders/neon.gdshader` avec la police 5 × 7, lettre
   et état dans les UV) ; `ZoneData.neon_*`, `lamp_tint` (flaques des lampadaires en
-  couleur d'instance), `palm_spots` (`IslandBuilder.palm_spots`).
+  couleur d'instance), `palm_spots` (`IslandBuilder.palm_spots`). Décor des rues : `StreetClutter`
+  (dernière passe du générateur, sel 149) : étals, terrasses, kiosques devant les vitrines
+  (`ZoneData.stall_chance`...), cartons, herbes, linge (`laundry.gdshader`, alpha = pend),
+  voitures sur cales, caisses du port ; du mobilier ordinaire (`StreetClutter.KINDS`).
 - Finitions (J9, v1.0) : `TitleScreen`, `PauseMenu`, `SettingsPanel` (`ui/`, style commun
   `UiStyle` : boutons avec `SoundKit.ui`) ; préréglages `Settings.quality`
   (`QUALITY_PRESETS` : résolution, ombres, MSAA, `glow`). Audio : `MusicSynth` (boucles
@@ -443,7 +447,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     `+67`, `+71`, `+73`, `+79`, `+83`, `+89` déjà pris ; `+97`, `+101` et `+107` pour le décor
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
-    131 météo, 137 `Islet`, 139 `NeonSigns`) pour ne
+    131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
