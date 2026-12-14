@@ -521,7 +521,7 @@ func _build_buildings() -> void:
 			var xform := b.transform()
 			mm.set_instance_transform(i, xform)
 			mm.set_instance_color(i, b.color)
-			var custom := Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y)
+			var custom := Color(b.window_size, rng.randf(), b.window_floor(), b.position.y + b.size.y)
 			mm.set_instance_custom_data(i, custom)
 			far.add_building(xform, b.color, custom)
 			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
@@ -535,12 +535,43 @@ func _build_buildings() -> void:
 			(body.get_meta(&"shapes") as Array[Shape3D]).append(shape)
 			PhysicsServer3D.body_add_shape(body.get_rid(), shape.get_rid(),
 					Transform3D(Basis(Vector3.UP, b.yaw), xform.origin))
+			for extra: Array in solid_parts(b):
+				var part: Shape3D = extra[0]
+				(body.get_meta(&"shapes") as Array[Shape3D]).append(part)
+				PhysicsServer3D.body_add_shape(body.get_rid(), part.get_rid(), extra[1])
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Batiments_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm
 		instance.visibility_range_end = BUILDING_VISIBILITY
 		node.add_child(instance)
 		far.attach(instance, chunk)
+
+
+## Ce qui dépasse de la boîte d'un bâtiment et arrête les véhicules (jalon
+## « Monde ») : cheminée, silos, quai de chargement. [forme, transformation du
+## monde].
+static func solid_parts(b: IslandMap.Building) -> Array:
+	var out := []
+	if not (b.details & (IslandMap.DETAIL_CHIMNEY | IslandMap.DETAIL_SILOS | IslandMap.DETAIL_DOCK)):
+		return out
+	var xf := Transform3D(Basis(Vector3.UP, b.yaw), b.position - Vector3.UP * b.lift())
+	var cylinders := []
+	if b.details & IslandMap.DETAIL_CHIMNEY:
+		cylinders.append(BuildingDetails.chimney_parts(b)[0])
+	if b.details & IslandMap.DETAIL_SILOS:
+		cylinders.append_array(BuildingDetails.silo_parts(b))
+	for part: Array in cylinders:
+		var c := CylinderShape3D.new()
+		c.radius = part[1]
+		c.height = part[2]
+		var base: Vector3 = part[0]
+		out.append([c, xf * Transform3D(Basis.IDENTITY, base + Vector3(0, b.lift() + c.height * 0.5, 0))])
+	if b.details & IslandMap.DETAIL_DOCK:
+		var dock := BuildingDetails.dock_box(b)
+		var box := BoxShape3D.new()
+		box.size = dock.size
+		out.append([box, xf * Transform3D(Basis.IDENTITY, dock.position + dock.size * 0.5 + Vector3.UP * b.lift())])
+	return out
 
 
 # --- Détails des bâtiments ----------------------------------------------------------

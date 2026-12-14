@@ -55,3 +55,4 @@ fences = 0.0
 garden_walls = 0.9
 wall_height = 1.8
 wall_colors = PackedColorArray(0.98, 0.97, 0.94, 1, 0.92, 0.82, 0.62, 1, 0.95, 0.88, 0.8, 1)
+marquee_chance = 0.45

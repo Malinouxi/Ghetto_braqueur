@@ -51,3 +51,6 @@ billboards = 0.5
 parking_lots = 0.5
 fences = 0.6
 barbed_wire = true
+sawtooth_chance = 0.5
+pipes_chance = 0.2
+loading_dock_chance = 0.4

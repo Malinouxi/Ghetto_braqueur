@@ -29,6 +29,12 @@ const SHOULDER_EDGE := 0.03
 const ROOF_FLAT := 0
 const ROOF_PARAPET := 1
 const ROOF_PITCHED := 2
+## Couronnements (jalon « Monde », BuildingMassing) : pyramide, dôme, flèche
+## (pyramide élancée et mât), sheds industriels en dents de scie.
+const ROOF_PYRAMID := 3
+const ROOF_DOME := 4
+const ROOF_SPIRE := 5
+const ROOF_SAWTOOTH := 6
 ## Détails d'un bâtiment (Building.details).
 const DETAIL_BALCONIES := 1
 const DETAIL_FIRE_ESCAPE := 2
@@ -38,6 +44,19 @@ const DETAIL_WATER_TANK := 16
 const DETAIL_ANTENNA := 32
 const DETAIL_STAIRWELL := 64
 const DETAIL_DISH := 128
+## Marquise au-dessus de la porte d'entrée (centre-ville, beaux quartiers).
+const DETAIL_MARQUEE := 256
+## Kit architectural (jalon « Monde », étape 2) : groupes de climatisation,
+## hélisurface décorative, mât radio en treillis (sur les toits) ; tuyauteries
+## en façade, cheminée d'usine, quai de chargement à volets roulants, silos
+## (industrie).
+const DETAIL_HVAC := 512
+const DETAIL_HELIPAD := 1024
+const DETAIL_MAST := 2048
+const DETAIL_PIPES := 4096
+const DETAIL_CHIMNEY := 8192
+const DETAIL_DOCK := 16384
+const DETAIL_SILOS := 32768
 ## Grille des fenêtres dessinées par shaders/building.gdshader (à garder égales).
 const FLOOR_HEIGHT := 3.2
 const WINDOW_SPACING := 3.6
@@ -197,6 +216,22 @@ class Building:
 	var details := 0
 	## Graine des détails (position des climatiseurs, des réservoirs...).
 	var detail_seed := 0
+	## Gradin (jalon « Monde ») : index du bâtiment sur le toit duquel il est
+	## posé (-1 : posé au sol), et altitude de la grille des fenêtres (celle
+	## du pied de l'immeuble, pour que les étages se suivent).
+	var base := -1
+	var floor_y := 0.0
+	## Emprise locale (centre x, z et taille) de ce qui est posé sur le toit
+	## (un gradin) : rien d'autre n'y est mis. Taille nulle : rien.
+	var upper := Rect2()
+
+	## Altitude d'où partent les étages (grille des fenêtres du shader).
+	func window_floor() -> float:
+		return floor_y if base >= 0 else position.y
+
+	## Hauteur de la base au-dessus de la grille des étages (0 au sol).
+	func lift() -> float:
+		return position.y - window_floor()
 
 	## Nombre d'étages complets au-dessus du rez-de-chaussée (fenêtres du shader).
 	func floors() -> int:
