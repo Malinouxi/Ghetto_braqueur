@@ -156,6 +156,10 @@ extends Resource
 @export_range(0.0, 1.0) var stoops := 0.0
 @export_range(0.0, 1.0) var wall_leaners := 0.0
 @export_range(0.0, 1.0) var boomboxes := 0.0
+## Ruelles entre deux immeubles sur rue (jalon « Monde ») : part de celles qui
+## ont une benne, des palettes ; part de celles qui ont une rampe de planches.
+@export_range(0.0, 1.0) var alley_clutter := 0.0
+@export_range(0.0, 1.0) var alley_ramps := 0.0
 
 @export_group("Équipements de la rue")
 ## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :

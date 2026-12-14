@@ -79,3 +79,5 @@ pipes_chance = 0.5
 chimney_chance = 0.4
 loading_dock_chance = 0.5
 silo_chance = 0.15
+alley_clutter = 0.7
+alley_ramps = 0.15

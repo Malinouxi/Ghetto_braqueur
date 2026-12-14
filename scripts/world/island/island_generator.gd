@@ -165,6 +165,8 @@ func generate() -> IslandMap:
 	StreetLife.new().place(self)
 	BuildingMassing.new().place(self)
 	_lap("volumes")
+	AlleyClutter.new().place(self)
+	_lap("ruelles")
 	return map
 
 

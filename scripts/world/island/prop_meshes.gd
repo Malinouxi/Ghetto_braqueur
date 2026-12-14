@@ -34,6 +34,11 @@ const TOWELS := [
 static var _cache := {}
 static var _laundry: ShaderMaterial
 const LAUNDRY_SHADER := preload("res://shaders/laundry.gdshader")
+## Ruelles (jalon « Monde ») : benne à ordures (largeur, hauteur, profondeur),
+## rampe de planches (largeur, hauteur de la lèvre, longueur), couleurs des bennes.
+const BIN_SIZE := Vector3(1.9, 1.2, 1.1)
+const RAMP_SIZE := Vector3(2.2, 1.1, 4.0)
+const BIN_COLORS := [Color(0.16, 0.38, 0.22), Color(0.18, 0.3, 0.52), Color(0.55, 0.42, 0.12)]
 
 
 ## Maillage d'un type d'objet (`variant` : coloris des serviettes et parasols).
@@ -56,7 +61,7 @@ static func dead_mesh(kind: StringName) -> ArrayMesh:
 static func variants(kind: StringName) -> int:
 	if kind == &"serviette" or kind == &"parasol":
 		return TOWELS.size()
-	if kind == &"terrasse" or kind == &"cales" or kind == &"linge":
+	if kind == &"terrasse" or kind == &"cales" or kind == &"linge" or kind == &"benne":
 		return 3
 	# Un poteau sur trois porte un transformateur.
 	return 3 if kind == &"poteau" else 1
@@ -112,6 +117,23 @@ static func collision(kind: StringName) -> Array:
 			var b := BoxShape3D.new()
 			b.size = Vector3(2.2, 0.45, StreetLife.STOOP_DEPTH)
 			return [b, Vector3(0, 0.225, 0)]
+		&"benne":
+			var b := BoxShape3D.new()
+			b.size = Vector3(BIN_SIZE.x, BIN_SIZE.y + 0.15, BIN_SIZE.z)
+			return [b, Vector3(0, (BIN_SIZE.y + 0.15) * 0.5, 0)]
+		&"palettes":
+			var b := BoxShape3D.new()
+			b.size = Vector3(1.7, 1.3, 1.05)
+			return [b, Vector3(0, 0.65, 0)]
+		&"rampe":
+			# Coin de planches : bas côté rue (-Z), haut au fond (+Z).
+			var c := ConvexPolygonShape3D.new()
+			var hw := RAMP_SIZE.x * 0.5
+			var hl := RAMP_SIZE.z * 0.5
+			c.points = PackedVector3Array([
+				Vector3(-hw, 0.0, -hl), Vector3(hw, 0.0, -hl), Vector3(-hw, 0.0, hl), Vector3(hw, 0.0, hl),
+				Vector3(-hw, RAMP_SIZE.y, hl), Vector3(hw, RAMP_SIZE.y, hl)])
+			return [c, Vector3.ZERO]
 	return []
 
 
@@ -328,6 +350,8 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 				kit.add_cylinder(0.33, 0.33, 0.22, 10, _at(off.x, off.y, off.z), Color(0.07, 0.07, 0.07), true, Color(0.2, 0.2, 0.2))
 		&"etal", &"kiosque", &"terrasse", &"bistrot", &"cartons", &"linge", &"herbes", &"cales", &"caisses_poisson", &"filets", &"dominos", &"perron", &"boombox":
 			_build_clutter(kind, variant, kit, cloth)
+		&"benne", &"palettes", &"rampe":
+			_build_alley(kind, variant, kit)
 		&"carcasse":
 			# Épave brûlée posée sur ses jantes : caisse rouillée, habitacle noirci,
 			# montants sans vitres, capot entrouvert, pare-chocs pendant.
@@ -635,6 +659,50 @@ static func _build_clutter(kind: StringName, variant: int, kit: MeshKit, cloth: 
 
 ## Un linge pendu au fil, de `x0` à `x1`, jusqu'à `bottom` (négatif), en
 ## deux bandes pour qu'il ondule (alpha = 0 au fil, 1 en bas).
+## Ruelles : benne à ordures (couvercles de travers, sacs qui débordent),
+## palettes et caisses empilées, rampe de planches sur des caisses.
+static func _build_alley(kind: StringName, variant: int, kit: MeshKit) -> void:
+	match kind:
+		&"benne":
+			var c: Color = BIN_COLORS[variant % BIN_COLORS.size()]
+			var s := BIN_SIZE
+			kit.add_frustum(Vector2(s.x - 0.1, s.z - 0.2), Vector2(s.x, s.z), 0.18, s.y, c)
+			kit.add_box(Vector3(s.x + 0.06, 0.08, s.z + 0.06), _at(0, s.y - 0.02, 0), c.darkened(0.3))
+			# Deux couvercles : un fermé, un relevé contre le mur (+Z).
+			kit.add_box(Vector3(s.x * 0.5, 0.05, s.z), _at(-s.x * 0.25, s.y + 0.04, 0, Basis(Vector3.RIGHT, -0.08)), Color(0.1, 0.1, 0.1))
+			kit.add_box(Vector3(s.x * 0.5, s.z, 0.05), _at(s.x * 0.25, s.y + s.z * 0.45, s.z * 0.55, Basis(Vector3.RIGHT, 0.2)), Color(0.1, 0.1, 0.1))
+			kit.add_frustum(Vector2(0.45, 0.4), Vector2(0.25, 0.22), s.y - 0.2, s.y + 0.32, Color(0.07, 0.07, 0.08), s.x * 0.25, -0.1)
+			for x: float in [-s.x * 0.4, s.x * 0.4]:
+				for z: float in [-s.z * 0.35, s.z * 0.35]:
+					kit.add_cylinder(0.09, 0.09, 0.08, 6, _at(x, 0.09, z, Basis(Vector3.FORWARD, PI * 0.5)), DARK)
+			kit.add_box(Vector3(0.1, 0.12, 0.25), _at(-s.x * 0.5 - 0.04, s.y * 0.6, 0), METAL)
+			kit.add_box(Vector3(0.1, 0.12, 0.25), _at(s.x * 0.5 + 0.04, s.y * 0.6, 0), METAL)
+		&"palettes":
+			# Palette au sol, deux caisses dessus, une à côté, une palette debout.
+			kit.add_box(Vector3(1.2, 0.14, 1.0), _at(-0.2, 0.07, 0), WOOD.darkened(0.1))
+			kit.add_box(Vector3(0.8, 0.7, 0.8), _at(-0.4, 0.49, 0.02, Basis(Vector3.UP, 0.1)), Color(0.66, 0.5, 0.3))
+			kit.add_box(Vector3(0.6, 0.45, 0.6), _at(-0.35, 1.07, 0.0, Basis(Vector3.UP, -0.3)), Color(0.6, 0.44, 0.26))
+			kit.add_box(Vector3(0.6, 0.55, 0.6), _at(0.5, 0.42, -0.1, Basis(Vector3.UP, 0.5)), Color(0.7, 0.55, 0.33))
+			kit.add_box(Vector3(1.1, 0.95, 0.12), _at(0.35, 0.47, 0.45, Basis(Vector3.RIGHT, -0.18)), WOOD)
+			for k in 3:
+				kit.add_box(Vector3(0.82, 0.04, 0.82), _at(-0.4, 0.2 + k * 0.28, 0.02, Basis(Vector3.UP, 0.1)), Color(0.45, 0.32, 0.18))
+		&"rampe":
+			# Planches de la rue (-Z) jusqu'à la lèvre (+Z), sur des caisses.
+			var s := RAMP_SIZE
+			var planks := 6
+			var slope := atan2(s.y, s.z)
+			var length := Vector2(s.z, s.y).length()
+			for k in planks:
+				var x := -s.x * 0.5 + s.x * (k + 0.5) / planks
+				var c := WOOD.darkened(0.08 * (k % 3))
+				kit.add_box(Vector3(s.x / planks - 0.03, 0.06, length), _at(x, s.y * 0.5, 0, Basis(Vector3.RIGHT, -slope)), c)
+			kit.add_box(Vector3(s.x, s.y - 0.06, 0.9), _at(0, (s.y - 0.06) * 0.5, s.z * 0.5 - 0.45), Color(0.62, 0.47, 0.28))
+			kit.add_box(Vector3(s.x * 0.9, s.y * 0.5, 0.8), _at(0, s.y * 0.25, s.z * 0.5 - 1.3), Color(0.55, 0.4, 0.24))
+			# Pneu calé et bidon.
+			kit.add_cylinder(0.33, 0.33, 0.22, 8, _at(s.x * 0.5 + 0.3, 0.11, s.z * 0.3), Color(0.07, 0.07, 0.07))
+			kit.add_cylinder(0.28, 0.28, 0.85, 8, _at(-s.x * 0.5 - 0.35, 0.425, s.z * 0.35), Color(0.6, 0.18, 0.1))
+
+
 static func _hang(cloth: MeshKit, x0: float, x1: float, bottom: float, z: float, color: Color) -> void:
 	var rows := [0.0, bottom * 0.5, bottom]
 	for r in 2:

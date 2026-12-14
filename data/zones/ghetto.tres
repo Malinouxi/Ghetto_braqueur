@@ -80,3 +80,5 @@ setback_floors = 4
 sawtooth_chance = 0.12
 mast_chance = 0.06
 pipes_chance = 0.1
+alley_clutter = 0.85
+alley_ramps = 0.25

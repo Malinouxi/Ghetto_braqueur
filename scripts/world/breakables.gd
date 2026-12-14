@@ -12,13 +12,19 @@ extends Node3D
 ## Un choc est vu une image avant le contact (position, vitesse) : la collision
 ## est coupée à temps et la voiture passe en perdant un peu de vitesse.
 
-const KINDS := [&"lampadaire", &"feu", &"cabine", &"bouche_incendie"]
+const KINDS := [&"lampadaire", &"feu", &"cabine", &"bouche_incendie", &"terrasse", &"bistrot", &"etal", &"palettes", &"cartons"]
+## Ce qui se renverse et s'éparpille (jalon « Monde ») : tables et chaises des
+## terrasses, étals, palettes, cartons.
+const FURNITURE := [&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons"]
 ## Vitesse de choc (m/s) qui casse l'objet ; moins vite, on s'arrête dessus.
-const BREAK_SPEED := {&"lampadaire": 6.0, &"feu": 6.0, &"cabine": 9.0, &"bouche_incendie": 1.5}
+const BREAK_SPEED := {&"lampadaire": 6.0, &"feu": 6.0, &"cabine": 9.0, &"bouche_incendie": 1.5,
+		&"terrasse": 1.5, &"bistrot": 1.5, &"etal": 2.0, &"palettes": 3.0, &"cartons": 1.0}
 ## Vitesse perdue au choc (fraction).
-const SLOWDOWN := {&"lampadaire": 0.2, &"feu": 0.2, &"cabine": 0.35, &"bouche_incendie": 0.03}
+const SLOWDOWN := {&"lampadaire": 0.2, &"feu": 0.2, &"cabine": 0.35, &"bouche_incendie": 0.03,
+		&"terrasse": 0.04, &"bistrot": 0.03, &"etal": 0.08, &"palettes": 0.12, &"cartons": 0.02}
 ## Rayon de l'objet au sol (m).
-const RADIUS := {&"lampadaire": 0.12, &"feu": 0.12, &"cabine": 0.5, &"bouche_incendie": 0.2}
+const RADIUS := {&"lampadaire": 0.12, &"feu": 0.12, &"cabine": 0.5, &"bouche_incendie": 0.2,
+		&"terrasse": 1.2, &"bistrot": 0.8, &"etal": 0.9, &"palettes": 0.8, &"cartons": 0.5}
 ## Une voiture lancée contre une vitrine la fait éclater (m/s).
 const WINDOW_BREAK_SPEED := 7.0
 ## Réparé quand l'héroïne est à plus de ça (m), et pas sous ses yeux.
@@ -306,6 +312,10 @@ func break_piece(piece: Piece, push: Vector3) -> void:
 			_play(&"tole", piece.position, -4.0)
 			piece.jet_time = JET_TIME
 			_jets.append(piece)
+		_:
+			piece.wreck = _scattered(piece, dir)
+			_play(&"tole", top, -8.0)
+			_burst(top, dir, 18)
 
 
 ## Fait éclater la vitrine en `at` (vers `direction`).
@@ -501,6 +511,28 @@ func _tipped_booth(piece: Piece, dir: Vector3) -> Node3D:
 	return root
 
 
+## Mobilier renversé (tables, étal, palettes) : couché dans le sens du choc,
+## un peu plus loin, et des débris au sol.
+func _scattered(piece: Piece, dir: Vector3) -> Node3D:
+	var root := _wreck_root(piece)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = PropMeshes.mesh(piece.kind)
+	var axis := Vector3.UP.cross(dir).normalized()
+	var r := Basis(axis, _rng.randf_range(1.2, 1.55)) * Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
+	mesh.transform = Transform3D(r, dir * _rng.randf_range(0.8, 1.8) + Vector3.UP * 0.25) \
+			* Transform3D(Basis(Vector3.UP, piece.yaw), Vector3.ZERO)
+	mesh.visibility_range_end = 140.0
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+	var stub := MeshInstance3D.new()
+	stub.mesh = _stub_mesh(piece.kind)
+	stub.rotation.y = piece.yaw
+	stub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stub.visibility_range_end = 80.0
+	root.add_child(stub)
+	return root
+
+
 ## Bouche d'incendie arrachée : un moignon et un geyser (avec son bruit).
 func _geyser(piece: Piece) -> Node3D:
 	var root := _wreck_root(piece)
@@ -657,6 +689,13 @@ static func _stub_mesh(kind: StringName) -> ArrayMesh:
 		&"cabine":
 			kit.add_box(Vector3(1.0, 0.06, 1.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0)), PropMeshes.METAL)
 			kit.add_box(Vector3(0.9, 0.02, 0.9), Transform3D(Basis.IDENTITY, Vector3(0, 0.07, 0)), Color(0.1, 0.1, 0.11))
+		&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons":
+			# Débris : éclats de bois, une chaise, des papiers.
+			for k in 5:
+				var a := TAU * k / 5.0 + 0.4
+				kit.add_box(Vector3(0.5, 0.03, 0.08), Transform3D(Basis(Vector3.UP, a * 1.7), Vector3(cos(a) * 0.6, 0.015, sin(a) * 0.5)),
+						PropMeshes.WOOD.darkened(0.1 * (k % 2)))
+			kit.add_box(Vector3(0.22, 0.01, 0.3), Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.3, 0.01, 0.4)), Color(0.88, 0.86, 0.8))
 		_:
 			var red := Color(0.85, 0.12, 0.1)
 			kit.add_cylinder(0.12, 0.12, 0.22, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.11, 0)), red)

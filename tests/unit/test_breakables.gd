@@ -281,3 +281,19 @@ func _launch(at: Vector3, speed: float) -> Vehicle:
 func _ray_blocked(from: Vector3, to: Vector3) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	return not tree.root.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Jalon « Monde » : une terrasse de café se renverse au premier choc, sans
+## arrêter la voiture, et revient quand elle est loin.
+func test_terrace_tips_over_without_stopping_the_car() -> void:
+	_ground()
+	var b := _breakables()
+	var terrace := _prop(b, &"terrasse", Vector3(0, 0, -14))
+	var car := await _launch(Vector3.ZERO, 6.0)
+	await physics_frames(3 * 60)
+	assert_true(terrace.broken, "tables et chaises renversées")
+	assert_true(terrace.wreck != null and terrace.wreck.get_child_count() == 2, "mobilier couché et débris")
+	assert_true(car.global_position.z < -16.0, "la voiture continue")
+	b.tracked = func() -> Vector3: return _far
+	b._restore_far()
+	assert_false(terrace.broken, "remise en place de loin")

@@ -81,3 +81,4 @@ marquee_chance = 0.45
 hvac_chance = 0.4
 helipad_chance = 0.15
 mast_chance = 0.05
+alley_clutter = 0.35

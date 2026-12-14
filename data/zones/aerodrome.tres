@@ -54,3 +54,4 @@ barbed_wire = true
 sawtooth_chance = 0.5
 pipes_chance = 0.2
 loading_dock_chance = 0.4
+alley_clutter = 0.4

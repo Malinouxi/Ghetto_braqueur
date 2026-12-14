@@ -78,3 +78,4 @@ crown_chance = 0.12
 crown_styles = PackedStringArray("dome")
 marquee_chance = 0.5
 hvac_chance = 0.3
+alley_clutter = 0.1
