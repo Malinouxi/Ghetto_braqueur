@@ -12,19 +12,23 @@ extends Node3D
 ## Un choc est vu une image avant le contact (position, vitesse) : la collision
 ## est coupée à temps et la voiture passe en perdant un peu de vitesse.
 
-const KINDS := [&"lampadaire", &"feu", &"cabine", &"bouche_incendie", &"terrasse", &"bistrot", &"etal", &"palettes", &"cartons"]
+const KINDS := [&"lampadaire", &"feu", &"cabine", &"bouche_incendie", &"terrasse", &"bistrot", &"etal", &"palettes", &"cartons",
+		&"barriere", &"panneau_travaux"]
 ## Ce qui se renverse et s'éparpille (jalon « Monde ») : tables et chaises des
 ## terrasses, étals, palettes, cartons.
-const FURNITURE := [&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons"]
+const FURNITURE := [&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons", &"barriere", &"panneau_travaux"]
 ## Vitesse de choc (m/s) qui casse l'objet ; moins vite, on s'arrête dessus.
 const BREAK_SPEED := {&"lampadaire": 6.0, &"feu": 6.0, &"cabine": 9.0, &"bouche_incendie": 1.5,
-		&"terrasse": 1.5, &"bistrot": 1.5, &"etal": 2.0, &"palettes": 3.0, &"cartons": 1.0}
+		&"terrasse": 1.5, &"bistrot": 1.5, &"etal": 2.0, &"palettes": 3.0, &"cartons": 1.0,
+		&"barriere": 1.5, &"panneau_travaux": 1.0}
 ## Vitesse perdue au choc (fraction).
 const SLOWDOWN := {&"lampadaire": 0.2, &"feu": 0.2, &"cabine": 0.35, &"bouche_incendie": 0.03,
-		&"terrasse": 0.04, &"bistrot": 0.03, &"etal": 0.08, &"palettes": 0.12, &"cartons": 0.02}
+		&"terrasse": 0.04, &"bistrot": 0.03, &"etal": 0.08, &"palettes": 0.12, &"cartons": 0.02,
+		&"barriere": 0.04, &"panneau_travaux": 0.02}
 ## Rayon de l'objet au sol (m).
 const RADIUS := {&"lampadaire": 0.12, &"feu": 0.12, &"cabine": 0.5, &"bouche_incendie": 0.2,
-		&"terrasse": 1.2, &"bistrot": 0.8, &"etal": 0.9, &"palettes": 0.8, &"cartons": 0.5}
+		&"terrasse": 1.2, &"bistrot": 0.8, &"etal": 0.9, &"palettes": 0.8, &"cartons": 0.5,
+		&"barriere": 1.2, &"panneau_travaux": 0.45}
 ## Une voiture lancée contre une vitrine la fait éclater (m/s).
 const WINDOW_BREAK_SPEED := 7.0
 ## Réparé quand l'héroïne est à plus de ça (m), et pas sous ses yeux.
@@ -689,7 +693,7 @@ static func _stub_mesh(kind: StringName) -> ArrayMesh:
 		&"cabine":
 			kit.add_box(Vector3(1.0, 0.06, 1.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0)), PropMeshes.METAL)
 			kit.add_box(Vector3(0.9, 0.02, 0.9), Transform3D(Basis.IDENTITY, Vector3(0, 0.07, 0)), Color(0.1, 0.1, 0.11))
-		&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons":
+		&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons", &"barriere", &"panneau_travaux":
 			# Débris : éclats de bois, une chaise, des papiers.
 			for k in 5:
 				var a := TAU * k / 5.0 + 0.4

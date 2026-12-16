@@ -184,6 +184,7 @@ func generate() -> IslandMap:
 	AlleyClutter.new().place(self)
 	_lap("ruelles")
 	_plant_roundabouts()
+	Roadworks.new().place(self)
 	return map
 
 

@@ -99,6 +99,9 @@ func test_furniture_stays_on_sidewalks() -> void:
 		if prop.kind == &"serviette" or prop.kind == &"parasol":
 			assert_eq(map.surface_at(prop.position.x, prop.position.z), Surfaces.Type.SAND, "%s sur le sable" % prop.kind)
 			continue
+		# Les chantiers ferment une voie : cônes et barrières sont sur la chaussée.
+		if prop.kind in Roadworks.KINDS:
+			continue
 		var clearance := _road_clearance(roads, prop.position)
 		if clearance < -0.05:
 			on_road += 1

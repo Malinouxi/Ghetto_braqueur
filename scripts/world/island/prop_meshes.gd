@@ -39,6 +39,11 @@ const LAUNDRY_SHADER := preload("res://shaders/laundry.gdshader")
 const BIN_SIZE := Vector3(1.9, 1.2, 1.1)
 const RAMP_SIZE := Vector3(2.2, 1.1, 4.0)
 const BIN_COLORS := [Color(0.16, 0.38, 0.22), Color(0.18, 0.3, 0.52), Color(0.55, 0.42, 0.12)]
+## Chantiers (jalon « Monde ») : largeur d'une barrière, couleurs.
+const BARRIER_WIDTH := 2.4
+const WORKS_ORANGE := Color(0.98, 0.42, 0.06)
+const WORKS_RED := Color(0.85, 0.1, 0.08)
+const WORKS_WHITE := Color(0.95, 0.94, 0.9)
 
 
 ## Maillage d'un type d'objet (`variant` : coloris des serviettes et parasols).
@@ -125,6 +130,14 @@ static func collision(kind: StringName) -> Array:
 			var b := BoxShape3D.new()
 			b.size = Vector3(1.7, 1.3, 1.05)
 			return [b, Vector3(0, 0.65, 0)]
+		&"barriere":
+			var b := BoxShape3D.new()
+			b.size = Vector3(BARRIER_WIDTH, 1.05, 0.5)
+			return [b, Vector3(0, 0.525, 0)]
+		&"panneau_travaux":
+			var b := BoxShape3D.new()
+			b.size = Vector3(0.9, 1.9, 0.4)
+			return [b, Vector3(0, 0.95, 0)]
 		&"rampe":
 			# Coin de planches : bas côté rue (-Z), haut au fond (+Z).
 			var c := ConvexPolygonShape3D.new()
@@ -352,6 +365,8 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 			_build_clutter(kind, variant, kit, cloth)
 		&"benne", &"palettes", &"rampe":
 			_build_alley(kind, variant, kit)
+		&"cone", &"barriere", &"panneau_travaux":
+			_build_works(kind, kit, glow)
 		&"carcasse":
 			# Épave brûlée posée sur ses jantes : caisse rouillée, habitacle noirci,
 			# montants sans vitres, capot entrouvert, pare-chocs pendant.
@@ -655,6 +670,62 @@ static func _build_clutter(kind: StringName, variant: int, kit: MeshKit, cloth: 
 				kit.add_box(Vector3(0.03, 0.06, 0.03), _at(x + w - 0.04, 0.0, line_z), Color(0.9, 0.75, 0.4))
 				x += w + 0.08
 				i += 1
+
+
+## Chantiers : cône orange à bande blanche, barrière rayée rouge et blanc à
+## lampe orange (allumée la nuit), panneau triangulaire « travaux » tourné
+## vers les voitures qui arrivent (-Z).
+static func _build_works(kind: StringName, kit: MeshKit, glow: MeshKit) -> void:
+	match kind:
+		&"cone":
+			kit.add_box(Vector3(0.42, 0.04, 0.42), _at(0, 0.02, 0), Color(0.15, 0.15, 0.16))
+			kit.add_cylinder(0.17, 0.11, 0.3, 8, _at(0, 0.19, 0), WORKS_ORANGE)
+			kit.add_cylinder(0.11, 0.075, 0.12, 8, _at(0, 0.4, 0), WORKS_WHITE)
+			kit.add_cylinder(0.075, 0.025, 0.26, 8, _at(0, 0.59, 0), WORKS_ORANGE)
+		&"barriere":
+			var w := BARRIER_WIDTH
+			for x: float in [-w * 0.5 + 0.12, w * 0.5 - 0.12]:
+				# Pieds en A, lestés.
+				for z: float in [-0.18, 0.18]:
+					kit.add_box(Vector3(0.06, 1.0, 0.06), _at(x, 0.5, z, Basis(Vector3.RIGHT, -z * 1.1)), WORKS_WHITE.darkened(0.25))
+				kit.add_box(Vector3(0.25, 0.12, 0.55), _at(x, 0.06, 0), Color(0.12, 0.12, 0.13))
+			for y: float in [0.5, 0.88]:
+				var stripes := 8
+				for k in stripes:
+					var x := -w * 0.5 + w * (k + 0.5) / stripes
+					kit.add_box(Vector3(w / stripes, 0.24, 0.05), _at(x, y, 0), WORKS_RED if k % 2 == 0 else WORKS_WHITE)
+			kit.add_box(Vector3(0.08, 0.14, 0.08), _at(-w * 0.5 + 0.2, 1.07, 0), Color(0.15, 0.15, 0.16))
+			glow.add_box(Vector3(0.18, 0.18, 0.12), _at(-w * 0.5 + 0.2, 1.22, 0), LAMP_AMBER)
+		&"panneau_travaux":
+			for x: float in [-0.25, 0.25]:
+				kit.add_box(Vector3(0.05, 1.9, 0.05), _at(x, 0.95, 0.06, Basis(Vector3.RIGHT, 0.06)), METAL)
+			kit.add_box(Vector3(0.7, 0.1, 0.5), _at(0, 0.05, 0.1), Color(0.12, 0.12, 0.13))
+			# Triangle rouge, fond blanc, ouvrier à la pelle (noir) ; dos gris.
+			var c := Vector3(0, 1.45, -0.02)
+			_triangle(kit, c, 0.9, WORKS_RED, -0.0)
+			_triangle(kit, c + Vector3(0, -0.06, 0), 0.62, WORKS_WHITE, -0.01)
+			_triangle(kit, c, 0.9, METAL, 0.01, true)
+			kit.add_box(Vector3(0.08, 0.16, 0.01), _at(-0.04, 1.36, -0.045, Basis(Vector3.FORWARD, 0.3)), DARK)
+			kit.add_box(Vector3(0.07, 0.07, 0.01), _at(-0.08, 1.47, -0.045), DARK)
+			kit.add_box(Vector3(0.18, 0.025, 0.01), _at(0.06, 1.33, -0.045, Basis(Vector3.FORWARD, -0.6)), DARK)
+			kit.add_box(Vector3(0.2, 0.05, 0.01), _at(0.08, 1.27, -0.045), DARK)
+			# Plaque jaune rayée dessous.
+			kit.add_box(Vector3(0.75, 0.22, 0.03), _at(0, 0.95, -0.02), BUS_YELLOW)
+			for k in 4:
+				kit.add_box(Vector3(0.06, 0.2, 0.01), _at(-0.27 + k * 0.18, 0.95, -0.04, Basis(Vector3.FORWARD, 0.6)), DARK)
+
+
+## Triangle pointe en haut, centré sur `c`, de côté `side`, face vers -Z
+## (vers +Z avec `back`), décalé de `dz`.
+static func _triangle(kit: MeshKit, c: Vector3, side: float, color: Color, dz: float, back := false) -> void:
+	var h := side * 0.866
+	var top := c + Vector3(0, h * 0.6, dz)
+	var left := c + Vector3(-side * 0.5, -h * 0.4, dz)
+	var right := c + Vector3(side * 0.5, -h * 0.4, dz)
+	if back:
+		kit.add_triangle(top, right, left, color)
+	else:
+		kit.add_triangle(top, left, right, color)
 
 
 ## Un linge pendu au fil, de `x0` à `x1`, jusqu'à `bottom` (négatif), en

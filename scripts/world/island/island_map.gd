@@ -141,6 +141,8 @@ var ladders: Array[Dictionary] = []
 ## La grille de 8 m du terrain y fait une pente là où il y a un mur : la nage
 ## et la flottaison y lisent ce fond-là (Sea.floor_at).
 var basins: Array[Dictionary] = []
+## Chantiers sur les avenues (jalon « Monde ») : `Roadworks.Site`.
+var roadworks: Array = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.

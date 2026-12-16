@@ -48,6 +48,18 @@ const CONTACT_MARGIN := 0.35
 const OBSTACLE_RANGE := 30.0
 ## Une dépanneuse sur deux emmène une voiture (en panne, en fourrière...).
 const TOW_CARRY_CHANCE := 0.5
+## Jalon « Monde » : on se rabat sur l'autre voie à moins de ça (m) d'un
+## chantier ; on double une voiture plus lente que cette fraction de son
+## allure à moins de `OVERTAKE_GAP` m ; voie libre sur ça derrière et devant.
+const WORKS_MERGE := 45.0
+const OVERTAKE_GAP := 18.0
+const OVERTAKE_RATIO := 0.6
+const LANE_CLEAR_BACK := 10.0
+const LANE_CLEAR_FRONT := 14.0
+## Sirène (police, ambulance, pompiers) derrière une voiture à moins de ça (m) :
+## elle se range à droite et ralentit.
+const YIELD_RANGE := 45.0
+const YIELD_HOLD := 1.5
 
 var map: IslandMap
 var pedestrians: Pedestrians
@@ -83,6 +95,10 @@ var _signals := {}
 var _rings := {}
 var _signal_groups := {}
 var _player: Node3D
+## Voies fermées par un chantier : Vector3i(tronçon, sens, voie) → [Roadworks.Site].
+var _works := {}
+## Véhicules dont la sirène hurle, et vite (vus à chaque image).
+var _sirens: Array[Vehicle] = []
 var _player_pos := Vector3.ZERO
 
 
@@ -133,6 +149,10 @@ func _physics_process(delta: float) -> void:
 	_prevent_collisions(delta)
 	_find_leaders()
 	var obstacles := _gather_obstacles()
+	if not _sirens.is_empty():
+		for car in _cars:
+			if car.mode == TrafficCar.Mode.RAIL and not car.in_junction:
+				_check_sirens(car)
 	var heroine := _heroine_on_foot()
 	_waiting_next = {}
 	for i in _cars.size():
@@ -223,6 +243,8 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		car.dir = 1 if _rng.randf() < 0.5 else -1
 		car.lane = 0 if _lanes(road).size() == 1 or _rng.randf() < 0.65 else 1
 		car.s = _sample_s[idx]
+		if lane_closed(road, car.dir, car.lane, car.s, 8.0):
+			car.lane = 1 - car.lane
 		car.temper = _rng.randf_range(0.85, 1.15)
 		choose_next(car)
 		car.cruise = cruise_speed(car)
@@ -680,6 +702,9 @@ func _find_leaders() -> void:
 			car.leader_speed = 0.0
 			if i + 1 < list.size():
 				var leader: TrafficCar = list[i + 1]
+				# Une voiture à sirène passe à côté de celles qui se rangent.
+				if car.vehicle.siren_on and leader.yield_time > 0.0:
+					continue
 				car.leader_gap = leader.progress() - car.progress() - leader.rear_length() - car.half_length()
 				car.leader_speed = leader.speed
 			elif not car.in_junction:
@@ -701,6 +726,7 @@ func _heroine_on_foot() -> Player:
 ## Ce qui peut bloquer une voiture : [position, rayon, est_l_heroine].
 func _gather_obstacles() -> Array:
 	var out: Array = []
+	_sirens.clear()
 	if _player:
 		var player := _player as Player
 		if player and player.vehicle:
@@ -714,9 +740,86 @@ func _gather_obstacles() -> Array:
 				out.append([ped.global_position, 0.35, false])
 	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := node as Vehicle
-		if v and not v.on_rails and not v.is_player_driven() and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+		if v == null:
+			continue
+		if v.siren_on and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+			_sirens.append(v)
+		if not v.on_rails and not v.is_player_driven() and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
 			out.append([v.global_position, v.data.body_size.x * 0.4, false])
 	return out
+
+
+## Une sirène arrive derrière : on se range (`TrafficCar.yield_time`).
+func _check_sirens(car: TrafficCar) -> void:
+	var xf := car.vehicle.global_transform
+	var forward := -xf.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	for v in _sirens:
+		if v == car.vehicle or not is_instance_valid(v):
+			continue
+		var rel := xf.origin - v.global_position
+		if absf(rel.y) > 3.0 or rel.length_squared() > YIELD_RANGE * YIELD_RANGE:
+			continue
+		# Derrière elle, dans le même sens (ou arrêtée, gyrophare : on laisse la place aussi).
+		var behind := rel.dot(forward)
+		var side := absf(rel.dot(Vector3(-forward.z, 0.0, forward.x)))
+		var heading := v.linear_velocity if not v.on_rails else -v.global_basis.z * 5.0
+		if behind > 2.0 and side < 9.0 and heading.dot(forward) > -1.0:
+			car.yield_time = YIELD_HOLD
+			return
+
+
+# --- Changements de voie (jalon « Monde ») ----------------------------------------
+
+## Distance (m) jusqu'au prochain chantier sur la voie de `car`, INF sans
+## chantier devant ; négative s'il est dedans.
+func works_ahead(car: TrafficCar) -> float:
+	if car.in_junction:
+		return INF
+	var best := INF
+	for site: Roadworks.Site in _works.get(Vector3i(car.road, car.dir, car.lane), []):
+		var d := site.ahead_of(car.s)
+		if d > -(site.to - site.from):
+			best = minf(best, d)
+	return best
+
+
+## La voie `lane` est-elle fermée par un chantier autour de `at_s` (± `margin`) ?
+func lane_closed(road: int, dir: int, lane: int, at_s: float, margin := 0.0) -> bool:
+	for site: Roadworks.Site in _works.get(Vector3i(road, dir, lane), []):
+		if site.covers(at_s, margin):
+			return true
+	return false
+
+
+## Personne sur la voie `lane` de `LANE_CLEAR_BACK` m derrière à
+## `LANE_CLEAR_FRONT` m devant `at_s`, et pas de chantier tout près devant.
+func lane_free(road: int, dir: int, lane: int, at_s: float) -> bool:
+	for site: Roadworks.Site in _works.get(Vector3i(road, dir, lane), []):
+		var d := site.ahead_of(at_s)
+		if d < WORKS_MERGE + 10.0 and d > -(site.to - site.from) - 2.0:
+			return false
+	for other in _cars:
+		if other.mode != TrafficCar.Mode.RAIL or other.in_junction:
+			continue
+		if other.road != road or other.dir != dir or other.lane != lane:
+			continue
+		var ahead := (other.s - at_s) * dir
+		if ahead > -LANE_CLEAR_BACK and ahead < LANE_CLEAR_FRONT:
+			return false
+	return true
+
+
+## Passe sur l'autre voie si elle est libre (routes à deux voies par sens).
+func try_change_lane(car: TrafficCar) -> bool:
+	if car.in_junction or _lanes(car.road).size() < 2:
+		return false
+	var target := 1 - car.lane
+	if not lane_free(car.road, car.dir, target, car.s):
+		return false
+	car.change_lane(target)
+	return true
 
 
 func _check_obstacles(car: TrafficCar, obstacles: Array) -> void:
@@ -736,7 +839,8 @@ func _check_obstacles(car: TrafficCar, obstacles: Array) -> void:
 		if d2 > OBSTACLE_RANGE * OBSTACLE_RANGE or d2 < 0.01:
 			continue
 		var ahead := rel.dot(forward)
-		if ahead < 0.0:
+		# (Sous le viaduc ou dessus : pas sur son chemin.)
+		if ahead < 0.0 or absf(rel.y) > 3.0:
 			continue
 		var radius: float = o[1]
 		if absf(rel.dot(right)) > half_w + radius:
@@ -816,6 +920,11 @@ func _index_roads() -> void:
 			var list: Array = _node_roads.get(node, [])
 			list.append([i, end == 0])
 			_node_roads[node] = list
+	for site: Roadworks.Site in map.roadworks:
+		var key := Vector3i(site.road, site.dir, site.lane)
+		var list: Array = _works.get(key, [])
+		list.append(site)
+		_works[key] = list
 	for j in map.junctions:
 		if j.has_signals() and not j.signal_broken:
 			_signals[j.node] = j

@@ -35,11 +35,12 @@ const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
 		&"etal": 140.0, &"kiosque": 200.0, &"terrasse": 180.0, &"bistrot": 120.0, &"cartons": 100.0, &"linge": 160.0,
 		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0,
-		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0, &"benne": 120.0, &"palettes": 100.0, &"rampe": 160.0}
+		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0, &"benne": 120.0, &"palettes": 100.0, &"rampe": 160.0,
+		&"cone": 140.0, &"barriere": 200.0, &"panneau_travaux": 200.0}
 ## Petits objets sans ombre portée.
 const PROP_NO_SHADOW: Array[StringName] = [&"serviette", &"bouche_incendie", &"sacs", &"pneus", &"cartons",
 		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot",
-		&"dominos", &"boombox", &"palettes"]
+		&"dominos", &"boombox", &"palettes", &"cone"]
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -1030,7 +1031,7 @@ func _build_props() -> void:
 		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
 		if kind in PROP_NO_SHADOW:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
+		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus" or kind == &"barriere":
 			instance.add_to_group(STREET_LIGHTS)
 		node.add_child(instance)
 	for chunk: Vector2i in bodies:
