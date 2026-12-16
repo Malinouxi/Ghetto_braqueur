@@ -186,9 +186,19 @@ class Junction:
 	var signal_offset := -1.0
 	var signal_axis := Vector2.RIGHT
 	var signal_broken := false
+	## Rond-point (jalon « Monde ») : rayon de l'îlot central (0 : carrefour
+	## ordinaire). On tourne autour, l'îlot à gauche.
+	var island := 0.0
 
 	func has_signals() -> bool:
 		return signal_offset >= 0.0
+
+	func is_roundabout() -> bool:
+		return island > 0.0
+
+	## Rayon de la trajectoire des voitures sur l'anneau.
+	func ring_lane() -> float:
+		return island + (radius - island) * 0.45
 
 	## Groupe de feux d'une branche (`away` : direction qui s'éloigne du carrefour).
 	func signal_group(away: Vector2) -> int:
@@ -526,6 +536,9 @@ class RoadGraph:
 	var lengths := {}
 	## Clé "a:b" (a < b) → points du tronçon de a vers b (PackedVector2Array).
 	var polylines := {}
+	## Ronds-points (jalon « Monde ») : centre (x, z) → rayon de la voie de
+	## l'anneau. Un itinéraire en fait le tour, l'îlot à gauche.
+	var rings := {}
 
 	func key(a: int, b: int) -> String:
 		return "%d:%d" % [mini(a, b), maxi(a, b)]
@@ -639,7 +652,40 @@ class RoadGraph:
 		var tail := _partial(e, best_end)
 		tail.reverse()
 		result.append_array(tail.slice(1))
-		return result
+		return around_rings(result)
+
+	## L'itinéraire contourne l'îlot des ronds-points : les points dans
+	## l'anneau sont remplacés par un arc (sens de la circulation : l'îlot à
+	## gauche, l'angle atan2(z, x) diminue).
+	func around_rings(line: PackedVector2Array) -> PackedVector2Array:
+		if rings.is_empty() or line.size() < 3:
+			return line
+		var out := line
+		for c: Vector2 in rings:
+			var r: float = rings[c]
+			var first := -1
+			var last := -1
+			for i in out.size():
+				if out[i].distance_to(c) < r * 1.15:
+					if first < 0:
+						first = i
+					last = i
+			if first <= 0 or last >= out.size() - 1:
+				continue
+			var a_in := (out[first - 1] - c).angle()
+			var a_out := (out[last + 1] - c).angle()
+			var sweep := fposmod(a_in - a_out, TAU)
+			if sweep < 0.2:
+				sweep += TAU
+			var arc := PackedVector2Array()
+			var steps := maxi(ceili(sweep / 0.4), 2)
+			for k in steps + 1:
+				arc.append(c + Vector2.from_angle(a_in - sweep * k / steps) * r)
+			var next := out.slice(0, first)
+			next.append_array(arc)
+			next.append_array(out.slice(last + 1))
+			out = next
+		return out
 
 	## Longueur d'une polyligne (m).
 	static func length_of(line: PackedVector2Array) -> float:

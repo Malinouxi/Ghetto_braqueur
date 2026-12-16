@@ -31,6 +31,13 @@ const SPEEDS := {&"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
 ## marche. Assez près du milieu pour passer à côté des voitures garées.
 const LANES := {&"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
 const TURN_SPEED := 6.0
+## Ronds-points (jalon « Monde ») : vitesse sur l'anneau, voitures engagées à
+## la fois, écart (s) entre deux entrées ; on entre et on sort de l'anneau à
+## cet angle (rad) de la branche.
+const RING_SPEED := 7.0
+const RING_CAPACITY := 3
+const RING_GAP := 1.3
+const RING_MERGE := 0.45
 const U_TURN_SPEED := 3.5
 ## Une voiture qui attend depuis si longtemps passe quand même (sur rails, elle
 ## traverse les autres : c'est la soupape contre les blocages).
@@ -72,6 +79,8 @@ var _clock := 0.0
 ## Carrefours à feux qui marchent : nœud → Junction ; groupe de feux de chaque
 ## bout de tronçon (route * 2 + 1 si c'est son début).
 var _signals := {}
+## Ronds-points : nœud → Junction.
+var _rings := {}
 var _signal_groups := {}
 var _player: Node3D
 var _player_pos := Vector3.ZERO
@@ -418,6 +427,8 @@ func choose_next(car: TrafficCar) -> void:
 
 ## Vitesse de passage du prochain carrefour.
 func turn_speed(car: TrafficCar) -> float:
+	if _rings.has(end_node(car.road, car.dir)):
+		return RING_SPEED
 	if car.next_road == car.road:
 		return U_TURN_SPEED
 	var angle := car.turn_angle
@@ -476,7 +487,7 @@ func red_light(car: TrafficCar, to_end: float) -> bool:
 
 func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var node := end_node(car.road, car.dir)
-	if _node_roads.get(node, []).size() < 3:
+	if _node_roads.get(node, []).size() < 3 and not _rings.has(node):
 		return true
 	var holders: Array = _locks.get(node, [])
 	if holders.has(car):
@@ -484,6 +495,18 @@ func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var reserve_at := car.speed * car.speed / (2.0 * TrafficCar.COMFORT_BRAKE) + 8.0
 	if to_end > reserve_at:
 		return true
+	if _rings.has(node):
+		# Rond-point : on cède le passage à ceux qui y tournent déjà ; on
+		# s'engage s'il reste de la place et que le dernier entré a pris de l'avance.
+		var room := holders.size() < RING_CAPACITY and _clock - float(_lock_time.get(node, -99.0)) > RING_GAP
+		if room or car.wait_time > MAX_WAIT:
+			release_junction(car)
+			holders.append(car)
+			_locks[node] = holders
+			_lock_time[node] = _clock
+			car.junction_node = node
+			return true
+		return false
 	var granted := false
 	if car.wait_time > MAX_WAIT:
 		granted = true
@@ -521,6 +544,36 @@ func release_junction(car: TrafficCar) -> void:
 	if holders.is_empty():
 		_locks.erase(car.junction_node)
 	car.junction_node = &""
+
+
+## Trajectoire à travers le carrefour `node` : une courbe de Bézier, ou le
+## tour de l'anneau d'un rond-point.
+func junction_path(node: StringName, p0: Vector3, t0: Vector3, p3: Vector3, t3: Vector3) -> PackedVector3Array:
+	var j: IslandMap.Junction = _rings.get(node)
+	if j == null:
+		return junction_curve(p0, t0, p3, t3)
+	return ring_curve(j.position, j.ring_lane(), p0, t0, p3, t3)
+
+
+## Autour d'un rond-point (centre `c`, voie à `r` m du centre) : on rejoint
+## l'anneau, on tourne l'îlot à gauche (l'angle atan2(z, x) diminue), on sort.
+static func ring_curve(c: Vector3, r: float, p0: Vector3, t0: Vector3, p3: Vector3, t3: Vector3) -> PackedVector3Array:
+	var a_in := Vector2(p0.x - c.x, p0.z - c.z).angle() - RING_MERGE
+	var a_out := Vector2(p3.x - c.x, p3.z - c.z).angle() + RING_MERGE
+	var sweep := fposmod(a_in - a_out, TAU)
+	if sweep < 0.3:
+		sweep += TAU
+	var y := (p0.y + p3.y) * 0.5
+	var on_ring := func(a: float) -> Vector3: return Vector3(c.x + cos(a) * r, y, c.z + sin(a) * r)
+	var tangent := func(a: float) -> Vector3: return Vector3(sin(a), 0.0, -cos(a))
+	var points := junction_curve(p0, t0, on_ring.call(a_in), tangent.call(a_in))
+	points.remove_at(points.size() - 1)
+	var steps := maxi(ceili(sweep / 0.25), 2)
+	for k in steps + 1:
+		points.append(on_ring.call(a_in - sweep * k / steps))
+	var out := junction_curve(on_ring.call(a_out), tangent.call(a_out), p3, t3)
+	points.append_array(out.slice(1))
+	return points
 
 
 ## Courbe de Bézier d'une voie à l'autre à travers un carrefour.
@@ -766,6 +819,8 @@ func _index_roads() -> void:
 	for j in map.junctions:
 		if j.has_signals() and not j.signal_broken:
 			_signals[j.node] = j
+		if j.is_roundabout():
+			_rings[j.node] = j
 	# Les nœuds qui ne mènent qu'à des routes interdites (piste d'avion) sont
 	# comme des culs-de-sac : on ne garde que les routes ouvertes.
 	for node: StringName in _node_roads:

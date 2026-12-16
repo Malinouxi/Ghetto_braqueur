@@ -55,7 +55,7 @@ func test_big_junctions_have_signals_and_crossings() -> void:
 			avenue = avenue or type == &"avenue"
 			if type != &"piste":
 				paved += 1
-		var expected := zone != null and zone.furniture >= 0.35 and paved >= 3 and avenue
+		var expected := zone != null and zone.furniture >= 0.35 and paved >= 3 and avenue and not j.is_roundabout()
 		if expected:
 			assert_true(j.has_signals(), "%s (%s) : des feux à ce grand carrefour" % [j.node, zone.id])
 		if not j.has_signals():

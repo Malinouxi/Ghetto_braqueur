@@ -116,7 +116,7 @@ func _place_signals() -> void:
 				if road.half_width > widest:
 					widest = road.half_width
 					axis = TrafficSignals.arm_point(road, at_start, TrafficSignals.POLE_AT)[1]
-		if paved < 3 or not (avenue or (paved >= 4 and zone.furniture >= 0.9)):
+		if paved < 3 or not (avenue or (paved >= 4 and zone.furniture >= 0.9)) or j.is_roundabout():
 			continue
 		rng.seed = G.local_seed(79, String(j.node).hash())
 		j.signal_offset = rng.randf_range(0.0, TrafficSignals.CYCLE)

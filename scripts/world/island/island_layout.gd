@@ -194,6 +194,13 @@ const ROAD_TYPES := {
 	&"piste_avion": {"half_width": 15.0, "surface": Surfaces.Type.CONCRETE, "smooth": 200.0, "lines": 1, "buildings": false},
 }
 
+## Ronds-points (jalon « Monde ») : nœud → rayon extérieur de l'anneau (m).
+## Deux croisements de l'Avenida Central (Palmiers, Les Hauts) et le bas du
+## Boulevard du Volcan sur le Front de Mer (loin des bâtiments publics).
+const ROUNDABOUTS := {&"m_a4": 15.0, &"r_a1": 15.0, &"plage_2": 15.0}
+## Largeur de l'anneau autour de l'îlot central (m).
+const RING_WIDTH := 7.5
+
 ## Carrefours et points de passage des routes.
 const NODES := {
 	# Route de la corniche (tour de l'île).

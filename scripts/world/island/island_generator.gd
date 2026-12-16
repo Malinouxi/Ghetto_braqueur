@@ -85,7 +85,18 @@ var _key_nodes := {}
 var _chains: Array[Dictionary] = []
 var _clock := 0
 var _junction_points := PackedVector2Array()
+## Rayons et rognures d'avant les ronds-points, lus par les boutiques et les
+## services : leurs tirages suivent les places candidates le long des routes,
+## et un rond-point plus large en aurait retiré quelques-unes (tout le reste
+## de la liste aurait bougé : la Poste, la déchetterie, la bijouterie...).
+var _before_rings := false
+var _plain_radius := {}
+var _plain_trims := {}
 
+
+
+## Hauteur de la bordure de l'îlot d'un rond-point (m).
+const ROUNDABOUT_CURB := 0.3
 
 
 func generate() -> IslandMap:
@@ -122,8 +133,10 @@ func generate() -> IslandMap:
 	seaside.reserve(self)
 	var golf := GolfCourse.new()
 	golf.reserve(self)
+	_before_rings = true
 	_place_shops()
 	_place_services()
+	_before_rings = false
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -167,7 +180,20 @@ func generate() -> IslandMap:
 	_lap("volumes")
 	AlleyClutter.new().place(self)
 	_lap("ruelles")
+	_plant_roundabouts()
 	return map
+
+
+## Quatre palmiers sur l'îlot de chaque rond-point (jalon « Monde »), autour
+## de la fontaine.
+func _plant_roundabouts() -> void:
+	for j in map.junctions:
+		if not j.is_roundabout():
+			continue
+		for k in 4:
+			var a := TAU * (k + 0.5) / 4.0
+			var at := j.position + Vector3(cos(a), 0.0, sin(a)) * j.island * 0.62 + Vector3.UP * ROUNDABOUT_CURB
+			map.palms.append(Transform3D(Basis(Vector3.UP, a * 1.7).scaled(Vector3.ONE * 0.9), at))
 
 
 ## Graine d'un tirage local (une route, un immeuble, un bout de la grille) :
@@ -505,6 +531,20 @@ func _build_chains() -> void:
 		var p: Vector2 = L.NODES[node]
 		j.position = Vector3(p.x, _node_height[node], p.y)
 		j.radius = radius + 1.5
+		_plain_radius[j] = j.radius
+		for c in _chains:
+			var r: IslandMap.Road = c["road"]
+			var t := maxf(minf(j.radius - 1.0, sqrt(maxf(j.radius * j.radius - r.half_width * r.half_width, 0.0)) - 0.5), 0.5)
+			var plain: Array = _plain_trims.get(r, [0.0, 0.0])
+			if c["from"] == node:
+				plain[0] = maxf(plain[0], t)
+			if c["to"] == node:
+				plain[1] = maxf(plain[1], t)
+			_plain_trims[r] = plain
+		if L.ROUNDABOUTS.has(node):
+			j.radius = maxf(j.radius, float(L.ROUNDABOUTS[node]))
+			j.island = j.radius - L.RING_WIDTH
+			map.graph.rings[Vector2(j.position.x, j.position.z)] = j.ring_lane()
 		map.junctions.append(j)
 		for c in _chains:
 			var road: IslandMap.Road = c["road"]
@@ -977,8 +1017,11 @@ func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types
 				continue
 		elif not types.has(road.type):
 			continue
-		var s_min := road.trim_start + 8.0
-		var s_max := road.length() - road.trim_end - 8.0
+		var trims: Array = [road.trim_start, road.trim_end]
+		if _before_rings:
+			trims = _plain_trims.get(road, trims)
+		var s_min: float = trims[0] + 8.0
+		var s_max: float = road.length() - trims[1] - 8.0
 		for idx in range(1, road.points.size() - 1):
 			var s := road.distances[idx]
 			if s < s_min or s > s_max:
@@ -1689,7 +1732,9 @@ func _place_beach_spots() -> void:
 
 func _near_junction(p: Vector2, margin: float) -> bool:
 	for idx in _junction_points.size():
-		if p.distance_to(_junction_points[idx]) < map.junctions[idx].radius + SIDEWALK + margin:
+		var j := map.junctions[idx]
+		var radius: float = _plain_radius.get(j, j.radius) if _before_rings else j.radius
+		if p.distance_to(_junction_points[idx]) < maxf(radius + SIDEWALK + margin, j.radius + SIDEWALK):
 			return true
 	return false
 

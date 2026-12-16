@@ -361,7 +361,7 @@ func _enter_junction() -> void:
 	var a := traffic.lane_pose(road, dir, lane, s)
 	var b_s := traffic.entry_s(next_road, next_dir)
 	var b := traffic.lane_pose(next_road, next_dir, next_lane, b_s)
-	curve = Traffic.junction_curve(a[0], a[1], b[0], b[1])
+	curve = traffic.junction_path(junction_node, a[0], a[1], b[0], b[1])
 	curve_dist = Traffic.cumulative(curve)
 	curve_s = 0.0
 	in_junction = true

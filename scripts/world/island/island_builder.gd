@@ -28,6 +28,8 @@ const DETAIL_NEAR_VISIBILITY := 280.0
 ## Relief des fenêtres (appuis, encadrements) : invisible au-delà.
 const DETAIL_RELIEF_VISIBILITY := 110.0
 const ROOF_VISIBILITY := 700.0
+## Rayon du bassin de la fontaine des ronds-points (m).
+const FOUNTAIN_RADIUS := 2.4
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
@@ -118,6 +120,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 				_report(progress, 0.6 * done / steps)
 				await tree.process_frame
 	_build_roads()
+	_build_roundabouts()
 	_report(progress, 0.75)
 	await tree.process_frame
 	_build_buildings()
@@ -863,6 +866,72 @@ func _fan(kit: MeshKit, base: Vector3, along: Vector3, out: Vector3, pts: Packed
 		var b := pts[(i + 1) % pts.size()] * scale_factor
 		kit.add_triangle(c3, base + along * b.x + Vector3.UP * b.y + out * lift,
 				base + along * a.x + Vector3.UP * a.y + out * lift, color)
+
+
+# --- Ronds-points -------------------------------------------------------------------
+
+## L'îlot central des ronds-points (jalon « Monde ») : bordure blanche et
+## rouge, pelouse, massif de fleurs, fontaine (bassin, colonne, vasque, eau).
+## Bordure basse (on peut monter dessus), fontaine solide. Les palmiers sont
+## dans `map.palms`.
+func _build_roundabouts() -> void:
+	var kits := {}
+	var water := {}
+	for j in map.junctions:
+		if not j.is_roundabout():
+			continue
+		var chunk := _chunk_of(j.position)
+		if not kits.has(chunk):
+			kits[chunk] = MeshKit.new()
+			water[chunk] = MeshKit.new()
+		var kit: MeshKit = kits[chunk]
+		var c := j.position + Vector3.UP * ROAD_LIFT
+		var h := IslandGenerator.ROUNDABOUT_CURB
+		var r := j.island
+		var segs := 24
+		kit.add_cylinder(r, r, h, segs, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h * 0.5 - 0.1)), Color(0.9, 0.9, 0.86))
+		for k in segs:
+			if k % 2 == 0:
+				var a := TAU * (k + 0.5) / segs
+				kit.add_box(Vector3(0.12, 0.05, TAU * r / segs * 0.95), Transform3D(Basis(Vector3.UP, -a),
+						c + Vector3(cos(a), 0.0, sin(a)) * (r + 0.01) + Vector3.UP * (h - 0.15)), Color(0.8, 0.15, 0.12))
+		kit.add_cylinder(r - 0.3, r - 0.3, 0.06, segs, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h - 0.06)), Color(0.32, 0.55, 0.22))
+		var flowers: Array[Color] = [Color(1.0, 0.3, 0.55), Color(1.0, 0.85, 0.2), Color(0.95, 0.95, 0.9)]
+		for k in 16:
+			var a := TAU * k / 16.0
+			kit.add_box(Vector3(0.7, 0.25, 0.7), Transform3D(Basis(Vector3.UP, a), c + Vector3(cos(a), 0, sin(a)) * (r * 0.38)
+					+ Vector3.UP * (h + 0.05)), flowers[k % flowers.size()])
+		var stone := Color(0.86, 0.82, 0.72)
+		kit.add_cylinder(FOUNTAIN_RADIUS, FOUNTAIN_RADIUS, 0.65, 12, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 0.3)), stone)
+		kit.add_cylinder(0.35, 0.3, 2.3, 8, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 1.6)), stone)
+		kit.add_cylinder(0.3, 1.0, 0.3, 10, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 2.8)), stone)
+		(water[chunk] as MeshKit).add_cylinder(FOUNTAIN_RADIUS - 0.2, FOUNTAIN_RADIUS - 0.2, 0.05, 12,
+				Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 0.58)), Color(0.25, 0.6, 0.75))
+		(water[chunk] as MeshKit).add_cylinder(0.85, 0.85, 0.05, 10, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 2.92)),
+				Color(0.25, 0.6, 0.75))
+		# Collisions : bordure basse et fontaine.
+		var body := _new_body("RondPoint_%s" % j.node, null, Surfaces.Type.CONCRETE)
+		var curb := CylinderShape3D.new()
+		curb.radius = r
+		curb.height = h + 0.1
+		var basin := CylinderShape3D.new()
+		basin.radius = FOUNTAIN_RADIUS
+		basin.height = 3.2
+		var shapes: Array[Shape3D] = [curb, basin]
+		body.set_meta(&"shapes", shapes)
+		PhysicsServer3D.body_add_shape(body.get_rid(), curb.get_rid(), Transform3D(Basis.IDENTITY, c + Vector3.UP * ((h + 0.1) * 0.5 - 0.1)))
+		PhysicsServer3D.body_add_shape(body.get_rid(), basin.get_rid(), Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 1.6)))
+	var node := Node3D.new()
+	node.name = "RondsPoints"
+	root.add_child(node)
+	for chunk: Vector2i in kits:
+		var instance := MeshInstance3D.new()
+		instance.name = "RondPoint_%d_%d" % [chunk.x, chunk.y]
+		instance.mesh = (kits[chunk] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
+		(water[chunk] as MeshKit).commit(MeshKit.vertex_color_material(0.2), instance.mesh)
+		instance.visibility_range_end = 420.0
+		node.add_child(instance)
+		far.attach(instance, chunk)
 
 
 # --- Palmiers ----------------------------------------------------------------------
