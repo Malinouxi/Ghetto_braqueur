@@ -3,7 +3,9 @@ extends RefCounted
 ## Voie rapide surélevée (jalon « Monde ») : sous la chaussée (construite avec
 ## les autres routes), le tablier, ses parapets, ses piles, et des murs de
 ## soutènement là où la rampe est encore basse ; des lampadaires sur le
-## parapet, allumés la nuit. Par morceau d'île : un maillage, un corps.
+## parapet, allumés la nuit. Un seul maillage (vu de loin en entier, il
+## coûtait deux appels de dessin par morceau, ombres comprises), un corps par
+## morceau d'île.
 
 ## Épaisseur du tablier sous la chaussée (m).
 const DECK_THICKNESS := 0.9
@@ -19,6 +21,8 @@ const PILLAR_SIDE := 1.5
 const LAMP_STEP := 36.0
 const LAMP_HEIGHT := 6.5
 const VISIBILITY := 1400.0
+## Clé du maillage unique dans les dictionnaires de kits.
+const MESH := Vector2i.ZERO
 
 const CONCRETE := Color(0.74, 0.72, 0.67)
 const WALL := Color(0.62, 0.6, 0.55)
@@ -82,7 +86,7 @@ static func build(builder: IslandBuilder) -> void:
 			var height := top - foot.y
 			if height < 0.5:
 				continue
-			var kit := _kit(kits, builder._chunk_of(foot))
+			var kit := _kit(kits, MESH)
 			var size := Vector3(PILLAR_SIDE, height, PILLAR_SIDE)
 			var xf := Transform3D(basis, foot + Vector3.UP * height * 0.5)
 			kit.add_box(size, xf, CONCRETE)
@@ -173,7 +177,7 @@ static func _build_deck(builder: IslandBuilder, road: IslandMap.Road, kits: Dict
 		if not prev.is_empty() and maxf(prev["lift"], lift) > IslandMap.Road.RAISED_FROM:
 			var mid: Vector3 = (Vector3(p.x, y, p.z) + (prev[1.0]["in_low"] + prev[-1.0]["in_low"]) * 0.5) * 0.5
 			var chunk := builder._chunk_of(mid)
-			var kit := _kit(kits, chunk)
+			var kit := _kit(kits, MESH)
 			var tri := _faces(faces, chunk)
 			for side: float in [-1.0, 1.0]:
 				var a: Dictionary = prev[side]
@@ -212,7 +216,7 @@ static func _build_deck(builder: IslandBuilder, road: IslandMap.Road, kits: Dict
 			var er: Vector3 = cur[1.0]["out_low"]
 			kit.add_quad(dl, dr, er, el, WALL)
 			if s >= next_lamp and lift > WALL_BELOW:
-				_add_lamp(kit, _kit(lit, chunk), cur[lamp_side], right * lamp_side)
+				_add_lamp(kit, _kit(lit, MESH), cur[lamp_side], right * lamp_side)
 				lamp_side = -lamp_side
 				next_lamp = s + LAMP_STEP
 		prev = cur

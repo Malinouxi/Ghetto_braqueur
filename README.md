@@ -20,6 +20,26 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.4 : « Évolution du monde »
+
+- **Des tours qui ont de l'allure** : étages en retrait, pyramides, dômes et flèches au
+  centre-ville et sur le front de mer, marquises au-dessus des entrées, climatiseurs,
+  hélistations et antennes sur les toits ; au port et à l'aérodrome, toits en sheds, tuyaux,
+  cheminées, silos et quais de chargement.
+- **Ruelles** : bennes, palettes et caisses entre les immeubles, et parfois une rampe de
+  planches pour sauter. Terrasses, étals, palettes et cartons se renversent quand on fonce
+  dedans.
+- **Trois ronds-points** (Avenida, entrée des Hauts, front de mer de la Grande Plage) avec
+  fontaine, fleurs et palmiers : la circulation en fait le tour et cède le passage, le GPS
+  aussi.
+- **Autopista del Sol** : une voie rapide à deux fois deux voies à travers Les Hauts, qui
+  passe sur un viaduc de 350 m au-dessus de l'Avenida Central (piles, parapets,
+  lampadaires). La circulation et le GPS l'empruntent.
+- **Circulation plus maligne** : chantiers sur les avenues (cônes, barrières à lampe
+  orange, panneau « travaux »), les voitures se rabattent et doublent les lentes, et se
+  rangent à droite devant une sirène.
+- Boutiques, services et missions n'ont pas bougé.
+
 ## Version 1.3 : « Puerto Ghetto vivant »
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
