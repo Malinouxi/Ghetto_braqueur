@@ -53,6 +53,7 @@ const LANDMARK_ZONES := {
 ## Quai des Yachts 12,6 %, Piste du Volcan au-dessus du V de v_2 28,4 %.
 const MAX_GRADE := {
 	&"avenue": 0.12,
+	&"voie_rapide": 0.085,
 	&"rue": 0.13,
 	&"route": 0.15,
 	&"piste": 0.3,

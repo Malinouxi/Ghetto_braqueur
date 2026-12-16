@@ -31,7 +31,7 @@ const ADS := [
 const LOT_NAMES := ["PARKING EL GORDO", "PARKING DON PEPE", "PARKING 24 H", "PARKING LA TORTUGA",
 		"ESTACIONAMIENTO", "PARKING DEL PUEBLO", "PARKING SEGURO", "PARKING CENTRAL"]
 
-const DRIVE_TYPES := [&"avenue", &"route", &"rue", &"piste"]
+const DRIVE_TYPES := [&"avenue", &"route", &"rue", &"piste", &"voie_rapide"]
 ## Lignes électriques : écart entre poteaux, portée maximale d'un câble.
 const POLE_SPACING := Vector2(30.0, 38.0)
 const MAX_SPAN := 46.0

@@ -191,6 +191,10 @@ func test_road_surface_sits_above_the_terrain() -> void:
 	var checked := 0
 	for road in map.roads:
 		var mid: Vector3 = IslandBuilder.road_point(road, road.length() * 0.5)[0]
+		# Le tablier d'un viaduc n'est pas le sol (voir test_viaduct.gd).
+		if ViaductBuilder.lift_at(road, road.length() * 0.5) > IslandMap.Road.RAISED_FROM:
+			assert_almost(map.deck_above(mid.x, mid.z), mid.y + IslandMap.ROAD_LIFT, 0.05, "tablier de %s" % road.name)
+			continue
 		var at := map.road_clearance_at(mid.x, mid.z)
 		assert_almost(at.x, -road.half_width, 0.05, "milieu de %s" % road.name)
 		assert_almost(at.y, mid.y + IslandMap.ROAD_LIFT, 0.05, "altitude de %s" % road.name)

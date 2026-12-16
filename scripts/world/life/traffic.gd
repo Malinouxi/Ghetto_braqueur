@@ -26,10 +26,10 @@ const TICK := 0.5
 const SAMPLE_STEP := 20.0
 const GRID := 64.0
 ## Vitesse de croisière (m/s) par type de route.
-const SPEEDS := {&"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
+const SPEEDS := {&"voie_rapide": 19.0, &"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
 ## Décalage de chaque voie depuis l'axe de la route (m), à droite du sens de
 ## marche. Assez près du milieu pour passer à côté des voitures garées.
-const LANES := {&"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
+const LANES := {&"voie_rapide": [1.6, 3.4], &"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
 const TURN_SPEED := 6.0
 ## Ronds-points (jalon « Monde ») : vitesse sur l'anneau, voitures engagées à
 ## la fois, écart (s) entre deux entrées ; on entre et on sort de l'anneau à

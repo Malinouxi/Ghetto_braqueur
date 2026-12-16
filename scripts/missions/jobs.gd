@@ -330,7 +330,7 @@ static func nearest_curb(map: IslandMap, near: Vector3) -> Vector3:
 	var best := Vector3.INF
 	var best_d := INF
 	for road in map.roads:
-		if road.type == &"piste":
+		if road.type == &"piste" or road.elevated:
 			continue
 		var lo := road.trim_start + 4.0
 		var hi := road.length() - road.trim_end - 4.0

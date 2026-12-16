@@ -121,6 +121,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 				await tree.process_frame
 	_build_roads()
 	_build_roundabouts()
+	ViaductBuilder.build(self)
 	_report(progress, 0.75)
 	await tree.process_frame
 	_build_buildings()
@@ -333,6 +334,8 @@ static func _volcano_color(map: IslandMap, k: int, h: float, tint: float) -> Col
 func _road_style(type: StringName) -> StringName:
 	if type == &"route":
 		return &"rue"
+	if type == &"voie_rapide":
+		return &"avenue"
 	return type
 
 
@@ -387,6 +390,9 @@ func _build_roads() -> void:
 			var y := p.y + ROAD_LIFT
 			var base := Vector3(p.x, y, p.z)
 			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - IslandMap.SHOULDER_EDGE), 0)
+			# Sur le viaduc, les bas-côtés restent à plat jusqu'au parapet.
+			if road.elevated and ViaductBuilder.lift_at(road, stations[idx]) > IslandMap.Road.RAISED_FROM:
+				shoulder_y = Vector3.ZERO
 			var cross := [
 				base - right * (hw + SHOULDER) + shoulder_y,
 				base - right * hw,

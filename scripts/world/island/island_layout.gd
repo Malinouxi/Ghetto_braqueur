@@ -192,6 +192,8 @@ const ROAD_TYPES := {
 	&"rue": {"half_width": 4.5, "surface": Surfaces.Type.ASPHALT, "smooth": 80.0, "lines": 1, "buildings": true},
 	&"piste": {"half_width": 3.0, "surface": Surfaces.Type.DIRT, "smooth": 70.0, "lines": 0, "buildings": false},
 	&"piste_avion": {"half_width": 15.0, "surface": Surfaces.Type.CONCRETE, "smooth": 200.0, "lines": 1, "buildings": false},
+	# Jalon « Monde » : deux fois deux voies, en grande partie sur un viaduc.
+	&"voie_rapide": {"half_width": 6.5, "surface": Surfaces.Type.ASPHALT, "smooth": 120.0, "lines": 2, "buildings": false},
 }
 
 ## Ronds-points (jalon « Monde ») : nœud → rayon extérieur de l'anneau (m).
@@ -200,6 +202,12 @@ const ROAD_TYPES := {
 const ROUNDABOUTS := {&"m_a4": 15.0, &"r_a1": 15.0, &"plage_2": 15.0}
 ## Largeur de l'anneau autour de l'îlot central (m).
 const RING_WIDTH := 7.5
+## Voie rapide surélevée (jalon « Monde ») : hauteur libre sous le tablier au
+## croisement d'une autre route (m), pente des rampes, longueur du tablier de
+## part et d'autre d'un croisement (m).
+const VIADUCT_CLEARANCE := 6.5
+const VIADUCT_GRADE := 0.075
+const VIADUCT_PLATEAU := 70.0
 
 ## Carrefours et points de passage des routes.
 const NODES := {
@@ -242,6 +250,9 @@ const NODES := {
 	&"q_1": Vector2(-990, -150), &"q_2": Vector2(-990, -40),
 	# Marina (J6) : la rue qui descend de la corniche au quai des yachts.
 	&"mq_1": Vector2(846, 430), &"mq_2": Vector2(853, 474), &"mq_3": Vector2(853, 564),
+	# Voie rapide (jalon « Monde ») : à travers Les Hauts, du bout de la Calle
+	# de las Palmas à la Corniche du nord-est, par-dessus l'Avenida Central.
+	&"vr_1": Vector2(720, 90), &"vr_2": Vector2(860, -160), &"vr_3": Vector2(1040, -255),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -288,6 +299,10 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Impasse du Cargo", "type": &"rue", "nodes": [&"port_m", &"q_1", &"q_2"], "bare": true},
 	# Marina (J6) : descente nue de la corniche au quai, le long de l'esplanade.
 	{"name": "Quai des Yachts", "type": &"rue", "nodes": [&"marina_n", &"mq_1", &"mq_2", &"mq_3"], "bare": true},
+	# Jalon « Monde » : la voie rapide, nue elle aussi (ni trottoirs ni façades),
+	# sur un viaduc. Ajoutée en dernier : les autres routes gardent leur numéro.
+	{"name": "Autopista del Sol", "type": &"voie_rapide", "nodes": [&"r_c1", &"vr_1", &"vr_2", &"vr_3", &"riche_ne"],
+			"bare": true, "elevated": true},
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).

@@ -145,11 +145,15 @@ var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
 var _road_index := {}
+## Tablier des viaducs (jalon « Monde »), rangé comme `_road_index`.
+var _deck_index := {}
 
 
 ## Un tronçon de route entre deux carrefours, échantillonné tous les ~4 m.
 class Road:
 	extends RefCounted
+	## En deçà, la rampe repose sur un remblai (terrain aplani comme sous une route).
+	const RAISED_FROM := 1.5
 	var name := ""
 	var type: StringName
 	var half_width := 4.5
@@ -167,6 +171,14 @@ class Road:
 	## Route nue (l'impasse du port) : ni immeubles, ni mobilier, ni poteaux le
 	## long, et les boutiques et services ne s'y installent pas.
 	var bare := false
+	## Voie rapide (jalon « Monde ») : par endroits sur un viaduc. `lift` :
+	## hauteur de la chaussée au-dessus du profil qu'elle aurait au sol, par point.
+	var elevated := false
+	var lift := PackedFloat32Array()
+
+	## Le point `i` est sur le viaduc (le terrain n'est pas aplani dessous).
+	func raised(i: int) -> bool:
+		return i >= 0 and i < lift.size() and lift[i] > RAISED_FROM
 
 	func length() -> float:
 		return distances[distances.size() - 1] if distances.size() > 0 else 0.0
@@ -881,8 +893,13 @@ func shop_floor_at(x: float, z: float) -> float:
 ## (Re)construit l'index des chaussées (une fois les routes posées).
 func index_roads() -> void:
 	_road_index.clear()
+	_deck_index.clear()
 	for road in roads:
 		for i in range(1, road.points.size()):
+			# Le tablier d'un viaduc n'est pas le sol : on marche dessous.
+			if road.raised(i - 1) or road.raised(i):
+				_index_segment(road.points[i - 1], road.points[i], road.half_width + SHOULDER, true)
+				continue
 			_index_segment(road.points[i - 1], road.points[i], road.half_width)
 	for j in junctions:
 		_index_segment(j.position, j.position, j.radius)
@@ -890,13 +907,32 @@ func index_roads() -> void:
 	_road_index[Vector2i(1 << 30, 1 << 30)] = []
 
 
-func _index_segment(a: Vector3, b: Vector3, half_width: float) -> void:
+## Altitude de la chaussée d'un viaduc au-dessus de (x, z), ou NAN.
+func deck_above(x: float, z: float) -> float:
+	if _road_index.is_empty():
+		index_roads()
+	var p := Vector2(x, z)
+	var best := NAN
+	for seg: Array in _deck_index.get(Vector2i(floori(x / ROAD_CELL), floori(z / ROAD_CELL)), []):
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var a2 := Vector2(a.x, a.z)
+		var ab := Vector2(b.x, b.z) - a2
+		var t := clampf((p - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if p.distance_to(a2 + ab * t) < float(seg[2]):
+			var y := lerpf(a.y, b.y, t) + ROAD_LIFT
+			best = y if is_nan(best) else maxf(best, y)
+	return best
+
+
+func _index_segment(a: Vector3, b: Vector3, half_width: float, deck := false) -> void:
+	var index := _deck_index if deck else _road_index
 	var reach := half_width + ROAD_MARGIN
 	var lo := Vector2i(floori((minf(a.x, b.x) - reach) / ROAD_CELL), floori((minf(a.z, b.z) - reach) / ROAD_CELL))
 	var hi := Vector2i(floori((maxf(a.x, b.x) + reach) / ROAD_CELL), floori((maxf(a.z, b.z) + reach) / ROAD_CELL))
 	for cz in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
 			var cell := Vector2i(cx, cz)
-			if not _road_index.has(cell):
-				_road_index[cell] = []
-			_road_index[cell].append([a, b, half_width])
+			if not index.has(cell):
+				index[cell] = []
+			index[cell].append([a, b, half_width])
