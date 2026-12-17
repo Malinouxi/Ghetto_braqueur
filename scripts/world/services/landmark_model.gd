@@ -1463,6 +1463,23 @@ static func base_towers() -> Array[Vector3]:
 	return out
 
 
+## Soldats de la cour : [position, cap] (repère du bâtiment ; ceux des
+## miradors sur la plateforme).
+static func base_guard_posts() -> Array:
+	var s := size_of(BASE)
+	var hz := s.z * 0.5 - 0.2
+	var out := [
+		[Vector3(BASE_GATE + 3.0, 0.0, -hz + 6.6), 0.0],
+		[Vector3(-BASE_GATE - 2.0, 0.0, -hz + 5.0), 0.0],
+		[Vector3(2.8, 0.0, BASE_LIFT_Z - 1.6), 0.0],
+		[Vector3(BASE_HANGAR.get_center().x + 6.0, 0.0, BASE_HANGAR.position.y - 2.0), 0.0],
+		[Vector3(BASE_ARMORY.x - 4.0, 0.0, BASE_ARMORY.z - BASE_ARMORY_SIZE.z * 0.5 - 1.5), 0.0],
+	]
+	for t in base_towers():
+		out.append([t + Vector3(0.0, BASE_TOWER_FLOOR + 0.2, 0.0), atan2(-t.x, -t.z)])
+	return out
+
+
 ## Porte du hangar (repère du bâtiment, au sol, dehors) : la rampe du bunker.
 static func base_hangar_door() -> Vector3:
 	return Vector3(BASE_HANGAR.get_center().x, 0.0, BASE_HANGAR.position.y - 1.4)

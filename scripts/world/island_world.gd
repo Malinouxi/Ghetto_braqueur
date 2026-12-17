@@ -295,6 +295,24 @@ func _ready() -> void:
 		add_child(guards)
 		guards.spawn_posts()
 		site_guards.append(guards)
+	# Soldats de la base militaire : en alerte dès qu'elle passe le grillage.
+	for svc in map.services:
+		if svc.kind != LandmarkModel.BASE:
+			continue
+		var xf := svc.transform()
+		var posts: Array = []
+		var yaws: Array = []
+		for post: Array in LandmarkModel.base_guard_posts():
+			posts.append(xf * (post[0] as Vector3))
+			yaws.append(svc.yaw + float(post[1]))
+		var soldiers := SiteGuards.create_site(self, "Soldats", posts, yaws, &"soldat")
+		soldiers.solid_floors = true
+		soldiers.zone = xf
+		var s := LandmarkModel.size_of(svc.kind)
+		soldiers.zone_half = Vector2(s.x, s.z) * 0.5
+		add_child(soldiers)
+		soldiers.spawn_posts()
+		site_guards.append(soldiers)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)

@@ -70,6 +70,17 @@ func _init() -> void:
 	portals.append({"name": "Rampe du hangar", "inside": Vector3(0.0, LOWER, HANGAR_BACK - 1.0),
 			"facing": Vector3.FORWARD,
 			"outside": LandmarkModel.base_hangar_door(), "out_facing": Vector3.FORWARD})
+	# Soldats en alerte : on lui tire dessus dès qu'on la voit.
+	guard_kind = &"soldat"
+	guards = [
+		[Vector3(2.2, 0.0, 8.8), 0.0],
+		[Vector3(-0.8, 0.0, 21.0), 0.0],
+		[Vector3(-5.0, 0.0, 20.5), PI * 0.5],
+		[Vector3(12.5, 0.0, 16.8), PI * 0.5],
+		[Vector3(-6.0, LOWER, 38.0), 0.0],
+		[Vector3(6.0, LOWER, 38.0), 0.0],
+		[Vector3(5.0, LOWER, 58.0), 0.0],
+	]
 	people = [
 		[Vector3(-2.4, 0.0, 9.3), -PI * 0.5, CharacterVisual.Pose.NONE, &"soldat"],
 		[Vector3(-13.0, 0.0, 11.6), 0.0, CharacterVisual.Pose.SIT, &"soldat"],

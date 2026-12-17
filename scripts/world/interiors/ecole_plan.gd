@@ -72,6 +72,8 @@ func _init() -> void:
 	var fz := LandmarkModel.facade_z(kind)
 	portals.append({"name": "Vestiaires", "inside": Vector3(HALF - 0.8, 0.0, 4.0), "facing": Vector3.LEFT,
 			"outside": Vector3(s.x * 0.5 + 1.4, 0.0, (fz + s.z * 0.5) * 0.5), "out_facing": Vector3.RIGHT})
+	# Le surveillant général (armé : c'est Puerto Ghetto).
+	guards = [[Vector3(2.5, 0.0, 6.5), 0.0]]
 	people = [
 		[Vector3(6.0, 0.0, 4.5), 0.0, CharacterVisual.Pose.SIT, &""],
 		[Vector3(-19.0, 0.0, 14.85), 0.0, CharacterVisual.Pose.SIT, &"ghetto"],

@@ -110,6 +110,15 @@ const SEAL_NEAR := 80.0
 const SEAL_RANGE := 700.0
 const DESPAWN_SEAL := 820.0
 
+## Jalon « Intérieurs » : elle est entrée dans un bâtiment en étant recherchée.
+## Les voitures et les agents du dehors attendent à la porte (ils suivent
+## Interiors.surface) ; au bout de RAID_DELAY s, des policiers entrent à pied par
+## la porte (RAID_COPS selon les étoiles, un toutes les RAID_EVERY s) et la
+## cherchent dedans. Ceux du dehors ne la voient pas et ne l'arrêtent pas.
+const RAID_DELAY := 8.0
+const RAID_EVERY := 5.0
+const RAID_COPS := [0, 2, 3, 4, 5, 6]
+
 var map: IslandMap
 var traffic: Traffic
 var pedestrians: Pedestrians
@@ -136,7 +145,9 @@ var _fx: CombatFx
 var _ray := PhysicsRayQueryParameters3D.new()
 var _shot_ray := PhysicsRayQueryParameters3D.new()
 var _walk_ray := PhysicsRayQueryParameters3D.new()
+var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _rng := RandomNumberGenerator.new()
+var _raid := 0.0
 var _tick := 0.0
 var _sight_timer := 0.0
 var _seen_time := 0.0
@@ -157,6 +168,7 @@ func _ready() -> void:
 	_ray.collision_mask = 1
 	_shot_ray.collision_mask = Combat.SHOT_MASK
 	_walk_ray.collision_mask = 1 | Vehicle.LAYER_VEHICLES | Vehicle.LAYER_TRAFFIC
+	_floor_ray.collision_mask = 1
 	_fx = CombatFx.new()
 	_fx.name = "Tirs"
 	add_child(_fx)
@@ -188,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	if wanted.is_wanted():
 		_dispatch(delta)
 		_update_roadblocks(delta)
+	_maintain_raid(delta)
 	_sight_timer -= delta
 	if _sight_timer <= 0.0:
 		_sight_timer = SIGHT_EVERY
@@ -498,6 +511,48 @@ func _downed(at: Vector3, message: String) -> void:
 	_toast(message, true)
 
 
+## Un policier sous l'île (entré dans un bâtiment).
+static func is_indoors(cop: Node3D) -> bool:
+	return cop.global_position.y < Interiors.SURFACE_FROM
+
+
+## Qui suit qui : dedans, les policiers entrés la suivent elle ; les autres
+## suivent la porte (ce que la ville voit d'elle).
+func _target_of(cop: Node3D) -> Vector3:
+	if is_indoors(cop) and _player and Interiors.inside:
+		return _player.global_position
+	return _heroine
+
+
+## Recherchée dans un bâtiment : des policiers entrent à pied par la porte.
+func _maintain_raid(delta: float) -> void:
+	var here := Interiors.here
+	if not Interiors.inside or here == null or not is_instance_valid(here) or not GameState.wanted.is_wanted():
+		_raid = RAID_DELAY
+		return
+	_raid -= delta
+	if _raid > 0.0:
+		return
+	_raid = RAID_EVERY
+	var inside := 0
+	for cop in cops:
+		if cop.alive and is_indoors(cop):
+			inside += 1
+	if inside >= int(RAID_COPS[GameState.wanted.stars]) or _active_cops() >= MAX_COPS:
+		return
+	# Par la porte où elle est entrée (la ville l'attend là), ou une autre au hasard.
+	var door: Dictionary = here.doors[clampi(Interiors.door_index, 0, here.doors.size() - 1)]
+	if here.doors.size() > 1 and _rng.randf() < 0.4:
+		door = here.doors[_rng.randi() % here.doors.size()]
+	var xf: Transform3D = door["in_xf"]
+	var side := xf.basis.x * _rng.randf_range(-0.6, 0.6)
+	var cop := _new_cop(xf.origin + side, xf.basis.get_euler().y)
+	cop.state = Cop.State.CHASE
+	cop.goal = cop.global_position
+	if inside == 0:
+		_toast("La police entre dans le bâtiment !", true)
+
+
 func _spawn_foot_patrol() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var spot := traffic.find_spawn(55.0, 110.0, camera) if traffic else []
@@ -626,10 +681,11 @@ func _step_cops(delta: float) -> void:
 			continue
 		if not cop.alive:
 			_dead_time[cop] = float(_dead_time.get(cop, 0.0)) + delta
+		var target := _target_of(cop)
 		if wanted.is_wanted() and cop.alive:
 			match cop.state:
 				Cop.State.PATROL, Cop.State.CROSS:
-					if cop.global_position.distance_to(_heroine) < 90.0 or cop.sees:
+					if cop.global_position.distance_to(target) < 90.0 or cop.sees:
 						cop.chase()
 				Cop.State.CHASE, Cop.State.SHOOT:
 					# Elle repart en voiture : on remonte en voiture.
@@ -643,7 +699,8 @@ func _step_cops(delta: float) -> void:
 				cop.state = Cop.State.RETURN
 			else:
 				cop.guard(cop.global_position)
-		cop.step(delta, _heroine, may_shoot)
+		# Elle est dedans : ceux du dehors gardent la porte sans tirer.
+		cop.step(delta, target, may_shoot and is_indoors(cop) == Interiors.inside)
 
 
 func _remove_cop(cop: Cop) -> void:
@@ -779,18 +836,21 @@ func _update_sight() -> void:
 	var any := false
 	# Sous l'eau, personne ne la voit.
 	var hidden := heroine_hidden()
+	# Dans un bâtiment : seuls les policiers entrés à pied peuvent la voir.
+	var indoors := Interiors.inside
+	var hidden_outside := hidden or indoors
 	for guard in coast_guards:
 		if is_instance_valid(guard):
-			guard.sees = not hidden and guard.is_active() and guard.eye().distance_to(target) < CoastGuard.SIGHT * Weather.sight() \
+			guard.sees = not hidden_outside and guard.is_active() and guard.eye().distance_to(target) < CoastGuard.SIGHT * Weather.sight() \
 					and _sees(guard.eye(), target, guard.boat)
 			any = any or guard.sees
 	if is_instance_valid(heli):
-		heli.sees = not hidden and heli.is_active() and heli.eye().distance_to(target) < PoliceHeli.SIGHT * Weather.sight() \
+		heli.sees = not hidden_outside and heli.is_active() and heli.eye().distance_to(target) < PoliceHeli.SIGHT * Weather.sight() \
 				and _sees(heli.eye(), target, heli.heli)
 		any = any or heli.sees
 	for car in cars:
 		car.sees = false
-		if car.mode == TrafficCar.Mode.GONE or car.crew <= 0 or hidden:
+		if car.mode == TrafficCar.Mode.GONE or car.crew <= 0 or hidden_outside:
 			continue
 		var eye := car.vehicle.global_position + Vector3.UP * 1.4
 		if eye.distance_to(target) < CAR_SIGHT * Weather.sight() and _sees(eye, target):
@@ -801,9 +861,16 @@ func _update_sight() -> void:
 				car.start_pursuit()
 	for cop in cops:
 		cop.sees = false
-		if not cop.is_target_valid() or hidden:
+		if not cop.is_target_valid() or hidden or indoors != is_indoors(cop):
 			continue
 		var eye := cop.global_position + Vector3.UP * 1.6
+		var target_cop := (_target_of(cop) + Vector3.UP * 1.25) if indoors else target
+		if eye.distance_to(target_cop) < COP_SIGHT * Weather.sight() and _sees(eye, target_cop):
+			cop.sees = true
+			any = true
+			continue
+		if indoors:
+			continue
 		if eye.distance_to(target) < COP_SIGHT * Weather.sight() and _sees(eye, target):
 			cop.sees = true
 			any = true
@@ -822,6 +889,9 @@ func _sees(eye: Vector3, target: Vector3, own: CollisionObject3D = null) -> bool
 
 ## Hauteur du sol (trottoir, chaussée) sous `p`, pour poser un policier.
 func surface_height(p: Vector3) -> float:
+	if p.y < Interiors.SURFACE_FROM:
+		var y := GangCrew.floor_below(self, _floor_ray, p)
+		return p.y if is_nan(y) else y
 	if pedestrians:
 		return pedestrians.surface_height(p)
 	return map.ground_at(p.x, p.z) if map else p.y
@@ -872,8 +942,12 @@ func _check_arrest(delta: float) -> void:
 	var near := false
 	if GameState.wanted.is_wanted() and _heroine_catchable():
 		for cop in cops:
+			var at := _target_of(cop)
+			if is_indoors(cop) != Interiors.inside:
+				continue
 			if cop.is_target_valid() and cop.state in [Cop.State.CHASE, Cop.State.SHOOT, Cop.State.GUARD] \
-					and Vector2(cop.global_position.x - _heroine.x, cop.global_position.z - _heroine.z).length() < ARREST_REACH:
+					and Vector2(cop.global_position.x - at.x, cop.global_position.z - at.z).length() < ARREST_REACH \
+					and absf(cop.global_position.y - at.y) < 2.5:
 				near = true
 				break
 	elif GameState.wanted.is_wanted() and heroine_pinned() and not _player.is_dead():
@@ -1123,7 +1197,7 @@ func _despawn_far() -> void:
 		if d > far and not _in_view(camera, car.vehicle.global_position):
 			_remove_car(car)
 	for cop: Cop in cops.duplicate():
-		var d := cop.global_position.distance_to(_heroine)
+		var d := cop.global_position.distance_to(_target_of(cop))
 		var dead_long := not cop.alive and float(_dead_time.get(cop, 0.0)) > BODY_TIME
 		if cop.alive and cop.car and posted.has(cop.car):
 			continue

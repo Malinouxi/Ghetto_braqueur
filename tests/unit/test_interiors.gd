@@ -312,3 +312,71 @@ func test_base_lies_by_the_airfield_with_its_bunker() -> void:
 	assert_eq(it.plan.room_at(it.to_local_point(p.global_position)), "Hangar secret", "en bas de la rampe")
 	await interiors.leave(1)
 	assert_true(p.global_position.distance_to(it.doors[1]["outside"]) < 2.0, "devant le hangar 2")
+
+
+## La police (sans circulation ni passants), qui suit ce que la ville voit d'elle.
+func _police() -> PoliceUnits:
+	var units := PoliceUnits.new()
+	units.map = _world.map
+	units.tracked = _world.actor_position
+	add_node(units)
+	return units
+
+
+func test_indoor_guards_stand_on_their_floors() -> void:
+	var interiors := _interiors()
+	var museum := interiors.find(LandmarkModel.MUSEE)
+	assert_true(museum.guards != null, "le musée a ses vigiles")
+	assert_eq(museum.guards.members.size(), museum.plan.guards.size(), "un vigile par poste")
+	await interiors.enter(museum)
+	await physics_frames(10)
+	for i in museum.guards.members.size():
+		var g := museum.guards.members[i]
+		var want: Vector3 = museum.to_world(museum.plan.guards[i][0])
+		assert_between(g.global_position.y, want.y - 0.3, want.y + 0.3, "vigile %d sur son plancher" % i)
+	var base := interiors.find(LandmarkModel.BASE)
+	assert_eq(base.guards.uniform, &"soldat", "des soldats au bunker")
+	assert_true(base.guards.strict, "en alerte")
+
+
+func test_soldiers_shoot_trespassers_only_inside_the_fence() -> void:
+	var guards := SiteGuards.create_site(null, "Soldats", [Vector3(0, 0, 0)], [0.0], &"soldat")
+	guards.zone = Transform3D(Basis.IDENTITY, Vector3(10.0, 0.0, 0.0))
+	guards.zone_half = Vector2(20.0, 10.0)
+	assert_true(guards.strict, "les soldats sont en alerte")
+	assert_true(guards.in_zone(Vector3(25.0, 0.0, 5.0)), "dans l'enceinte")
+	assert_false(guards.in_zone(Vector3(10.0, 0.0, -12.0)), "dans la rue devant")
+	guards.free()
+	var vigiles := SiteGuards.create_site(null, "Vigiles", [Vector3(0, 0, 0)], [0.0], &"vigile")
+	assert_false(vigiles.strict, "les vigiles ne tirent pas sur une passante")
+	vigiles.free()
+
+
+func test_police_comes_in_on_foot_and_waits_at_the_door() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.MAIRIE)
+	for g in it.guards.members:
+		g.queue_free()
+	it.guards.members.clear()
+	it.guards.posts.clear()
+	var units := _police()
+	await interiors.enter(it)
+	GameState.wanted.add_star(it.door)
+	GameState.wanted.add_star(it.door)
+	assert_eq(_world.actor_position(), it.door, "la ville l'attend à la porte")
+	# Un agent du dehors, devant la porte : il ne l'arrête pas à travers le plafond.
+	var outside_cop := units._new_cop(it.door + Vector3(0.5, 0.0, 0.0), 0.0)
+	outside_cop.state = Cop.State.GUARD
+	for i in int(PoliceUnits.RAID_DELAY * 60.0) + 30:
+		await physics_frames(1)
+	assert_true(not _world.player.is_arrested(), "pas d'arrestation par le plafond")
+	var indoors := units.cops.filter(func(c: Cop) -> bool: return PoliceUnits.is_indoors(c))
+	assert_true(indoors.size() >= 1, "un policier est entré à pied")
+	if not indoors.is_empty():
+		var cop: Cop = indoors[0]
+		assert_true(cop.global_position.distance_to(it.doors[0]["in_xf"].origin) < 8.0, "par la porte")
+		assert_between(cop.global_position.y - it.global_position.y, -0.3, 0.5, "sur le plancher du hall")
+	await interiors.leave()
+	for i in 10:
+		await physics_frames(1)
+	GameState.wanted.clear(&"test")

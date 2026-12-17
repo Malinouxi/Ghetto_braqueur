@@ -50,11 +50,16 @@ func _init() -> void:
 	spots["archives"] = Vector3(-13.5, 0.0, 22.0)
 	spots["guichet"] = Vector3(0.0, 0.0, 9.0)
 	spots["palier"] = Vector3(0.0, UPPER, 23.0)
+	# Vigiles : aux portiques, sur le palier, devant l'antichambre du maire.
+	guards = [
+		[Vector3(4.2, 0.0, 4.6), 0.0],
+		[Vector3(3.0, UPPER, 23.6), 0.0],
+		[Vector3(12.0, UPPER, 17.5), 0.0],
+	]
 	# Guichetiers, vigile des portiques, visiteurs, secrétaires.
 	people = [
 		[Vector3(-2.2, 0.0, 11.2), 0.0, CharacterVisual.Pose.NONE, &"affaires"],
 		[Vector3(2.2, 0.0, 11.2), 0.0, CharacterVisual.Pose.NONE, &"affaires"],
-		[Vector3(4.2, 0.0, 4.0), PI * 0.5, CharacterVisual.Pose.NONE, &"policier"],
 		[Vector3(-1.8, 0.0, 8.8), PI, CharacterVisual.Pose.NONE, &""],
 		[Vector3(-12.0, UPPER, 5.2), PI, CharacterVisual.Pose.SIT, &"affaires"],
 		[Vector3(-9.0, UPPER, 10.4), PI, CharacterVisual.Pose.SIT, &"affaires"],

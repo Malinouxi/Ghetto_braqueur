@@ -69,6 +69,12 @@ func _init() -> void:
 	portals.append({"name": "Quai de chargement", "inside": Vector3(DOCK_EAST - 0.8, BASEMENT, 36.0),
 			"facing": Vector3.LEFT,
 			"outside": Vector3(LandmarkModel.MUSEUM_DOCK_X, 0.0, s.z * 0.5 + 1.4), "out_facing": Vector3.BACK})
+	# Vigiles : atrium, devant le masque, quai de chargement.
+	guards = [
+		[Vector3(-4.5, 0.0, 12.0), 0.0],
+		[Vector3(4.5, 0.0, 16.5), 0.0],
+		[Vector3(10.0, BASEMENT, 31.5), PI * 0.5],
+	]
 	people = [
 		[Vector3(-5.0, 0.0, 6.2), 0.0, CharacterVisual.Pose.NONE, &"affaires"],
 		[Vector3(6.6, 0.0, 5.0), PI * 0.5, CharacterVisual.Pose.NONE, &"affaires"],

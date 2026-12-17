@@ -20,6 +20,8 @@ const CALM_AFTER := 25.0
 const IDLE_RANGE := 260.0
 ## Un vigile mort est remplacé quand elle est à plus de ça de son poste (m).
 const REPLACE_RANGE := 160.0
+## Soldats (`strict`) : vue dans l'enceinte à moins de ça, ils tirent (m).
+const STRICT_RANGE := 24.0
 
 const SHIRT := Color(0.55, 0.66, 0.8)
 const NAVY := Color(0.1, 0.13, 0.25)
@@ -36,6 +38,11 @@ var posts: Array[Vector3] = []
 var headings: Array[float] = []
 ## Temps depuis qu'un vigile l'a vue pour la dernière fois (s).
 var unseen := 0.0
+## Zone interdite (soldats de la base) : vue dedans à moins de STRICT_RANGE,
+## elle se fait tirer dessus, armée ou non. `zone_half` nul : partout.
+var strict := false
+var zone := Transform3D.IDENTITY
+var zone_half := Vector2.ZERO
 var _near := false
 
 
@@ -51,7 +58,11 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 	var guards := SiteGuards.new()
 	guards.name = site_name
 	guards.uniform = kind
-	if kind == &"securite":
+	if kind == &"soldat":
+		guards.kill_text = "Abattue par l'armée. Le rapport parlera d'un « exercice »."
+		guards.strict = true
+		guards.pace = 0.8
+	elif kind == &"securite":
 		guards.kill_text = "Abattue par la sécurité privée des Hauts. Ici, même les balles ont un code d'accès."
 		guards.pace = 0.4
 	elif kind == &"contrebandier":
@@ -179,7 +190,30 @@ func _any_sees() -> bool:
 ## Arme à la main : ils ne la laissent pas approcher (plus de provocation sinon).
 func _update_sight() -> void:
 	aggro_range = ARMED_RANGE if _armed() else 0.0
+	if strict and in_zone(_heroine):
+		aggro_range = STRICT_RANGE
 	super._update_sight()
+
+
+## `p` est dans la zone interdite (partout si elle n'a pas de taille).
+func in_zone(p: Vector3) -> bool:
+	if zone_half == Vector2.ZERO:
+		return true
+	var local := zone.affine_inverse() * p
+	return absf(local.x) < zone_half.x and absf(local.z) < zone_half.y
+
+
+## Remplace tout de suite les morts et calme tout le monde (elle revient
+## dans un intérieur : la relève a eu lieu).
+func refresh() -> void:
+	calm()
+	for i in mini(members.size(), posts.size()):
+		var g := members[i]
+		if is_instance_valid(g) and g.alive:
+			continue
+		if is_instance_valid(g):
+			g.queue_free()
+		members[i] = _new_guard(i)
 
 
 func _armed() -> bool:

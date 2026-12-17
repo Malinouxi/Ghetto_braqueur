@@ -26,6 +26,11 @@ var spots := {}
 ## arrivant dedans, "outside": point du bouton dehors (repère du bâtiment),
 ## "out_facing": vers où elle regarde en ressortant (repère du bâtiment)}.
 var portals: Array = []
+## Gardes armés (SiteGuards) : [position, cap] dans le repère de l'intérieur.
+var guards: Array = []
+## Leur tenue : &"vigile", &"securite" ou &"soldat" (en alerte : on lui tire
+## dessus dès qu'on la voit).
+var guard_kind := &"vigile"
 
 
 ## Porte extérieure dans le repère du bâtiment (LandmarkModel : rue vers −Z) :

@@ -21,6 +21,10 @@ var outside := Transform3D.IDENTITY
 var doors: Array[Dictionary] = []
 var folk: Array[CharacterVisual] = []
 var mesh: MeshInstance3D
+## Les gardes armés de plan.guards (null s'il n'y en a pas).
+var guards: SiteGuards
+
+var _map: IslandMap
 
 var _built := false
 
@@ -29,6 +33,7 @@ static func create(new_plan: InteriorPlan, building: IslandMap.Service, map: Isl
 	var it := Interior.new()
 	it.plan = new_plan
 	it.svc = building
+	it._map = map
 	it.name = String(new_plan.kind).capitalize().validate_node_name()
 	var base := building.transform()
 	var o := base * new_plan.origin_local()
@@ -106,6 +111,17 @@ func build() -> void:
 		v.rotation.y = p[1]
 		v.set_pose(p[2], true)
 		folk.append(v)
+	if not plan.guards.is_empty():
+		var posts: Array = []
+		var yaws: Array = []
+		for g: Array in plan.guards:
+			posts.append(to_world(g[0]))
+			yaws.append(float(g[1]) + global_rotation.y)
+		guards = SiteGuards.create_site(null, "Gardes", posts, yaws, plan.guard_kind)
+		guards.map = _map
+		guards.solid_floors = true
+		add_child(guards)
+		guards.spawn_posts()
 
 
 func _add_sign(s: Array) -> void:
@@ -129,6 +145,8 @@ func _add_sign(s: Array) -> void:
 func set_active(on: bool) -> void:
 	visible = on
 	process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	if on and guards:
+		guards.refresh()
 	if on and mesh:
 		# Contournement (voir DayNight.refresh_lights) : passer par l'autre valeur.
 		mesh.set_instance_shader_parameter(&"lights_on", 0.0)
