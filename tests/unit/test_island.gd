@@ -47,6 +47,7 @@ const LANDMARK_ZONES := {
 	"Banque Centrale": &"centre",
 	"Bijouterie Oro Puro": &"centre",
 	"Musée d'Art et d'Histoire": &"centre",
+	"Base militaire Punta Pólvora": &"aerodrome",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du

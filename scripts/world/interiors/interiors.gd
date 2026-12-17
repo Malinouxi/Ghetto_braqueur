@@ -55,6 +55,8 @@ static func plan_for(kind: StringName) -> InteriorPlan:
 			return MuseePlan.new()
 		LandmarkModel.ECOLE:
 			return EcolePlan.new()
+		LandmarkModel.BASE:
+			return BasePlan.new()
 	return null
 
 

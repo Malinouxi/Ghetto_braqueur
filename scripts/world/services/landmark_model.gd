@@ -33,6 +33,9 @@ const BIJOUTERIE := &"bijouterie"
 ## Intérieurs : le musée d'art et d'histoire (portique, verrière ; on entre,
 ## MuseePlan).
 const MUSEE := &"musee"
+## Base militaire de Punta Pólvora (jalon « Intérieurs ») : un enclos à ciel
+## ouvert, et son bunker sous terre (monte-charge, rampe du hangar).
+const BASE := &"base_militaire"
 ## Hauteur sous plafond du hall de la banque, épaisseur des murs.
 const BANK_CEILING := 6.0
 const WALL := 0.4
@@ -64,6 +67,7 @@ const SIZES := {
 	&"banque": Vector3(26.0, 9.0, 26.0),
 	&"bijouterie": Vector3(14.0, 6.0, 16.0),
 	&"musee": Vector3(40.0, 12.0, 36.0),
+	&"base_militaire": Vector3(64.0, 9.0, 56.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
@@ -71,7 +75,7 @@ const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
 	&"planque": 2.5, &"centre_commercial": 24.0, &"banque": 6.0, &"bijouterie": 3.0,
-	&"musee": 10.0,
+	&"musee": 10.0, &"base_militaire": 0.0,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -222,6 +226,16 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["EL ORO DE LOS INCAS", Vector3(7.5, 5.2, fz - 0.12), 0.32, Color(1.0, 0.85, 0.35)],
 				["ENTRADA GRATIS LOS DOMINGOS · CERRADO LOS DOMINGOS", Vector3(0.0, 3.6, fz - 0.12), 0.16, Color(1, 1, 1)],
 			]
+		BASE:
+			var hz := s.z * 0.5 - 0.2
+			return [
+				["ZONA MILITAR", Vector3(0.0, 4.55, -hz - 0.32), 0.7, Color(1.0, 0.85, 0.2)],
+				["BASE PUNTA PÓLVORA", Vector3(0.0, 3.75, -hz - 0.32), 0.36, Color(1, 1, 1)],
+				["PROHIBIDO EL PASO · SE DISPARA SIN AVISO (Y CON AVISO)", Vector3(-12.0, 2.2, -hz - 0.08), 0.2, Color(1, 1, 1)],
+				["ARMERÍA", Vector3(BASE_ARMORY.x, 3.2, BASE_ARMORY.z - BASE_ARMORY_SIZE.z * 0.5 - 0.06), 0.5, Color(1.0, 0.85, 0.2)],
+				["ASCENSOR · NIVEL -1 · SOLO PERSONAL", Vector3(0.0, 3.05, BASE_LIFT_Z - 0.06), 0.2, Color(1.0, 0.85, 0.2)],
+				["HANGAR 2 · RAMPA", Vector3(BASE_HANGAR.get_center().x, 5.9, BASE_HANGAR.position.y - 0.06), 0.5, Color(1, 1, 1)],
+			]
 		CENTRE:
 			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
 			# (fz − 2,9) et le panneau du pylône (front + 1,55).
@@ -278,6 +292,8 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_bijouterie(parts)
 		MUSEE:
 			_build_musee(parts)
+		BASE:
+			_build_base(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -1413,6 +1429,236 @@ static func _build_hangar(parts: Dictionary) -> void:
 	_shape(parts, Vector3(s.x, wall + 0.5, depth), Vector3(0, (wall + 0.5) * 0.5, cz))
 	_shape(parts, Vector3(s.x * 0.72, s.y - wall, depth), Vector3(0, wall + (s.y - wall) * 0.5, cz))
 	_apron(parts, -half, half, -s.z * 0.5, fz)
+
+
+# --- Base militaire ------------------------------------------------------------------
+
+const ARMY_GREEN := Color(0.33, 0.38, 0.24)
+const ARMY_DARK := Color(0.22, 0.26, 0.17)
+const ARMY_SAND := Color(0.68, 0.62, 0.46)
+const SANDBAG := Color(0.62, 0.55, 0.4)
+## Demi-largeur du portail (m).
+const BASE_GATE := 4.5
+## Façade de la cabine du monte-charge (z local) : l'entrée du bunker.
+const BASE_LIFT_Z := 10.0
+## Casernement, armurerie (centre au sol, taille) et hangar (x, z).
+const BASE_BARRACKS := Vector3(-19.0, 0.0, -2.0)
+const BASE_BARRACKS_SIZE := Vector3(10.0, 3.6, 20.0)
+const BASE_ARMORY := Vector3(19.0, 0.0, -11.0)
+const BASE_ARMORY_SIZE := Vector3(12.0, 3.8, 10.0)
+const BASE_HANGAR := Rect2(5.0, 5.0, 21.0, 19.0)
+const BASE_HANGAR_HEIGHT := 5.2
+## Miradors : aux quatre coins, en retrait du double grillage.
+const BASE_TOWER_INSET := 5.0
+const BASE_TOWER_FLOOR := 6.0
+
+
+## Miradors (centre au sol, repère du bâtiment).
+static func base_towers() -> Array[Vector3]:
+	var s := size_of(BASE)
+	var out: Array[Vector3] = []
+	for sz: float in [-1.0, 1.0]:
+		for sx: float in [-1.0, 1.0]:
+			out.append(Vector3(sx * (s.x * 0.5 - BASE_TOWER_INSET), 0.0, sz * (s.z * 0.5 - BASE_TOWER_INSET)))
+	return out
+
+
+## Porte du hangar (repère du bâtiment, au sol, dehors) : la rampe du bunker.
+static func base_hangar_door() -> Vector3:
+	return Vector3(BASE_HANGAR.get_center().x, 0.0, BASE_HANGAR.position.y - 1.4)
+
+
+static func _build_base(parts: Dictionary) -> void:
+	var s := size_of(BASE)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var g: float = parts["ground"]
+	var hx := s.x * 0.5 - 0.2
+	var hz := s.z * 0.5 - 0.2
+	# Double grillage, barbelés en rouleaux au-dessus, portail dans les deux.
+	for inset: float in [0.0, 2.0]:
+		var x := hx - inset
+		var z := hz - inset
+		var corners: Array[Vector3] = [Vector3(-x, 0, -z), Vector3(-BASE_GATE, 0, -z), Vector3(BASE_GATE, 0, -z),
+				Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z)]
+		var runs := [[0, 1], [2, 3], [3, 4], [4, 5], [5, 0]]
+		for r: Array in runs:
+			_fence(parts, corners[r[0]], corners[r[1]], 2.8)
+			_barbed(kit, corners[r[0]], corners[r[1]], 3.05)
+	# Portique : piliers de béton, linteau, l'enseigne.
+	for side: float in [-1.0, 1.0]:
+		_solid(parts, Vector3(0.8, 5.0 - g, 0.8), Vector3(side * (BASE_GATE + 0.4), (5.0 + g) * 0.5, -hz), CONCRETE)
+		for k in 4:
+			_box(kit, Vector3(0.82, 0.3, 0.82), Vector3(side * (BASE_GATE + 0.4), 0.4 + k * 0.6, -hz), YELLOW if k % 2 == 0 else DARK)
+	_box(kit, Vector3(BASE_GATE * 2.0 + 1.6, 1.6, 0.5), Vector3(0, 4.3, -hz), ARMY_GREEN)
+	# Barrière levée (le planton est en pause) et son socle.
+	var pivot := Vector3(BASE_GATE - 0.4, 1.0, -hz + 1.0)
+	_solid(parts, Vector3(0.5, 1.0 - g, 0.5), Vector3(pivot.x, (1.0 + g) * 0.5, pivot.z), Color(0.9, 0.9, 0.88))
+	var tip := pivot + Vector3(-2.2, 7.0, 0.0)
+	for k in 6:
+		_bar(kit, pivot.lerp(tip, k / 6.0), pivot.lerp(tip, (k + 1) / 6.0), 0.14, FIRE_RED if k % 2 == 0 else WHITE)
+	# Guérite du planton, derrière le grillage intérieur.
+	var booth := Vector3(BASE_GATE + 3.0, 0.0, -hz + 4.4)
+	_solid(parts, Vector3(2.6, 2.6 - g, 2.6), booth + Vector3(0, (2.6 + g) * 0.5, 0), ARMY_SAND)
+	_box(kit, Vector3(3.0, 0.2, 3.0), booth + Vector3(0, 2.7, 0), ARMY_DARK)
+	for n: Vector3 in [Vector3.FORWARD, Vector3.LEFT]:
+		(parts["glass"] as MeshKit).add_box(Vector3(1.8 if n == Vector3.FORWARD else 0.05, 0.9, 0.05 if n == Vector3.FORWARD else 1.8),
+				Transform3D(Basis.IDENTITY, booth + Vector3(0, 1.6, 0) + n * 1.31), GLASS)
+	_box(lights, Vector3(0.3, 0.2, 0.3), booth + Vector3(-1.0, 2.95, -1.0), Color(1.0, 0.3, 0.1))
+	# Sacs de sable de part et d'autre du portail.
+	for side: float in [-1.0, 1.0]:
+		_sandbags(parts, Vector3(side * (BASE_GATE + 3.0), 0.0, -hz + 7.5), 4.0)
+	# Miradors aux quatre coins.
+	for t in base_towers():
+		_tower(parts, t)
+	# Casernement : long baraquement à toit de tôle, fenêtres sur la cour.
+	var b := BASE_BARRACKS
+	var bs := BASE_BARRACKS_SIZE
+	_solid(parts, Vector3(bs.x, bs.y - g, bs.z), b + Vector3(0, (bs.y + g) * 0.5, 0), ARMY_SAND)
+	_prism_roof(kit, b + Vector3(0, bs.y, 0), bs.x + 0.8, bs.z + 0.8, 1.6, ARMY_GREEN)
+	for k in 6:
+		var z := b.z - bs.z * 0.5 + 2.0 + k * 3.2
+		(parts["glass"] as MeshKit).add_box(Vector3(0.06, 1.0, 1.4), Transform3D(Basis.IDENTITY, Vector3(b.x + bs.x * 0.5 + 0.03, 1.8, z)), GLASS)
+		_box(lights, Vector3(0.04, 0.8, 1.2), Vector3(b.x + bs.x * 0.5 + 0.01, 1.8, z), WINDOW_LIT * 0.8)
+	_box(kit, Vector3(0.08, 2.1, 1.2), Vector3(b.x + bs.x * 0.5 + 0.05, 1.05, b.z + bs.z * 0.5 - 1.5), ARMY_DARK)
+	# Armurerie : bloc de béton bas, porte blindée, lampe rouge.
+	var a := BASE_ARMORY
+	var asz := BASE_ARMORY_SIZE
+	_solid(parts, Vector3(asz.x, asz.y - g, asz.z), a + Vector3(0, (asz.y + g) * 0.5, 0), CONCRETE.darkened(0.1))
+	_box(kit, Vector3(asz.x + 0.4, 0.4, asz.z + 0.4), a + Vector3(0, asz.y + 0.2, 0), CONCRETE.darkened(0.25))
+	_box(kit, Vector3(2.4, 2.5, 0.12), a + Vector3(0, 1.25, -asz.z * 0.5 - 0.06), STEEL.darkened(0.3))
+	for k in 5:
+		_box(kit, Vector3(2.6 - k * 0.0, 0.12, 0.14), a + Vector3(0, 0.3 + k * 0.5, -asz.z * 0.5 - 0.1), YELLOW if k % 2 == 0 else DARK)
+	_box(lights, Vector3(0.3, 0.3, 0.2), a + Vector3(0, 2.75, -asz.z * 0.5 - 0.12), Color(1.0, 0.15, 0.1))
+	# Hangar 2 : tôle verte, grande porte entrouverte sur la rampe du bunker.
+	var hr := BASE_HANGAR
+	var hc := Vector3(hr.get_center().x, 0.0, hr.get_center().y)
+	var hh := BASE_HANGAR_HEIGHT
+	_solid(parts, Vector3(hr.size.x, hh - g, hr.size.y), hc + Vector3(0, (hh + g) * 0.5, 0), ARMY_GREEN)
+	_prism_roof(kit, hc + Vector3(0, hh, 0), hr.size.x + 0.6, hr.size.y + 0.6, 2.4, ARMY_DARK)
+	var front := hr.position.y
+	_box(kit, Vector3(9.0, 4.4, 0.1), Vector3(hc.x, 2.2, front - 0.02), DARK)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(3.4, 4.5, 0.16), Vector3(hc.x + side * 3.9, 2.25, front - 0.14), ARMY_DARK)
+	_box(kit, Vector3(10.0, 0.3, 0.3), Vector3(hc.x, 4.65, front - 0.2), IRON)
+	_box(lights, Vector3(1.2, 0.2, 0.3), Vector3(hc.x, 5.0, front - 0.3), WINDOW_LIT)
+	for k in 4:
+		_box(kit, Vector3(1.0, 0.03, 0.5), Vector3(hc.x - 3.0 + k * 2.0, 0.03, front - 1.0), YELLOW)
+	# Cabine du monte-charge : la porte du bunker, bande jaune et noire.
+	var lift := Vector3(0.0, 0.0, BASE_LIFT_Z + 2.5)
+	_solid(parts, Vector3(6.0, 3.4 - g, 5.0), lift + Vector3(0, (3.4 + g) * 0.5, 0), CONCRETE)
+	_box(kit, Vector3(6.4, 0.35, 5.4), lift + Vector3(0, 3.55, 0), CONCRETE.darkened(0.2))
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(1.05, 2.4, 0.1), Vector3(side * 0.55, 1.2, BASE_LIFT_Z - 0.04), STEEL)
+		for k in 8:
+			_box(kit, Vector3(0.28, 0.28, 0.12), Vector3(side * 1.35, 0.15 + k * 0.32, BASE_LIFT_Z - 0.05), YELLOW if k % 2 == 0 else DARK)
+	_box(kit, Vector3(2.9, 0.28, 0.12), Vector3(0, 2.6, BASE_LIFT_Z - 0.05), YELLOW)
+	_box(lights, Vector3(0.25, 0.25, 0.12), Vector3(1.6, 1.3, BASE_LIFT_Z - 0.07), Color(0.2, 1.0, 0.3))
+	kit.add_cylinder(0.35, 0.35, 1.6, 8, Transform3D(Basis.IDENTITY, lift + Vector3(2.0, 4.5, 1.2)), STEEL)
+	kit.add_cylinder(0.6, 0.35, 0.3, 8, Transform3D(Basis.IDENTITY, lift + Vector3(2.0, 5.4, 1.2)), STEEL)
+	# Radar : parabole sur son mât derrière la cabine.
+	var mast := Vector3(-8.0, 0.0, 19.0)
+	_solid(parts, Vector3(0.5, 7.0 - g, 0.5), mast + Vector3(0, (7.0 + g) * 0.5, 0), STEEL)
+	kit.add_cylinder(2.2, 0.4, 0.8, 12, Transform3D(Basis(Vector3.RIGHT, -1.1), mast + Vector3(0, 7.6, -0.4)), Color(0.85, 0.86, 0.84))
+	_box(lights, Vector3(0.2, 0.2, 0.2), mast + Vector3(0, 8.9, 0), Color(1.0, 0.1, 0.1))
+	# Place d'armes : mât et drapeau.
+	var flag := Vector3(0.0, 0.0, -9.0)
+	_solid(parts, Vector3(0.18, 9.0 - g, 0.18), flag + Vector3(0, (9.0 + g) * 0.5, 0), WHITE)
+	_box(kit, Vector3(2.6, 1.6, 0.04), flag + Vector3(1.4, 8.0, 0), Color(0.15, 0.4, 0.2))
+	_box(kit, Vector3(0.9, 1.6, 0.05), flag + Vector3(0.55, 8.0, 0), Color(0.85, 0.75, 0.1))
+	for side: float in [-1.0, 1.0]:
+		_sandbags(parts, flag + Vector3(side * 2.0, 0.0, 0.0), 1.2)
+	# Camions bâchés garés devant le casernement, fûts de carburant.
+	for k in 2:
+		_army_truck(parts, Vector3(-9.0, 0.0, -14.0 + k * 5.0))
+	for k in 6:
+		var drum := Vector3(26.0 + (k % 3) * 0.9, 0.0, 2.0 + (k / 3) * 0.9)
+		kit.add_cylinder(0.4, 0.4, 1.2, 8, Transform3D(Basis.IDENTITY, drum + Vector3(0, 0.6, 0)), Color(0.25, 0.32, 0.2) if k % 2 == 0 else FIRE_RED.darkened(0.3))
+	_shape(parts, Vector3(2.8, 1.2, 1.8), Vector3(26.9, 0.6, 2.45))
+	# Projecteurs sur poteaux.
+	for at: Vector3 in [Vector3(-8.0, 0, -20.0), Vector3(8.0, 0, -20.0), Vector3(-10.0, 0, 12.0), Vector3(28.0, 0, 26.0 - 6.0)]:
+		_solid(parts, Vector3(0.22, 7.0 - g, 0.22), at + Vector3(0, (7.0 + g) * 0.5, 0), IRON)
+		_box(kit, Vector3(1.4, 0.4, 0.4), at + Vector3(0, 7.0, 0), IRON)
+		_box(lights, Vector3(1.2, 0.3, 0.1), at + Vector3(0, 6.95, -0.22), WINDOW_LIT)
+
+
+## Barbelés en rouleau de `a` à `b`, à la hauteur `y`.
+static func _barbed(kit: MeshKit, a: Vector3, b: Vector3, y: float) -> void:
+	var along := b - a
+	var length := along.length()
+	if length < 0.5:
+		return
+	var dir := along / length
+	var basis := Basis(Vector3.UP, dir, Vector3.UP.cross(dir))
+	kit.add_cylinder(0.28, 0.28, length, 6, Transform3D(basis, (a + b) * 0.5 + Vector3(0, y, 0)), Color(0.3, 0.3, 0.32))
+
+
+## Muret de sacs de sable le long de x, centré en `at`.
+static func _sandbags(parts: Dictionary, at: Vector3, length: float) -> void:
+	var kit: MeshKit = parts["main"]
+	var n := maxi(int(length / 0.7), 1)
+	for row in 3:
+		var shift := 0.35 if row % 2 == 1 else 0.0
+		for i in n:
+			var x := at.x - length * 0.5 + 0.35 + i * (length / n) + shift
+			if x > at.x + length * 0.5:
+				continue
+			kit.add_box(Vector3(0.66, 0.26, 0.5), Transform3D(Basis.IDENTITY, Vector3(x, 0.13 + row * 0.26, at.z)),
+					SANDBAG.darkened(0.06 * ((i + row) % 3)))
+	_shape(parts, Vector3(length, 0.8, 0.5), at + Vector3(0, 0.4, 0))
+
+
+## Mirador : quatre pieds, plateforme, garde-corps, toit, projecteur.
+static func _tower(parts: Dictionary, at: Vector3) -> void:
+	var kit: MeshKit = parts["main"]
+	var g: float = parts["ground"]
+	var top := BASE_TOWER_FLOOR
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var foot := at + Vector3(sx * 1.5, g, sz * 1.5)
+			var head := at + Vector3(sx * 1.1, top, sz * 1.1)
+			_bar(kit, foot, head, 0.22, WOOD)
+			_shape(parts, Vector3(0.3, top - g, 0.3), (foot + head) * 0.5)
+		_bar(kit, at + Vector3(sx * 1.4, 1.5, -1.4), at + Vector3(sx * 1.2, 4.5, 1.2), 0.1, WOOD.darkened(0.2))
+	var floor_at := at + Vector3(0, top, 0)
+	_solid(parts, Vector3(3.2, 0.2, 3.2), floor_at + Vector3(0, 0.1, 0), WOOD.darkened(0.1))
+	for n: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+		var size := Vector3(3.2, 1.0, 0.1) if n.z != 0.0 else Vector3(0.1, 1.0, 3.2)
+		_box(kit, size, floor_at + Vector3(0, 0.7, 0) + n * 1.55, ARMY_DARK)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			_box(kit, Vector3(0.12, 2.2, 0.12), floor_at + Vector3(sx * 1.5, 1.3, sz * 1.5), WOOD)
+	_prism_roof(kit, floor_at + Vector3(0, 2.4, 0), 3.8, 3.8, 0.8, ARMY_GREEN)
+	_box(kit, Vector3(0.5, 0.4, 0.6), floor_at + Vector3(0, 1.35, -1.6), IRON)
+	_box(parts["lights"], Vector3(0.4, 0.3, 0.06), floor_at + Vector3(0, 1.35, -1.92), WINDOW_LIT * 1.2)
+
+
+## Toit à deux pans (faîtage le long de z) posé à `at` (milieu, bas du toit).
+static func _prism_roof(kit: MeshKit, at: Vector3, width: float, depth: float, rise: float, color: Color) -> void:
+	var x0 := at.x - width * 0.5
+	var x1 := at.x + width * 0.5
+	var z0 := at.z - depth * 0.5
+	var z1 := at.z + depth * 0.5
+	var y := at.y
+	var ridge := Vector3(at.x, y + rise, 0.0)
+	var p: Array[Vector3] = [
+		Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(ridge.x - 0.01, ridge.y, z0), Vector3(ridge.x + 0.01, ridge.y, z0),
+		Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(ridge.x - 0.01, ridge.y, z1), Vector3(ridge.x + 0.01, ridge.y, z1),
+	]
+	kit.add_hexahedron(p, color)
+
+
+## Camion militaire bâché, garé le nez vers -Z.
+static func _army_truck(parts: Dictionary, at: Vector3) -> void:
+	var kit: MeshKit = parts["main"]
+	_box(kit, Vector3(2.3, 1.7, 1.9), at + Vector3(0, 1.45, -2.4), ARMY_GREEN)
+	(parts["glass"] as MeshKit).add_box(Vector3(2.0, 0.7, 0.05), Transform3D(Basis.IDENTITY, at + Vector3(0, 1.85, -3.37)), GLASS)
+	_box(kit, Vector3(2.4, 0.3, 5.4), at + Vector3(0, 0.75, 0.1), ARMY_DARK)
+	_box(kit, Vector3(2.4, 1.9, 3.6), at + Vector3(0, 1.95, 1.0), ARMY_GREEN.lightened(0.08))
+	for z: float in [-2.4, 0.2, 1.8]:
+		for side: float in [-1.0, 1.0]:
+			kit.add_cylinder(0.5, 0.5, 0.4, 10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), at + Vector3(side * 1.05, 0.5, z)), TIRE)
+	_shape(parts, Vector3(2.4, 2.6, 6.0), at + Vector3(0, 1.4, -0.2))
 
 
 # --- Pièces communes ----------------------------------------------------------------

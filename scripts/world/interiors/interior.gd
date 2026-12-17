@@ -100,7 +100,8 @@ func build() -> void:
 		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		v.visibility_range_end = FOLK_RANGE
 		add_child(v)
-		v.setup(CharacterLook.random(p[3], rng))
+		var style: StringName = p[3]
+		v.setup(SiteGuards.guard_look(rng, style) if style in SiteGuards.UNIFORMS else CharacterLook.random(style, rng))
 		v.position = p[0]
 		v.rotation.y = p[1]
 		v.set_pose(p[2], true)

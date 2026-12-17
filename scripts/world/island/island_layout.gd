@@ -385,6 +385,7 @@ const SERVICES: Array[Dictionary] = [
 	{"kind": &"bijouterie", "name": "Bijouterie Oro Puro", "near": "Centre-ville", "distance": 250.0},
 	# Intérieurs (jalon « Intérieurs »), à la suite : rien ne bouge avant.
 	{"kind": &"musee", "name": "Musée d'Art et d'Histoire", "near": "Centre-ville", "distance": 300.0},
+	{"kind": &"base_militaire", "name": "Base militaire Punta Pólvora", "near": "Aérodrome", "distance": 260.0},
 ]
 
 ## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du

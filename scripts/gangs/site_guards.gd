@@ -27,7 +27,8 @@ const NAVY := Color(0.1, 0.13, 0.25)
 const SAND_SHIRT := Color(0.82, 0.72, 0.5)
 const BLACK := Color(0.06, 0.06, 0.07)
 
-## Tenue : &"vigile" (port, aérodrome) ou &"securite" (villas).
+## Tenue : &"vigile" (port, aérodrome), &"securite" (villas), &"contrebandier"
+## (îlot) ou &"soldat" (base militaire).
 var uniform := &"vigile"
 ## Rayon des cent pas autour du poste (m) : petit devant un portail.
 var pace := 1.2
@@ -69,6 +70,12 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 ## Uniforme des vigiles : chemisette bleu ciel, pantalon et casquette bleu
 ## marine. Sécurité privée : chemise sable, pantalon noir, lunettes noires.
 ## Contrebandiers (Islet) : débardeur ou chemise à fleurs, short.
+## Tenues de guard_look (les autres sont des styles de CharacterLook.random).
+const UNIFORMS: Array[StringName] = [&"vigile", &"securite", &"contrebandier", &"soldat"]
+## Treillis des soldats de la base militaire.
+const OLIVE := Color(0.33, 0.38, 0.24)
+
+
 static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> CharacterLook:
 	var l := CharacterLook.random(&"default", rng)
 	var S := CharacterLook.Slot
@@ -87,6 +94,17 @@ static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> Charact
 		l.colors[S.TOP] = Color(0.12, 0.12, 0.13) if l.top == &"debardeur" else Color(0.85, 0.3, 0.15)
 		l.colors[S.BOTTOM] = Color(0.35, 0.3, 0.22)
 		l.colors[S.HAT] = Color(0.2, 0.25, 0.15)
+		return l
+	if kind == &"soldat":
+		# Soldats de la base Punta Pólvora : treillis olive, casquette, moustache.
+		l.hat = &"casquette"
+		l.glasses = rng.randf() < 0.25
+		l.mustache = rng.randf() < 0.5
+		if l.hair in [&"long", &"permanente", &"afro", &"mulet"]:
+			l.hair = &"court"
+		l.colors[S.TOP] = OLIVE
+		l.colors[S.BOTTOM] = OLIVE.darkened(0.2)
+		l.colors[S.HAT] = OLIVE.darkened(0.1)
 		return l
 	if kind == &"securite":
 		l.hat = &"" if rng.randf() < 0.6 else &"casquette"

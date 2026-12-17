@@ -41,6 +41,7 @@ const SERVICE_COLORS := {
 	&"poste": Color(1.0, 0.85, 0.15), &"ecole": Color(0.3, 0.75, 0.4), &"garage": Color(1.0, 0.55, 0.1),
 	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
 	&"hangar": Color(0.5, 0.7, 0.95), &"musee": Color(0.85, 0.6, 0.3),
+	&"base_militaire": Color(0.5, 0.6, 0.3),
 }
 
 var world: IslandWorld
