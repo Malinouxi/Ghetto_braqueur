@@ -34,6 +34,10 @@ extends Node3D
 ## Vue en hélicoptère (m) : toute l'île et la mer autour (quartiers simplifiés
 ## de loin : FarDistricts). À pied et en voiture, celle de la scène.
 const HELI_FAR := 6000.0
+## Dans un intérieur (m) : rien de l'île, 500 m au-dessus, n'est dessiné.
+const INDOOR_FAR := 150.0
+## Caméra plus près d'elle dans un intérieur (m).
+const INDOOR_DISTANCE := 3.4
 @export var base_fov := 70.0
 ## FOV ajouté à pleine vitesse (sensation de vitesse).
 @export var speed_fov := 14.0
@@ -51,6 +55,7 @@ var _air_height := 0.0
 var _air_pitch := 0.0
 var _idle_time := 0.0
 var _ground_far := 0.0
+var _indoors := false
 ## Secousse (J9) : de 0 à 1, s'éteint en SHAKE_DECAY par seconde ; l'écart
 ## suit le carré (une petite secousse reste petite).
 var trauma := 0.0
@@ -116,6 +121,24 @@ func snap() -> void:
 	rotation = Vector3(pitch, yaw, 0.0)
 
 
+## Dans un intérieur (Interiors) : la caméra ne voit pas plus loin que
+## INDOOR_FAR, rien de l'île (500 m au-dessus) n'est dessiné.
+func set_indoors(on: bool) -> void:
+	_indoors = on
+	_apply_far()
+	if not _vehicle_mode:
+		spring_arm.spring_length = minf(distance, INDOOR_DISTANCE) if on else distance
+
+
+func _apply_far() -> void:
+	if _ground_far <= 0.0:
+		return
+	if _indoors:
+		camera.far = INDOOR_FAR
+	else:
+		camera.far = HELI_FAR if _heli_mode else _ground_far
+
+
 ## Change la cible suivie (le joueur à pied ou un véhicule).
 func set_target(node: Node3D, vehicle_mode: bool) -> void:
 	_target = node
@@ -125,8 +148,7 @@ func set_target(node: Node3D, vehicle_mode: bool) -> void:
 	_air_distance = plane_distance if plane else heli_distance
 	_air_height = plane_height if plane else heli_height
 	_air_pitch = plane_pitch_deg if plane else heli_pitch_deg
-	if _ground_far > 0.0:
-		camera.far = HELI_FAR if _heli_mode else _ground_far
+	_apply_far()
 	spring_arm.clear_excluded_objects()
 	if node is CollisionObject3D:
 		spring_arm.add_excluded_object((node as CollisionObject3D).get_rid())
@@ -178,7 +200,7 @@ func _process(delta: float) -> void:
 ## et la caméra ne descend pas sous la surface (on baisse seulement l'angle
 ## affiché : celui choisi par le joueur revient à la sortie de l'eau).
 func _pitch_above_water() -> float:
-	if not Sea.active():
+	if not Sea.active() or _indoors:
 		return pitch
 	var pivot := global_position
 	var pivot_min := Sea.height_at(pivot.x, pivot.z) + 0.35

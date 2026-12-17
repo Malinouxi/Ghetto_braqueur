@@ -255,7 +255,7 @@ func _physics_process(delta: float) -> void:
 	_turn_model(delta)
 	_animate(delta, on_floor)
 
-	if global_position.y < fall_limit:
+	if global_position.y < fall_limit and not Interiors.inside:
 		respawn()
 	if _down_time > 0.0 or _dead:
 		return
@@ -577,6 +577,15 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			hideout.sleep()
 		return
+	# Devant la porte d'un intérieur (mairie, musée...), ou de sa sortie.
+	var interiors := Interiors.current
+	var portal := interiors.portal_near(global_position) if interiors else null
+	if portal:
+		_nearby_vehicle = null
+		_set_hint(Interiors.hint_for(portal))
+		if Input.is_action_just_pressed(&"interact"):
+			interiors.use(portal)
+		return
 	# Recherchée, devant une cabine : un coup de fil à Lebœuf (acte 2).
 	var map := Missions.current.world.map if Missions.current and Missions.current.world else null
 	if map and Bribe.available(map, global_position):
@@ -743,7 +752,7 @@ func is_climbing() -> bool:
 ## Elle nage dès qu'il y a assez d'eau sous elle et qu'elle y est entrée
 ## (pas sur un ponton) ; elle reprend pied là où elle a pied.
 func _update_swimming() -> void:
-	if not Sea.active():
+	if not Sea.active() or Interiors.inside:
 		if _swimming:
 			_stop_swimming()
 		return
@@ -1088,7 +1097,7 @@ func _die(cause: String) -> void:
 func _step_down(delta: float) -> void:
 	var on_floor := is_on_floor()
 	var p := global_position
-	if Sea.active() and Sea.depth_at(p.x, p.z) > SWIM_DEPTH and p.y < Sea.height_at(p.x, p.z) + 0.2:
+	if Sea.active() and not Interiors.inside and Sea.depth_at(p.x, p.z) > SWIM_DEPTH and p.y < Sea.height_at(p.x, p.z) + 0.2:
 		# À l'eau : elle flotte (sur le dos), l'élan s'amortit vite.
 		var float_y := Sea.height_at(p.x, p.z) - 0.1
 		velocity.y = lerpf(velocity.y, clampf((float_y - p.y) * 3.0, -3.0, 3.0), 1.0 - exp(-5.0 * delta))
@@ -1111,7 +1120,7 @@ func _step_down(delta: float) -> void:
 	_down_time -= delta * (1.0 if on_floor else 0.3)
 	visual.set_pose(CharacterVisual.Pose.LIE if on_floor else CharacterVisual.Pose.FLAIL, false, true)
 	visual.animate(delta, 0.0)
-	if global_position.y < fall_limit:
+	if global_position.y < fall_limit and not Interiors.inside:
 		_down_time = 0.0
 	if _down_time > 0.0:
 		return

@@ -64,6 +64,8 @@ var pickups: Pickups
 var police: Police
 var breakables: Breakables
 var hideout: Hideout
+## Intérieurs visitables (mairie, musée, école, bunker).
+var interiors: Interiors
 var missions: Missions
 var jobs: Jobs
 var rally: Rally
@@ -190,6 +192,11 @@ func _ready() -> void:
 	services.map = map
 	services.far = builder.far
 	add_child(services)
+	interiors = Interiors.new()
+	interiors.name = "Interieurs"
+	interiors.world = self
+	interiors.map = map
+	add_child(interiors)
 	pickups = Pickups.new()
 	pickups.name = "Ramassage"
 	pickups.map = map
@@ -487,6 +494,10 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(2.0).timeout.connect(func() -> void:
 				while GameState.wanted.stars < stars:
 					GameState.wanted.add_star(actor_position()))
+		elif arg.begins_with("--interieur="):
+			# Captures : dans un intérieur (« mairie », « mairie,coffre » : à un
+			# point nommé du plan), sans fondu.
+			get_tree().create_timer(1.0).timeout.connect(_debug_interior.bind(arg.trim_prefix("--interieur=")))
 		elif arg == "--atelier":
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
 			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
@@ -945,8 +956,23 @@ func _physics_process(delta: float) -> void:
 		_update_zone()
 
 
+## Captures : dans l'intérieur `spec` (« genre[,point nommé] »).
+func _debug_interior(spec: String) -> void:
+	var parts := spec.split(",")
+	var it := interiors.find(StringName(parts[0])) if interiors else null
+	if it == null:
+		push_warning("Pas d'intérieur « %s »" % parts[0])
+		return
+	var xform := it.entry_transform()
+	if parts.size() > 1 and it.plan.spots.has(parts[1]):
+		xform.origin = it.to_world(it.plan.spots[parts[1]]) + Vector3.UP * 0.1
+	interiors.jump(it, xform)
+
+
+## Ce que la ville suit d'elle (police, GPS, casse) : dans un intérieur, la
+## porte du bâtiment.
 func actor_position() -> Vector3:
-	return actor().global_position
+	return Interiors.surface(actor().global_position)
 
 
 ## Mesure (après 3 s de mise en route) pendant `seconds` secondes : temps moyen

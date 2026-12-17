@@ -90,4 +90,8 @@ signal player_arrested
 ## L'héroïne entre dans l'eau (elle nage) ou en sort (J7).
 signal player_swimming(swimming: bool)
 
+## Elle entre dans un intérieur (Interior) ou en sort (jalon « Intérieurs »).
+signal interior_entered(interior: Node3D)
+signal interior_exited(interior: Node3D)
+
 @warning_ignore_restore("unused_signal")
