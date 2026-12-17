@@ -40,7 +40,7 @@ const SERVICE_COLORS := {
 	&"mairie": Color(0.95, 0.78, 0.3), &"eglise": Color(0.7, 0.5, 0.9), &"caserne": Color(0.9, 0.2, 0.15),
 	&"poste": Color(1.0, 0.85, 0.15), &"ecole": Color(0.3, 0.75, 0.4), &"garage": Color(1.0, 0.55, 0.1),
 	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
-	&"hangar": Color(0.5, 0.7, 0.95),
+	&"hangar": Color(0.5, 0.7, 0.95), &"musee": Color(0.85, 0.6, 0.3),
 }
 
 var world: IslandWorld
@@ -193,14 +193,15 @@ func _draw_floor_plan(c: Vector2, r: float, it: Interior) -> void:
 			var closed := piece.duplicate()
 			closed.append(piece[0])
 			_overlay.draw_polyline(closed, PLAN_WALL, 2.0)
-	# Porte de sortie (rez-de-chaussée).
-	if level == 0:
-		var e := it.to_world(it.plan.exit_door)
-		_draw_icon(c, r, to_radar(Vector2(e.x, e.z)), HOME_COLOR, false)
+	# Portes de sortie de cet étage.
+	for d: Dictionary in it.doors:
+		var e: Vector3 = d["inside"]
+		if it.plan.floor_index(it.to_local_point(e).y) == level:
+			_draw_icon(c, r, to_radar(Vector2(e.x, e.z)), HOME_COLOR, false)
 	var floors := it.plan.floors().size()
 	var text := it.plan.title
 	if floors > 1:
-		text += " · " + ("rez-de-chaussée" if level == 0 else "étage %d" % level)
+		text += " · " + it.plan.floor_name(level)
 	_overlay.draw_string(font, Vector2(0.0, SIZE - 30.0), text, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 14, NORTH_COLOR)
 	if not current.is_empty():
 		_overlay.draw_string(font, Vector2(0.0, SIZE - 14.0), current, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 13, ARROW_COLOR)

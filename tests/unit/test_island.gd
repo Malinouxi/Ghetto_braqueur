@@ -46,6 +46,7 @@ const LANDMARK_ZONES := {
 	"Plaza Las Palmeras": &"moyen",
 	"Banque Centrale": &"centre",
 	"Bijouterie Oro Puro": &"centre",
+	"Musée d'Art et d'Histoire": &"centre",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du

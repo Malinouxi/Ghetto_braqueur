@@ -33,6 +33,8 @@ static var current: Interiors
 static var inside := false
 ## L'intérieur où elle est (null dehors). Remis à null à la sortie de l'arbre.
 static var here: Interior
+## La porte par laquelle elle est entrée (Interior.doors) : la ville l'attend là.
+static var door_index := 0
 
 var world: IslandWorld
 var map: IslandMap
@@ -49,6 +51,8 @@ static func plan_for(kind: StringName) -> InteriorPlan:
 	match kind:
 		LandmarkModel.MAIRIE:
 			return MairiePlan.new()
+		LandmarkModel.MUSEE:
+			return MuseePlan.new()
 	return null
 
 
@@ -56,13 +60,14 @@ static func plan_for(kind: StringName) -> InteriorPlan:
 static func reset() -> void:
 	inside = false
 	here = null
+	door_index = 0
 
 
 ## Ce que la ville suit d'elle : sa position, ou la porte du bâtiment où
 ## elle est (passants, circulation, police, GPS).
 static func surface(p: Vector3) -> Vector3:
 	if inside and here and is_instance_valid(here):
-		return here.door
+		return here.doors[clampi(door_index, 0, here.doors.size() - 1)]["outside"]
 	return p
 
 
@@ -94,30 +99,36 @@ func _exit_tree() -> void:
 		reset()
 
 
-## L'intérieur dont elle est devant la porte : celle du bâtiment dehors, celle
-## de sortie dedans ; null sinon.
-func portal_near(p: Vector3) -> Interior:
+## La porte devant laquelle elle est : celle d'un bâtiment dehors, une
+## sortie dedans. {"interior": Interior, "door": numéro}, ou {} si aucune.
+func portal_near(p: Vector3) -> Dictionary:
 	if busy:
-		return null
+		return {}
 	if inside:
-		return here if here and here.exit_near(p) else null
+		var i := here.exit_near(p) if here else -1
+		return {"interior": here, "door": i} if i >= 0 else {}
 	for it in list:
-		if it.door_near(p):
-			return it
-	return null
+		var i := it.door_near(p)
+		if i >= 0:
+			return {"interior": it, "door": i}
+	return {}
 
 
-## Texte du bouton Action devant `it`.
-static func hint_for(it: Interior) -> String:
-	return EXIT_HINT if inside else ENTER_HINT % it.plan.title
-
-
-## Passe la porte de `it` (entrer ou sortir).
-func use(it: Interior) -> void:
+## Texte du bouton Action devant la porte `portal` (portal_near).
+static func hint_for(portal: Dictionary) -> String:
+	var it: Interior = portal["interior"]
+	var i: int = portal["door"]
 	if inside:
-		leave()
+		return EXIT_HINT if i == 0 else "%s (%s)" % [EXIT_HINT, String(it.doors[i]["name"]).to_lower()]
+	return ENTER_HINT % (it.plan.title if i == 0 else "%s (%s)" % [it.plan.title, String(it.doors[i]["name"]).to_lower()])
+
+
+## Passe la porte `portal` (portal_near) : entrer ou sortir.
+func use(portal: Dictionary) -> void:
+	if inside:
+		leave(portal["door"])
 	else:
-		enter(it)
+		enter(portal["interior"], portal["door"])
 
 
 ## L'intérieur d'un genre (LandmarkModel), ou null.
@@ -128,24 +139,30 @@ func find(kind: StringName) -> Interior:
 	return null
 
 
-func enter(it: Interior) -> void:
+## Entre dans `it` par sa porte `door`.
+func enter(it: Interior, door := 0) -> void:
 	if busy or it == null:
 		return
-	await _through(it.entry_transform(), it)
+	door_index = door
+	await _through(it.entry_transform(door), it)
 	EventBus.interior_entered.emit(it)
 
 
-func leave() -> void:
+## Sort par la porte `door` (−1 : celle par laquelle elle est entrée).
+func leave(door := -1) -> void:
 	if busy or not inside:
 		return
 	var it := here
-	await _through(it.outside, null)
+	var i := door_index if door < 0 else door
+	await _through(it.outside_transform(i), null)
 	EventBus.interior_exited.emit(it)
 
 
-## Entre ou sort tout de suite, sans fondu (captures, tests).
+## Entre tout de suite, sans fondu (captures, tests), par la porte principale
+## ou posée en `xform`.
 func jump(it: Interior, xform := Transform3D.IDENTITY) -> void:
 	var player := world.player if world else null
+	door_index = 0
 	if player:
 		player.place(it.entry_transform() if xform == Transform3D.IDENTITY else xform)
 	_set_inside(it)

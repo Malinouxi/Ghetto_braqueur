@@ -383,6 +383,8 @@ const SERVICES: Array[Dictionary] = [
 	# Braquages (J8), à la suite : rien ne bouge avant.
 	{"kind": &"banque", "name": "Banque Centrale", "near": "Centre-ville", "distance": 60.0},
 	{"kind": &"bijouterie", "name": "Bijouterie Oro Puro", "near": "Centre-ville", "distance": 250.0},
+	# Intérieurs (jalon « Intérieurs »), à la suite : rien ne bouge avant.
+	{"kind": &"musee", "name": "Musée d'Art et d'Histoire", "near": "Centre-ville", "distance": 300.0},
 ]
 
 ## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du

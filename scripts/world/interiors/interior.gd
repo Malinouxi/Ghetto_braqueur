@@ -15,6 +15,10 @@ var svc: IslandMap.Service
 var door := Vector3.ZERO
 ## Où elle ressort, tournée vers la rue.
 var outside := Transform3D.IDENTITY
+## Les portes (la principale d'abord, puis plan.portals) : {"name", "outside"
+## (bouton dehors, monde), "out_xf" (où elle ressort), "inside" (bouton
+## dedans, monde), "in_xf" (où elle arrive dedans)}.
+var doors: Array[Dictionary] = []
 var folk: Array[CharacterVisual] = []
 var mesh: MeshInstance3D
 
@@ -35,7 +39,27 @@ static func create(new_plan: InteriorPlan, building: IslandMap.Service, map: Isl
 	var street := -(base.basis.z)
 	it.outside = Transform3D(base.basis, d + street * 0.6 + Vector3.UP * 0.1)
 	it.visible = false
+	var inner := it.transform
+	it.doors.append({"name": new_plan.title, "outside": d, "out_xf": it.outside,
+			"inside": inner * new_plan.exit_door,
+			"in_xf": Transform3D(inner.basis * Basis(Vector3.UP, PI), inner * new_plan.entry + Vector3.UP * 0.1)})
+	for portal: Dictionary in new_plan.portals:
+		var back: Vector3 = base * (portal["outside"] as Vector3)
+		back.y = map.walk_height_at(back.x, back.z) if map else building.exit.y
+		var out_dir: Vector3 = base.basis * (portal["out_facing"] as Vector3)
+		var in_dir: Vector3 = inner.basis * (portal["facing"] as Vector3)
+		var at: Vector3 = inner * (portal["inside"] as Vector3)
+		it.doors.append({"name": portal["name"], "outside": back,
+				"out_xf": Transform3D(_facing(out_dir), back + out_dir * 0.6 + Vector3.UP * 0.1),
+				"inside": at,
+				"in_xf": Transform3D(_facing(in_dir), at + in_dir * 1.2 + Vector3.UP * 0.1)})
 	return it
+
+
+## Repère tourné pour regarder vers `dir` (à plat).
+static func _facing(dir: Vector3) -> Basis:
+	var flat := Vector3(dir.x, 0.0, dir.z).normalized()
+	return Basis.looking_at(flat, Vector3.UP)
 
 
 func _ready() -> void:
@@ -115,21 +139,32 @@ func _process(delta: float) -> void:
 		v.animate(delta, 0.0)
 
 
-## Elle est devant la porte du bâtiment (dehors).
-func door_near(p: Vector3) -> bool:
-	return Vector2(p.x - door.x, p.z - door.z).length() < RANGE and absf(p.y - door.y) < 2.5
+## La porte du bâtiment devant laquelle elle est (dehors) : son numéro, ou −1.
+func door_near(p: Vector3) -> int:
+	for i in doors.size():
+		var d: Vector3 = doors[i]["outside"]
+		if Vector2(p.x - d.x, p.z - d.z).length() < RANGE and absf(p.y - d.y) < 2.5:
+			return i
+	return -1
 
 
-## Elle est devant la porte de sortie (dedans).
-func exit_near(p: Vector3) -> bool:
-	var e := global_transform * plan.exit_door
-	return Vector2(p.x - e.x, p.z - e.z).length() < RANGE and absf(p.y - e.y) < 1.5
+## La porte de sortie devant laquelle elle est (dedans) : son numéro, ou −1.
+func exit_near(p: Vector3) -> int:
+	for i in doors.size():
+		var e: Vector3 = doors[i]["inside"]
+		if Vector2(p.x - e.x, p.z - e.z).length() < RANGE and absf(p.y - e.y) < 1.5:
+			return i
+	return -1
 
 
-## Où elle apparaît en entrant, tournée vers le fond.
-func entry_transform() -> Transform3D:
-	var at := global_transform * plan.entry
-	return Transform3D(global_transform.basis * Basis(Vector3.UP, PI), at + Vector3.UP * 0.1)
+## Où elle apparaît en entrant par la porte `i`.
+func entry_transform(i := 0) -> Transform3D:
+	return doors[i]["in_xf"]
+
+
+## Où elle ressort par la porte `i`.
+func outside_transform(i := 0) -> Transform3D:
+	return doors[i]["out_xf"]
 
 
 ## Point du plan (repère de l'intérieur) en coordonnées du monde.

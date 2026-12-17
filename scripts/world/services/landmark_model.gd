@@ -30,6 +30,9 @@ const CENTRE := &"centre_commercial"
 ## coffre), où l'on entre.
 const BANQUE := &"banque"
 const BIJOUTERIE := &"bijouterie"
+## Intérieurs : le musée d'art et d'histoire (portique, verrière ; on entre,
+## MuseePlan).
+const MUSEE := &"musee"
 ## Hauteur sous plafond du hall de la banque, épaisseur des murs.
 const BANK_CEILING := 6.0
 const WALL := 0.4
@@ -60,6 +63,7 @@ const SIZES := {
 	&"centre_commercial": Vector3(48.0, 11.0, 44.0),
 	&"banque": Vector3(26.0, 9.0, 26.0),
 	&"bijouterie": Vector3(14.0, 6.0, 16.0),
+	&"musee": Vector3(40.0, 12.0, 36.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
@@ -67,6 +71,7 @@ const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
 	&"planque": 2.5, &"centre_commercial": 24.0, &"banque": 6.0, &"bijouterie": 3.0,
+	&"musee": 10.0,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -210,6 +215,13 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["JOYERÍA ORO PURO", Vector3(0.0, 4.35, fz - 0.42), 0.6, Color(1.0, 0.82, 0.3)],
 				["QUILATES Y CONFIANZA DESDE 1979", Vector3(0.0, 3.75, fz - 0.42), 0.18, Color(1, 1, 1)],
 			]
+		MUSEE:
+			return [
+				["MUSEO DE ARTE E HISTORIA", Vector3(0.0, 8.5, fz - MUSEUM_PORTICO - 0.48), 0.7, Color(0.3, 0.22, 0.12)],
+				["EL ORO DE LOS INCAS", Vector3(-7.5, 5.2, fz - 0.12), 0.32, Color(1.0, 0.85, 0.35)],
+				["EL ORO DE LOS INCAS", Vector3(7.5, 5.2, fz - 0.12), 0.32, Color(1.0, 0.85, 0.35)],
+				["ENTRADA GRATIS LOS DOMINGOS · CERRADO LOS DOMINGOS", Vector3(0.0, 3.6, fz - 0.12), 0.16, Color(1, 1, 1)],
+			]
 		CENTRE:
 			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
 			# (fz − 2,9) et le panneau du pylône (front + 1,55).
@@ -264,6 +276,8 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_banque(parts)
 		BIJOUTERIE:
 			_build_bijouterie(parts)
+		MUSEE:
+			_build_musee(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -430,6 +444,78 @@ static func _build_ecole(parts: Dictionary) -> void:
 	for i in 3:
 		var c: Color = [Color(0.1, 0.5, 0.25), Color(0.97, 0.97, 0.95), Color(0.85, 0.15, 0.15)][i]
 		_box(kit, Vector3(1.6, 0.33, 0.04), pole + Vector3(0.85, 7.6 - i * 0.33, 0.0), c)
+
+
+# --- Musée d'art et d'histoire ---------------------------------------------------------
+
+const MUSEUM_STONE := Color(0.78, 0.7, 0.56)
+const MUSEUM_WHITE := Color(0.97, 0.96, 0.92)
+const MUSEUM_BANNER := Color(0.6, 0.08, 0.12)
+## Hauteur du corps du musée, du portique et de ses colonnes.
+const MUSEUM_HEIGHT := 9.5
+const MUSEUM_PORTICO := 4.2
+
+
+static func _build_musee(parts: Dictionary) -> void:
+	var kind := MUSEE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var g: float = parts["ground"]
+	_block(parts, s.x, MUSEUM_HEIGHT, depth, cz, MUSEUM_STONE, false)
+	# Corniche, soubassement, pilastres.
+	_band(kit, s.x, depth, cz, MUSEUM_HEIGHT - 0.4, 0.8, MUSEUM_WHITE)
+	_band(kit, s.x, depth, cz, 0.5, 1.0, MUSEUM_STONE.darkened(0.25))
+	for i in 9:
+		var x := -s.x * 0.5 + 1.0 + i * (s.x - 2.0) / 8.0
+		if absf(x) < 13.0:
+			continue
+		_box(kit, Vector3(0.8, MUSEUM_HEIGHT - 1.2, 0.3), Vector3(x, (MUSEUM_HEIGHT - 1.2) * 0.5 + 0.2, fz - 0.12), MUSEUM_WHITE)
+	# Podium du portique et ses marches.
+	var pz := fz - MUSEUM_PORTICO * 0.5
+	_box(kit, Vector3(26.0, -g, MUSEUM_PORTICO), Vector3(0, g * 0.5, pz), MUSEUM_STONE.darkened(0.1))
+	_steps(parts, 26.0, fz - MUSEUM_PORTICO)
+	# Huit colonnes, entablement, fronton triangulaire.
+	for i in 8:
+		var x := -10.5 + i * 3.0
+		var at := Vector3(x, 0.0, fz - MUSEUM_PORTICO + 0.9)
+		kit.add_cylinder(0.42, 0.36, 7.6, 10, Transform3D(Basis.IDENTITY, at + Vector3(0, 3.8 + 0.2, 0)), MUSEUM_WHITE)
+		_box(kit, Vector3(1.0, 0.25, 1.0), at + Vector3(0, 0.12, 0), MUSEUM_WHITE)
+		_box(kit, Vector3(1.0, 0.3, 1.0), at + Vector3(0, 7.85, 0), MUSEUM_WHITE)
+		_shape(parts, Vector3(0.8, 8.0, 0.8), at + Vector3(0, 4.0, 0))
+	_box(kit, Vector3(25.0, 1.0, MUSEUM_PORTICO + 0.4), Vector3(0, 8.5, pz - 0.2), MUSEUM_WHITE)
+	_box(kit, Vector3(24.6, 0.05, MUSEUM_PORTICO), Vector3(0, 7.98, pz - 0.2), MUSEUM_STONE.darkened(0.45))
+	var z0 := fz - MUSEUM_PORTICO - 0.4
+	var z1 := fz
+	var p: Array[Vector3] = [
+		Vector3(-12.5, 9.0, z0), Vector3(12.5, 9.0, z0), Vector3(0.0, 11.4, z0), Vector3(0.0, 11.4, z0),
+		Vector3(-12.5, 9.0, z1), Vector3(12.5, 9.0, z1), Vector3(0.0, 11.4, z1), Vector3(0.0, 11.4, z1),
+	]
+	kit.add_hexahedron(p, MUSEUM_WHITE)
+	# Tympan en retrait, plus sombre.
+	_box(kit, Vector3(18.0, 1.6, 0.05), Vector3(0, 9.7, z0 - 0.02), MUSEUM_STONE.darkened(0.1))
+	# Porte de bronze, bannières rouges entre les colonnes.
+	_box(kit, Vector3(3.4, 4.6, 0.2), Vector3(0, 2.3, fz - 0.06), Color(0.32, 0.22, 0.1))
+	(parts["glass"] as MeshKit).add_box(Vector3(2.6, 3.6, 0.05), Transform3D(Basis.IDENTITY, Vector3(0, 1.8, fz - 0.18)), GLASS)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(2.2, 5.0, 0.05), Vector3(side * 7.5, 4.4, fz - 0.08), MUSEUM_BANNER)
+		_box(kit, Vector3(2.2, 0.12, 0.08), Vector3(side * 7.5, 6.95, fz - 0.08), BRASS)
+	# Verrière de l'atrium sur le toit.
+	(parts["glass"] as MeshKit).add_frustum(Vector2(14.0, 12.0), Vector2(2.0, 2.0), MUSEUM_HEIGHT, MUSEUM_HEIGHT + 3.0,
+			Color(0.55, 0.7, 0.8), 0.0, fz + 7.0)
+	_box(kit, Vector3(s.x + 0.3, 0.4, depth + 0.3), Vector3(0, MUSEUM_HEIGHT + 0.2, cz), Color(0.5, 0.5, 0.52))
+	# Quai de chargement à l'arrière : rideau métallique.
+	_box(kit, Vector3(5.0, 3.6, 0.15), Vector3(MUSEUM_DOCK_X, 1.8, back + 0.06), Color(0.55, 0.57, 0.6))
+	for i in 9:
+		_box(kit, Vector3(5.0, 0.05, 0.18), Vector3(MUSEUM_DOCK_X, 0.2 + i * 0.4, back + 0.08), Color(0.4, 0.42, 0.45))
+	(parts["lights"] as MeshKit).add_box(Vector3(0.5, 0.2, 0.2), Transform3D(Basis.IDENTITY, Vector3(MUSEUM_DOCK_X, 4.0, back + 0.15)), Color(1.0, 0.6, 0.15) * 1.5)
+
+
+## Abscisse du rideau du quai de chargement, à l'arrière du musée.
+const MUSEUM_DOCK_X := 12.0
 
 
 # --- Centre commercial des Palmiers --------------------------------------------------

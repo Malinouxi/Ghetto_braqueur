@@ -21,6 +21,11 @@ var exit_door := Vector3(0.0, 0.0, 0.7)
 var people: Array = []
 ## Points nommés (missions, gardes, coffre...) : nom → position.
 var spots := {}
+## Portes de plus (le quai du musée...) : {"name": nom, "inside": point du
+## bouton dedans (repère de l'intérieur), "facing": vers où elle regarde en
+## arrivant dedans, "outside": point du bouton dehors (repère du bâtiment),
+## "out_facing": vers où elle regarde en ressortant (repère du bâtiment)}.
+var portals: Array = []
 
 
 ## Porte extérieure dans le repère du bâtiment (LandmarkModel : rue vers −Z) :
@@ -62,6 +67,23 @@ func floor_index(y: float) -> int:
 		if y >= list[i] - 0.6:
 			best = i
 	return best
+
+
+## Nom d'un étage (index de floors()) : sous-sol, rez-de-chaussée, étage n.
+func floor_name(level: int) -> String:
+	var list := floors()
+	if level < 0 or level >= list.size():
+		return ""
+	var y := list[level]
+	if absf(y) < 0.5:
+		return "rez-de-chaussée"
+	if y < 0.0:
+		return "sous-sol"
+	var above := 0
+	for f in list:
+		if f > 0.5 and f <= y + 0.01:
+			above += 1
+	return "étage %d" % above
 
 
 ## Nom de la pièce où se trouve `p` (repère de l'intérieur), vide dehors.

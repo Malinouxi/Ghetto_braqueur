@@ -579,8 +579,8 @@ func _update_interaction() -> void:
 		return
 	# Devant la porte d'un intérieur (mairie, musée...), ou de sa sortie.
 	var interiors := Interiors.current
-	var portal := interiors.portal_near(global_position) if interiors else null
-	if portal:
+	var portal := interiors.portal_near(global_position) if interiors else {}
+	if not portal.is_empty():
 		_nearby_vehicle = null
 		_set_hint(Interiors.hint_for(portal))
 		if Input.is_action_just_pressed(&"interact"):

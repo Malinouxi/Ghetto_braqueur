@@ -117,8 +117,9 @@ func test_enter_and_leave_by_the_door() -> void:
 	var it := interiors.find(LandmarkModel.MAIRIE)
 	var p := _world.player
 	_place(it.door + Vector3.UP * 0.2)
-	assert_eq(interiors.portal_near(p.global_position), it, "devant la porte")
-	assert_eq(Interiors.hint_for(it), "Entrer : Mairie", "bouton Entrer")
+	var portal := interiors.portal_near(p.global_position)
+	assert_eq(portal.get("interior"), it, "devant la porte")
+	assert_eq(Interiors.hint_for(portal), "Entrer : Mairie", "bouton Entrer")
 	await interiors.enter(it)
 	assert_true(Interiors.inside, "dedans")
 	assert_true(it.visible, "intérieur montré")
@@ -130,10 +131,11 @@ func test_enter_and_leave_by_the_door() -> void:
 	assert_true(p.is_on_floor(), "debout sur le plancher")
 	assert_false(p.is_swimming(), "pas sous l'eau à −500 m")
 	assert_almost(p.global_position.y, Interiors.DEPTH, 0.3, "au rez-de-chaussée")
-	assert_eq(interiors.portal_near(p.global_position), null, "loin de la sortie")
+	assert_true(interiors.portal_near(p.global_position).is_empty(), "loin de la sortie")
 	_place(it.to_world(it.plan.exit_door) + Vector3.UP * 0.1)
-	assert_eq(interiors.portal_near(p.global_position), it, "devant la sortie")
-	assert_eq(Interiors.hint_for(it), "Sortir", "bouton Sortir")
+	portal = interiors.portal_near(p.global_position)
+	assert_eq(portal.get("interior"), it, "devant la sortie")
+	assert_eq(Interiors.hint_for(portal), "Sortir", "bouton Sortir")
 	await interiors.leave()
 	assert_false(Interiors.inside, "dehors")
 	assert_false(it.visible, "intérieur caché")
@@ -161,3 +163,57 @@ func test_fall_under_the_floor_puts_her_back() -> void:
 	await physics_frames(2)
 	assert_true(Interiors.inside, "toujours dedans")
 	assert_true(_world.player.global_position.y > Interiors.FALL_BELOW, "remise à l'entrée")
+
+
+func test_museum_plan() -> void:
+	var plan := MuseePlan.new()
+	assert_eq(plan.floors(), [MuseePlan.BASEMENT, 0.0] as Array[float], "sous-sol et rez-de-chaussée")
+	assert_eq(plan.floor_name(0), "sous-sol", "nom du sous-sol")
+	assert_eq(plan.floor_name(1), "rez-de-chaussée", "nom du rez-de-chaussée")
+	assert_eq(plan.room_at(plan.entry), "Atrium", "on entre dans l'atrium")
+	assert_eq(plan.room_at(plan.spots["masque"]), "Salle du Masque d'or", "le masque au fond")
+	assert_eq(plan.room_at(plan.spots["securite"]), "Salle de sécurité", "la sécurité au sous-sol")
+	assert_eq(plan.room_at(plan.spots["quai"]), "Quai de chargement", "le quai au sous-sol")
+	for i in MuseePlan.cases().size():
+		assert_eq(plan.room_at(plan.spots["vitrine_%d" % i]), "Galerie A · Or des Incas", "vitrine %d dans la galerie A" % i)
+	assert_eq(plan.portals.size(), 1, "une porte de service")
+
+
+func test_museum_is_downtown_and_has_a_back_door() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.MUSEE)
+	assert_true(it != null, "le musée a son intérieur")
+	assert_eq(it.doors.size(), 2, "porte principale et quai de chargement")
+	var local := it.svc.transform().affine_inverse() * (it.doors[1]["outside"] as Vector3)
+	assert_true(local.z > LandmarkModel.size_of(LandmarkModel.MUSEE).z * 0.5, "le quai donne derrière le musée")
+	var p := _world.player
+	_place((it.doors[1]["outside"] as Vector3) + Vector3.UP * 0.2)
+	var portal := interiors.portal_near(p.global_position)
+	assert_eq(portal.get("door", -1), 1, "devant le rideau du quai")
+	assert_eq(Interiors.hint_for(portal), "Entrer : Musée (quai de chargement)", "bouton du quai")
+	await interiors.enter(it, 1)
+	assert_eq(it.plan.room_at(it.to_local_point(p.global_position)), "Quai de chargement", "arrivée au quai")
+	assert_eq(Interiors.surface(p.global_position), it.doors[1]["outside"], "la ville l'attend derrière")
+	_place((it.doors[1]["inside"] as Vector3) + Vector3.UP * 0.1)
+	portal = interiors.portal_near(p.global_position)
+	assert_eq(Interiors.hint_for(portal), "Sortir (quai de chargement)", "on ressort par le quai")
+	await interiors.leave(1)
+	assert_true(p.global_position.distance_to(it.doors[1]["outside"]) < 2.0, "dans la rue de derrière")
+
+
+func test_museum_service_stairs_reach_the_basement() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.MUSEE)
+	it.set_active(true)
+	await physics_frames(2)
+	var mid := (MuseePlan.STAIR_TOP + MuseePlan.STAIR_BOTTOM) * 0.5
+	var hit := _ray(it.to_world(Vector3(MuseePlan.STAIR_X, 2.0, mid)), it.to_world(Vector3(MuseePlan.STAIR_X, -6.0, mid)))
+	assert_false(hit.is_empty(), "escalier de service")
+	if not hit.is_empty():
+		assert_between(hit["position"].y - it.global_position.y, MuseePlan.BASEMENT * 0.7, MuseePlan.BASEMENT * 0.3, "à mi-hauteur")
+	for r: Array in it.plan.rooms:
+		var rect: Rect2 = r[1]
+		var y: float = r[2]
+		var c := rect.get_center()
+		var floor_hit := _ray(it.to_world(Vector3(c.x, y + 1.0, rect.end.y - 0.6)), it.to_world(Vector3(c.x, y - 1.0, rect.end.y - 0.6)))
+		assert_false(floor_hit.is_empty(), "plancher : %s" % r[0])
