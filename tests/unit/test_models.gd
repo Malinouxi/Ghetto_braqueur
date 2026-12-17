@@ -98,6 +98,15 @@ func test_every_car_has_its_blender_model() -> void:
 		assert_true(styles.has(style), "un modèle Blender : %s" % style)
 
 
+## Tous les modèles sont lus au chargement : une voiture d'un modèle jamais vu ne
+## fige plus le jeu en apparaissant (relire un maillage attend le fil de rendu).
+func test_vehicle_models_are_read_while_loading() -> void:
+	var count := VehicleModel.preload_models()
+	assert_true(count >= _cars().size(), "toutes les voitures au moins (%d)" % count)
+	for data in _cars():
+		assert_true(BlenderModel._cache.has(VehicleModel.model_path(data)), "%s : déjà lu" % data.display_name)
+
+
 func test_car_models_keep_their_size() -> void:
 	for data in _cars():
 		if data.is_open():

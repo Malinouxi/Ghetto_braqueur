@@ -72,7 +72,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
   temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
-  (elle marche toute seule, joystick tenu : `0,-1` = tout droit).
+  (elle marche toute seule, joystick tenu : `0,-1` = tout droit), `--interieur=<type>[,endroit]`
+  (dans l'intérieur `mairie`, `musee`, `ecole`, `base_militaire`, à la porte ou à un endroit
+  de son plan : `--interieur=musee,socle`).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
   `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
   vu de près).
@@ -290,6 +292,28 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `map.roadworks` de `Roadworks.Site`, objets `cone`, `barriere`, `panneau_travaux`).
   Circulation : `TrafficCar.change_lane`, `Traffic.works_ahead`/`try_change_lane`
   (chantier, dépassement), `yield_time` (sirène derrière : `_check_sirens`).
+- Intérieurs (v1.5, `scripts/world/interiors/`) : construits au lancement sous leur
+  bâtiment, à `Interiors.DEPTH` (Y = −500), mêmes x, z. `Interiors` (nœud de l'île) : portes
+  (`portal_near`, « Entrer : ... »/« Sortir », fondu, `enter`/`leave`/`jump`), statiques
+  `inside`, `here`, `door_index`, remises à zéro par `reset()` ; `Interiors.surface(p)` = la
+  porte par laquelle elle est entrée tant qu'elle est sous `SURFACE_FROM` (la ville, la
+  circulation, les passants et `IslandWorld.actor_position` la suivent). `Interior` : corps
+  statique, lumières, gens (`folk`), gardes, portes `doors` [{name, outside, out_xf,
+  inside, in_xf}]. `InteriorPlan` (`MairiePlan`, `MuseePlan`, `EcolePlan`, `BasePlan` :
+  `Interiors.plan_for(kind)`) : `rooms` (radar, carte, `room_at`), `spots` (endroits des
+  missions et de `--interieur`), `people`, `portals` (portes de sortie en plus),
+  `guards` [position, cap] et `guard_kind`, `floor_name()` ; dessin par `InteriorKit`
+  (dalles, murs à ouvertures, escaliers, plafonniers, panneaux, tableaux). Ajouter un
+  intérieur : un plan, `plan_for`, et un bâtiment de `L.SERVICES` **en fin de liste** (les
+  autres ne bougent pas). Base militaire : `LandmarkModel.BASE` (cour à ciel ouvert,
+  `base_guard_posts()`, `base_hangar_door()`), soldats `SiteGuards` `&"soldat"`
+  (`strict` : dans `zone`, ils tirent dès qu'ils la voient). Gardes dedans :
+  `GangCrew.solid_floors` (`floor_below`, rayon vers le plancher). Police :
+  `PoliceUnits._maintain_raid` (agents à pied entrés par une porte après `RAID_DELAY`),
+  `is_indoors`, arrestation et tirs seulement du même côté. Missions : `StepInterior`
+  (porte → `spot` et pourcentage → sortie ; à la prise, `alarm_stars` et gardes
+  provoqués). Menu Debug : ligne « Intérieur » (`DebugOverlay.interior_text`), entrée
+  « Intérieur : ... ».
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
@@ -529,6 +553,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   Jalon « Monde » (v1.4, `--bench=10 --new-game` sous Xvfb, avant → après) : 515 → 504
   appels à la planque, 532 → 506 au centre-ville, 382 → 388 à la plage, 336 → 370 dans
   Les Hauts (sous le viaduc).
+  Jalon « Intérieurs » (v1.5) : 519 à la planque, 539 au centre-ville, 375 dans la cour de
+  la base ; dedans 140 (mairie), 148 (musée), 149 (école), 164 (bunker). Les modèles des
+  véhicules sont lus au chargement (`VehicleModel.preload_models`) : relire un maillage
+  importé en cours de partie attend le fil de rendu (pic de 430 ms).
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

@@ -320,6 +320,7 @@ func _ready() -> void:
 	# La pluie se prépare sous l'écran de chargement (shaders compilés).
 	weather.warm_up()
 	ShaderWarmup.start(self)
+	VehicleModel.preload_models()
 	for i in 3:
 		await get_tree().process_frame
 	_loading.queue_free()

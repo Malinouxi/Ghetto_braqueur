@@ -446,3 +446,13 @@ func test_interior_heist_enter_take_and_leave() -> void:
 	await physics_frames(3)
 	assert_false(missions.is_running(), "dehors avec le masque : réussi")
 	GameState.wanted.clear(&"test")
+
+
+func test_debug_line_says_where_she_is() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.BASE)
+	await interiors.enter(it)
+	var at := it.to_world(it.plan.spots["prototype"])
+	var text := DebugOverlay.interior_text(it, at, null)
+	assert_true(text.begins_with("Intérieur Bunker · niveau −2 · Hangar secret"), "intérieur, niveau, pièce : %s" % text)
+	assert_true(text.contains("%d gardes" % it.guards.members.size()), "les gardes comptés")

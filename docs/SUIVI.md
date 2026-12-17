@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 12 décembre 2026
+## État au 17 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -24,14 +24,71 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Monde (plan « Évolution du monde », phases 1 et 2) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Intérieurs (même plan, phase 3) | ⏳ prochain jalon, après les retours sur « Monde » |
+| Intérieurs (même plan, phases 3 et 4) | ✅ terminé (7 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Monde (6/6) : mesures, version 1.4.0 ». 588 tests, 0 échec.
+Dernier commit : « Intérieurs (7/7) : compteurs, mesures, version 1.5.0 ». 608 tests, 0 échec.
 
-**Prochaine étape** : les retours du joueur sur la liste « À tester (Monde) » ci-dessous,
-puis le jalon « Intérieurs » (phase 3 du plan : mairie, musée, école, base militaire et son
-bunker, sous l'île à Y = −500, portes qui y mènent ; modèles par scripts Blender si
-possible).
+**Prochaine étape** : les retours du joueur sur les listes « À tester (Intérieurs) » et
+« À tester (Monde) » ci-dessous. Le plan « Évolution du monde » est entièrement fait.
+
+## Jalon « Intérieurs » (plan « Évolution du monde », phases 3 et 4)
+
+Choix du joueur : intérieurs **comme le plan**, sous l'île (Y = −500), base militaire à ciel
+ouvert avec un bunker dessous, dans un second jalon après « Monde ». Adapté au projet : pas
+de scènes `.tscn` par intérieur ni de chargement, tout est construit en code
+(`InteriorKit`) au lancement, sous le bâtiment (mêmes x, z) ; la ville suit la porte
+(`Interiors.surface`) pendant qu'elle est dedans.
+
+1. ✅ **Portes et mairie.** `Interiors` (portes « Entrer : ... », fondu, `inside`,
+   `surface()`), `Interior` (corps statique, lumières, gens), `InteriorPlan` (pièces,
+   endroits, portes de sortie), `InteriorKit` (dalles, murs à ouvertures, escaliers,
+   plafonniers, panneaux). Mairie : hall à damier, portiques, guichets, archives, salle des
+   mariages, escalier double, bureau du maire et son portrait. Radar et carte : plan de
+   l'étage. Ni pluie ni bruits de rue dedans ; musique et lumière d'intérieur.
+2. ✅ **Musée** (`LandmarkModel.MUSEE`, ajouté en fin de `L.SERVICES`) : atrium,
+   galeries, salle du Masque d'or et ses lasers, sous-sol (sécurité, réserves, quai de
+   chargement = seconde porte sur la rue de derrière).
+3. ✅ **École** (`EcolePlan`) : deux étages, gymnase double hauteur, labo de chimie,
+   porte de service des vestiaires.
+4. ✅ **Base militaire Punta Pólvora** (`LandmarkModel.BASE`, à côté de l'aérodrome, rien
+   d'autre n'a bougé) : grillage double et barbelés, portail, miradors, casernement,
+   armurerie, hangar 2 ; **bunker** (`BasePlan`) par le monte-charge : sas, poste de
+   commandement, armurerie, dortoir, bureau du général, hangar secret au niveau −2, rampe
+   qui remonte au hangar 2.
+5. ✅ **Gardes et police.** `InteriorPlan.guards` → `SiteGuards` posés sur les planchers
+   (`GangCrew.solid_floors`, `floor_below`) ; soldats (`&"soldat"`, `strict` : dans
+   l'enceinte (`zone`), ils tirent dès qu'ils la voient). Police : agents à pied qui entrent
+   (`PoliceUnits._maintain_raid` : après `RAID_DELAY` s, par la porte ou une autre),
+   dehors on attend à la porte ; arrestation et tirs seulement du même côté.
+6. ✅ **Missions** (`StepInterior` : porte → endroit et pourcentage → sortie ; à la prise,
+   alarme et gardes) : « Nitro scolaire » (Fredo, acte 1), « Le dossier du maire »
+   (Lebœuf, acte 3), « Le Masque d'or » (Chatarra, acte 3, de nuit), « Surplus de
+   l'armée » (Morue, acte 3).
+7. ✅ **Compteurs et mesures.** Menu Debug (F1) : ligne « Intérieur » (bâtiment, étage,
+   pièce, gardes, policiers entrés), appels de dessin marqués au-delà de 350, entrée
+   « Intérieur : ... » qui fait visiter les intérieurs à la suite. Corrigé en mesurant :
+   la première voiture de chaque modèle qui apparaissait figeait le jeu (relire un
+   maillage importé attend le fil de rendu : 430 ms sous lavapipe, partout sur l'île) ;
+   tous les modèles de véhicules sont maintenant lus sous l'écran de chargement
+   (`VehicleModel.preload_models`).
+
+Mesures (`--bench=10 --new-game`, Xvfb + lavapipe, avant le jalon → après) :
+
+| Lieu | Appels de dessin | Physique (ms) |
+|---|---|---|
+| Planque | 509 → 519 | 4,8 → 4,3 |
+| Centre-ville | 524 → 539 | 6,7 → 6,1 |
+| Aérodrome | 291 → 304 | 2,8 → 3,2 |
+| Base militaire (cour) | 375 | 4,3 |
+| Mairie (dedans) | 140 | 5,8 à 6,6 |
+| Musée (dedans) | 148 | 6,2 à 6,7 |
+| École (dedans) | 149 | 4,0 |
+| Bunker | 164 | 4,4 |
+
+Dedans, la ville ne se dessine plus (on est 500 m sous elle) : les appels de dessin
+tombent à 140-164. L'objectif de 350 du plan n'est tenu qu'en intérieur et dans les
+quartiers peu bâtis ; en ville, on reste autour de 500 comme à la v1.4 (mesure sous
+lavapipe, sans les fusions propres au GPU du téléphone). Version 1.5.0 (code 21).
 
 ## Jalon « Monde » (plan « Évolution du monde », phases 1, 2 et mesures)
 
@@ -303,6 +360,72 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    ressources stables (435 → 436), objets 37 959 → 38 184 ; mémoire 372 → 397 Mo, de moins
    en moins vite (392, 392, 396, 395, 397 les cinq dernières minutes), comme au J6 (réserve
    de passants, urgences et histoires qui se remplissent). Version 1.3.0 (code 19).
+
+## À tester sur le téléphone (Intérieurs, version 1.5.0)
+
+Les numéros servent pour répondre. Commandes de Debug utiles (F1 ou le bouton Debug) :
+« Intérieur : ... » entre directement dans le bâtiment suivant ; téléporter à « Mairie »,
+« Musée d'Art et d'Histoire », « École », « Base militaire Punta Pólvora ».
+
+**Entrer et sortir**
+
+1. Devant la mairie, le musée, l'école : « Entrer : ... », fondu au noir, on est dedans ;
+   « Sortir » à la porte ramène dehors, face à la rue. Pas de chute, pas de mur dans le
+   dos.
+2. Les secondes portes : quai de chargement du musée (rue de derrière), porte de service
+   des vestiaires de l'école, rampe du hangar secret du bunker (sort au hangar 2 de la
+   cour). On ressort bien là où on pense.
+3. Le radar et la carte montrent le plan de l'étage, le nom de la pièce et les portes ;
+   changer d'étage (escaliers de la mairie, de l'école, du musée, grand escalier du
+   bunker) change le plan.
+4. Dedans : lumière correcte de jour comme de nuit, ni pluie ni bruit de rue ; dehors, la
+   rue devant la porte a continué de vivre.
+
+**Les bâtiments**
+
+5. Mairie : hall à damier, portiques, archives, salle des mariages, escalier double,
+   bureau du maire. Musée : atrium, galeries, lasers du Masque d'or, sous-sol. École :
+   couloir des casiers, cantine, gymnase, labo de chimie à l'étage. Quelque chose de raté
+   (objet qui flotte, porte murée, pièce vide) ?
+6. La base militaire à côté de l'aérodrome : grillage, barbelés, miradors, portail,
+   hangar 2 ; le monte-charge au milieu de la cour descend au bunker (sas, poste de
+   commandement, armurerie, dortoir, bureau du général, hangar secret et son prototype).
+7. Images/s dedans (devraient être meilleures que dehors) et dans la cour de la base.
+
+**Gardes et police**
+
+8. Les vigiles de la mairie, du musée et de l'école : arme à la main près d'eux, ou un
+   délit sous leur nez, et ils tirent ; sinon ils la laissent passer.
+9. La base : dans la rue devant, les soldats la laissent tranquille ; dès qu'elle passe
+   le grillage (ou saute dedans) et qu'ils la voient, ils tirent, miradors compris. Pareil
+   dans le bunker. Trop dur ? Pas assez ?
+10. Recherchée, entrer dans un bâtiment : les voitures attendent dehors, et quelques
+    secondes plus tard « La police entre dans le bâtiment ! », des agents à pied la
+    cherchent dedans (plus nombreux avec les étoiles). Ressortir par l'autre porte pour
+    leur échapper.
+11. Plus jamais arrêtée de l'intérieur par un agent resté sur le trottoir.
+
+**Missions**
+
+12. « Nitro scolaire » (Tío Fredo, acte 1) : les bonbonnes du labo de l'école, à ramener
+    au garage.
+13. « Le dossier du maire » (Commissaire Lebœuf, acte 3) : le coffre derrière le portrait,
+    à l'étage de la mairie.
+14. « Le Masque d'or » (Don Chatarra, acte 3, la nuit) : les lasers, le socle, sortie par
+    l'entrée ou le quai, puis la casse.
+15. « Surplus de l'armée » (Capitaine Morue, acte 3) : la cour sous le feu, l'armurerie du
+    bunker, sortie par le monte-charge ou la rampe, livraison au port.
+16. Dans chacune : le repère mène à la porte, puis à l'endroit (avec un pourcentage), puis
+    à la sortie ; à la prise, alarme et étoiles.
+
+**Debug et version**
+
+17. Menu Debug : la ligne « Intérieur » (bâtiment, étage, pièce, gardes, policiers), et
+    les appels de dessin marqués « (> 350) » quand ils dépassent.
+18. Plus de petit gel quand une voiture d'un modèle pas encore vu apparaît (en roulant
+    vers un nouveau quartier, ou devant le musée). Le chargement de l'île n'est pas
+    sensiblement plus long.
+19. L'écran titre affiche 1.5.0 ; la mise à jour garde la partie.
 
 ## À tester sur le téléphone (Monde, version 1.4.0)
 

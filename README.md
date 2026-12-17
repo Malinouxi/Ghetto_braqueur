@@ -20,6 +20,31 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.5 : « Intérieurs »
+
+- **On entre dans les bâtiments** : devant la porte, « Entrer : ... », fondu au noir, et
+  l'on est dedans, sans chargement. Le radar et la carte montrent le plan de l'étage et la
+  pièce. Dedans, ni pluie ni bruit de rue, mais la rue continue de vivre devant la porte.
+- **La mairie** : hall à damier, portiques détecteurs de métaux, guichets, archives, salle
+  des mariages, escalier double au tapis rouge, bureau du maire et son portrait.
+- **Le Musée d'Art et d'Histoire** (nouveau, au centre-ville) : atrium sous verrière,
+  galeries de l'or précolombien et des peintures, le Masque d'or derrière ses lasers ;
+  sous-sol avec salle de sécurité, réserves et quai de chargement qui sort dans la rue de
+  derrière.
+- **L'école** : casiers, cantine, préau, gymnase, et à l'étage salles de classe, labo de
+  chimie, bibliothèque ; porte de service aux vestiaires.
+- **La base militaire Punta Pólvora** (nouvelle, à côté de l'aérodrome) : grillage et
+  barbelés, miradors, casernement, armurerie, hangar ; le monte-charge descend au
+  **bunker** (poste de commandement, armurerie, dortoir, bureau du général) et au hangar
+  secret du prototype, dont la rampe remonte dans la cour.
+- **Gardes** : vigiles armés dans la mairie, le musée et l'école ; soldats qui tirent sur
+  quiconque passe le grillage. **Police** : recherchée, elle peut se cacher dedans, mais
+  au bout de quelques secondes des agents entrent à pied ; ressortir par une autre porte
+  pour leur filer entre les doigts.
+- **Quatre coups** : « Nitro scolaire » (Tío Fredo), « Le dossier du maire » (Commissaire
+  Lebœuf), « Le Masque d'or » (Don Chatarra), « Surplus de l'armée » (Capitaine Morue).
+- Plus de petit gel quand une voiture d'un modèle pas encore croisé apparaît.
+
 ## Version 1.4 : « Évolution du monde »
 
 - **Des tours qui ont de l'allure** : étages en retrait, pyramides, dômes et flèches au
@@ -215,6 +240,13 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   nuit), « Le casse de la Banque Centrale » et « Le partage » (Chucho). Le butin des
   braquages est **marqué** : on l'écoule chez Don Chatarra (moins 30 %), sans étoile.
   Sacs de billets sur le dos : plus lente à pied.
+- **Coups dans les bâtiments** (à part de l'histoire) : « Nitro scolaire » (Tío Fredo, dès
+  l'acte 1 : les bonbonnes du labo de l'école), et à l'acte 3 « Le dossier du maire »
+  (Lebœuf : le coffre de la mairie), « Le Masque d'or » (Don Chatarra, la nuit : le musée),
+  « Surplus de l'armée » (Morue : l'armurerie du bunker de la base militaire).
+- **Intérieurs** : mairie, musée, école et bunker de la base militaire se visitent
+  (« Entrer : ... » devant la porte, plan de l'étage sur le radar) ; vigiles et soldats
+  armés ; recherchée, la police finit par entrer à pied.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.
