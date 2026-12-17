@@ -217,3 +217,45 @@ func test_museum_service_stairs_reach_the_basement() -> void:
 		var c := rect.get_center()
 		var floor_hit := _ray(it.to_world(Vector3(c.x, y + 1.0, rect.end.y - 0.6)), it.to_world(Vector3(c.x, y - 1.0, rect.end.y - 0.6)))
 		assert_false(floor_hit.is_empty(), "plancher : %s" % r[0])
+
+
+func test_school_plan() -> void:
+	var plan := EcolePlan.new()
+	assert_eq(plan.floors(), [0.0, EcolePlan.UPPER] as Array[float], "rez-de-chaussée et étage")
+	assert_eq(plan.floor_name(1), "étage 1", "nom de l'étage")
+	assert_eq(plan.room_at(plan.entry), "Hall", "on entre dans le hall")
+	assert_eq(plan.room_at(plan.spots["proviseur"]), "Bureau du proviseur", "le proviseur en haut")
+	assert_eq(plan.room_at(plan.spots["labo"]), "Laboratoire de chimie", "le labo en haut")
+	assert_eq(plan.room_at(plan.spots["cantine"]), "Cantine", "la cantine")
+	assert_eq(plan.room_at(plan.spots["gymnase"]), "Gymnase", "le gymnase")
+	assert_eq(plan.room_at(plan.spots["vestiaires"]), "Vestiaires", "les vestiaires")
+	assert_eq(plan.room_at(plan.spots["casiers"]), "Couloir des casiers", "les casiers")
+	assert_eq(plan.portals.size(), 1, "une porte des vestiaires")
+
+
+func test_school_stairs_floors_and_back_door() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.ECOLE)
+	assert_true(it != null, "l'école a son intérieur")
+	assert_eq(it.doors.size(), 2, "porte principale et vestiaires")
+	it.set_active(true)
+	await physics_frames(2)
+	var mid := (EcolePlan.STAIR_FROM + EcolePlan.STAIR_TO) * 0.5
+	var hit := _ray(it.to_world(Vector3(EcolePlan.STAIR_X, EcolePlan.UPPER + 1.0, mid)), it.to_world(Vector3(EcolePlan.STAIR_X, -1.0, mid)))
+	assert_false(hit.is_empty(), "escalier de l'étage")
+	if not hit.is_empty():
+		assert_between(hit["position"].y - it.global_position.y, EcolePlan.UPPER * 0.3, EcolePlan.UPPER * 0.7, "à mi-hauteur")
+	for r: Array in it.plan.rooms:
+		var rect: Rect2 = r[1]
+		var y: float = r[2]
+		var c := rect.get_center()
+		var floor_hit := _ray(it.to_world(Vector3(c.x, y + 1.0, rect.end.y - 0.6)), it.to_world(Vector3(c.x, y - 1.0, rect.end.y - 0.6)))
+		assert_false(floor_hit.is_empty(), "plancher : %s" % r[0])
+	var p := _world.player
+	_place((it.doors[1]["outside"] as Vector3) + Vector3.UP * 0.2)
+	var portal := interiors.portal_near(p.global_position)
+	assert_eq(portal.get("door", -1), 1, "devant la porte des vestiaires")
+	await interiors.enter(it, 1)
+	assert_eq(it.plan.room_at(it.to_local_point(p.global_position)), "Vestiaires", "arrivée aux vestiaires")
+	await interiors.leave(1)
+	assert_true(p.global_position.distance_to(it.doors[1]["outside"]) < 2.0, "dehors, sur le côté")
