@@ -31,6 +31,11 @@ const PATHS: Array[String] = [
 	"res://data/missions/chatarra_3.tres",
 	"res://data/missions/chucho_6.tres",
 	"res://data/missions/chucho_7.tres",
+	# Intérieurs : un coup par bâtiment visitable.
+	"res://data/missions/fredo_4.tres",
+	"res://data/missions/leboeuf_3.tres",
+	"res://data/missions/chatarra_4.tres",
+	"res://data/missions/morue_9.tres",
 ]
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].

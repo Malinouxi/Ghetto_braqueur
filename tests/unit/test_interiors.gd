@@ -380,3 +380,69 @@ func test_police_comes_in_on_foot_and_waits_at_the_door() -> void:
 	for i in 10:
 		await physics_frames(1)
 	GameState.wanted.clear(&"test")
+
+
+func test_interior_missions_point_to_real_spots() -> void:
+	var ids := [&"fredo_4", &"leboeuf_3", &"chatarra_4", &"morue_9"]
+	var buildings := {}
+	for path in MissionCatalog.PATHS:
+		var data := load(path) as MissionData
+		if not data.id in ids:
+			continue
+		var steps: Array = data.steps
+		var step: StepInterior = steps[0]
+		var plan := Interiors.plan_for(step.building)
+		assert_true(plan != null, "%s : bâtiment visitable" % data.id)
+		if plan:
+			assert_true(plan.spots.has(step.spot), "%s : point « %s » dans le plan" % [data.id, step.spot])
+		buildings[step.building] = true
+		ids.erase(data.id)
+	assert_eq(ids, [], "les quatre missions sont au catalogue")
+	assert_eq(buildings.size(), 4, "une par bâtiment")
+
+
+func test_interior_heist_enter_take_and_leave() -> void:
+	var interiors := _interiors()
+	_world.gps = Gps.new()
+	_world.gps.map = _world.map
+	_world.gps.tracked = _world.actor_position
+	add_node(_world.gps)
+	var missions := Missions.new()
+	missions.world = _world
+	add_node(missions)
+	var it := interiors.find(LandmarkModel.MUSEE)
+	for g in it.guards.members:
+		g.queue_free()
+	it.guards.members.clear()
+	it.guards.posts.clear()
+	var data := MissionData.new()
+	data.id = &"test_masque"
+	var step := StepInterior.new()
+	step.building = LandmarkModel.MUSEE
+	step.spot = "socle"
+	step.work_time = 1.0
+	step.loot = 1000
+	step.alarm_stars = 2
+	step.text = "Masque"
+	data.steps = [step]
+	missions.start(data)
+	await physics_frames(2)
+	var run := missions.run
+	assert_eq(step.objective(run), step.enter_text, "d'abord entrer")
+	assert_eq(step.target(run), it.door, "le repère à la porte")
+	await interiors.enter(it)
+	assert_eq(step.objective(run), step.work_text, "dedans : au travail")
+	var spot := it.to_world(it.plan.spots["socle"])
+	assert_true(step.target(run).distance_to(spot) < 0.01, "le repère sur le socle")
+	_place(spot + Vector3.UP * 0.1)
+	for i in 90:
+		await physics_frames(1)
+		_world.player.velocity = Vector3.ZERO
+	assert_true(step.taken(run), "le masque est pris")
+	assert_eq(int(run.vars["butin"]), 1000, "dans le sac")
+	assert_eq(GameState.wanted.stars, 2, "l'alarme")
+	assert_true(missions.is_running(), "pas fini tant qu'elle est dedans")
+	await interiors.leave()
+	await physics_frames(3)
+	assert_false(missions.is_running(), "dehors avec le masque : réussi")
+	GameState.wanted.clear(&"test")

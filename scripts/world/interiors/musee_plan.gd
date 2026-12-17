@@ -57,6 +57,7 @@ func _init() -> void:
 	add_room("Quai de chargement", Rect2(DOCK_X, BASE_FRONT, DOCK_EAST - DOCK_X, BASE_BACK - BASE_FRONT), BASEMENT)
 	spots["masque"] = Vector3(0.0, 0.0, 21.0)
 	spots["devant_masque"] = Vector3(0.0, 0.0, 16.5)
+	spots["socle"] = Vector3(0.0, 0.0, 19.6)
 	spots["securite"] = Vector3(-13.0, BASEMENT, 40.0)
 	spots["quai"] = Vector3(10.0, BASEMENT, 36.0)
 	spots["service"] = Vector3(-14.0, 0.0, 24.5)

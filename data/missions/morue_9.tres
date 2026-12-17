@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_interior.gd" id="2_in"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="crate"]
+script = ExtResource("2_in")
+building = &"base_militaire"
+spot = "armurerie"
+work_time = 6.0
+alarm_stars = 3
+enter_text = "Descends au bunker de la base Punta Pólvora : le monte-charge est au milieu de la cour."
+work_text = "Prends la caisse de lunettes de vision nocturne à l'armurerie du bunker"
+out_text = "Sors du bunker : par le monte-charge, ou par la rampe du hangar secret."
+done_toast = "Vingt paires de lunettes de vision nocturne. Le planton a donné l'alerte !"
+text = "Vole les lunettes de vision nocturne du bunker"
+lines = PackedStringArray("morue|Les soldats tirent sur tout ce qui passe le grillage. Même sur les mouettes. Surtout sur les mouettes.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+text = "Sème l'armée et la police."
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "Port"
+radius = 5.0
+no_wanted = true
+wanted_text = "Pas de poursuite jusqu'au port : sème-les d'abord !"
+text = "Apporte la caisse au Capitaine Morue, au port."
+
+[resource]
+script = ExtResource("1_data")
+id = &"morue_9"
+title = "Surplus de l'armée"
+giver = &"morue"
+act = 3
+pitch = "Matelote ! Un client de Carthagène veut des lunettes pour voir la nuit. Pour la pêche, dit-il. La pêche de nuit, sans bateau, avec des lunettes militaires. Je ne juge pas. L'armée en a une caisse au bunker de Punta Pólvora, sous la base de l'aérodrome. Elle n'a pas encore remarqué qu'il lui en manquait une. Elle ne remarque jamais rien."
+intro = PackedStringArray("marisol|Une base militaire. Avec des miradors et des soldats.", "morue|Des appelés, matelote. Dix-neuf ans, et l'envie de rentrer chez maman. Fais-leur peur, ils seront contents d'avoir une histoire à raconter.")
+outro = PackedStringArray("morue|Tu as cambriolé l'armée ! Mon grand-père a fait la guerre dans cette base. Il a volé les mêmes lunettes. Les mêmes, peut-être.", "marisol|Ils ne m'ont pas suivie ?", "morue|L'armée ne poursuit pas. L'armée remplit un formulaire.")
+steps = [SubResource("crate"), SubResource("lose"), SubResource("back")]
+reward = 3500
+requires = Array[StringName]([&"chucho_4"])

@@ -63,6 +63,7 @@ func _init() -> void:
 	add_room("Bibliothèque", Rect2(-4.0, CORRIDOR_END, 8.0, BACK_UP - CORRIDOR_END), UPPER)
 	spots["proviseur"] = Vector3(-9.0, UPPER, 3.0)
 	spots["labo"] = Vector3(10.0, UPPER, 5.5)
+	spots["bonbonnes"] = Vector3(14.5, UPPER, 1.2)
 	spots["cantine"] = Vector3(-14.0, 0.0, 17.0)
 	spots["gymnase"] = Vector3(14.0, 0.0, 22.0)
 	spots["vestiaires"] = Vector3(19.0, 0.0, 4.0)
