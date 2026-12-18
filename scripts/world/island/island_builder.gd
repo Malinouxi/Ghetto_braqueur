@@ -520,6 +520,12 @@ func _build_buildings() -> void:
 	root.add_child(node)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED
+	# Immeubles à boutiques : rez-de-chaussée sans fenêtres (bande sombre des
+	# vitrines). Les autres ont des fenêtres dès le rez-de-chaussée.
+	var shops := {}
+	for sf in map.storefronts:
+		if sf.building >= 0:
+			shops[map.buildings[sf.building]] = true
 	# Collisions : un corps par case de COLLISION_CELL m, pour que la physique ne
 	# teste que les boîtes proches (un seul corps pour toute l'île coûtait cher).
 	var bodies := {}
@@ -539,7 +545,10 @@ func _build_buildings() -> void:
 			var color := b.color
 			color.a = map.zones[b.zone_index - 1].grime if b.zone_index > 0 else 0.0
 			mm.set_instance_color(i, color)
-			var custom := Color(b.window_size, rng.randf(), b.window_floor(), b.position.y + b.size.y)
+			var windows := b.window_size
+			if b.base < 0 and not shops.has(b):
+				windows += 2.0
+			var custom := Color(windows, rng.randf(), b.window_floor(), b.position.y + b.size.y)
 			mm.set_instance_custom_data(i, custom)
 			far.add_building(xform, color, custom)
 			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))

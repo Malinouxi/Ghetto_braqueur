@@ -1,7 +1,8 @@
 // Bâtiments « maquette » : une boîte par bâtiment (MultiMesh), avec fenêtres
 // dessinées en coordonnées du monde, toit plus sombre, et fenêtres allumées
 // au hasard la nuit.
-// INSTANCE_CUSTOM : r = taille des fenêtres, g = graine, b = altitude du sol,
+// INSTANCE_CUSTOM : r = taille des fenêtres (+ 2 : fenêtres aussi au
+// rez-de-chaussée, bâtiment sans vitrine), g = graine, b = altitude du sol,
 // a = altitude du toit. Alpha de la couleur d'instance = saleté du quartier
 // (ZoneData.grime) : dose du crépi taché sur les murs.
 shader_type spatial;
@@ -41,7 +42,10 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float lit = 0.0;
 	float glass = 0.0;
-	float win = custom.r;
+	// r ≥ 2 : rez-de-chaussée d'habitation (pas de vitrine) : fenêtres dès le
+	// premier niveau et pas de bande sombre au pied.
+	bool ground_windows = custom.r >= 2.0;
+	float win = ground_windows ? custom.r - 2.0 : custom.r;
 	vec2 tangent = normalize(vec2(-world_normal.z, world_normal.x));
 	float along = dot(world_pos.xz, tangent);
 	float grime = COLOR.a;
@@ -58,8 +62,11 @@ void fragment() {
 		vec2 f = fract(cell);
 		vec2 id = floor(cell) + vec2(custom.g * 97.0, 0.0);
 		float margin = mix(0.4, 0.12, win);
+		// Étage entier ou rien : couper au milieu d'une fenêtre laissait un
+		// liseré de vitre au-dessus de la bande sombre (bas « masqué »).
+		float first_floor = ground_windows ? 0.0 : 1.0;
 		bool inside = f.x > margin && f.x < 1.0 - margin && f.y > 0.3 && f.y < 0.85
-				&& up > 2.5 && world_pos.y < custom.a - 1.0;
+				&& cell.y >= first_floor && up > 0.4 && world_pos.y < custom.a - 1.0;
 		if (inside) {
 			glass = 1.0;
 			float sky = clamp(world_normal.y + 0.5, 0.0, 1.0);
@@ -75,7 +82,7 @@ void fragment() {
 			col = mix(col, vec3(1.0, 0.82, 0.5), lit);
 		}
 		// Bande sombre au pied (porches, vitrines).
-		if (up < 2.5 && up > 0.4) {
+		if (!ground_windows && up < 2.5 && up > 0.4) {
 			col = mix(col, base * 0.55, 0.6);
 		}
 	}
