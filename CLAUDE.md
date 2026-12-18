@@ -14,7 +14,12 @@ semaine, et répond à une liste numérotée de points à vérifier.
 ## Outils
 
 Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset externe : maillages
-procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : des
+procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exceptions : quelques
+textures CC0 de Poly Haven réduites en cartes de détail rétro (`textures/`, sources dans
+`textures/LICENSES.md` : 128 px, gris, 0,5 = couleur inchangée, mipmaps à l'import ; les
+charger par `load()` à la construction, jamais par `preload`, qui casse l'import à froid
+de la CI) ; `textures/wall_grime.png` = crépi taché des murs de `building.gdshader`, dosé
+par `ZoneData.grime` (alpha de la couleur d'instance). Et des
 modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus nombreux depuis
 la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
 cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,

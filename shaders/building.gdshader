@@ -2,12 +2,17 @@
 // dessinées en coordonnées du monde, toit plus sombre, et fenêtres allumées
 // au hasard la nuit.
 // INSTANCE_CUSTOM : r = taille des fenêtres, g = graine, b = altitude du sol,
-// a = altitude du toit.
+// a = altitude du toit. Alpha de la couleur d'instance = saleté du quartier
+// (ZoneData.grime) : dose du crépi taché sur les murs.
 shader_type spatial;
 render_mode cull_back;
 #include "res://shaders/include/retro.gdshaderinc"
 
 global uniform float night;
+// Crépi taché en gris (0,5 = couleur inchangée), un motif tous les WALL_TILE m.
+// Pixels nets, comme les textures des consoles de 1999.
+uniform sampler2D wall_grime : filter_nearest_mipmap, repeat_enable, hint_default_white;
+const float WALL_TILE = 6.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -34,15 +39,20 @@ void vertex() {
 
 void fragment() {
 	vec3 base = COLOR.rgb;
-	vec3 col = base;
 	float lit = 0.0;
 	float glass = 0.0;
 	float win = custom.r;
+	vec2 tangent = normalize(vec2(-world_normal.z, world_normal.x));
+	float along = dot(world_pos.xz, tangent);
+	float grime = COLOR.a;
+	if (world_normal.y <= 0.5 && grime > 0.0) {
+		float stain = texture(wall_grime, vec2(along, -world_pos.y) / WALL_TILE).r * 2.0;
+		base *= mix(1.0, stain, grime * 0.85);
+	}
+	vec3 col = base;
 	if (world_normal.y > 0.5) {
 		col = base * 0.72;
 	} else if (win > 0.0) {
-		vec2 tangent = normalize(vec2(-world_normal.z, world_normal.x));
-		float along = dot(world_pos.xz, tangent);
 		float up = world_pos.y - custom.b;
 		vec2 cell = vec2(along / 3.6, up / 3.2);
 		vec2 f = fract(cell);

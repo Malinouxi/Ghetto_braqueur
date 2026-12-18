@@ -15,6 +15,10 @@ const L := preload("res://scripts/world/island/island_layout.gd")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BUILDING_SHADER := preload("res://shaders/building.gdshader")
+## Crépi taché (Poly Haven « Concrete Wall 003 », CC0), réduit à 128 px en gris.
+## Chargé à la construction : un preload empêche l'import à froid (CI), les
+## scripts étant compilés avant l'import des images.
+const WALL_GRIME_PATH := "res://textures/wall_grime.png"
 
 const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
@@ -507,6 +511,7 @@ func _build_buildings() -> void:
 		by_chunk[chunk].append(b)
 	var material := ShaderMaterial.new()
 	material.shader = BUILDING_SHADER
+	material.set_shader_parameter(&"wall_grime", load(WALL_GRIME_PATH) as Texture2D)
 	var box := BoxMesh.new()
 	box.material = material
 	far.building_mesh = box
@@ -530,10 +535,13 @@ func _build_buildings() -> void:
 			var b: IslandMap.Building = list[i]
 			var xform := b.transform()
 			mm.set_instance_transform(i, xform)
-			mm.set_instance_color(i, b.color)
+			# Alpha = saleté du quartier : dose de la texture de crépi taché.
+			var color := b.color
+			color.a = map.zones[b.zone_index - 1].grime if b.zone_index > 0 else 0.0
+			mm.set_instance_color(i, color)
 			var custom := Color(b.window_size, rng.randf(), b.window_floor(), b.position.y + b.size.y)
 			mm.set_instance_custom_data(i, custom)
-			far.add_building(xform, b.color, custom)
+			far.add_building(xform, color, custom)
 			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
 			if not bodies.has(cell):
 				var created := _new_body("Batiments_collisions_%d_%d" % [cell.x, cell.y], null, Surfaces.Type.CONCRETE)
