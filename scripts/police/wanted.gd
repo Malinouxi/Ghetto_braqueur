@@ -35,6 +35,8 @@ const CRIMES := {
 	&"braquage": [2, 3.0],
 	&"policier_agresse": [1, 2.0],
 	&"policier_tue": [-1, 5.0],
+	# Course de rue vue par un policier (Bitume 6/6).
+	&"course_de_rue": [1, 1.0],
 }
 ## Chaleur à partir de laquelle on a 1, 2, 3, 4, 5 étoiles.
 const HEAT_FOR_STARS := [0.1, 4.0, 10.0, 20.0, 35.0]

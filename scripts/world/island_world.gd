@@ -70,6 +70,8 @@ var rally: Rally
 ## Courses en mer et dans les airs (J7).
 var boat_race: BoatRace
 var air_race: AirRace
+## Courses de rue la nuit (Bitume 6/6), une par lieu de L.STREET_RACES.
+var street_races: Array[StreetRace] = []
 var stunt_jumps: StuntJumps
 ## Score de cascades (Bitume).
 var stunt_score: StuntScore
@@ -271,6 +273,15 @@ func _ready() -> void:
 	air_race.missions = missions
 	air_race.map = map
 	add_child(air_race)
+	for i in IslandLayout.STREET_RACES.size():
+		var street := StreetRace.new()
+		street.name = "CourseDeRue%d" % (i + 1)
+		street.missions = missions
+		street.traffic = traffic
+		street.police = police
+		street.setup(i, map)
+		add_child(street)
+		street_races.append(street)
 	stunt_jumps = StuntJumps.new()
 	stunt_jumps.name = "SautsUniques"
 	stunt_jumps.map = map
@@ -445,6 +456,11 @@ func _apply_command_line() -> void:
 				gps_target = Vector2(l["position"].x, l["position"].z)
 		elif arg.begins_with("--urgence="):
 			get_tree().create_timer(1.0).timeout.connect(_watch_emergency.bind(StringName(arg.trim_prefix("--urgence="))))
+		elif arg.begins_with("--rue="):
+			# Captures : de nuit, en berline préparée sur la ligne d'une course de
+			# rue (`--rue=N[,depart]` : course lancée).
+			var spec := arg.trim_prefix("--rue=").split(",")
+			get_tree().create_timer(1.0).timeout.connect(_debug_street_race.bind(spec[0].to_int(), spec.size() > 1))
 		elif arg == "--garage":
 			# Captures : deux voitures rangées au garage de la planque, elle en
 			# berline sur l'anneau.
@@ -642,6 +658,30 @@ func _debug_combo(nitro := false) -> void:
 		v.retune(t)
 		v.input_throttle = 1.0
 		Nitro.of(v).fire()
+
+
+func _debug_street_race(n: int, go: bool) -> void:
+	if street_races.is_empty():
+		return
+	var race := street_races[clampi(n, 0, street_races.size() - 1)]
+	if race.course.size() < 2:
+		return
+	var ahead := race.course[1] - race.course[0]
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var at := race.course[0] + Vector3(0.0, 0.5, 0.0)
+	at.y = map.ground_at(at.x, at.z) + 0.5
+	var v := Vehicle.create(load("res://data/vehicles/vendetta_turbo.tres"))
+	v.transform = Transform3D(Basis.looking_at(ahead, Vector3.UP), at)
+	add_child(v)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = Basis.looking_at(-ahead, Vector3.UP).get_euler().y
+	player.camera_rig.snap()
+	race._timer = 0.0
+	race._physics_process(0.0)
+	if go:
+		GameState.add_money(int(race.info()["bet"]))
+		race.start(v)
 
 
 func _debug_garage() -> void:

@@ -64,6 +64,9 @@ préfère. Les actes 4 et 5 se servent de l'équipe (jalon 2, étape 4) et du ga
 
 ## 1. Jalon « Bitume » : cascades, sensations, tuning
 
+> ✅ **Fait** (6 étapes, version 1.4.0, décembre 2026) : détail de ce qui a été fait, et de
+> ce qui a changé par rapport à ce plan, dans [`SUIVI.md`](SUIVI.md) (« Bitume : avancement »).
+
 **Critère de fin** : une balade de 10 minutes en voiture, sans mission, rapporte de l'argent
 et donne envie de battre son record ; le joueur a une voiture « à lui », préparée chez Fredo.
 

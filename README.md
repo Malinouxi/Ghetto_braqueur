@@ -20,6 +20,27 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.4 : « Bitume »
+
+- **Cascades payées** : drift, vol plané, deux roues, contresens, frôler les voitures, passer
+  entre deux voitures de police, forcer un barrage, tonneau. Chaque nouvelle figure fait
+  monter le multiplicateur (×1 à ×5) ; 2,5 s sans figure, le combo est encaissé en dollars
+  (1 500 $ au plus). Un choc casse tout (« ¡ CHOCADO ! »). Record gardé.
+- **Ralenti et arrêts sur image** : une voiture qui saute à côté, le dernier gangster qui
+  tombe, un barrage forcé ; un petit arrêt sur image aux gros chocs et aux coups qui portent.
+  Caméra de côté pendant les grands sauts.
+- **Tuning chez Tío Fredo** (« Préparer » dans le menu de l'atelier) : moteur (3 niveaux),
+  pneus route, sport ou tout-terrain, freins, suspension sport ou rehaussée, blindage,
+  hydrauliques de lowrider (bouton « ¡ HOP ! »), **nitro** (bouton « NITRO ●●● » : trois
+  charges de 2,5 s, une revient toutes les 20 s).
+- **Garage de la planque** : l'anneau orange devant la laverie range la voiture (modèle,
+  couleur, pièces, état). Deux places, quatre pour 5 000 $. Une voiture abîmée revient
+  réparée le lendemain, contre la moitié du prix de Fredo.
+- **Courses de rue la nuit** (21 h à 4 h) : au ghetto, au port et sur le Malecón, trois
+  pilotes attendent sur la grille, phares allumés. « Courir » : mise de 100, 500 ou 2 000 $ ;
+  première, trois fois la mise ; sinon, elle est perdue. Un flic qui voit passer la course :
+  une étoile.
+
 ## Version 1.3 : « Puerto Ghetto vivant »
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
@@ -210,8 +231,19 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   fume, le moteur faiblit puis lâche (épave).
 - **Atelier de Tío Fredo** : s'arrêter en voiture sur l'emplacement bleu devant le garage, puis
   « Atelier de Tío Fredo » : réparer (selon les dégâts), repeindre (120 $, les flics perdent ta
-  trace s'ils ne te voient pas), revendre une voiture volée (3 par jour, selon la gamme et
-  l'état ; pas les voitures de police).
+  trace s'ils ne te voient pas), revendre une voiture volée (3 par jour, selon la gamme, l'état
+  et les pièces montées ; pas les voitures de police), **préparer** : moteur, pneus, freins,
+  suspension, blindage, hydrauliques, nitro (pas sur la police, les services, les bateaux ni
+  ce qui vole).
+- **Garage de la planque** : l'anneau orange « GARAGE » devant la laverie ; arrêtée dessus,
+  « Ranger au garage » : la voiture va sur une place le long du trottoir et ne disparaît plus
+  (2 places, 4 pour 5 000 $). On la reprend en roulant avec.
+- **Cascades** : figures en voiture et à moto (drift, vol plané, deux roues, contresens,
+  frôler, entre deux flics, barrage forcé, tonneau, nitro), multiplicateur jusqu'à ×5, payées
+  en dollars hors mission ; record dans la progression.
+- **Courses de rue** : la nuit, damiers sur la carte (Carrera del Ghetto, del Puerto, del
+  Malecón) ; mise, trois rivaux en voitures préparées, position à l'écran, pot ×3 pour la
+  gagnante.
 - **Jobs** : au volant d'un taxi jaune, « Faire le taxi » (prendre un client au bord du
   trottoir, s'arrêter, le déposer avant la fin du chrono) ; au volant d'un fourgon,
   « Livraisons express » (1 à 3 colis par tournée). Les niveaux s'enchaînent, plus loin et plus

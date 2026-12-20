@@ -23,14 +23,14 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
-| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (5/6) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Bitume (5/6) : garage de la planque ».
+Dernier commit : « Bitume (6/6) : courses de rue la nuit, version 1.4.0 ».
 
-**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
-Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
+**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
+(version 1.4.0) ; ensuite Les Affaires (business en versement automatique, territoires,
 équipe, élection), Cabines (défis, collection, carnet, annexes), puis les actes 4 et 5 (v2.0).
-Questions au joueur avant de commencer : partie 8 du plan.
+Réponses du joueur : partie 8 du plan.
 
 ## Bitume : avancement
 
@@ -138,6 +138,37 @@ ralenti sans réglage.
    l'anneau). Pas fait : une vraie porte de garage dans la façade (la laverie est étroite,
    vitrine sur toute la largeur) ; les bateaux et ce qui vole auront leur place à la villa
    (acte 4).
+6. ✅ **Courses de rue la nuit, version 1.4.0.** `IslandLayout.STREET_RACES` : Carrera del
+   Ghetto (QG des Requins → planque → centre-ville, 950 m, mise 100 $, niveau 0), del Puerto
+   (port → planque → Palmiers, 1 230 m, 500 $, niveau 1), del Malecón (Grande Plage →
+   marina, 1 190 m, 2 000 $, niveau 2). `StreetRace` (hérite de `Race`, nœuds
+   « CourseDeRue1 » à 3) : parcours = itinéraire du GPS (`map.graph.route`) entre départ,
+   points de passage et arrivée, une porte tous les 150 m (`build_course`), rayon 14 m ;
+   ouvert de 21 h à 4 h (`is_open(DayNight.clock)` : le jour, ni bouton ni damier sur la
+   carte). Grille : trois `RacerCar` (hérite de `ResponderCar`, `Traffic.add_free_car`)
+   derrière la ligne, une voie de chaque côté, apparus quand elle est à moins de 140 m, partis
+   au-delà de 190 m ou au lever du jour ; voitures par niveau (`RIVAL_MODELS` : familiale,
+   berline, fourgon ; puis berline, 4x4, buggy moteur 2 ; puis deux Vendetta et une berline
+   moteur 2, pneus sport). Bouton « Courir : mise N $ » : la mise est retirée (refusé sans
+   l'argent), mission de course (`Race.compose`, allure 8 m/s + 45 s, prime 0), rivaux lancés.
+   `RacerCar` : porte suivante à 15 m, vise un point fixe 18 m après la porte dans l'axe du
+   tronçon (sinon nouvel itinéraire à chaque image), vitesse visée = pointe × 0,62 / 0,72 /
+   0,8 selon le niveau × élastique (`band` : ±15 % à 250 m d'écart avec elle), lui cède le
+   passage les 5 premières secondes (ils la percutaient sur la ligne), puis la contourne
+   (`ResponderCar.yields_to_heroine`, `max_speed()` devenue redéfinissable). « POSITION 2/4 »
+   en haut (`current_rank` : rivaux arrivés et plus avancés qu'elle, `progress_at`).
+   Arrivée : première → 3 × la mise ; sinon rien ; meilleur temps dans
+   `flags["record_rue_<n>"]`. Abandon, temps dépassé, mort : mise perdue ; les rivaux
+   repartent (`leave`) et la circulation les efface. Un policier qui la voit pendant la
+   course (`PoliceUnits.witnessed`) : délit `course_de_rue` (une étoile), une fois par
+   course. Capture : `--rue=N[,depart]`. Pas fait : l'attroupement de spectateurs autour de
+   la grille (seulement les voitures, phares allumés), le compte à rebours. Endurance de 10
+   minutes (`--endurance=10`, sans rendu, 15 lieux) : aucune erreur de script, aucun nœud
+   orphelin, ressources 443 → 444, objets 38 015 → 38 974, mémoire 374 → 400 Mo (comme à la
+   v1.3). Version 1.4.0 (code 20).
+   À surveiller (comme l'ambulance à l'étape 1) : `test_firefighters_put_out_a_bin_fire` a
+   raté une fois dans la suite complète, jamais seul (deux passages) ; les deux tests des
+   urgences roulent 150 s de jeu, sans doute sensibles à la charge de la machine.
 
 ## Rétro : avancement
 
@@ -334,6 +365,51 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    ressources stables (435 → 436), objets 37 959 → 38 184 ; mémoire 372 → 397 Mo, de moins
    en moins vite (392, 392, 396, 395, 397 les cinq dernières minutes), comme au J6 (réserve
    de passants, urgences et histoires qui se remplissent). Version 1.3.0 (code 19).
+
+## À tester sur le téléphone (Bitume, version 1.4.0)
+
+Les numéros servent pour répondre (« 4 : trop lent »...). Commandes de Debug utiles :
+téléporter, heure, argent.
+
+**Cascades (étapes 1 et 2)**
+
+1. Rouler 10 minutes sans mission en cherchant les figures : drift, saut, deux roues,
+   contresens, frôler les voitures. Est-ce que ça rapporte assez (ou trop) ? Les textes
+   au-dessus du compteur se lisent-ils en roulant ?
+2. « ENTRE DEUX FLICS » et « BARRAGE FORCÉ » pendant une poursuite : arrivent-ils de temps en
+   temps, ou jamais ?
+3. Un choc qui casse le combo (« ¡ CHOCADO ! ») : juste, ou trop sévère (petits frottements) ?
+4. Ralentis (voiture qui saute à côté, dernier gangster, barrage forcé) et petits arrêts sur
+   image aux gros chocs et aux coups de poing : agréables, trop fréquents, trop longs ?
+5. Caméra de côté pendant les grands sauts (tremplins du volcan) : spectaculaire ou gênante ?
+
+**Tuning et nitro (étapes 3 et 4)**
+
+6. Chez Fredo, « Préparer » : la page des sept pièces tient-elle sur l'écran, les prix se
+   lisent-ils ? Les répliques de Fredo font-elles sourire ?
+7. Moteur 3, freins, suspension sport : la différence se sent-elle au volant ? Pneus
+   tout-terrain sur la plage et au volcan ?
+8. Hydrauliques : le bouton « ¡ HOP ! » fait-il bien sauter la voiture ?
+9. Nitro : poussée, flammes bleues, souffle, champ de vision ; une charge aide-t-elle à semer
+   la police ? Le bouton gêne-t-il un autre bouton ?
+
+**Garage (étape 5)**
+
+10. Devant la planque, l'anneau orange « GARAGE » : ranger une voiture préparée, dormir,
+    revenir le lendemain : même couleur, mêmes pièces ? Les voitures sont-elles bien garées
+    le long du trottoir (pas au milieu de la route) ?
+11. Garage plein : l'agrandissement à 5 000 $ ; une voiture abîmée réparée le lendemain
+    (message du cousin de Chucho) ?
+
+**Courses de rue (étape 6)**
+
+12. La nuit, les damiers sur la carte et les trois voitures sur la grille, phares allumés ;
+    « Courir : mise N $ » au départ.
+13. Les rivaux : trop forts, trop faibles, trop collants ? La course du Malecón (2 000 $)
+    se gagne-t-elle sans tuning ? avec ?
+14. « POSITION 2/4 » : juste pendant toute la course ? Les rivaux se coincent-ils quelque part ?
+15. Une étoile quand un flic voit passer la course : trop souvent ?
+16. Images/s pendant une course de nuit (trois rivaux en physique) et après 20 minutes.
 
 ## À tester sur le téléphone (Rétro et Vie, version 1.3.0)
 

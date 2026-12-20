@@ -149,6 +149,18 @@ const SEA_ROUTE: Array[Vector2] = [
 	Vector2(1430, -670), Vector2(1520, -480), Vector2(1570, -280),
 ]
 
+## Courses de rue la nuit (Bitume 6/6, StreetRace) : départ, points de
+## passage et arrivée (x, z ; recalés sur la route la plus proche, le parcours
+## suit les rues entre eux), mise, niveau des rivaux (0 à 2).
+const STREET_RACES: Array[Dictionary] = [
+	{"name": "Carrera del Ghetto", "start": Vector2(-720, 280), "via": [Vector2(-560, 160)],
+		"finish": Vector2(-50, 420), "bet": 100, "level": 0},
+	{"name": "Carrera del Puerto", "start": Vector2(-930, -60), "via": [Vector2(-560, 160)],
+		"finish": Vector2(-50, -100), "bet": 500, "level": 1},
+	{"name": "Carrera del Malecón", "start": Vector2(-150, 783), "via": [],
+		"finish": Vector2(816, 420), "bet": 2000, "level": 2},
+]
+
 ## Tour de l'île en bateau (J7, BoatRace) : portes à une centaine de mètres
 ## des côtes (la baie du port et le bassin de la marina coupés), dans le sens
 ## inverse des aiguilles d'une montre vu de dessus ; la première est le départ

@@ -20,6 +20,8 @@ var exit := Vector3.ZERO
 var crew_out := false
 ## Appelé quand on lui prend son camion (l'incident fait fuir son équipe).
 var on_stolen := Callable()
+## Pile devant l'héroïne (les pilotes des courses de rue la contournent).
+var yields_to_heroine := true
 var _route := PackedVector2Array()
 var _route_index := 0
 var _route_timer := 0.0
@@ -45,6 +47,11 @@ func leave(target: Vector3, siren := false) -> void:
 	task = Task.LEAVING
 	vehicle.set_siren(siren)
 	_route = PackedVector2Array()
+
+
+## Vitesse visée en ligne droite (m/s).
+func max_speed() -> float:
+	return minf(MAX_SPEED, vehicle.data.top_speed_kmh / 3.6 * 0.85)
 
 
 func arrived() -> bool:
@@ -82,7 +89,7 @@ func _drive_to(target: Vector3, delta: float, park: bool) -> bool:
 	var local := xf.affine_inverse() * aim
 	var angle := atan2(local.x, -local.z)
 	var max_steer := deg_to_rad(vehicle.data.max_steer_deg)
-	var top := minf(MAX_SPEED, vehicle.data.top_speed_kmh / 3.6 * 0.85)
+	var top := max_speed()
 	var target_speed := lerpf(top, 6.0, clampf((absf(angle) - 0.15) / 1.1, 0.0, 1.0))
 	target_speed = minf(target_speed, _corner_speed(pos, top))
 	if park:
@@ -90,7 +97,7 @@ func _drive_to(target: Vector3, delta: float, park: bool) -> bool:
 		target_speed = minf(target_speed, sqrt(2.0 * 5.0 * maxf(d - ARRIVE * 0.6, 0.0)) + 1.0)
 	# Quelqu'un devant : l'héroïne, on pile (et on klaxonne) ; une voiture,
 	# on la contourne par la gauche.
-	if obstacle_gap < 10.0 and obstacle_is_player:
+	if obstacle_gap < 10.0 and obstacle_is_player and yields_to_heroine:
 		target_speed = minf(target_speed, maxf(obstacle_gap - 3.0, 0.0) * 1.2)
 		if obstacle_gap < 6.0 and honk_cooldown <= 0.0:
 			honk()
