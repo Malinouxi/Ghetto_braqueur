@@ -439,9 +439,10 @@ func _apply_command_line() -> void:
 				gps_target = Vector2(l["position"].x, l["position"].z)
 		elif arg.begins_with("--urgence="):
 			get_tree().create_timer(1.0).timeout.connect(_watch_emergency.bind(StringName(arg.trim_prefix("--urgence="))))
-		elif arg == "--combo":
-			# Captures : en berline lancée sur la route, un combo de cascades en cours.
-			get_tree().create_timer(1.0).timeout.connect(_debug_combo)
+		elif arg.begins_with("--combo"):
+			# Captures : en berline lancée sur la route, un combo de cascades en
+			# cours (`--combo=nitro` : nitro monté et lancé).
+			get_tree().create_timer(1.0).timeout.connect(_debug_combo.bind(arg == "--combo=nitro"))
 		elif arg == "--eboueurs":
 			get_tree().create_timer(1.0).timeout.connect(_watch_garbage)
 		elif arg.begins_with("--watch-traffic"):
@@ -607,7 +608,7 @@ func _debug_rally(model: String) -> void:
 
 ## --combo : une berline lancée à 90 km/h sur sa voie, elle au volant, et un
 ## combo de cascades en cours (affichage du score).
-func _debug_combo() -> void:
+func _debug_combo(nitro := false) -> void:
 	var p := player.global_position
 	var track := traffic.nearest_track(p, player.facing())
 	var at := p + player.facing() * 3.0
@@ -625,6 +626,12 @@ func _debug_combo() -> void:
 	v.forget_impacts()
 	player.camera_rig.yaw = Basis.looking_at(heading, Vector3.UP).get_euler().y
 	stunt_score.debug_show()
+	if nitro:
+		var t := VehicleTuning.new()
+		t.nitro = true
+		v.retune(t)
+		v.input_throttle = 1.0
+		Nitro.of(v).fire()
 
 
 func _debug_workshop(parts := false) -> void:

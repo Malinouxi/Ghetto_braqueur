@@ -9,7 +9,8 @@ extends RefCounted
 const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
-		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse"]
+		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse",
+		&"nitro"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -78,6 +79,7 @@ static func make(id: StringName) -> AudioStreamWAV:
 		# Score de cascades (Bitume) : palier du multiplicateur, combo encaissé.
 		&"cascade": return _wav(_fanfare([72, 79], 0.06, 0.22))
 		&"caisse": return _wav(_fanfare([84, 88, 91, 96], 0.05, 0.35))
+		&"nitro": return _wav(_nitro(rng))
 	return _wav(_click())
 
 
@@ -254,6 +256,35 @@ static func _radio(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		var whistle := sin(TAU * phase) * 0.18 * (0.5 + 0.5 * sin(TAU * 7.0 * t))
 		var env := minf(t / 0.02, 1.0) * minf((RADIO_TIME - t) / 0.12, 1.0)
 		out[i] = (band * 0.55 + crackle + whistle) * env * 0.6
+	return out
+
+
+## Nitro (Bitume 4/6) : un « pschhh » qui part fort, souffle qui monte dans
+## les aigus, grondement dessous, et s'éteint en sifflant (durée d'une charge).
+const NITRO_TIME := 2.6
+
+
+static func _nitro(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * NITRO_TIME)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	var band := 0.0
+	var rumble := 0.0
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		# Filtre qui s'ouvre : le souffle monte dans les aigus.
+		var open := lerpf(0.08, 0.55, minf(t / 0.6, 1.0))
+		low += (noise - low) * open
+		band += ((noise - low) - band) * 0.6
+		rumble += (noise - rumble) * 0.015
+		phase += lerpf(900.0, 1500.0, t / NITRO_TIME) / RATE
+		var whistle := sin(TAU * phase) * 0.06
+		var env := minf(t / 0.03, 1.0) * minf((NITRO_TIME - t) / 0.5, 1.0)
+		var burst := 1.0 + 0.8 * exp(-t * 6.0)
+		out[i] = (low * 0.45 + band * 0.25 + rumble * 3.0 + whistle) * env * burst * 0.55
 	return out
 
 

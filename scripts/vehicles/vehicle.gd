@@ -284,6 +284,8 @@ func retune(t: VehicleTuning) -> void:
 	tuning = t if t and not t.is_stock() else null
 	data = tuning.apply(base_data) if tuning else base_data
 	_apply_data_physics()
+	if is_inside_tree():
+		Nitro.fit(self)
 
 
 ## Les données du modèle (celles du .tres, même préparé) : pour reconnaître le

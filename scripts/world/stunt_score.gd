@@ -27,10 +27,11 @@ const COPS := &"flics"
 const ROADBLOCK := &"barrage"
 const ROLL := &"tonneau"
 const LANDING := &"atterrissage"
+const NITRO := &"nitro"
 const NAMES := {
 	DRIFT: "DRIFT", AIR: "VOL PLANÉ", TWO_WHEELS: "DEUX ROUES", WRONG_WAY: "CONTRESENS",
 	NEAR_MISS: "FRÔLÉ !", COPS: "ENTRE DEUX FLICS", ROADBLOCK: "BARRAGE FORCÉ",
-	ROLL: "TONNEAU", LANDING: "ATTERRISSAGE PARFAIT",
+	ROLL: "TONNEAU", LANDING: "ATTERRISSAGE PARFAIT", NITRO: "NITRO !",
 }
 
 ## Encaissé tant de secondes après la dernière figure.
@@ -95,6 +96,8 @@ const ROADBLOCK_SLOW_TIME := 0.8
 ## Tonneau : un tour sur le côté (presque) et retombée sur ses roues.
 const ROLL_TURN := TAU * 0.85
 const ROLL_POINTS := 400.0
+## Une figure faite sous nitro (Bitume 4/6) : bonus, une fois par charge.
+const NITRO_POINTS := 200.0
 
 var traffic: Traffic
 var police: Police
@@ -118,6 +121,8 @@ var _air_time := 0.0
 var _air_points := 0.0
 var _two_wheels_time := 0.0
 var _wrong_way_time := 0.0
+## Charge du nitro qui a déjà donné son bonus (`Nitro.shots`).
+var _nitro_shot := -1
 var _roll := 0.0
 ## Frôlés en attente (id de la voiture → numéro du choc au début du passage)
 ## et dates des derniers frôlés.
@@ -231,6 +236,11 @@ func _bump(figure: StringName) -> void:
 		multiplier += 1
 		if multiplier > 1:
 			SoundKit.ui(&"cascade", -10.0)
+	if figure != NITRO:
+		var n := Nitro.of(_vehicle)
+		if n and n.is_burning() and n.shots != _nitro_shot:
+			_nitro_shot = n.shots
+			trick(NITRO, NITRO_POINTS)
 
 
 ## Total du combo en cours (points × multiplicateur).

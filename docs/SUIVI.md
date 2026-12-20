@@ -23,9 +23,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
-| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (3/6) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (4/6) |
 
-Dernier commit : « Bitume (3/6) : tuning chez Fredo ».
+Dernier commit : « Bitume (4/6) : nitro ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
 Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
@@ -104,6 +104,19 @@ ralenti sans réglage.
    prêts pour le garage. Capture : `--atelier=preparer` (9 000 $, moteur 1 et pneus sport déjà
    montés, page des pièces). Une berline moteur 3 ne démarre pas beaucoup plus fort (ses roues
    patinent déjà) : la différence se fait au-delà de 70 km/h (+3 m/s au bout de 10 s).
+4. ✅ **Nitro.** Septième pièce chez Fredo (`VehicleTuning.NITRO`, 2 500 $, gardée dans
+   `to_dict`). `Nitro` (`vehicles/nitro.gd`, enfant « Nitro » du véhicule, mis ou retiré par
+   `Vehicle.retune` → `Nitro.fit`) : trois charges, une charge pousse 2,5 s (`ACCEL` 7 m/s²
+   × la masse, une force au centre : même quand les roues patinent déjà), seulement la
+   moitié des roues au sol au moins, jusqu'à 1,25 × la vitesse de pointe (la poussée
+   s'efface sur les derniers 15 %) ; une charge revient toutes les 20 s, une par une. Flammes
+   bleues aux échappements : `CPUParticles3D` des fumées de roues (même matériau, donc
+   aucune compilation : pas besoin de `ShaderWarmup`), attachées à la voiture. Souffle
+   `SoundKit` « nitro » (préparé au chargement avec les bruits courts), en 3D sur la voiture.
+   Champ de vision : `CameraRig.fov_kick(12°, 2,5 s)`. Bouton « NITRO ●●● » bleu du HUD (à
+   gauche du bouton « Sortir », sous « ¡ HOP ! » qui y est passé aussi), « ¡ NITRO ! ●●○ »
+   pendant la charge. Cascades : une figure faite sous nitro ajoute « NITRO ! » (200 points,
+   une fois par charge, `Nitro.shots`). Capture : `--combo=nitro`.
 
 ## Rétro : avancement
 

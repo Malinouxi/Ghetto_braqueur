@@ -66,6 +66,9 @@ const STUNT_PITCH := deg_to_rad(-4.0)
 const STUNT_SHARPNESS := 4.0
 var _stunt_left := 0.0
 var _stunt_side := 1.0
+## Champ de vision élargi (nitro, Bitume 4/6) : degrés en plus, secondes.
+var _fov_kick := 0.0
+var _fov_kick_left := 0.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -213,7 +216,21 @@ func stunt_cam_active() -> bool:
 	return _stunt_left > 0.0
 
 
+## Élargit le champ de vision de `degrees` pendant `seconds` (nitro) ; il y
+## entre et en sort en douceur.
+func fov_kick(degrees: float, seconds: float) -> void:
+	_fov_kick = degrees
+	_fov_kick_left = maxf(_fov_kick_left, seconds)
+
+
+## Degrés à ajouter au champ de vision en ce moment (0 : pas d'élargissement).
+func fov_kick_now() -> float:
+	return _fov_kick if _fov_kick_left > 0.0 else 0.0
+
+
 func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
+	var kick := fov_kick_now()
+	_fov_kick_left = maxf(_fov_kick_left - delta, 0.0)
 	if _stunt_left > 0.0 and not _heli_mode:
 		_stunt_left -= delta
 		var ahead := -vehicle.global_basis.z
@@ -237,4 +254,4 @@ func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
 		yaw = lerp_angle(yaw, heading, t)
 		pitch = lerpf(pitch, deg_to_rad(_air_pitch if _heli_mode else vehicle_pitch_deg), t)
 	var speed_ratio := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
-	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio, 1.0 - exp(-2.0 * delta))
+	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio + kick, 1.0 - exp((-5.0 if kick > 0.0 else -2.0) * delta))

@@ -163,6 +163,7 @@ const TUNE_QUIPS := {
 	VehicleTuning.SUSPENSION: "Elle colle à la route comme une facture au pare-brise.",
 	VehicleTuning.ARMOR: "Des plaques de blindage. Les balles rebondissent, les amendes aussi.",
 	VehicleTuning.HYDRAULICS: "¡ Hop ! ¡ Hop ! Tout le quartier va danser derrière toi.",
+	VehicleTuning.NITRO: "Du protoxyde d'azote. Le dentiste du coin m'en vendait, avant son procès.",
 }
 
 

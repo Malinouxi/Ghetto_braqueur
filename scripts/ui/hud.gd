@@ -68,6 +68,8 @@ var _weapon_text := ""
 var _job: Button
 ## Hydrauliques (Bitume 3/6) : la caisse saute.
 var _hop: Button
+## Bouton du nitro (Bitume 4/6) : charges qui restent.
+var _nitro: Button
 var _marker: Control
 var _marker_at := Vector2.ZERO
 var _marker_size := 0.0
@@ -306,9 +308,11 @@ func _build_weapon() -> void:
 	_hop.name = "Hop"
 	_hop.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hop.text = "¡ HOP !"
+	# À gauche du bouton rond « Sortir ».
 	_hop.offset_top = 212
 	_hop.offset_bottom = 268
-	_hop.offset_left = -180
+	_hop.offset_left = -360
+	_hop.offset_right = -190
 	_hop.add_theme_font_size_override("font_size", 26)
 	_hop.add_theme_color_override("font_color", Color(1.0, 0.45, 0.85))
 	_hop.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.85))
@@ -316,6 +320,17 @@ func _build_weapon() -> void:
 	_hop.pressed.connect(_on_hop_pressed)
 	_hop.add_to_group(TouchControls.BLOCKER_GROUP)
 	add_child(_hop)
+	_nitro = _hop.duplicate(0) as Button
+	_nitro.name = "Nitro"
+	_nitro.offset_top = 276
+	_nitro.offset_bottom = 332
+	_nitro.add_theme_font_size_override("font_size", 24)
+	_nitro.add_theme_color_override("font_color", Color(0.45, 0.8, 1.0))
+	_nitro.add_theme_color_override("font_hover_color", Color(0.45, 0.8, 1.0))
+	_nitro.visible = false
+	_nitro.pressed.connect(_on_nitro_pressed)
+	_nitro.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_nitro)
 	_marker = Control.new()
 	_marker.name = "Cible"
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -356,6 +371,12 @@ func _update_job() -> void:
 	_job.text = text
 	_job.visible = not text.is_empty()
 	_hop.visible = _vehicle != null and _vehicle.tuning != null and _vehicle.tuning.hydraulics
+
+
+func _on_nitro_pressed() -> void:
+	var n := Nitro.of(_vehicle)
+	if n:
+		n.fire()
 
 
 func _on_hop_pressed() -> void:
@@ -490,6 +511,10 @@ func _process(delta: float) -> void:
 			_speedo.text = "%03d km/h  %s" % [roundi(_vehicle.get_speed_kmh()), "R" if reverse else str(_vehicle.gear)]
 		_car_health_fill.size.x = 216.0 * _vehicle.health
 		_car_health_fill.color = car_health_color(_vehicle.health)
+	var nitro := Nitro.of(_vehicle)
+	_nitro.visible = nitro != null
+	if nitro:
+		_nitro.text = nitro.button_text()
 
 
 ## Hélicoptère, avion (J7) : vitesse, altimètre (au-dessus du niveau de la

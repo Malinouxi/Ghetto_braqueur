@@ -1,7 +1,7 @@
 class_name VehicleTuning
 extends RefCounted
 ## Pièces montées chez Tío Fredo (Bitume 3/6) : moteur, pneus, freins,
-## suspension, blindage, hydrauliques. `apply` rend une COPIE des données du
+## suspension, blindage, hydrauliques, nitro (4/6). `apply` rend une COPIE des données du
 ## véhicule (les .tres sont partagés par toutes les voitures du même modèle).
 ## `to_dict`/`from_dict` : pour le garage de la planque (sauvegarde).
 
@@ -11,7 +11,8 @@ const BRAKES := &"freins"
 const SUSPENSION := &"suspension"
 const ARMOR := &"blindage"
 const HYDRAULICS := &"hydrauliques"
-const PARTS: Array[StringName] = [ENGINE, TIRES, BRAKES, SUSPENSION, ARMOR, HYDRAULICS]
+const NITRO := &"nitro"
+const PARTS: Array[StringName] = [ENGINE, TIRES, BRAKES, SUSPENSION, ARMOR, HYDRAULICS, NITRO]
 
 ## Moteur, niveaux 1 à 3 : puissance et force motrice ×, vitesse de pointe ×.
 const ENGINE_POWER: Array[float] = [1.0, 1.12, 1.25, 1.4]
@@ -32,6 +33,8 @@ const ARMOR_ADD: Array[float] = [0.0, 0.3, 0.6]
 const ARMOR_MASS: Array[float] = [1.0, 1.08, 1.15]
 const ARMOR_PRICES: Array[int] = [0, 3000, 6000]
 const HYDRAULICS_PRICE := 1500
+## Nitro (Bitume 4/6) : trois charges qui reviennent seules (`Nitro`).
+const NITRO_PRICE := 2500
 ## Le blindage ne dépasse pas ça (rien n'est indestructible).
 const MAX_ARMOR := 0.85
 
@@ -41,11 +44,13 @@ var brakes := 0
 var suspension := 0
 var armor := 0
 var hydraulics := false
+var nitro := false
 
 
 ## Rien de monté ?
 func is_stock() -> bool:
-	return engine == 0 and tires < 0 and brakes == 0 and suspension == 0 and armor == 0 and not hydraulics
+	return engine == 0 and tires < 0 and brakes == 0 and suspension == 0 and armor == 0 and not hydraulics \
+			and not nitro
 
 
 ## Les données du véhicule avec les pièces montées (copie de `base`).
@@ -100,6 +105,7 @@ func level(part: StringName) -> int:
 		SUSPENSION: return suspension
 		ARMOR: return armor
 		HYDRAULICS: return 1 if hydraulics else 0
+		NITRO: return 1 if nitro else 0
 	return 0
 
 
@@ -123,6 +129,8 @@ static func options(part: StringName) -> Array:
 			return [[1, "Blindage léger", ARMOR_PRICES[1]], [2, "Blindage lourd", ARMOR_PRICES[2]]]
 		HYDRAULICS:
 			return [[1, "Hydrauliques de lowrider", HYDRAULICS_PRICE]]
+		NITRO:
+			return [[1, "Nitro « Cohete » (3 charges)", NITRO_PRICE]]
 	return []
 
 
@@ -160,6 +168,7 @@ func set_level(part: StringName, value: int) -> void:
 		SUSPENSION: suspension = clampi(value, 0, 2)
 		ARMOR: armor = clampi(value, 0, 2)
 		HYDRAULICS: hydraulics = value > 0
+		NITRO: nitro = value > 0
 
 
 ## Ce qu'ont coûté les pièces montées.
@@ -171,6 +180,8 @@ func value() -> int:
 		total += SUSPENSION_PRICE
 	if hydraulics:
 		total += HYDRAULICS_PRICE
+	if nitro:
+		total += NITRO_PRICE
 	return total
 
 
@@ -180,7 +191,7 @@ func duplicate_tuning() -> VehicleTuning:
 
 func to_dict() -> Dictionary:
 	return {"moteur": engine, "pneus": tires, "freins": brakes, "suspension": suspension,
-		"blindage": armor, "hydrauliques": hydraulics}
+		"blindage": armor, "hydrauliques": hydraulics, "nitro": nitro}
 
 
 static func from_dict(d: Dictionary) -> VehicleTuning:
@@ -191,4 +202,5 @@ static func from_dict(d: Dictionary) -> VehicleTuning:
 	t.suspension = clampi(int(d.get("suspension", 0)), 0, 2)
 	t.armor = clampi(int(d.get("blindage", 0)), 0, 2)
 	t.hydraulics = bool(d.get("hydrauliques", false))
+	t.nitro = bool(d.get("nitro", false))
 	return t

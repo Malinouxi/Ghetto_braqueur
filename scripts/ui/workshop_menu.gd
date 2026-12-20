@@ -73,7 +73,7 @@ func _ready() -> void:
 	box.add_child(_parts)
 	for part in VehicleTuning.PARTS:
 		var b := _button(Color(0.35, 0.12, 0.4))
-		b.custom_minimum_size = Vector2(395, 66)
+		b.custom_minimum_size = Vector2(395, 60)
 		b.add_theme_font_size_override("font_size", 19)
 		b.pressed.connect(_on_part.bind(part))
 		_parts.add_child(b)
@@ -133,7 +133,8 @@ func _on_part(part: StringName) -> void:
 static func part_text(v: Vehicle, part: StringName) -> String:
 	var t := v.tuning if v.tuning else VehicleTuning.new()
 	var names := {VehicleTuning.ENGINE: "MOTEUR", VehicleTuning.TIRES: "PNEUS", VehicleTuning.BRAKES: "FREINS",
-		VehicleTuning.SUSPENSION: "SUSPENSION", VehicleTuning.ARMOR: "BLINDAGE", VehicleTuning.HYDRAULICS: "HYDRAULIQUES"}
+		VehicleTuning.SUSPENSION: "SUSPENSION", VehicleTuning.ARMOR: "BLINDAGE", VehicleTuning.HYDRAULICS: "HYDRAULIQUES",
+		VehicleTuning.NITRO: "NITRO"}
 	var title: String = names.get(part, String(part))
 	var now := ""
 	match part:
@@ -147,6 +148,8 @@ static func part_text(v: Vehicle, part: StringName) -> String:
 			now = " : %s" % ["d'origine", "sport", "rehaussée"][t.suspension]
 		VehicleTuning.HYDRAULICS:
 			now = " : oui" if t.hydraulics else ""
+		VehicleTuning.NITRO:
+			now = " : oui" if t.nitro else ""
 	if not VehicleTuning.part_refusal(v.model_data(), part).is_empty():
 		return "%s\npas sur ce véhicule" % title
 	var next := t.next_option(part, v.model_data())
