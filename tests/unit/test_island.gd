@@ -46,6 +46,10 @@ const LANDMARK_ZONES := {
 	"Plaza Las Palmeras": &"moyen",
 	"Banque Centrale": &"centre",
 	"Bijouterie Oro Puro": &"centre",
+	"Arcade Galaxia": &"centre",
+	"VHS Paradiso": &"centre",
+	"Discothèque Saturno": &"centre",
+	"Food truck Cubano": &"plage",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du

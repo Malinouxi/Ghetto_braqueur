@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BusinessData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/business/business_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo"
+display_name = "Taller Tío Fredo"
+building = &"garage"
+price = 4000
+income = 200
+perk = &"tuning"
+perk_text = "−20 % sur tout le tuning chez Fredo"
+sale_sign = "SE BUSCA SOCIO"
+sold_line = "Fredo : « Associée ? Bon. Mais c'est moi qui garde la clé à molette. »"

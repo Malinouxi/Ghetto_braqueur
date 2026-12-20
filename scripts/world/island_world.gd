@@ -83,6 +83,8 @@ var site_guards: Array[SiteGuards] = []
 var workshop: Workshop
 ## Garage de la planque (Bitume 5/6).
 var garage: Garage
+## Les business à vendre (Les Affaires 1/6).
+var businesses: Businesses
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -254,6 +256,10 @@ func _ready() -> void:
 	port_business.name = "AffairesDuPort"
 	port_business.world = self
 	add_child(port_business)
+	businesses = Businesses.new()
+	businesses.name = "Affaires"
+	businesses.setup(map)
+	add_child(businesses)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -465,6 +471,10 @@ func _apply_command_line() -> void:
 			# Captures : deux voitures rangées au garage de la planque, elle en
 			# berline sur l'anneau.
 			get_tree().create_timer(1.0).timeout.connect(_debug_garage)
+		elif arg.begins_with("--affaire="):
+			# Captures : devant le comptoir d'un business (`--affaire=arcade` ;
+			# `,achete` : à elle, la caisse pleine).
+			get_tree().create_timer(1.0).timeout.connect(_debug_business.bind(arg.trim_prefix("--affaire=").split(",")))
 		elif arg.begins_with("--combo"):
 			# Captures : en berline lancée sur la route, un combo de cascades en
 			# cours (`--combo=nitro` : nitro monté et lancé).
@@ -700,6 +710,27 @@ func _debug_garage() -> void:
 	add_child(v)
 	player.enter_vehicle(v)
 	player.camera_rig.yaw = garage.bay.basis.get_euler().y + PI * 0.8
+	player.camera_rig.snap()
+
+
+func _debug_business(args: PackedStringArray) -> void:
+	var b := Businesses.find(StringName(args[0]))
+	if b == null or businesses == null or businesses.counters.get(b.id, Vector3.INF) == Vector3.INF:
+		push_warning("--affaire : business inconnu « %s »" % args[0])
+		return
+	if args.size() > 1 and args[1] == "achete":
+		Businesses._records()[String(b.id)] = {"jour": GameState.day, "caisse": b.income * b.cap_days}
+		businesses._refresh_sign(b)
+	var counter: Vector3 = businesses.counters[b.id]
+	var svc_yaw := 0.0
+	for svc in map.services:
+		if svc.kind == b.building:
+			svc_yaw = svc.yaw
+			break
+	# Devant le comptoir, dos à la rue, la caméra un peu de côté.
+	var out := Basis(Vector3.UP, svc_yaw) * Vector3.BACK
+	player.place(Transform3D(Basis(Vector3.UP, svc_yaw + PI), counter + Vector3.UP * 0.1 - out * 0.3))
+	player.camera_rig.yaw = svc_yaw + PI + 0.5
 	player.camera_rig.snap()
 
 

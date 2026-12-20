@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BusinessData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/business/business_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"videoclub"
+display_name = "VHS Paradiso"
+building = &"videoclub"
+price = 12000
+income = 600
+perk = &"receleur"
+perk_text = "Don Chatarra ne prend plus que 20 % (le vidéo-club blanchit)"
+sale_sign = "SE VENDE"
+sold_line = "Le gérant : « Les cassettes du rayon du fond, tu ne les loues pas. Tu les blanchis. »"

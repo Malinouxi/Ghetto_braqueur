@@ -142,6 +142,17 @@ func clear(reason: StringName) -> void:
 		cleared.emit(reason)
 
 
+## Une étoile de moins (l'alibi du Saturno, Les Affaires 1/6) : la chaleur
+## redescend au seuil de l'étoile d'en dessous ; à une étoile, plus personne
+## ne la cherche.
+func drop_star(reason: StringName) -> void:
+	if stars <= 1:
+		clear(reason)
+		return
+	heat = minf(heat, HEAT_FOR_STARS[stars - 2])
+	_set_stars(stars - 1)
+
+
 func _set_stars(n: int) -> void:
 	if n == stars:
 		return

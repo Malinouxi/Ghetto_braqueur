@@ -323,6 +323,7 @@ func _draw_map() -> void:
 		_canvas.draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
 		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
+	_draw_businesses(font)
 	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.
 	if world.missions:
 		for g: MissionGiver in world.missions.givers.values():
@@ -338,6 +339,25 @@ func _draw_map() -> void:
 		_canvas.draw_colored_polygon(diamond, OUTLINE)
 		_canvas.draw_colored_polygon(PackedVector2Array([t + Vector2(0, -10), t + Vector2(7, 0), t + Vector2(0, 10), t + Vector2(-7, 0)]), ROUTE_COLOR)
 	_draw_player()
+
+
+## Couche « Affaires » (Les Affaires 1/6) : un dollar rose sur ce qui est à
+## elle (et ce qui attend dans la caisse), barré sur ce qui est à vendre.
+func _draw_businesses(font: Font) -> void:
+	if world.businesses == null:
+		return
+	for b in world.businesses.list:
+		var c: Vector3 = world.businesses.counters.get(b.id, Vector3.INF)
+		if c == Vector3.INF:
+			continue
+		var at := to_screen(Vector2(c.x, c.z)) + Vector2(14, -14)
+		var mine := Businesses.owns(b.id)
+		Radar.draw_dollar(_canvas, at, mine, 1.1)
+		var cash := Businesses.cash_in(b.id)
+		if mine and cash > 0:
+			var text := "%d $" % cash
+			_canvas.draw_string_outline(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+			_canvas.draw_string(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Businesses.PINK)
 
 
 func _service_named(landmark_name: String) -> IslandMap.Service:

@@ -587,6 +587,20 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			hideout.sleep()
 		return
+	# Devant le comptoir d'un business (Les Affaires 1/6) : l'acheter, vider
+	# sa caisse, un cubano, un alibi.
+	var affairs := Businesses.current
+	var affair := affairs.near(global_position) if affairs else null
+	if affair:
+		var text := Businesses.hint_for(affair)
+		if not text.is_empty():
+			_nearby_vehicle = null
+			_set_hint(text)
+			if Input.is_action_just_pressed(&"interact"):
+				var said := Businesses.act(affair)
+				if not said.is_empty():
+					EventBus.toast_requested.emit(said)
+			return
 	# Recherchée, devant une cabine : un coup de fil à Lebœuf (acte 2).
 	var map := Missions.current.world.map if Missions.current and Missions.current.world else null
 	if map and Bribe.available(map, global_position):

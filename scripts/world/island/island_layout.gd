@@ -373,6 +373,12 @@ const SERVICES: Array[Dictionary] = [
 	# Braquages (J8), à la suite : rien ne bouge avant.
 	{"kind": &"banque", "name": "Banque Centrale", "near": "Centre-ville", "distance": 60.0},
 	{"kind": &"bijouterie", "name": "Bijouterie Oro Puro", "near": "Centre-ville", "distance": 250.0},
+	# Les Affaires (1/6), à la suite : les business à vendre (BusinessData).
+	# `street` : seulement le long de cette rue.
+	{"kind": &"arcade", "name": "Arcade Galaxia", "near": "Centre-ville", "distance": 200.0, "street": "Rue de l'Arcade"},
+	{"kind": &"videoclub", "name": "VHS Paradiso", "near": "Centre-ville", "distance": 200.0, "street": "Rue du Vidéo-Club"},
+	{"kind": &"disco", "name": "Discothèque Saturno", "near": "Centre-ville", "distance": 250.0},
+	{"kind": &"foodtruck", "name": "Food truck Cubano", "near": "Grande Plage", "distance": 70.0},
 ]
 
 ## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du

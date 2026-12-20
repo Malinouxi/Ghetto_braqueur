@@ -18,13 +18,18 @@ func spot(run: MissionRun) -> Vector3:
 
 
 func payout(run: MissionRun) -> int:
-	return roundi(int(run.vars.get("butin", 0)) * (1.0 - commission))
+	return roundi(int(run.vars.get("butin", 0)) * (1.0 - rate()))
+
+
+## Sa commission : moins avec le vidéo-club (Les Affaires 1/6).
+func rate() -> float:
+	return Businesses.fence_commission(commission)
 
 
 func objective(run: MissionRun) -> String:
 	if GameState.wanted.stars > 0:
 		return wanted_text
-	return "%s ($%d, moins %d %%)" % [text, int(run.vars.get("butin", 0)), roundi(commission * 100.0)]
+	return "%s ($%d, moins %d %%)" % [text, int(run.vars.get("butin", 0)), roundi(rate() * 100.0)]
 
 
 func target(run: MissionRun) -> Vector3:

@@ -24,13 +24,32 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
+| Les Affaires (plan « Fun ») | en cours : étape 1/6 faite (business, caisse à vider) |
 
-Dernier commit : « Bitume (6/6) : courses de rue la nuit, version 1.4.0 ».
+Dernier commit : « Les Affaires (1/6) : acheter des business, vider leur caisse ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
-(version 1.4.0) ; ensuite Les Affaires (business en versement automatique, territoires,
+(version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
 équipe, élection), Cabines (défis, collection, carnet, annexes), puis les actes 4 et 5 (v2.0).
 Réponses du joueur : partie 8 du plan.
+
+## Les Affaires : avancement
+
+Deuxième jalon du plan « Fun » ([`PLAN_FUN.md`](PLAN_FUN.md), partie 2), lancé le 20
+décembre. Changement du joueur au lancement : les business ont une **caisse à vider sur
+place** (récupération), plus de versement automatique (le port garde le sien).
+
+1. ✅ **Acheter des business, vider la caisse.** Cinq business : Taller Tío Fredo (associée,
+   4 000 $, 200 $ par jour, −20 % sur le tuning), Arcade Galaxia (8 000 $, 400 $, Rue de
+   l'Arcade), VHS Paradiso (12 000 $, 600 $, Rue du Vidéo-Club, receleur à 20 %), Food truck
+   Cubano (5 000 $, 250 $, Grande Plage, cubano gratuit = soin complet), Discothèque Saturno
+   (25 000 $, 1 200 $, centre-ville, un alibi par jour = une étoile de moins). Quatre
+   nouveaux bâtiments en boîtes (`LandmarkModel`, en fin de `L.SERVICES` : seuls les
+   immeubles autour d'eux ont bougé), lieux du GPS. Panneau « SE VENDE » et son prix, puis
+   « ¡ DE LA CHISPA ! » en rose ; caisse remplie chaque jour à partir du lendemain de
+   l'achat, plafond trois jours, toast quand les caisses se remplissent ; carte : dollar
+   rose (et la caisse) ou gris barré. Capture `--affaire=<id>[,achete]`. 11 tests
+   (`test_businesses`), 633 en tout.
 
 ## Bitume : avancement
 

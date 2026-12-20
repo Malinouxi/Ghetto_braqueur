@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BusinessData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/business/business_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"saturno"
+display_name = "Discothèque Saturno"
+building = &"disco"
+price = 25000
+income = 1200
+perk = &"alibi"
+perk_text = "Un alibi par jour : une étoile de moins"
+sale_sign = "SE VENDE"
+sold_line = "Le patron : « Ici, tout le monde t'a vue danser depuis 20 h. Tous les soirs. »"

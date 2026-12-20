@@ -64,7 +64,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--eboueurs` (un camion poubelle part devant elle), `--urgence=feu|malaise|bagarre` (une urgence devant elle, secours lancés ; ou une histoire : `voleur`, `montres`, `mariage`, `predicateur`, `tournage`), `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
+  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause),
@@ -484,6 +484,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `build_course` sur `map.graph.route`, ouvert 21 h à 4 h : `is_open`), rivaux `RacerCar`
   (hérite de `ResponderCar` : `launch`, `progress_at`, élastique `band`) ;
   `ResponderCar.max_speed()` et `yields_to_heroine` ; délit `course_de_rue`.
+- Affaires (Les Affaires 1/6) : `BusinessData` (`data/business/*.tres`, `Businesses.PATHS` :
+  bâtiment `building`, prix, `income`, `cap_days`, `perk`) ; `Businesses` (« Affaires » de
+  l'île, `Businesses.current`, `IslandWorld.businesses`) : comptoir par business
+  (`LandmarkModel.counter_local`), panneau « SE VENDE » puis « DE LA CHISPA », caisse
+  `flags["affaires"]` (`accrue` par jour jusqu'au plafond, `collect` sur place), achat
+  `buy`, bouton `hint_for`/`act` (branché dans `Player._update_interaction`). Avantages :
+  `tuning_price` (Fredo, `Workshop.tune` et `WorkshopMenu`), `fence_commission`
+  (`StepFence.rate()`), cubano (soin), alibi (`Wanted.drop_star`, `flags["alibi_jour"]`).
+  Bâtiments `LandmarkModel.ARCADE`, `VIDEOCLUB`, `DISCO`, `FOODTRUCK` en fin de
+  `L.SERVICES` (clé `street` : le long de cette rue). Carte : `Radar.draw_dollar`. Le port
+  (`PortBusiness`) garde son versement automatique.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

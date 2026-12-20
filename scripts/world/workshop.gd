@@ -179,8 +179,9 @@ func tune(v: Vehicle, part: StringName) -> Array:
 	var option := t.next_option(part, v.model_data())
 	if option.is_empty():
 		return [false, "Plus fort que ça, petite, ça s'appelle une fusée."]
-	if not GameState.spend(int(option[2])):
-		return [false, "%d $ ? Tu as vu ton porte-monnaie ? Reviens avec du liquide." % int(option[2])]
+	var price := Businesses.tuning_price(int(option[2]))
+	if not GameState.spend(price):
+		return [false, "%d $ ? Tu as vu ton porte-monnaie ? Reviens avec du liquide." % price]
 	t.set_level(part, int(option[0]))
 	v.retune(t)
 	return [true, TUNE_QUIPS.get(part, "Voilà.")]

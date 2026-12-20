@@ -35,6 +35,8 @@ const SERVICE_COLORS := {
 	&"poste": Color(1.0, 0.85, 0.15), &"ecole": Color(0.3, 0.75, 0.4), &"garage": Color(1.0, 0.55, 0.1),
 	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
 	&"hangar": Color(0.5, 0.7, 0.95),
+	&"arcade": Color(0.3, 1.0, 0.85), &"videoclub": Color(0.95, 0.8, 0.3), &"disco": Color(1.0, 0.4, 0.85),
+	&"foodtruck": Color(0.9, 0.3, 0.2),
 }
 
 var world: IslandWorld
@@ -261,6 +263,20 @@ static func draw_service(ci: CanvasItem, at: Vector2, kind: StringName, scale :=
 	else:
 		ci.draw_circle(at, r, Color(0.15, 0.3, 0.75))
 		ci.draw_colored_polygon(WantedHud.star_points(at, 6.5 * scale), Color(1.0, 0.85, 0.3))
+
+
+## Un business (Les Affaires 1/6) : un dollar sur un rond rose s'il est à
+## elle, gris et barré s'il est à vendre.
+static func draw_dollar(ci: CanvasItem, at: Vector2, mine: bool, scale := 1.0) -> void:
+	var r := 8.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Businesses.PINK if mine else Color(0.45, 0.45, 0.48))
+	var font := ThemeDB.fallback_font
+	var size := int(15 * scale)
+	var w := font.get_string_size("$", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	ci.draw_string(font, at + Vector2(-w * 0.5, size * 0.36), "$", HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1))
+	if not mine:
+		ci.draw_line(at + Vector2(-r, r) * 0.75, at + Vector2(r, -r) * 0.75, Color(0.9, 0.15, 0.15), 2.5 * scale)
 
 
 static func draw_caller(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:

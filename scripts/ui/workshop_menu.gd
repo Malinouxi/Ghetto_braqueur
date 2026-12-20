@@ -155,7 +155,7 @@ static func part_text(v: Vehicle, part: StringName) -> String:
 	var next := t.next_option(part, v.model_data())
 	if next.is_empty():
 		return "%s%s\nau maximum" % [title, now]
-	return "%s%s\n%s · %d $" % [title, now, next[1], int(next[2])]
+	return "%s%s\n%s · %d $" % [title, now, next[1], Businesses.tuning_price(int(next[2]))]
 
 
 func close() -> void:

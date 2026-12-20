@@ -1,0 +1,292 @@
+class_name Businesses
+extends Node3D
+## Les Affaires (1/6) : les business à vendre de Puerto Ghetto (BusinessData).
+##
+## Devant chacun, un panneau « SE VENDE » et son prix ; le bouton Action
+## l'achète. À elle, il met chaque jour son rapport dans sa **caisse** (à
+## partir du lendemain de l'achat, jours sautés compris), jusqu'à `cap_days`
+## jours de rapport : elle vient la vider sur place. Son panneau devient le
+## néon rose « DE LA CHISPA ».
+##
+## Avantages (`perk`) : −20 % sur le tuning de Fredo, commission du receleur
+## réduite (vidéo-club), un cubano gratuit (soin complet) au food truck, un
+## alibi par jour à la discothèque (une étoile de moins).
+##
+## Sauvegarde : `GameState.flags["affaires"]` = {id: {"jour": dernier jour
+## compté, "caisse": somme dans la caisse}} ; un business absent n'est pas à
+## elle. Le port (PortBusiness) garde son versement automatique.
+
+const PATHS: Array[String] = [
+	"res://data/business/fredo.tres",
+	"res://data/business/arcade.tres",
+	"res://data/business/videoclub.tres",
+	"res://data/business/foodtruck.tres",
+	"res://data/business/saturno.tres",
+]
+const FLAG := "affaires"
+## Dernier jour où l'alibi de la discothèque a servi.
+const ALIBI_FLAG := "alibi_jour"
+
+const PERK_TUNING := &"tuning"
+const PERK_FENCE := &"receleur"
+const PERK_CUBANO := &"cubano"
+const PERK_ALIBI := &"alibi"
+const TUNING_FACTOR := 0.8
+const FENCE_DISCOUNT := 0.1
+
+## Distance (m) au comptoir pour acheter, vider la caisse ou profiter.
+const RANGE := 2.4
+const CHECK_EVERY := 1.0
+## Rose Chispa (comme le hors-bord du port).
+const PINK := Color(1.0, 0.35, 0.65)
+const SALE_COLOR := Color(1.0, 0.85, 0.3)
+const SIGN_HEIGHT := 2.9
+const SIGN_RANGE := 140.0
+
+const FILLED_TOAST := "Tes affaires ont rempli leurs caisses : %d $ à récupérer."
+const COLLECT_LINES: Array[String] = [
+	"Caisse vidée : +%d $. Le gérant compte ses doigts après la poignée de main.",
+	"+%d $. « Tout est là, patronne. Enfin, presque tout. Enfin, tout. »",
+	"+%d $ en petites coupures qui sentent le café et la peur.",
+]
+const CUBANO_TOAST := "Un cubano de Doña Pilar : jambon, porc, fromage, cornichon. Tu revis."
+const ALIBI_TOAST := "Tout le Saturno jure que tu danses ici depuis 20 h. Une étoile de moins."
+
+static var current: Businesses
+
+## Les business, dans l'ordre de PATHS.
+var list: Array[BusinessData] = []
+## id → comptoir (repère monde), Vector3.INF si son bâtiment manque.
+var counters := {}
+var _signs := {}
+var _timer := 0.0
+
+
+static func data_list() -> Array[BusinessData]:
+	var out: Array[BusinessData] = []
+	for path in PATHS:
+		out.append(load(path) as BusinessData)
+	return out
+
+
+static func find(id: StringName) -> BusinessData:
+	for b in data_list():
+		if b.id == id:
+			return b
+	return null
+
+
+static func _records() -> Dictionary:
+	var r: Variant = GameState.flags.get(FLAG)
+	if not r is Dictionary:
+		r = {}
+		GameState.flags[FLAG] = r
+	return r
+
+
+static func owns(id: StringName) -> bool:
+	return _records().has(String(id))
+
+
+static func owns_perk(perk: StringName) -> bool:
+	for b in data_list():
+		if b.perk == perk and owns(b.id):
+			return true
+	return false
+
+
+## Ce qu'il y a dans la caisse (0 si ce n'est pas à elle).
+static func cash_in(id: StringName) -> int:
+	var rec: Variant = _records().get(String(id))
+	return int(rec["caisse"]) if rec is Dictionary else 0
+
+
+## Prix du tuning chez Fredo, associée ou pas.
+static func tuning_price(price: int) -> int:
+	return roundi(price * TUNING_FACTOR) if owns_perk(PERK_TUNING) else price
+
+
+## Commission du receleur, vidéo-club ou pas.
+static func fence_commission(base: float) -> float:
+	return maxf(base - FENCE_DISCOUNT, 0.0) if owns_perk(PERK_FENCE) else base
+
+
+## Remplit les caisses des jours passés (jusqu'au plafond). Renvoie ce qui a
+## été ajouté en tout.
+static func accrue() -> int:
+	var added := 0
+	var records := _records()
+	for b in data_list():
+		var rec: Variant = records.get(String(b.id))
+		if not rec is Dictionary:
+			continue
+		var last := int(rec["jour"])
+		if GameState.day <= last:
+			continue
+		var cap := b.income * b.cap_days
+		var before := int(rec["caisse"])
+		var after := mini(before + b.income * (GameState.day - last), maxi(cap, before))
+		rec["caisse"] = after
+		rec["jour"] = GameState.day
+		added += after - before
+	return added
+
+
+## Pourquoi elle ne peut pas l'acheter (vide : elle peut).
+static func buy_refusal(b: BusinessData) -> String:
+	if owns(b.id):
+		return "C'est déjà à toi."
+	if GameState.wanted.is_wanted():
+		return "Personne ne signe un acte de vente avec la police aux trousses."
+	if Missions.current and Missions.current.run:
+		return "Finis d'abord ce que tu as commencé."
+	if not GameState.can_afford(b.price):
+		return "%s : %d $. Reviens avec du liquide." % [b.display_name, b.price]
+	return ""
+
+
+## L'achète : renvoie [vrai si c'est fait, message].
+static func buy(b: BusinessData) -> Array:
+	var refused := buy_refusal(b)
+	if not refused.is_empty() or not GameState.spend(b.price):
+		return [false, refused]
+	_records()[String(b.id)] = {"jour": GameState.day, "caisse": 0}
+	if current:
+		current._refresh_sign(b)
+	var world := IslandWorld.current
+	if is_instance_valid(world) and world.day_night:
+		SaveGame.save(world.day_night.hour)
+	return [true, b.sold_line]
+
+
+## Vide la caisse : renvoie la somme (0 si vide ou pas à elle).
+static func collect(b: BusinessData) -> int:
+	var rec: Variant = _records().get(String(b.id))
+	if not rec is Dictionary or int(rec["caisse"]) <= 0:
+		return 0
+	var amount := int(rec["caisse"])
+	rec["caisse"] = 0
+	GameState.add_money(amount)
+	return amount
+
+
+## L'avantage du business se sert ici et maintenant (cubano, alibi).
+static func perk_ready(b: BusinessData) -> bool:
+	if not owns(b.id):
+		return false
+	match b.perk:
+		PERK_CUBANO:
+			return GameState.health < GameState.MAX_HEALTH and not GameState.is_dead()
+		PERK_ALIBI:
+			var w := GameState.wanted
+			return w.is_wanted() and not w.seen and int(GameState.flags.get(ALIBI_FLAG, -1)) != GameState.day
+	return false
+
+
+static func use_perk(b: BusinessData) -> String:
+	if not perk_ready(b):
+		return ""
+	match b.perk:
+		PERK_CUBANO:
+			GameState.heal(GameState.MAX_HEALTH)
+			return CUBANO_TOAST
+		PERK_ALIBI:
+			GameState.flags[ALIBI_FLAG] = GameState.day
+			GameState.wanted.drop_star(&"alibi")
+			return ALIBI_TOAST
+	return ""
+
+
+## Texte du bouton Action devant le comptoir de `b` (vide : rien à faire).
+static func hint_for(b: BusinessData) -> String:
+	if not owns(b.id):
+		return "Acheter %s : %d $" % [b.display_name, b.price]
+	if perk_ready(b):
+		return "Manger un cubano (gratuit)" if b.perk == PERK_CUBANO else "Alibi au Saturno (une étoile de moins)"
+	var cash := cash_in(b.id)
+	return "Vider la caisse : %d $" % cash if cash > 0 else ""
+
+
+## Action devant le comptoir : achat, avantage ou caisse. Renvoie le message.
+static func act(b: BusinessData) -> String:
+	if not owns(b.id):
+		return buy(b)[1]
+	if perk_ready(b):
+		return use_perk(b)
+	var amount := collect(b)
+	if amount <= 0:
+		return ""
+	return COLLECT_LINES[randi() % COLLECT_LINES.size()] % amount
+
+
+func setup(map: IslandMap) -> void:
+	list = data_list()
+	for b in list:
+		counters[b.id] = Vector3.INF
+		for svc in map.services:
+			if svc.kind == b.building:
+				var at := svc.transform() * LandmarkModel.counter_local(svc.kind)
+				# (Le comptoir du food truck est sur sa terrasse, au niveau du plancher.)
+				at.y = svc.position.y if svc.kind == LandmarkModel.FOODTRUCK else map.ground_at(at.x, at.z)
+				counters[b.id] = at
+				break
+
+
+func _ready() -> void:
+	current = self
+	for b in list:
+		var at: Vector3 = counters[b.id]
+		if at == Vector3.INF:
+			continue
+		var label := Label3D.new()
+		label.name = "Panneau_%s" % b.id
+		label.font_size = 96
+		label.pixel_size = 0.0045
+		label.outline_size = 14
+		label.outline_modulate = Color(0.05, 0.05, 0.1)
+		label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		label.shaded = false
+		label.visibility_range_end = SIGN_RANGE
+		label.position = at + Vector3.UP * SIGN_HEIGHT
+		add_child(label)
+		_signs[b.id] = label
+		_refresh_sign(b)
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+func _physics_process(delta: float) -> void:
+	_timer -= delta
+	if _timer > 0.0:
+		return
+	_timer = CHECK_EVERY
+	var added := accrue()
+	if added > 0:
+		var total := 0
+		for b in list:
+			total += cash_in(b.id)
+		EventBus.toast_requested.emit(FILLED_TOAST % total)
+
+
+func _refresh_sign(b: BusinessData) -> void:
+	var label: Label3D = _signs.get(b.id)
+	if label == null:
+		return
+	if owns(b.id):
+		label.text = "¡ DE LA CHISPA !"
+		label.modulate = PINK
+	else:
+		label.text = "%s\n%d $" % [b.sale_sign, b.price]
+		label.modulate = SALE_COLOR
+
+
+## Le business dont le comptoir est devant elle (en `at`), ou null.
+func near(at: Vector3) -> BusinessData:
+	for b in list:
+		var c: Vector3 = counters[b.id]
+		if c != Vector3.INF and Vector2(at.x - c.x, at.z - c.z).length() < RANGE and absf(at.y - c.y) < 2.5:
+			return b
+	return null

@@ -962,11 +962,12 @@ func _place_shops() -> void:
 
 ## Bords de rue (avec immeubles, ou des genres `types`) autour de `near`, les
 ## plus proches de la distance voulue d'abord : [écart, tronçon, point, côté].
-func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types: Array = []) -> Array:
+## `street` : seulement le long de la rue de ce nom.
+func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types: Array = [], street := "") -> Array:
 	var candidates: Array = []
 	for ri in map.roads.size():
 		var road := map.roads[ri]
-		if road.bare:
+		if road.bare or (not street.is_empty() and road.name != street):
 			continue
 		if types.is_empty():
 			if not L.ROAD_TYPES[road.type]["buildings"]:
@@ -1085,7 +1086,7 @@ func _place_services() -> void:
 			push_warning("Service %s : lieu inconnu « %s »" % [spec["kind"], spec["near"]])
 			continue
 		var placed := false
-		for c: Array in _spots_near(near, spec["distance"], rng, spec.get("roads", [])):
+		for c: Array in _spots_near(near, spec["distance"], rng, spec.get("roads", []), spec.get("street", "")):
 			if _try_service(spec, c[1], c[2], c[3]):
 				placed = true
 				break

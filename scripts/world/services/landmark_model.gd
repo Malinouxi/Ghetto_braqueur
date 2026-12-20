@@ -30,6 +30,12 @@ const CENTRE := &"centre_commercial"
 ## coffre), où l'on entre.
 const BANQUE := &"banque"
 const BIJOUTERIE := &"bijouterie"
+## Les Affaires (1/6) : les business à vendre (BusinessData.building) : salle
+## d'arcade, vidéo-club, discothèque et le food truck de la Grande Plage.
+const ARCADE := &"arcade"
+const VIDEOCLUB := &"videoclub"
+const DISCO := &"disco"
+const FOODTRUCK := &"foodtruck"
 ## Hauteur sous plafond du hall de la banque, épaisseur des murs.
 const BANK_CEILING := 6.0
 const WALL := 0.4
@@ -60,6 +66,10 @@ const SIZES := {
 	&"centre_commercial": Vector3(48.0, 11.0, 44.0),
 	&"banque": Vector3(26.0, 9.0, 26.0),
 	&"bijouterie": Vector3(14.0, 6.0, 16.0),
+	&"arcade": Vector3(14.0, 6.6, 14.0),
+	&"videoclub": Vector3(12.0, 7.0, 13.0),
+	&"disco": Vector3(24.0, 8.5, 22.0),
+	&"foodtruck": Vector3(13.0, 4.0, 10.0),
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
@@ -67,6 +77,7 @@ const COURTYARDS := {
 	&"mairie": 11.0, &"eglise": 8.0, &"caserne": 6.0, &"poste": 5.0, &"ecole": 16.0,
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
 	&"planque": 2.5, &"centre_commercial": 24.0, &"banque": 6.0, &"bijouterie": 3.0,
+	&"arcade": 3.0, &"videoclub": 3.0, &"disco": 7.0, &"foodtruck": 10.0,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -126,6 +137,22 @@ static func exit_local(kind: StringName) -> Vector3:
 ## façade) : on y dort et on y sauvegarde.
 static func door_local(kind: StringName) -> Vector3:
 	return Vector3(size_of(kind).x * 0.5 - 1.6, 0.0, facade_z(kind) - 0.1)
+
+
+## Les Affaires (1/6) : là où elle achète le business et vide sa caisse
+## (devant la porte, le bureau ou le passe-plat).
+static func counter_local(kind: StringName) -> Vector3:
+	var fz := facade_z(kind)
+	match kind:
+		GARAGE:
+			return Vector3(7.2, 0.0, fz - 1.1)
+		VIDEOCLUB:
+			return Vector3(size_of(kind).x * 0.5 - 1.6, 0.0, fz - 1.4)
+		DISCO:
+			return Vector3(0.0, 0.0, fz - 2.2)
+		FOODTRUCK:
+			return Vector3(-1.1, 0.0, size_of(kind).z * 0.5 - 3.9)
+	return Vector3(0.0, 0.0, fz - 1.6)
 
 
 ## Matériau du grillage des clôtures (partagé).
@@ -210,6 +237,29 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["JOYERÍA ORO PURO", Vector3(0.0, 4.35, fz - 0.42), 0.6, Color(1.0, 0.82, 0.3)],
 				["QUILATES Y CONFIANZA DESDE 1979", Vector3(0.0, 3.75, fz - 0.42), 0.18, Color(1, 1, 1)],
 			]
+		ARCADE:
+			return [
+				["ARCADE GALAXIA", Vector3(0.0, 4.55, fz - 0.37), 0.75, Color(0.3, 1.0, 0.85)],
+				["INSERT COIN · 25 CENTAVOS", Vector3(0.0, 3.4, fz - 0.06), 0.2, Color(1.0, 0.6, 0.95)],
+			]
+		VIDEOCLUB:
+			return [
+				["VHS PARADISO", Vector3(0.0, 4.05, fz - 0.09), 0.7, Color(1.0, 0.95, 0.7)],
+				["ALQUILER · REBOBINE, POR FAVOR", Vector3(-1.2, 3.35, fz - 0.09), 0.18, Color(1, 1, 1)],
+				["DEVOLUCIONES", Vector3(-s.x * 0.5 - 0.4, 1.2, fz - 0.87), 0.09, Color(1, 1, 1)],
+			]
+		DISCO:
+			return [
+				["SATURNO", Vector3(0.0, 3.4, fz - 3.02), 0.3, Color(1.0, 0.4, 0.85)],
+				["DISCOTECA SATURNO", Vector3(0.0, 4.4, fz - 0.08), 0.6, Color(1.0, 0.85, 0.4)],
+				["SOLO GENTE GUAPA (Y SUS AMIGOS)", Vector3(0.0, 1.25, fz - 3.62), 0.14, Color(1, 1, 1)],
+			]
+		FOODTRUCK:
+			var truck := Vector3(-0.8, 0.0, s.z * 0.5 - 1.6)
+			return [
+				["EL CUBANO", truck + Vector3(-0.3, 3.5, -0.5), 0.3, Color(0.85, 0.15, 0.15)],
+				["SÁNDWICH · CAFÉ · CHISMES", truck + Vector3(-0.3, 1.0, -1.7), 0.12, Color(0.1, 0.4, 0.4)],
+			]
 		CENTRE:
 			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
 			# (fz − 2,9) et le panneau du pylône (front + 1,55).
@@ -264,6 +314,14 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_banque(parts)
 		BIJOUTERIE:
 			_build_bijouterie(parts)
+		ARCADE:
+			_build_arcade(parts)
+		VIDEOCLUB:
+			_build_videoclub(parts)
+		DISCO:
+			_build_disco(parts)
+		FOODTRUCK:
+			_build_foodtruck(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -1038,6 +1096,215 @@ static func _build_planque(parts: Dictionary) -> void:
 	_shape(parts, Vector3(1.6, 1.1, 1.6), Vector3(-3.0, 8.15, cz + 1.5))
 	_box(kit, Vector3(0.06, 1.6, 0.06), Vector3(3.5, 8.4, cz), IRON)
 	_box(kit, Vector3(1.4, 0.05, 0.05), Vector3(3.5, 9.1, cz), IRON)
+
+
+# --- Affaires (Les Affaires 1/6) : arcade, vidéo-club, discothèque, food truck --------
+
+## Vitrine éclairée de `x0` à `x1` (fond allumé, vitre devant, cadre).
+static func _shop_window(parts: Dictionary, x0: float, x1: float, y0: float, y1: float, fz: float, inside: Color, frame: Color) -> void:
+	var kit: MeshKit = parts["main"]
+	var w := x1 - x0
+	var mid := Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, fz)
+	(parts["lights"] as MeshKit).add_box(Vector3(w, y1 - y0, 0.04), Transform3D(Basis.IDENTITY, mid + Vector3(0, 0, -0.04)), inside)
+	(parts["glass"] as MeshKit).add_box(Vector3(w, y1 - y0, 0.03), Transform3D(Basis.IDENTITY, mid + Vector3(0, 0, -0.32)), GLASS)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(0.14, y1 - y0 + 0.28, 0.34), mid + Vector3(side * (w * 0.5 + 0.07), 0, -0.17), frame)
+		_box(kit, Vector3(w + 0.28, 0.14, 0.34), mid + Vector3(0, side * ((y1 - y0) * 0.5 + 0.07), -0.17), frame)
+
+
+## Porte vitrée (deux battants) au milieu de la façade.
+static func _glass_door(parts: Dictionary, x: float, fz: float, width: float, frame: Color) -> void:
+	_box(parts["main"], Vector3(width + 0.3, 2.65, 0.14), Vector3(x, 1.32, fz - 0.04), frame)
+	(parts["glass"] as MeshKit).add_box(Vector3(width, 2.4, 0.04), Transform3D(Basis.IDENTITY, Vector3(x, 1.2, fz - 0.13)), GLASS)
+	_box(parts["main"], Vector3(0.05, 2.4, 0.06), Vector3(x, 1.2, fz - 0.16), frame)
+
+
+## Salle d'arcade : façade violette, bornes alignées derrière la vitrine.
+static func _build_arcade(parts: Dictionary) -> void:
+	var kind := ARCADE
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var violet := Color(0.28, 0.14, 0.42)
+	_block(parts, s.x, s.y, depth, cz, violet)
+	_band(kit, s.x, depth, cz, 0.3, 0.6, Color(0.1, 0.08, 0.14))
+	_band(kit, s.x, depth, cz, 3.7, 0.2, Color(0.3, 1.0, 0.85))
+	var frame := Color(0.12, 0.1, 0.16)
+	for side: float in [-1.0, 1.0]:
+		var x0 := 1.3 if side > 0.0 else -s.x * 0.5 + 0.7
+		var x1 := s.x * 0.5 - 0.7 if side > 0.0 else -1.3
+		_shop_window(parts, x0, x1, 0.7, 3.1, fz, Color(0.18, 0.1, 0.3), frame)
+		# Bornes vues de dos : caisse, écran allumé côté salle (on voit la lueur).
+		var n := floori((x1 - x0) / 1.1)
+		for i in n:
+			var x := x0 + 0.55 + i * 1.1
+			var c: Color = [Color(0.85, 0.2, 0.25), Color(0.2, 0.35, 0.9), Color(0.95, 0.75, 0.15)][i % 3]
+			_box(kit, Vector3(0.8, 1.7, 0.1), Vector3(x, 1.55, fz - 0.1), c)
+			lights.add_box(Vector3(0.55, 0.42, 0.04), Transform3D(Basis.IDENTITY, Vector3(x, 1.9, fz - 0.16)), Color(0.4, 1.0, 0.6) if i % 2 else Color(1.0, 0.45, 0.9))
+	_glass_door(parts, 0.0, fz, 1.8, frame)
+	_steps(parts, 3.0, fz)
+	# Une borne dehors, contre la vitrine, en mode démonstration.
+	var cab := Vector3(-s.x * 0.5 + 1.2, 0.0, fz - 0.75)
+	_solid(parts, Vector3(0.8, 1.8, 0.7), cab + Vector3(0, 0.9, 0), Color(0.2, 0.35, 0.9))
+	lights.add_box(Vector3(0.55, 0.45, 0.04), Transform3D(Basis(Vector3.RIGHT, -0.2), cab + Vector3(0, 1.35, -0.37)), Color(0.4, 1.0, 0.6))
+	_box(kit, Vector3(0.7, 0.08, 0.3), cab + Vector3(0, 1.0, -0.45), DARK)
+	# Caisson de l'enseigne, étoiles et planètes peintes.
+	_box(kit, Vector3(s.x - 1.0, 1.2, 0.3), Vector3(0, 4.55, fz - 0.2), Color(0.06, 0.04, 0.12))
+	lights.add_box(Vector3(s.x - 1.4, 0.06, 0.06), Transform3D(Basis.IDENTITY, Vector3(0, 3.98, fz - 0.37)), Color(1.0, 0.4, 0.9))
+	for st: Array in [[-5.6, 5.6, 0.22], [-4.6, 6.0, 0.14], [4.8, 5.7, 0.2], [5.7, 6.1, 0.12], [3.6, 6.0, 0.1]]:
+		lights.add_box(Vector3(st[2], st[2], 0.04), Transform3D(Basis(Vector3.BACK, PI * 0.25), Vector3(st[0], st[1], fz - 0.04)), Color(1.0, 0.95, 0.5))
+	kit.add_cylinder(0.45, 0.45, 0.04, 12, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-3.0, 5.75, fz - 0.03)), Color(0.95, 0.5, 0.2))
+
+
+## Vidéo-club : façade jaune et rouge, affiches de films dans la vitrine,
+## boîte de retour des cassettes.
+static func _build_videoclub(parts: Dictionary) -> void:
+	var kind := VIDEOCLUB
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var yellow := Color(0.95, 0.82, 0.35)
+	var red := Color(0.75, 0.12, 0.1)
+	# (Le bâtiment est plus bas que son emprise : la cassette dépasse du toit.)
+	var h := 5.0
+	_block(parts, s.x, h, depth, cz, yellow)
+	_band(kit, s.x, depth, cz, 0.3, 0.6, red.darkened(0.3))
+	_band(kit, s.x, depth, cz, 3.6, 0.9, red)
+	var frame := Color(0.15, 0.12, 0.12)
+	var x0 := -s.x * 0.5 + 0.7
+	var x1 := s.x * 0.5 - 3.0
+	_shop_window(parts, x0, x1, 0.8, 3.0, fz, Color(0.95, 0.9, 0.8), frame)
+	# Affiches : des rectangles de couleurs criardes collés derrière la vitre.
+	var posters := [Color(0.9, 0.2, 0.15), Color(0.15, 0.2, 0.5), Color(0.1, 0.55, 0.3), Color(0.95, 0.5, 0.1), Color(0.5, 0.15, 0.55)]
+	var n := floori((x1 - x0) / 1.25)
+	for i in n:
+		_box(kit, Vector3(0.9, 1.3, 0.03), Vector3(x0 + 0.65 + i * 1.25, 1.95, fz - 0.1), posters[i % posters.size()])
+	_glass_door(parts, s.x * 0.5 - 1.6, fz, 1.2, frame)
+	_steps(parts, s.x, fz)
+	# Boîte de retour « DEVOLUCIONES » contre le mur, à gauche de la vitrine.
+	_solid(parts, Vector3(0.7, 1.1, 0.5), Vector3(-s.x * 0.5 - 0.4, 0.55, fz - 0.6), red)
+	_box(kit, Vector3(0.5, 0.06, 0.02), Vector3(-s.x * 0.5 - 0.4, 0.9, fz - 0.86), DARK)
+	# Cassette géante sur le toit, enseigne lumineuse.
+	var tape := Vector3(0, h + 1.4, fz + 0.6)
+	_box(kit, Vector3(4.0, 2.2, 0.4), tape, Color(0.08, 0.08, 0.1))
+	_box(kit, Vector3(3.0, 0.8, 0.05), tape + Vector3(0, 0.15, -0.22), Color(0.95, 0.95, 0.9))
+	for side: float in [-1.0, 1.0]:
+		kit.add_cylinder(0.34, 0.34, 0.06, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), tape + Vector3(side * 0.9, 0.15, -0.25)), Color(0.2, 0.2, 0.22))
+	_shape(parts, Vector3(4.0, 2.2, 0.4), tape)
+	lights.add_box(Vector3(s.x - 1.0, 0.06, 0.06), Transform3D(Basis.IDENTITY, Vector3(0, 3.12, fz - 0.12)), Color(1.0, 0.9, 0.4))
+
+
+## Discothèque Saturno : bloc noir, anneau de Saturne lumineux au-dessus de
+## l'entrée, marquise à ampoules, cordon de velours.
+static func _build_disco(parts: Dictionary) -> void:
+	var kind := DISCO
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var fz := facade_z(kind)
+	var back := s.z * 0.5
+	var front := -s.z * 0.5
+	var depth := back - fz
+	var cz := (fz + back) * 0.5
+	var black := Color(0.08, 0.07, 0.1)
+	_block(parts, s.x, s.y, depth, cz, black)
+	# Bandes de néon sur toute la façade.
+	for k in 3:
+		var c: Color = [Color(1.0, 0.3, 0.75), Color(0.3, 0.85, 1.0), Color(1.0, 0.8, 0.3)][k]
+		lights.add_box(Vector3(s.x + 0.1, 0.12, 0.06), Transform3D(Basis.IDENTITY, Vector3(0, s.y - 1.1 + k * 0.35, fz - 0.06)), c)
+	# Entrée : double porte capitonnée, marquise à ampoules.
+	_box(kit, Vector3(3.2, 2.9, 0.16), Vector3(0, 1.45, fz - 0.05), Color(0.45, 0.05, 0.12))
+	_box(kit, Vector3(0.06, 2.7, 0.04), Vector3(0, 1.35, fz - 0.15), Color(0.9, 0.75, 0.3))
+	_box(kit, Vector3(7.0, 0.35, 3.0), Vector3(0, 3.4, fz - 1.5), Color(0.15, 0.12, 0.18))
+	for i in 12:
+		var x := -3.3 + i * 0.6
+		lights.add_box(Vector3(0.14, 0.14, 0.14), Transform3D(Basis.IDENTITY, Vector3(x, 3.18, fz - 2.95)), Color(1.0, 0.9, 0.55))
+	_steps(parts, 4.0, fz)
+	# Saturne : la planète (disque) et son anneau, debout au-dessus de la marquise.
+	# L'anneau : une ellipse allumée derrière la planète, évidée en noir.
+	var planet := Vector3(0, 5.75, fz)
+	var flat := (Basis(Vector3.BACK, 0.22) * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.0, 1.0, 0.32)))
+	lights.add_cylinder(2.6, 2.6, 0.06, 20, Transform3D(flat, planet + Vector3(0, 0, -0.08)), Color(1.0, 0.4, 0.85))
+	kit.add_cylinder(2.1, 2.1, 0.06, 20, Transform3D(flat, planet + Vector3(0, 0, -0.12)), black)
+	kit.add_cylinder(1.05, 1.05, 0.3, 16, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), planet + Vector3(0, 0, -0.3)), Color(0.95, 0.6, 0.25))
+	_box(kit, Vector3(1.9, 0.14, 0.04), planet + Vector3(0, 0.25, -0.46), Color(0.85, 0.45, 0.2))
+	# Cordon de velours et ses poteaux dorés devant l'entrée.
+	var g: float = parts["ground"]
+	var rope_z := fz - 3.6
+	for i in 4:
+		var x := -2.4 + i * 1.6
+		if i == 1 or i == 2:
+			continue
+		kit.add_cylinder(0.06, 0.06, 1.0 - g, 6, Transform3D(Basis.IDENTITY, Vector3(x, (1.0 + g) * 0.5, rope_z)), Color(0.9, 0.75, 0.3))
+		kit.add_cylinder(0.1, 0.1, 0.08, 8, Transform3D(Basis.IDENTITY, Vector3(x, 1.02, rope_z)), Color(0.9, 0.75, 0.3))
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(4.6, 0.06, 0.06), Vector3(side * 4.7, 0.85, rope_z), Color(0.65, 0.05, 0.15))
+	# Le sol de la cour, un tapis rouge jusqu'au trottoir.
+	# (Une estrade : la cour peut être plus basse que le plancher.)
+	var carpet := Vector3(2.2, -g + 0.03, fz - front - 0.6)
+	_solid(parts, carpet, Vector3(0, (g + 0.03) * 0.5, (fz + front) * 0.5 + 0.3), Color(0.6, 0.05, 0.1))
+
+
+## Food truck Cubano : camionnette garée au fond de sa terrasse, comptoir
+## sous l'auvent, tables et parasols.
+static func _build_foodtruck(parts: Dictionary) -> void:
+	var kind := FOODTRUCK
+	var s := size_of(kind)
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var front := -s.z * 0.5
+	var back := s.z * 0.5
+	var g: float = parts["ground"]
+	# Terrasse : une dalle en pente douce depuis le trottoir, puis à plat
+	# jusqu'au camion (le comptoir est sur le plat).
+	var flat_from := 0.4
+	_apron(parts, -s.x * 0.5, s.x * 0.5, front, flat_from)
+	_solid(parts, Vector3(s.x, -g + 0.02, back - flat_from), Vector3(0, (g + 0.02) * 0.5, (back + flat_from) * 0.5), Color(0.78, 0.7, 0.58))
+	var low := g + 0.25
+	# Le camion : caisse, cabine à droite, roues ; le passe-plat vers la rue.
+	var cream := Color(0.96, 0.9, 0.72)
+	var teal := Color(0.1, 0.55, 0.55)
+	var truck := Vector3(-0.8, 0.0, back - 1.6)
+	_solid(parts, Vector3(5.2, 2.5, 2.3), truck + Vector3(0, 1.75, 0), cream)
+	_box(kit, Vector3(5.24, 0.5, 2.34), truck + Vector3(0, 0.75, 0), teal)
+	_solid(parts, Vector3(1.8, 1.9, 2.2), truck + Vector3(3.5, 1.45, 0), teal)
+	(parts["glass"] as MeshKit).add_box(Vector3(0.05, 0.8, 1.9), Transform3D(Basis.IDENTITY, truck + Vector3(4.42, 1.9, 0)), GLASS)
+	for x: float in [-1.7, 1.4, 3.6]:
+		for side: float in [-1.0, 1.0]:
+			kit.add_cylinder(0.42, 0.42, 0.25, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), truck + Vector3(x, 0.42, side * 1.1)), TIRE)
+	# Passe-plat allumé, comptoir et auvent rayé.
+	var hatch := truck + Vector3(-0.3, 1.85, -1.16)
+	lights.add_box(Vector3(3.4, 0.95, 0.04), Transform3D(Basis.IDENTITY, hatch), Color(1.0, 0.85, 0.55))
+	_box(kit, Vector3(3.8, 0.1, 0.55), hatch + Vector3(0, -0.6, -0.2), Color(0.55, 0.35, 0.2))
+	for i in 6:
+		var c := Color(0.85, 0.15, 0.15) if i % 2 == 0 else Color(0.97, 0.97, 0.93)
+		_box(kit, Vector3(0.65, 0.05, 1.3), hatch + Vector3(-1.62 + i * 0.65, 0.9, -0.6), c)
+	# Enseigne sur le toit : un sandwich géant.
+	var top := truck + Vector3(-0.3, 3.3, 0)
+	_box(kit, Vector3(2.4, 0.3, 0.9), top, Color(0.85, 0.6, 0.3))
+	_box(kit, Vector3(2.3, 0.12, 0.92), top + Vector3(0, 0.2, 0), Color(0.3, 0.7, 0.2))
+	_box(kit, Vector3(2.4, 0.3, 0.9), top + Vector3(0, 0.4, 0), Color(0.88, 0.65, 0.32))
+	# Tables, tabourets, parasols.
+	# (De côté : l'allée du trottoir au passe-plat reste libre.)
+	for t: Array in [[-5.0, front + 2.4], [2.2, front + 2.0], [4.9, front + 3.0]]:
+		# Posées sur la pente.
+		var on_ramp := low + (float(t[1]) - front) / (flat_from - front) * (0.02 - low)
+		var at := Vector3(t[0], on_ramp, t[1])
+		kit.add_cylinder(0.5, 0.5, 0.05, 10, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.75, 0)), Color(0.95, 0.95, 0.92))
+		kit.add_cylinder(0.05, 0.05, 2.3, 6, Transform3D(Basis.IDENTITY, at + Vector3(0, 1.15, 0)), Color(0.8, 0.8, 0.8))
+		kit.add_cylinder(0.05, 1.3, 0.35, 8, Transform3D(Basis.IDENTITY, at + Vector3(0, 2.3, 0)), Color(0.95, 0.4, 0.15) if t[0] != 2.2 else teal)
+		_shape(parts, Vector3(0.9, 0.8, 0.9), at + Vector3(0, 0.4, 0))
+		for k in 3:
+			var a := k * TAU / 3.0
+			kit.add_cylinder(0.18, 0.18, 0.55, 8, Transform3D(Basis.IDENTITY, at + Vector3(cos(a) * 0.85, 0.18, sin(a) * 0.85)), Color(0.55, 0.35, 0.2))
 
 
 # --- Casse du Ferrailleur -----------------------------------------------------------

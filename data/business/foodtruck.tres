@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BusinessData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/business/business_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"foodtruck"
+display_name = "Food truck Cubano"
+building = &"foodtruck"
+price = 5000
+income = 250
+perk = &"cubano"
+perk_text = "Un cubano gratuit quand tu veux : soin complet"
+sale_sign = "SE VENDE"
+sold_line = "Doña Pilar : « Je garde la recette. Toi, tu gardes la caisse. Et tu manges gratis. »"
