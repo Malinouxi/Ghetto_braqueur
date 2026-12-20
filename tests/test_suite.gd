@@ -25,6 +25,7 @@ func physics_frames(count: int) -> void:
 
 
 func cleanup() -> void:
+	SlowMotion.reset()
 	for node in _nodes:
 		if is_instance_valid(node):
 			node.free()

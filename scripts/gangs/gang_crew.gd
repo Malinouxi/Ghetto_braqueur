@@ -15,6 +15,9 @@ const SHOT_DAMAGE := 7.0
 ## Pas plus de tireurs à la fois (les autres se placent) : sinon une bande
 ## entière la descend en trois secondes.
 const MAX_SHOOTERS := 3
+## Le dernier de la bande tombe : ralenti (vitesse du temps, secondes réelles).
+const LAST_SLOW := 0.3
+const LAST_SLOW_TIME := 1.0
 const SHOOTER_MEMORY := 1.6
 ## Chance de toucher : de près, de loin (comme la police, un peu moins).
 const ACCURACY := Vector2(0.55, 0.12)
@@ -382,9 +385,11 @@ func _clear_shot(from: Vector3, to: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(_shot_ray).is_empty()
 
 
-## Un Requin touché : toute la bande attaque.
-func on_member_hit(_g: Gangster, _killed: bool) -> void:
+## Un Requin touché : toute la bande attaque. Le dernier qui tombe : ralenti.
+func on_member_hit(_g: Gangster, killed: bool) -> void:
 	provoke()
+	if killed and alive_count() == 0:
+		SlowMotion.request(&"dernier", LAST_SLOW, LAST_SLOW_TIME, 10, true)
 
 
 ## Elle tire près d'eux : ils comprennent.

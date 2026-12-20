@@ -217,8 +217,12 @@ func _build_menu() -> void:
 			get_tree().paused = false
 			var path := TEST_TRACK if _island() else ISLAND
 			get_tree().change_scene_to_file.call_deferred(path))
-	_add_item(grid, func() -> String: return "Ralenti : %s" % _on_off(Engine.time_scale < 1.0),
-		func() -> void: Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else 0.3)
+	_add_item(grid, func() -> String: return "Ralenti : %s" % _on_off(SlowMotion.has(SlowMotion.DEBUG)),
+		func() -> void:
+			if SlowMotion.has(SlowMotion.DEBUG):
+				SlowMotion.release(SlowMotion.DEBUG)
+			else:
+				SlowMotion.request(SlowMotion.DEBUG, 0.3, INF, SlowMotion.DEBUG_PRIORITY))
 	_add_item(grid, func() -> String: return "Réapparaître",
 		func() -> void: EventBus.respawn_requested.emit())
 	_add_item(grid, func() -> String: return "Argent : %d $ (+100 $)" % GameState.money,

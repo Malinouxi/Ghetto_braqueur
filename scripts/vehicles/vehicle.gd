@@ -125,6 +125,10 @@ var health := 1.0
 const IMPACT_FROM := 4.0
 ## Usure par m/s au-delà (choc frontal à 60 km/h contre un mur : environ 0,3).
 const IMPACT_DAMAGE := 0.022
+## Choc de l'héroïne au volant plus fort que ça (m/s) : arrêt sur image de
+## HIT_STOP_MS (Bitume 2/6).
+const HIT_STOP_IMPACT := 12.0
+const HIT_STOP_MS := 70.0
 const SMOKE_BELOW := 0.45
 const WEAK_BELOW := 0.2
 const BULLET_DAMAGE := 0.025
@@ -529,6 +533,9 @@ func _check_impact(delta: float) -> void:
 			Sparks.burst(hit, change, int(clampf(dv * 1.5, 8.0, 28.0)))
 		if is_player_driven() and dv > SPARKS_IMPACT:
 			CameraRig.shake_near(get_tree(), global_position, clampf(dv / 30.0, 0.15, 0.6), 5.0)
+		if is_player_driven() and dv > HIT_STOP_IMPACT:
+			# Le choc « pèse » (Bitume) : un arrêt sur image.
+			SlowMotion.hit_stop(HIT_STOP_MS)
 	if dv > THROW_IMPACT and data.two_wheels() and driver != null:
 		throw_rider(before, dv)
 

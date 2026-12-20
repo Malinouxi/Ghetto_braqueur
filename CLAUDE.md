@@ -464,7 +464,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   continues (`add_points`, `live`) et d'un coup (`trick`), multiplicateur ×1 à ×5,
   encaissement `cash_in` après `CHAIN_TIME` (pas en mission), combo cassé par
   `Vehicle.impacted` ; `Traffic.lane_side` (contresens), `Traffic.car_velocity` (voitures sur
-  rails) ; affichage `StuntHud`. Capture : `--combo`.
+  rails) ; affichage `StuntHud`. Capture : `--combo`. Ralenti : `SlowMotion` (statique, seul
+  à toucher `Engine.time_scale` : `request(id, vitesse, secondes réelles, priorité, cinema)`,
+  `release`, `hit_stop(ms)`, nœud « Ralenti » de l'île qui l'avance, `reset()` en sortie et
+  dans `TestSuite.cleanup`) ; caméra de saut `CameraRig.stunt_cam`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
@@ -539,6 +542,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   debug), les chaînes d'erreur compilées près des adresses de la pile situent le fichier.
 - Les mesures et captures avec `--audio-driver Dummy` ne mélangent aucun son : pour tester
   le son, lancer sans cet argument (vrai pilote audio).
+- `Engine.time_scale` : jamais à la main, passer par `SlowMotion` (sinon un ralenti en
+  annule un autre, ou traîne).
+- `set_physics_process(false)` avant `add_child` ne tient pas : Godot le rallume au `_ready`
+  d'un script qui a `_physics_process`. L'appeler après l'entrée dans l'arbre.
 - Un objet libéré dans une variable typée : garder l'`instance_id` et vérifier.
 - Héroïne : son corps (`Player`) reste **sans rotation** ; seul `model` tourne, avec des angles
   du monde. La poser avec `Player.place(xform)` (ou `respawn_at`), jamais `global_transform =`

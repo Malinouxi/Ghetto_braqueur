@@ -272,6 +272,10 @@ func _ready() -> void:
 	sea_jumps = SeaJumps.new()
 	sea_jumps.name = "TremplinsFlottants"
 	add_child(sea_jumps)
+	# Ralenti et arrêts sur image (Bitume 2/6).
+	var slow_motion := SlowMotion.Ticker.new()
+	slow_motion.name = "Ralenti"
+	add_child(slow_motion)
 	stunt_score = StuntScore.new()
 	stunt_score.name = "Cascades"
 	stunt_score.traffic = traffic

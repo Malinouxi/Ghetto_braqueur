@@ -23,9 +23,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
-| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (1/6) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (2/6) |
 
-Dernier commit : « Bitume (1/6) : score de cascades ». 582 tests.
+Dernier commit : « Bitume (2/6) : ralenti, arrêts sur image, caméra de saut ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
 Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
@@ -67,6 +67,24 @@ ralenti sans réglage.
    combo (elles restent payées à part, comme avant).
    À surveiller : `test_ambulance_picks_up_a_patient` a raté une fois dans la suite complète
    (« chargé », « repart sirène hurlante »), jamais seul (deux passages).
+2. ✅ **Ralenti, arrêts sur image, caméra de saut.** `SlowMotion` (`core/slow_motion.gd`,
+   statique) : seul à toucher `Engine.time_scale`. Demandes nommées (`request(id, vitesse,
+   secondes réelles, priorité, cinema)`, `release`), la plus forte priorité l'emporte puis
+   la plus lente ; durées en temps réel, retirées par `update()` (nœud « Ralenti » de l'île,
+   `SlowMotion.Ticker`, qui tourne même en pause) ; `reset()` à la sortie de l'île et dans
+   `TestSuite.cleanup`. Ralentis « de cinéma » espacés de `COOLDOWN` (4 s) et jamais par-dessus
+   un autre : explosion d'une voiture à moins de 25 m d'elle (0,35 pendant 0,8 s), dernier
+   gangster d'une bande qui tombe (`GangCrew.on_member_hit` : 0,3 pendant 1 s), barrage forcé
+   (0,4 pendant 0,8 s). Sauts uniques et tremplins flottants passent par lui (priorité 20,
+   sans limite). Menu Debug : demande `DEBUG` permanente, priorité 100. Son plus grave
+   pendant un vrai ralenti (`AudioServer.playback_speed_scale`), inchangé pendant un arrêt
+   sur image. Arrêts sur image (`hit_stop(ms)`, vitesse 0,05, un toutes les 0,5 s au plus) :
+   choc de sa voiture au-delà de 12 m/s (`Vehicle.HIT_STOP_IMPACT`, 70 ms), coup qui porte
+   (`Combat.MELEE_STOP_MS` 45 ms, 80 ms s'il tue). Caméra de saut : `CameraRig.stunt_cam`
+   (de côté à 105°, plus basse, un côté au hasard ; un geste du joueur la rend), appelée par
+   `StuntScore` après 1 s en l'air et jusqu'à 0,5 s après l'atterrissage ; puis elle revient
+   derrière en douceur. Pas de réglage (choix du joueur). Pas de capture : à juger sur le
+   téléphone.
 
 ## Rétro : avancement
 

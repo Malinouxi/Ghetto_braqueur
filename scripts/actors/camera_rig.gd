@@ -59,6 +59,13 @@ const SHAKE_DECAY := 1.4
 ## Écart maximal de l'image (m) et rotation (rad) à trauma = 1.
 const SHAKE_OFFSET := 0.35
 const SHAKE_ROLL := 0.05
+## Caméra de saut (Bitume 2/6) : de côté, plus bas, tant que `_stunt_left` > 0 ;
+## un geste du joueur la rend tout de suite.
+const STUNT_SIDE := deg_to_rad(105.0)
+const STUNT_PITCH := deg_to_rad(-4.0)
+const STUNT_SHARPNESS := 4.0
+var _stunt_left := 0.0
+var _stunt_side := 1.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -153,6 +160,7 @@ func _process(delta: float) -> void:
 	var stick := InputRouter.get_look_stick()
 	if drag.length_squared() > 0.0 or stick.length_squared() > 0.0:
 		_idle_time = 0.0
+		_stunt_left = 0.0
 	else:
 		_idle_time += delta
 	yaw -= drag.x * sensitivity + stick.x * stick_speed * delta
@@ -194,7 +202,29 @@ func _pitch_above_water() -> float:
 	return maxf(minf(pitch, highest), deg_to_rad(min_pitch_deg))
 
 
+## Caméra de saut : vue de côté pendant `seconds` (prolongée si on la redemande).
+func stunt_cam(seconds: float) -> void:
+	if _stunt_left <= 0.0:
+		_stunt_side = 1.0 if randf() < 0.5 else -1.0
+	_stunt_left = maxf(_stunt_left, seconds)
+
+
+func stunt_cam_active() -> bool:
+	return _stunt_left > 0.0
+
+
 func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
+	if _stunt_left > 0.0 and not _heli_mode:
+		_stunt_left -= delta
+		var ahead := -vehicle.global_basis.z
+		var side := atan2(-ahead.x, -ahead.z) + _stunt_side * STUNT_SIDE
+		var k := 1.0 - exp(-STUNT_SHARPNESS * delta)
+		yaw = lerp_angle(yaw, side, k)
+		pitch = lerpf(pitch, STUNT_PITCH, k)
+		if _stunt_left <= 0.0:
+			# Elle revient derrière le véhicule en douceur.
+			_idle_time = recenter_delay + 0.01
+		return
 	# Sans geste du joueur, la caméra revient derrière le véhicule (derrière
 	# l'hélicoptère dès qu'il tourne : il se tourne là où on pousse).
 	var moving := absf(vehicle.speed) > 2.0

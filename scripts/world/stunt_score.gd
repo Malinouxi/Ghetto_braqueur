@@ -85,6 +85,13 @@ const MOVING_SPEED := 11.1
 ## Barrage forcé : passer à moins de tant (m) du centre d'un barrage, vite.
 const ROADBLOCK_RADIUS := 5.0
 const ROADBLOCK_POINTS := 500.0
+## Caméra de saut (Bitume 2/6) : à partir de tant de secondes en l'air, la
+## caméra passe de côté jusqu'à STUNT_CAM_AFTER s après l'atterrissage.
+const STUNT_CAM_AIR := 1.0
+const STUNT_CAM_AFTER := 0.5
+## Barrage forcé : ralenti (vitesse du temps, secondes réelles).
+const ROADBLOCK_SLOW := 0.4
+const ROADBLOCK_SLOW_TIME := 0.8
 ## Tonneau : un tour sur le côté (presque) et retombée sur ses roues.
 const ROLL_TURN := TAU * 0.85
 const ROLL_POINTS := 400.0
@@ -92,6 +99,8 @@ const ROLL_POINTS := 400.0
 var traffic: Traffic
 var police: Police
 var missions: Missions
+## Caméra de l'héroïne (caméra de saut), ou null.
+var camera: CameraRig
 
 ## Combo en cours : points (sans le multiplicateur) et multiplicateur (0 : pas
 ## de combo).
@@ -129,6 +138,7 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	var player := get_tree().get_first_node_in_group(&"player") as Player
 	var v: Vehicle = player.vehicle if player else null
+	camera = player.camera_rig if player else null
 	if v and not watches(v):
 		v = null
 	if v != _vehicle:
@@ -322,6 +332,8 @@ func _check_air(v: Vehicle, delta: float, now: Array[StringName]) -> void:
 			_air_points += gained
 			add_points(AIR, gained)
 			now.append(AIR)
+		if _air_time >= STUNT_CAM_AIR and camera:
+			camera.stunt_cam(STUNT_CAM_AFTER)
 		return
 	var upright := v.global_basis.y.dot(Vector3.UP) > 0.6
 	if _air_time >= AIR_MIN and upright and multiplier > 0:
@@ -452,6 +464,7 @@ func _check_roadblocks(v: Vehicle) -> void:
 		if d <= ROADBLOCK_RADIUS and _clock - float(_seen.get(key, -INF)) > 60.0:
 			_seen[key] = _clock
 			trick(ROADBLOCK, ROADBLOCK_POINTS)
+			SlowMotion.request(&"barrage", ROADBLOCK_SLOW, ROADBLOCK_SLOW_TIME, 10, true)
 
 
 ## Captures (--combo) : un combo en cours, pour voir l'affichage.

@@ -39,6 +39,9 @@ const SHOT_MASK := 1 | Vehicle.LAYER_VEHICLES | Vehicle.LAYER_TRAFFIC
 const SWING_TIME := 0.32
 ## Le coup porte à ce moment du geste (s après le début).
 const SWING_HIT := 0.12
+## Arrêt sur image d'un coup qui porte (ms réelles), et du coup qui tue.
+const MELEE_STOP_MS := 45.0
+const MELEE_KILL_STOP_MS := 80.0
 ## Une arme braquée fait lever les mains aux conducteurs jusque-là (m).
 const THREAT_RANGE := 14.0
 ## Intervalle minimal entre deux bruits signalés aux passants (s).
@@ -702,6 +705,8 @@ func _melee_hit(w: WeaponData) -> void:
 		return
 	var at: Vector3 = best.call(&"aim_point")
 	var killed: bool = best.call(&"take_hit", w.damage, origin, forward, w)
+	# Le coup « pèse » (Bitume 2/6) : arrêt sur image, plus long s'il tombe.
+	SlowMotion.hit_stop(MELEE_KILL_STOP_MS if killed else MELEE_STOP_MS)
 	if killed or w.id != Arsenal.FISTS:
 		_fx.impact(at, -forward, true)
 	_fx.play(w.sound, at)

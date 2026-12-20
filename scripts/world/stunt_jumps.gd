@@ -17,6 +17,7 @@ const REWARD := 150
 ## Ralenti du premier passage : vitesse du temps, durée maximale (s, réelles).
 const SLOW_MOTION := 0.4
 const SLOW_MOTION_MAX := 2.5
+const SLOW_ID := &"saut_unique"
 
 var map: IslandMap
 ## Saut en cours (index dans map.jumps), ou -1.
@@ -27,8 +28,6 @@ var airtime := 0.0
 var _lip := Vector3.ZERO
 var _since_armed := 0.0
 var _took_off := false
-## Instant (ms) où le ralenti a commencé, ou -1.
-var _slow_since := -1
 
 
 static func flag(index: int) -> String:
@@ -57,8 +56,6 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _slow_since >= 0 and Time.get_ticks_msec() - _slow_since > SLOW_MOTION_MAX * 1000.0:
-		_end_slow_motion()
 	var player := get_tree().get_first_node_in_group(&"player") as Player
 	var vehicle: Vehicle = player.vehicle if player else null
 	if vehicle == null or map == null:
@@ -142,16 +139,11 @@ func _disarm() -> void:
 	_end_slow_motion()
 
 
+## Ralenti (SlowMotion : celui du menu Debug passe avant) jusqu'à
+## l'atterrissage, SLOW_MOTION_MAX s au plus.
 func _start_slow_motion() -> void:
-	# Le ralenti du menu Debug a la priorité.
-	if Engine.time_scale < 1.0:
-		return
-	Engine.time_scale = SLOW_MOTION
-	_slow_since = Time.get_ticks_msec()
+	SlowMotion.request(SLOW_ID, SLOW_MOTION, SLOW_MOTION_MAX, 20)
 
 
 func _end_slow_motion() -> void:
-	if _slow_since < 0:
-		return
-	_slow_since = -1
-	Engine.time_scale = 1.0
+	SlowMotion.release(SLOW_ID)
