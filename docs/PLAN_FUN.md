@@ -121,7 +121,7 @@ avenue, circulation dense, HUD des cascades visible).
   de feu sur un policier : le coup « pèse ».
 - **Caméra de saut** : sur un saut unique ou un vol plané de plus de 1,5 s, la caméra passe
   de côté, plus bas, puis revient en douceur à l'atterrissage.
-- Réglage « Ralenti : Oui / Non » dans `SettingsPanel` (certains le trouvent lassant).
+- Pas de réglage (choix du joueur) : le ralenti est toujours là, court et pas trop souvent.
 
 **Technique** :
 
@@ -136,8 +136,8 @@ avenue, circulation dense, HUD des cascades visible).
 - Caméra : `CameraRig.stunt_cam(vehicle, seconds)`, avec un angle tiré parmi trois qui ne
   traverse pas le décor (rayon vers le véhicule).
 
-**Tests** : priorités, durée, remise à zéro, `StuntJumps` passe par `SlowMotion`, rien quand
-le réglage est sur Non.
+**Tests** : priorités, durée, remise à zéro, `StuntJumps` passe par `SlowMotion`, pas deux
+ralentis coup sur coup.
 
 ### Bitume (3/6) : tuning chez Tío Fredo
 
@@ -257,10 +257,8 @@ affaires qui en rapportent ; défendre un quartier est un moment fort.
 | Port (existant) | port | (acte 2) | 1 000 $ | hors-bord de course |
 | Casino *Le Flamant Rose* | Les Hauts | (acte 4) | 3 000 $ | — |
 
-- **Coffre à vider** plutôt qu'un versement automatique : l'argent s'accumule dans le
-  coffre du business, plafonné à 3 jours. Ça donne une raison de traverser l'île (et un
-  risque : à l'étape 2, les rivaux peuvent le braquer). *À confirmer avec le joueur* : il
-  préfèrera peut-être le versement automatique du port.
+- **Versement automatique** chaque jour, comme le port (choix du joueur), annoncé par un
+  toast au réveil ou à minuit.
 - À l'achat : courte scène (`StepTalk`), puis le néon du business passe à sa couleur (rose
   Chispa).
 
@@ -275,10 +273,10 @@ affaires qui en rapportent ; défendre un quartier est un moment fort.
   renuméroter l'île. Façades en boîtes avec enseignes `NeonSigns` (mots dans
   `ZoneData.neon_words`), à refaire dans Blender si le joueur veut. Le food truck est un
   véhicule de service garé (`body_style` `foodtruck`).
-- Carte : `MapScreen` gagne une couche « Affaires » (icône, rapport du jour, coffre plein).
+- Carte : `MapScreen` gagne une couche « Affaires » (icône, rapport du jour).
 
-**Tests** : achat refusé si elle est trop pauvre, le coffre se remplit par jour et plafonne,
-le port garde son comportement, les avantages s'appliquent (prix de Fredo, commission du
+**Tests** : achat refusé si elle est trop pauvre, versement par jour (jours sautés
+compris, comme le port), le port garde son comportement, les avantages s'appliquent (prix de Fredo, commission du
 receleur), sauvegarde. **Capture** : `--near=business,arcade`, `--map` avec la couche Affaires.
 
 ### Affaires (2/6) : les rivaux s'en prennent à ses affaires
@@ -286,7 +284,7 @@ receleur), sauvegarde. **Capture** : `--near=business,arcade`, `--map` avec la c
 **Pour le joueur** : de temps en temps (au plus une fois par jour de jeu, jamais pendant une
 mission ni à plus de 2 étoiles), un bipeur sonne : « Les Requins rackettent l'Arcade ! ».
 Elle a 3 minutes pour y aller : une bande (4 à 6) attend devant, le gérant mains en l'air.
-Gagné : prime de 300 $ et le coffre est sauf. Trop tard : le coffre est vidé et le néon
+Gagné : prime de 300 $. Trop tard : le business ne verse rien le lendemain et son néon
 reste éteint jusqu'au lendemain.
 
 **Technique** : `BusinessRaid` (une `MissionData` construite à la volée, comme les jobs :
@@ -294,7 +292,8 @@ reste éteint jusqu'au lendemain.
 `Businesses`. Le **bipeur** arrive ici : `Pager` (HUD), bip `SoundKit`, numéro et texte,
 réutilisé au jalon 3.
 
-**Tests** : jamais en mission ni à 3 étoiles, une fois par jour au plus, échec = coffre vide.
+**Tests** : jamais en mission ni à 3 étoiles, une fois par jour au plus, échec = pas de
+versement le lendemain.
 
 ### Affaires (3/6) : territoires
 
@@ -305,8 +304,7 @@ gris pour le neutre, rose pour elle.
 - **Prendre un secteur** : entrer dans un secteur ennemi avec une arme à la main et abattre
   trois de ses membres déclenche « Guerre de territoire ». Trois vagues de plus en plus
   armées (batte, pistolet, PM), puis 45 s à tenir. Gagné : le secteur passe au rose.
-- **Ce qu'il rapporte** : 100 $ par jour (dans le coffre du business le plus proche, ou
-  directement), ses gars en rose sur les perrons et les points « mur » (des passants
+- **Ce qu'il rapporte** : 100 $ par jour (versés avec les business), ses gars en rose sur les perrons et les points « mur » (des passants
   `StreetLife` habillés à ses couleurs), et pas de racket des rivaux dans ses rues.
 - **Contre-attaques** : un secteur à elle peut être attaqué, au plus un à la fois, seulement
   quand elle est à moins de 300 m (pas de perte injuste quand elle est à l'autre bout de
@@ -675,7 +673,7 @@ temps.
 | Cascades | 20 à 400 $ un combo ordinaire, 1 500 $ au plus |
 | Courses de rue | mise ×3 (100 à 2 000 $ misés) |
 | Défis des cabines | 200 à 1 500 $ |
-| Business | 200 à 1 200 $ par jour (casino 3 000 $), coffre plafonné à 3 jours |
+| Business | 200 à 1 200 $ par jour (casino 3 000 $), versés automatiquement |
 | Territoires | 100 $ par jour et par secteur (12 secteurs) |
 | Contrats du Notaire | 2 000 à 5 000 $ |
 
@@ -721,14 +719,23 @@ Reprises de `CLAUDE.md`, à respecter dans chaque étape de ce plan :
 
 ## 8. Questions au joueur avant de commencer
 
+**Réponses du joueur (20 décembre)** : « Commence le jalon Bitume avec les choix par
+défaut », sauf : business en **versement automatique** (comme le port, pas de coffre à
+vider), cascades **payées en argent**, ralenti **oui, sans réglage**. Le reste suit les
+choix par défaut ci-dessous (ordre Bitume → Affaires → Cabines → Acte 4 → Acte 5,
+contre-attaques seulement quand elle est proche, deux équipiers, « La légende » reprend juste
+avant l'assaut, modèles en boîtes d'abord).
+
+Questions posées :
+
 Les réponses changent le plan ; les choix par défaut sont en gras.
 
 1. **Ordre des jalons** : **Bitume → Affaires → Cabines → Acte 4 → Acte 5**, ou les deux actes
    d'abord (l'histoire), ou Cabines avant Affaires (plus court) ?
-2. **Business** : **coffre à aller vider** (raison de se déplacer, risque de raid), ou
-   versement automatique comme le port ?
-3. **Cascades** : payées **en argent**, ou seulement un score et des records ?
-4. **Ralenti** : **oui, réglable**, ou jamais ?
+2. **Business** : coffre à aller vider (raison de se déplacer, risque de raid), ou
+   **versement automatique** comme le port ? → versement automatique.
+3. **Cascades** : payées **en argent**, ou seulement un score et des records ? → en argent.
+4. **Ralenti** : oui, réglable, ou jamais ? → **oui, sans réglage**.
 5. **Territoires** : contre-attaques **seulement quand elle est proche**, ou n'importe quand
    (plus dur, on peut perdre un secteur en son absence) ?
 6. **Équipe** : **deux équipiers** au plus, ou trois (plus spectaculaire, plus lourd pour le

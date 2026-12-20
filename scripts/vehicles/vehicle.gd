@@ -14,6 +14,10 @@ extends RigidBody3D
 signal driver_changed(driver: Node)
 ## L'état de la voiture a changé (chocs, balles, réparation).
 signal health_changed(health: float)
+## Choc (variation brusque de vitesse au-delà de IMPACT_FROM) : `change` est la
+## variation de vitesse (m/s, la part verticale divisée par deux). Le score
+## de cascades s'en sert pour casser le combo.
+signal impacted(change: Vector3)
 
 const GROUP := &"vehicles"
 const LAYER_VEHICLES := 1 << 2
@@ -516,6 +520,7 @@ func _check_impact(delta: float) -> void:
 	var dv := change.length()
 	if dv > IMPACT_FROM and _impact_cooldown <= 0.0:
 		_impact_cooldown = 0.15
+		impacted.emit(change)
 		damage((dv - IMPACT_FROM) * IMPACT_DAMAGE)
 		dent_from(-change, dv)
 		if dv > SPARKS_IMPACT and shows_damage():

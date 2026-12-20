@@ -23,13 +23,50 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (1/6) |
 
-Dernier commit : « Vie (6/6) : sons de la rue, version 1.3.0 ». 566 tests, 0 échec.
+Dernier commit : « Bitume (1/6) : score de cascades ». 582 tests.
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
 Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
 équipe, élection), Cabines (défis, collection, carnet, annexes), puis les actes 4 et 5 (v2.0).
 Questions au joueur avant de commencer : partie 8 du plan.
+
+## Bitume : avancement
+
+Premier jalon du plan « Fun » ([`PLAN_FUN.md`](PLAN_FUN.md)), lancé le 20 décembre avec les
+choix par défaut, sauf : business en versement automatique, cascades payées en argent,
+ralenti sans réglage.
+
+1. ✅ **Score de cascades.** `StuntScore` (`world/stunt_score.gd`, nœud « Cascades » de l'île)
+   suit le véhicule qu'elle conduit (pas les bateaux ni ce qui vole : `watches`). Figures
+   continues (`add_points`, dans `live` tant qu'elles durent) : **drift** (`drift_rate` :
+   plus de 20° entre le cap et la vitesse au-dessus de 40 km/h, 100 points par seconde à
+   30°, jusqu'à ×2), **vol plané** (toutes les roues en l'air plus de 0,6 s, 50 par seconde,
+   puis « atterrissage parfait » sur ses roues : la moitié en plus), **deux roues**
+   (`on_two_wheels` : les deux roues d'un même côté, penchée de 12°, après 1 s), **contresens**
+   (`Traffic.lane_side` : décalage depuis l'axe de l'avenue, de la route ou de la rue la plus
+   proche, en travers ou dans un carrefour : rien ; plus de 1 m du mauvais côté au-dessus de
+   60 km/h, après 0,5 s). Figures d'un coup (`trick`) : **frôlé** (`track_pass` : une voiture
+   de la circulation, `Traffic.car_velocity` pour celles sur rails, à moins de 1,2 m entre les
+   flancs à plus de 50 km/h de vitesse relative, compté à la fin du passage s'il n'y a pas eu
+   de choc entre-temps ; pas deux fois la même voiture en 3 s), **entre deux flics**
+   (`between` : deux `PoliceCar` de part et d'autre, centres à moins de 6,5 m), **barrage
+   forcé** (à moins de 5 m du centre d'un barrage de `PoliceUnits.roadblocks`), **tonneau**
+   (roulis cumulé de 0,85 tour en l'air, retombée sur les roues). Chaque nouvelle figure fait
+   monter le multiplicateur (×1 à ×5, son `SoundKit` « cascade ») ; 2,5 s sans figure
+   (`chain_left`, qui ne s'écoule pas tant qu'une figure dure) : encaissé (`cash_in` : points
+   × multiplicateur, 1 $ pour 10 points, 1 500 $ au plus, rien sous 100 ; son « caisse »).
+   Un choc casse tout : nouveau signal `Vehicle.impacted(change)` émis par `_check_impact`,
+   au-delà de 5 m/s à plat (un atterrissage, vertical, ne casse rien). En mission (et dans
+   les jobs et courses) : rien n'est payé, le record compte. Record
+   `flags["record_cascade"]`. Affichage : `StuntHud` (enfant du HUD, au-dessus du
+   compteur) : figures en cyan, « 1 240 × 3 » en jaune, « ¡ CASCADA ! +124 $ » en vert,
+   « NOUVEAU RECORD ! », « ¡ CHOCADO ! » en rouge. Capture : `--combo` (berline lancée à
+   90 km/h sur sa voie, combo en cours). Pas fait : les figures du jet-ski dans le même
+   combo (elles restent payées à part, comme avant).
+   À surveiller : `test_ambulance_picks_up_a_patient` a raté une fois dans la suite complète
+   (« chargé », « repart sirène hurlante »), jamais seul (deux passages).
 
 ## Rétro : avancement
 

@@ -71,6 +71,8 @@ var rally: Rally
 var boat_race: BoatRace
 var air_race: AirRace
 var stunt_jumps: StuntJumps
+## Score de cascades (Bitume).
+var stunt_score: StuntScore
 ## Tremplins flottants (J7).
 var sea_jumps: SeaJumps
 var export_list: ExportList
@@ -270,6 +272,12 @@ func _ready() -> void:
 	sea_jumps = SeaJumps.new()
 	sea_jumps.name = "TremplinsFlottants"
 	add_child(sea_jumps)
+	stunt_score = StuntScore.new()
+	stunt_score.name = "Cascades"
+	stunt_score.traffic = traffic
+	stunt_score.police = police
+	stunt_score.missions = missions
+	add_child(stunt_score)
 	if map.port.has("export"):
 		export_list = ExportList.new()
 		export_list.name = "ListeExport"
@@ -427,6 +435,9 @@ func _apply_command_line() -> void:
 				gps_target = Vector2(l["position"].x, l["position"].z)
 		elif arg.begins_with("--urgence="):
 			get_tree().create_timer(1.0).timeout.connect(_watch_emergency.bind(StringName(arg.trim_prefix("--urgence="))))
+		elif arg == "--combo":
+			# Captures : en berline lancée sur la route, un combo de cascades en cours.
+			get_tree().create_timer(1.0).timeout.connect(_debug_combo)
 		elif arg == "--eboueurs":
 			get_tree().create_timer(1.0).timeout.connect(_watch_garbage)
 		elif arg.begins_with("--watch-traffic"):
@@ -587,6 +598,28 @@ func _debug_rally(model: String) -> void:
 	add_child(v)
 	player.enter_vehicle(v)
 	get_tree().create_timer(0.5).timeout.connect(func() -> void: rally.press(v))
+
+
+## --combo : une berline lancée à 90 km/h sur sa voie, elle au volant, et un
+## combo de cascades en cours (affichage du score).
+func _debug_combo() -> void:
+	var p := player.global_position
+	var track := traffic.nearest_track(p, player.facing())
+	var at := p + player.facing() * 3.0
+	var heading := player.facing()
+	if track.x >= 0:
+		var pose := traffic.lane_pose(track.x, track.y, 0, traffic.project(track.x, p))
+		at = pose[0]
+		heading = pose[1]
+	at.y = map.ground_at(at.x, at.z) + 0.5
+	var v := Vehicle.create(load("res://data/vehicles/sedanita.tres"))
+	v.transform = Transform3D(Basis.looking_at(heading, Vector3.UP), at)
+	add_child(v)
+	player.enter_vehicle(v)
+	v.linear_velocity = heading * 25.0
+	v.forget_impacts()
+	player.camera_rig.yaw = Basis.looking_at(heading, Vector3.UP).get_euler().y
+	stunt_score.debug_show()
 
 
 func _debug_workshop() -> void:

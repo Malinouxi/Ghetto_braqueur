@@ -9,7 +9,7 @@ extends RefCounted
 const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
-		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon"]
+		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -75,6 +75,9 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"neon": return _loop(_neon(rng, NEON_TIME))
 		&"reussite": return _wav(_fanfare([60, 64, 67, 72, 76], 0.09, 0.6))
 		&"echec": return _wav(_fanfare([67, 63, 60, 55], 0.16, 0.7))
+		# Score de cascades (Bitume) : palier du multiplicateur, combo encaissé.
+		&"cascade": return _wav(_fanfare([72, 79], 0.06, 0.22))
+		&"caisse": return _wav(_fanfare([84, 88, 91, 96], 0.05, 0.35))
 	return _wav(_click())
 
 

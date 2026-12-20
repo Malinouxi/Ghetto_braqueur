@@ -313,6 +313,51 @@ func add_free_car(car: TrafficCar, data: VehicleData, look: CharacterLook, xform
 	return v
 
 
+## Vitesse réelle d'une voiture de la circulation : sur rails, elle n'a pas de
+## vitesse physique (elle est posée à chaque image) ; on prend celle de sa voie.
+static func car_velocity(car: TrafficCar) -> Vector3:
+	var v := car.vehicle
+	if v.on_rails:
+		return -v.global_basis.z * car.speed
+	return v.linear_velocity
+
+
+## Où l'on roule sur la route (avec circulation) la plus proche de `p`, en
+## allant vers `heading` : [type de route, décalage depuis l'axe (m, > 0 : à
+## droite du sens de marche, la bonne voie), demi-largeur] ; [] hors de la
+## chaussée ou en travers (carrefour, demi-tour).
+func lane_side(p: Vector3, heading: Vector3) -> Array:
+	var best := -1
+	var best_d := INF
+	for idx in _grid_near(p, SAMPLE_STEP):
+		var d := _sample_pos[idx].distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = idx
+	if best < 0:
+		return []
+	var road := _sample_road[best]
+	var r := map.roads[road]
+	var pose: Array = IslandBuilder.road_point(r, project(road, p))
+	var center: Vector3 = pose[0]
+	var along: Vector3 = pose[1]
+	along.y = 0.0
+	var flat := Vector3(heading.x, 0.0, heading.z)
+	if along.length_squared() < 0.0001 or flat.length_squared() < 0.0001:
+		return []
+	along = along.normalized()
+	flat = flat.normalized()
+	var alignment := flat.dot(along)
+	if absf(alignment) < 0.8:
+		return []
+	var h := along * signf(alignment)
+	var offset := (p - center).dot(Vector3(-h.z, 0.0, h.x))
+	# Au-delà du bout de la voie (dans un carrefour) : pas de sens qui tienne.
+	if absf(offset) > r.half_width or absf((p - center).dot(h)) > 3.0:
+		return []
+	return [r.type, offset, r.half_width]
+
+
 ## Retire une voiture (et son véhicule).
 func remove_car(car: TrafficCar) -> void:
 	_remove(car)

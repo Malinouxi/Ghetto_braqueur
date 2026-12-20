@@ -141,6 +141,8 @@ func _ready() -> void:
 	_build_weapon()
 	add_child(WantedHud.new())
 	add_child(HoldupHud.new())
+	# Score de cascades (Bitume), au-dessus du compteur.
+	add_child(StuntHud.new())
 	add_child(MissionHud.new())
 	add_child(WorkshopMenu.new())
 	tutorial = Tutorial.new()
