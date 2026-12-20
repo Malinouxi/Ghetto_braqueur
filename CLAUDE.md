@@ -8,6 +8,8 @@ semaine, et répond à une liste numérotée de points à vérifier.
 - **Où on en est, prochaine étape, bugs connus** : [`docs/SUIVI.md`](docs/SUIVI.md). Le lire
   en premier.
 - Plan complet et feuille de route : [`docs/PLAN.md`](docs/PLAN.md) (section 10 : jalons).
+- Plan des prochains jalons (cascades, tuning, business, territoires, défis, actes 4 et 5) :
+  [`docs/PLAN_FUN.md`](docs/PLAN_FUN.md).
 - Histoire, personnages, missions : [`docs/HISTOIRE.md`](docs/HISTOIRE.md).
 - Ce que contient la version actuelle (vu par le joueur) : [`README.md`](README.md).
 

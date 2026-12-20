@@ -26,6 +26,11 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 
 Dernier commit : « Vie (6/6) : sons de la rue, version 1.3.0 ». 566 tests, 0 échec.
 
+**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
+Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
+équipe, élection), Cabines (défis, collection, carnet, annexes), puis les actes 4 et 5 (v2.0).
+Questions au joueur avant de commencer : partie 8 du plan.
+
 ## Rétro : avancement
 
 Demandé par le joueur après la v1.1 : son plan « Refonte esthétique PS1 / Vice City »
@@ -416,7 +421,7 @@ après `morue_8`, minigun après `chucho_6`.
   passants et par `ground_at` (policiers, gangsters, missions). Écart médian 0 ; pas de
   surcoût mesurable (`--bench=10` de nuit au centre-ville : jeu 2,7 à 2,9 ms).
 
-**Par quoi reprendre** : les retours du joueur sur la liste « Rétro et Vie » (version 1.3.0), puis sur les listes « À tester » plus anciennes (J9 d'abord, puis
+**Par quoi reprendre** : les retours du joueur sur la liste « Rétro et Vie » (version 1.3.0) ; ensuite, le plan « Fun » ([`PLAN_FUN.md`](PLAN_FUN.md), demandé le 20 décembre : jalons Bitume, Les Affaires, Cabines, actes 4 et 5), après les réponses du joueur à ses questions (partie 8) ; puis sur les listes « À tester » plus anciennes (J9 d'abord, puis
 J8, Acte 2, Modèles, J7, J6, J5) passent avant tout : sons et musique (que je ne peux pas
 entendre), équilibrage (prix, récompenses, perçage de la banque, police). Les
 personnages (nouveau modèle Blender, même animation par shader) restent à refaire, plus tard,
