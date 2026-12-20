@@ -122,6 +122,8 @@ var _nearby_shop: ShopSite = null
 var _hint := ""
 ## L'indication « Aborder »/« Braquer » d'un bateau voisin est affichée.
 var _boat_hint_shown := false
+## Invite du garage de la planque affichée (Bitume 5/6).
+var _garage_hint_shown := false
 ## Vitesse de chute la plus forte depuis qu'on a quitté le sol.
 var _fall_speed := 0.0
 ## Temps restant au sol (renversée) ; morte : avant le réveil.
@@ -381,6 +383,8 @@ func _drive() -> void:
 	global_position = vehicle.global_position
 	var workshop := Workshop.current
 	var at_workshop := workshop != null and workshop.in_bay(vehicle)
+	var garage := Garage.current
+	var at_garage := not at_workshop and garage != null and garage.in_bay(vehicle)
 	# En bateau, presque arrêtée le long d'un autre : elle peut l'aborder.
 	var other: Boat = null
 	if vehicle is Boat and absf(vehicle.speed) < BOARD_SPEED:
@@ -389,15 +393,21 @@ func _drive() -> void:
 		_update_tow(vehicle.tow)
 	elif at_workshop:
 		_set_hint(Workshop.HINT)
+	elif at_garage:
+		_set_hint(garage.hint_for(vehicle))
 	elif other:
 		_set_hint(boat_hint(other, "Aborder"))
-	elif _hint == Workshop.HINT or _boat_hint_shown:
+	elif _hint == Workshop.HINT or _boat_hint_shown or _garage_hint_shown:
 		_set_hint("")
 	_boat_hint_shown = other != null
+	_garage_hint_shown = at_garage
 	if Input.is_action_just_pressed(&"interact"):
 		if at_workshop:
 			velocity = Vector3.ZERO
 			EventBus.workshop_opened.emit(workshop, vehicle)
+		elif at_garage:
+			var result := garage.store(vehicle, self)
+			EventBus.toast_requested.emit(result[1])
 		elif other:
 			board(other)
 		else:

@@ -23,9 +23,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
-| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (4/6) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (5/6) |
 
-Dernier commit : « Bitume (4/6) : nitro ».
+Dernier commit : « Bitume (5/6) : garage de la planque ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
 Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
@@ -117,6 +117,27 @@ ralenti sans réglage.
    gauche du bouton « Sortir », sous « ¡ HOP ! » qui y est passé aussi), « ¡ NITRO ! ●●○ »
    pendant la charge. Cascades : une figure faite sous nitro ajoute « NITRO ! » (200 points,
    une fois par charge, `Nitro.shots`). Capture : `--combo=nitro`.
+5. ✅ **Garage de la planque.** `Garage` (`world/garage.gd`, nœud « GarageDeLaPlanque »,
+   créé avec la planque) : anneau orange « GARAGE » sur la place de stationnement la plus
+   proche de la porte de Chucho ; les places du garage sont tracées le long de la même voie
+   (`curb_slots` : tous les 7 m de part et d'autre, même distance au bord de la chaussée que
+   l'anneau, donc ni carrefour ni autre rue) : il n'y avait qu'une place de la ville du bon
+   côté à moins de 30 m. Les places de la ville qui tombent dessus sont réservées
+   (`ParkedCars.reserve`). Arrêtée sur l'anneau : « Ranger au garage (n/2) », Action → fiche
+   dans `flags["garage"]` (`modele`, `couleur` en « rrggbb », `pieces` = `VehicleTuning.to_dict`,
+   `etat`, `jour`, `place`), la voiture conduite disparaît et réapparaît sur sa place, frein à
+   main serré, puis la partie est sauvegardée. Deux places ; plein : « Garage plein :
+   agrandir (5 000 $) », Action paie et passe à quatre (`flags["garage_places"]`). Refus : police,
+   bateaux, ce qui vole, services, voiture de mission, épave. Voitures présentes à moins de
+   110 m, effacées au-delà de 150 m (la fiche reste). Reprise : elle roule avec à plus de 6 m de
+   sa place → la fiche s'efface. Carrossier : une voiture abîmée rangée avant aujourd'hui
+   est réparée quand elle réapparaît, contre la moitié du prix de Fredo
+   (`overnight_price`), si elle a l'argent (message). Les bosses ne sont pas gardées, seul
+   l'état (fumée, moteur). Sauvegarde : `SaveGame.VERSION` 2, `migrate` donne un garage
+   vide aux parties de version 1. Capture : `--garage` (deux voitures rangées, elle sur
+   l'anneau). Pas fait : une vraie porte de garage dans la façade (la laverie est étroite,
+   vitrine sur toute la largeur) ; les bateaux et ce qui vole auront leur place à la villa
+   (acte 4).
 
 ## Rétro : avancement
 

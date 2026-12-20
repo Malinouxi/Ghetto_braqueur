@@ -7,7 +7,8 @@ extends RefCounted
 ## Le fichier porte un numéro de version : `migrate()` met les anciennes
 ## sauvegardes à jour quand le format change (une étape par version).
 
-const VERSION := 1
+## 2 (Bitume 5/6) : garage de la planque (`flags["garage"]`, fiches de voitures).
+const VERSION := 2
 
 ## Fichier de sauvegarde (les tests en prennent un autre).
 static var path := "user://partie.json"
@@ -77,6 +78,11 @@ static func migrate(data: Dictionary) -> Dictionary:
 		push_warning("Sauvegarde d'une version plus récente (%d)" % version)
 		return {}
 	# Version 0 : rien à reprendre (le format commence à 1).
+	if version < 2:
+		# Garage de la planque : vide.
+		var flags: Variant = data.get("flags", {})
+		if flags is Dictionary and not (flags as Dictionary).get("garage") is Array:
+			(flags as Dictionary)["garage"] = []
 	data["version"] = VERSION
 	return data
 

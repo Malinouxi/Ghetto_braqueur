@@ -79,6 +79,8 @@ var export_list: ExportList
 ## Vigiles armés du port et de l'aérodrome (J6).
 var site_guards: Array[SiteGuards] = []
 var workshop: Workshop
+## Garage de la planque (Bitume 5/6).
+var garage: Garage
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -233,6 +235,10 @@ func _ready() -> void:
 			hideout.world = self
 			hideout.setup(svc)
 			add_child(hideout)
+			garage = Garage.new()
+			garage.name = "GarageDeLaPlanque"
+			garage.setup(hideout.door, map, parked_cars)
+			add_child(garage)
 	gps = Gps.new()
 	gps.name = "GPS"
 	gps.map = map
@@ -439,6 +445,10 @@ func _apply_command_line() -> void:
 				gps_target = Vector2(l["position"].x, l["position"].z)
 		elif arg.begins_with("--urgence="):
 			get_tree().create_timer(1.0).timeout.connect(_watch_emergency.bind(StringName(arg.trim_prefix("--urgence="))))
+		elif arg == "--garage":
+			# Captures : deux voitures rangées au garage de la planque, elle en
+			# berline sur l'anneau.
+			get_tree().create_timer(1.0).timeout.connect(_debug_garage)
 		elif arg.begins_with("--combo"):
 			# Captures : en berline lancée sur la route, un combo de cascades en
 			# cours (`--combo=nitro` : nitro monté et lancé).
@@ -632,6 +642,25 @@ func _debug_combo(nitro := false) -> void:
 		v.retune(t)
 		v.input_throttle = 1.0
 		Nitro.of(v).fire()
+
+
+func _debug_garage() -> void:
+	if garage == null or garage.slots.is_empty():
+		return
+	var tuned := VehicleTuning.new()
+	tuned.hydraulics = true
+	tuned.suspension = VehicleTuning.SUSPENSION_RAISED
+	Garage.records().append({"modele": "vendetta_turbo", "couleur": "f272a6", "pieces": tuned.to_dict(),
+		"etat": 1.0, "jour": GameState.day, "place": 0})
+	Garage.records().append({"modele": "mulo_4x4", "couleur": "", "pieces": {}, "etat": 0.5,
+		"jour": GameState.day, "place": 1})
+	garage.refresh(player.global_position)
+	var v := Vehicle.create(load("res://data/vehicles/sedanita.tres"))
+	v.transform = Transform3D(garage.bay.basis, garage.bay.origin + Vector3.UP * 0.4)
+	add_child(v)
+	player.enter_vehicle(v)
+	player.camera_rig.yaw = garage.bay.basis.get_euler().y + PI * 0.8
+	player.camera_rig.snap()
 
 
 func _debug_workshop(parts := false) -> void:
