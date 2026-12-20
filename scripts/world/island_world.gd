@@ -502,9 +502,10 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(2.0).timeout.connect(func() -> void:
 				while GameState.wanted.stars < stars:
 					GameState.wanted.add_star(actor_position()))
-		elif arg == "--atelier":
-			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert.
-			get_tree().create_timer(1.0).timeout.connect(_debug_workshop)
+		elif arg.begins_with("--atelier"):
+			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert
+			# (--atelier=preparer : la page des pièces, moteur et pneus déjà montés).
+			get_tree().create_timer(1.0).timeout.connect(_debug_workshop.bind(arg.ends_with("=preparer")))
 		elif arg.begins_with("--arme="):
 			# Captures : une arme en main avec des munitions ; « ,tir » : elle
 			# tire droit devant 2 s après le chargement (armes lourdes, v1.1) ;
@@ -626,7 +627,7 @@ func _debug_combo() -> void:
 	stunt_score.debug_show()
 
 
-func _debug_workshop() -> void:
+func _debug_workshop(parts := false) -> void:
 	if workshop == null:
 		return
 	var v := Vehicle.create(load("res://data/vehicles/vendetta_turbo.tres"))
@@ -635,8 +636,18 @@ func _debug_workshop() -> void:
 	v.damage(0.55)
 	player.enter_vehicle(v)
 	player.camera_rig.yaw = workshop.rotation.y + PI * 0.75
+	if parts:
+		GameState.add_money(9000)
+		var t := VehicleTuning.new()
+		t.engine = 1
+		t.tires = Surfaces.Tire.SPORT
+		v.retune(t)
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		EventBus.workshop_opened.emit(workshop, v))
+		EventBus.workshop_opened.emit(workshop, v)
+		if parts:
+			var menu := get_tree().root.find_children("*", "WorkshopMenu", true, false)
+			if not menu.is_empty():
+				(menu[0] as WorkshopMenu).show_parts(true))
 
 
 ## La batte offerte : sur le trottoir, quelques mètres devant la planque.

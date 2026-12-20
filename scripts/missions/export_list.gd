@@ -135,7 +135,7 @@ static func refusal(v: Vehicle) -> String:
 		return "Don Chatarra : « Celle-là, c'est pour ton boulot. Pas pour mes cales. »"
 	if v.is_wrecked():
 		return "Don Chatarra : « Une épave ? Je fais de l'export, chica, pas de la ferraille. »"
-	var id := model_id(v.data)
+	var id := model_id(v.model_data())
 	if delivered().has(id):
 		return "Don Chatarra : « Une %s, j'en ai déjà chargé une aujourd'hui. »" % v.data.display_name
 	if not today().has(id):
@@ -160,7 +160,7 @@ func in_zone(v: Vehicle) -> bool:
 func deliver(v: Vehicle, player: Player) -> int:
 	var pay := price(v)
 	var done := delivered().duplicate()
-	done.append(model_id(v.data))
+	done.append(model_id(v.model_data()))
 	GameState.flags[DAY_KEY] = GameState.day
 	GameState.flags[DONE_KEY] = done
 	GameState.flags[TOTAL_KEY] = int(GameState.flags.get(TOTAL_KEY, 0)) + 1

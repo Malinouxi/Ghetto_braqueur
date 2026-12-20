@@ -59,6 +59,17 @@ var input_steer := 0.0
 var input_handbrake := false
 
 var driver: Node = null
+## Pièces montées chez Fredo (Bitume 3/6), ou null : `data` est alors une copie
+## préparée de `base_data` (le .tres d'origine, partagé) ; voir `retune`.
+var tuning: VehicleTuning = null
+var base_data: VehicleData = null
+## Hydrauliques : temps avant le prochain saut (s), l'avant ou l'arrière.
+var _hop_cooldown := 0.0
+var _hop_front := false
+## Hydrauliques : vitesse donnée vers le haut (m/s), bascule (rad/s), écart (s).
+const HOP_SPEED := 2.6
+const HOP_TILT := 1.6
+const HOP_COOLDOWN := 0.45
 ## Mouillé : 0 = sec, 1 = trempé (sera piloté par la météo).
 var wetness := 0.0
 ## Sur des rails : la circulation le place elle-même à chaque image, sans
@@ -209,9 +220,7 @@ func _ready() -> void:
 	add_to_group(GROUP)
 	if data == null:
 		data = VehicleData.new()
-	mass = data.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0.0, data.center_of_mass_height, 0.0)
 	continuous_cd = true
 	collision_layer = LAYER_VEHICLES
 	collision_mask = BODY_MASK
@@ -224,14 +233,7 @@ func _ready() -> void:
 	material.friction = 0.35
 	material.bounce = 0.05
 	physics_material_override = material
-
-	var corner_mass := data.mass / 4.0
-	_spring = VehicleMath.spring_rate(corner_mass, data.suspension_frequency)
-	_damper = VehicleMath.damper_rate(_spring, corner_mass, data.suspension_damping)
-	_drag = VehicleMath.drag_coefficient(data.power_kw * 1000.0, data.top_speed_kmh / 3.6)
-	var s := data.body_size
-	_yaw_inertia = data.mass * (s.x * s.x + s.z * s.z) / 12.0
-	_pitch_inertia = data.mass * (s.y * s.y + s.z * s.z) / 12.0
+	_apply_data_physics()
 
 	_ray_query.collision_mask = WHEEL_RAY_MASK
 	_ray_query.exclude = [get_rid()]
@@ -258,6 +260,50 @@ func _ready() -> void:
 		add_child(tow)
 	add_child(VehicleAudio.new())
 	set_driver(null)
+
+
+## Masse, ressorts, traînée : tout ce qui se calcule une fois depuis `data`.
+func _apply_data_physics() -> void:
+	mass = data.mass
+	center_of_mass = Vector3(0.0, data.center_of_mass_height, 0.0)
+	var corner_mass := data.mass / 4.0
+	_spring = VehicleMath.spring_rate(corner_mass, data.suspension_frequency)
+	_damper = VehicleMath.damper_rate(_spring, corner_mass, data.suspension_damping)
+	_drag = VehicleMath.drag_coefficient(data.power_kw * 1000.0, data.top_speed_kmh / 3.6)
+	var s := data.body_size
+	_yaw_inertia = data.mass * (s.x * s.x + s.z * s.z) / 12.0
+	_pitch_inertia = data.mass * (s.y * s.y + s.z * s.z) / 12.0
+
+
+## Monte les pièces `t` (Bitume 3/6) : `data` devient une copie préparée des
+## données d'origine (null ou rien de monté : les données d'origine). Le
+## modèle ne change pas. Appeler après l'entrée dans l'arbre.
+func retune(t: VehicleTuning) -> void:
+	if base_data == null:
+		base_data = data
+	tuning = t if t and not t.is_stock() else null
+	data = tuning.apply(base_data) if tuning else base_data
+	_apply_data_physics()
+
+
+## Les données du modèle (celles du .tres, même préparé) : pour reconnaître le
+## modèle (liste d'export, garage).
+func model_data() -> VehicleData:
+	return base_data if base_data else data
+
+
+## Hydrauliques (Bitume 3/6) : la caisse saute sur ses ressorts, un coup
+## l'avant, un coup l'arrière. Vrai si elle a sauté.
+func hop() -> bool:
+	if tuning == null or not tuning.hydraulics or _hop_cooldown > 0.0 or grounded_wheels < 2:
+		return false
+	sleeping = false
+	_hop_cooldown = HOP_COOLDOWN
+	_hop_front = not _hop_front
+	var up := global_basis.y
+	apply_central_impulse(up * mass * HOP_SPEED)
+	apply_torque_impulse(global_basis.x * _pitch_inertia * HOP_TILT * (1.0 if _hop_front else -1.0))
+	return true
 
 
 func set_driver(new_driver: Node) -> void:
@@ -396,6 +442,7 @@ func _physics_process(delta: float) -> void:
 		_tick_fire(delta)
 	if sleeping and driver == null:
 		return
+	_hop_cooldown -= delta
 	if on_rails:
 		_update_engine()
 		_update_wheel_visuals(delta)

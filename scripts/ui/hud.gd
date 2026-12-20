@@ -66,6 +66,8 @@ var _weapon: Button
 var _weapon_text := ""
 ## Jobs (taxi, livraisons) : au volant d'un taxi ou d'un fourgon.
 var _job: Button
+## Hydrauliques (Bitume 3/6) : la caisse saute.
+var _hop: Button
 var _marker: Control
 var _marker_at := Vector2.ZERO
 var _marker_size := 0.0
@@ -300,6 +302,20 @@ func _build_weapon() -> void:
 	_job.pressed.connect(_on_job_pressed)
 	_job.add_to_group(TouchControls.BLOCKER_GROUP)
 	add_child(_job)
+	_hop = _weapon.duplicate(0) as Button
+	_hop.name = "Hop"
+	_hop.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hop.text = "¡ HOP !"
+	_hop.offset_top = 212
+	_hop.offset_bottom = 268
+	_hop.offset_left = -180
+	_hop.add_theme_font_size_override("font_size", 26)
+	_hop.add_theme_color_override("font_color", Color(1.0, 0.45, 0.85))
+	_hop.add_theme_color_override("font_hover_color", Color(1.0, 0.45, 0.85))
+	_hop.visible = false
+	_hop.pressed.connect(_on_hop_pressed)
+	_hop.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_hop)
 	_marker = Control.new()
 	_marker.name = "Cible"
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -339,6 +355,12 @@ func _update_job() -> void:
 		text = ""
 	_job.text = text
 	_job.visible = not text.is_empty()
+	_hop.visible = _vehicle != null and _vehicle.tuning != null and _vehicle.tuning.hydraulics
+
+
+func _on_hop_pressed() -> void:
+	if _vehicle:
+		_vehicle.hop()
 
 
 func _on_weapon_pressed() -> void:

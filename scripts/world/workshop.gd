@@ -88,9 +88,11 @@ static func repair_price(v: Vehicle) -> int:
 	return maxi(snappedi(roundi(damage * (150.0 + value_of(v.data) * 0.08)), 5), 20)
 
 
-## Ce que Fredo en donne : un quart de sa valeur, selon son état.
+## Ce que Fredo en donne : un quart de sa valeur (pièces montées comprises),
+## selon son état.
 static func sale_price(v: Vehicle) -> int:
-	return maxi(snappedi(roundi(value_of(v.data) * 0.25 * (0.3 + 0.7 * v.health)), 10), 50)
+	var worth := value_of(v.data) + (v.tuning.value() if v.tuning else 0)
+	return maxi(snappedi(roundi(worth * 0.25 * (0.3 + 0.7 * v.health)), 10), 50)
 
 
 ## Voitures déjà vendues aujourd'hui.
@@ -151,6 +153,36 @@ func repaint(v: Vehicle) -> String:
 		GameState.wanted.clear(&"repeinte")
 		return "Nouvelle couleur ! Les flics cherchent une autre voiture maintenant."
 	return "Comme neuve. Enfin, comme une autre."
+
+
+## Ce que dit Fredo en montant une pièce (Bitume 3/6).
+const TUNE_QUIPS := {
+	VehicleTuning.ENGINE: "Écoute-moi ce moteur ! On dirait Fidel qui fait un discours.",
+	VehicleTuning.TIRES: "Des pneus neufs. Enfin, neufs pour quelqu'un.",
+	VehicleTuning.BRAKES: "Maintenant tu peux t'arrêter. C'est une option, pas une obligation.",
+	VehicleTuning.SUSPENSION: "Elle colle à la route comme une facture au pare-brise.",
+	VehicleTuning.ARMOR: "Des plaques de blindage. Les balles rebondissent, les amendes aussi.",
+	VehicleTuning.HYDRAULICS: "¡ Hop ! ¡ Hop ! Tout le quartier va danser derrière toi.",
+}
+
+
+## Monte le choix suivant de la pièce `part` (Bitume 3/6). Renvoie
+## [vrai si c'est monté, réplique de Fredo].
+func tune(v: Vehicle, part: StringName) -> Array:
+	var refused := VehicleTuning.refusal(v.model_data())
+	if refused.is_empty():
+		refused = VehicleTuning.part_refusal(v.model_data(), part)
+	if not refused.is_empty():
+		return [false, refused]
+	var t := v.tuning.duplicate_tuning() if v.tuning else VehicleTuning.new()
+	var option := t.next_option(part, v.model_data())
+	if option.is_empty():
+		return [false, "Plus fort que ça, petite, ça s'appelle une fusée."]
+	if not GameState.spend(int(option[2])):
+		return [false, "%d $ ? Tu as vu ton porte-monnaie ? Reviens avec du liquide." % int(option[2])]
+	t.set_level(part, int(option[0]))
+	v.retune(t)
+	return [true, TUNE_QUIPS.get(part, "Voilà.")]
 
 
 ## Fredo rachète la voiture : elle descend, la voiture disparaît. Renvoie la

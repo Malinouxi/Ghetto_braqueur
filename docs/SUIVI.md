@@ -23,9 +23,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
-| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (2/6) |
+| Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | 🚧 en cours (3/6) |
 
-Dernier commit : « Bitume (2/6) : ralenti, arrêts sur image, caméra de saut ».
+Dernier commit : « Bitume (3/6) : tuning chez Fredo ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre, rien de commencé) :
 Bitume (cascades, tuning, nitro, garage, courses de rue), Les Affaires (business, territoires,
@@ -85,6 +85,25 @@ ralenti sans réglage.
    `StuntScore` après 1 s en l'air et jusqu'à 0,5 s après l'atterrissage ; puis elle revient
    derrière en douceur. Pas de réglage (choix du joueur). Pas de capture : à juger sur le
    téléphone.
+3. ✅ **Tuning chez Fredo.** `VehicleTuning` (`vehicles/vehicle_tuning.gd`) : six pièces,
+   `apply(base)` travaille sur une copie des données (le `.tres` partagé ne bouge pas).
+   Moteur 1 à 3 (puissance et poussée ×1,12 / ×1,25 / ×1,4, pointe ×1,06 à ×1,2 ; 800,
+   2 000, 4 500 $), pneus (route, sport, tout-terrain : on fait le tour, 300 $), freins 1 et 2
+   (×1,2, ×1,45 ; 500, 1 200 $), suspension sport (plus ferme, moins de roulis) ou rehaussée
+   (plus haute, plus souple ; 600 $), blindage 1 et 2 (+0,3, +0,6, plafonné à 0,85, et plus
+   lourd ; 3 000, 6 000 $), hydrauliques (1 500 $). Refus : police, services, bateaux et ce qui
+   vole (`refusal`), ni blindage ni hydrauliques sur deux-roues (`part_refusal`).
+   `Vehicle.retune(t)` : `base_data` garde les données d'origine, `data` devient la copie
+   préparée, masse et ressorts recalculés (`_apply_data_physics`, tiré de `_ready`) ;
+   `model_data()` pour reconnaître le modèle (liste d'export : une copie n'a pas de
+   `resource_path`). `Workshop.tune(v, pièce)` : choix suivant, payé, réplique de Fredo ; la
+   revente compte les pièces (`value()`). Menu de l'atelier : bouton « Préparer » → page de six
+   boutons (où en est la pièce, le choix suivant et son prix), « Partir » revient à la page
+   principale. Hydrauliques : bouton « ¡ HOP ! » rose du HUD (`Vehicle.hop` : la caisse saute,
+   l'avant puis l'arrière, toutes les 0,45 s, au moins deux roues au sol). `to_dict`/`from_dict`
+   prêts pour le garage. Capture : `--atelier=preparer` (9 000 $, moteur 1 et pneus sport déjà
+   montés, page des pièces). Une berline moteur 3 ne démarre pas beaucoup plus fort (ses roues
+   patinent déjà) : la différence se fait au-delà de 70 km/h (+3 m/s au bout de 10 s).
 
 ## Rétro : avancement
 
