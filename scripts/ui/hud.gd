@@ -155,6 +155,8 @@ func _ready() -> void:
 	add_child(WorkshopMenu.new())
 	# Cadran des cabines (Cabines 3/6).
 	add_child(PhoneDial.new())
+	# Bornes de l'Arcade Galaxia (Cabines 6/6).
+	add_child(ArcadePanel.new())
 	tutorial = Tutorial.new()
 	tutorial.name = "Astuces"
 	add_child(tutorial)

@@ -14,6 +14,7 @@ extends Node3D
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
 ## --titre (écran titre), --pause (menu pause), --reglages (ses réglages),
 ## --carnet (le carnet du menu pause), --cadran (le cadran d'une cabine),
+## --arcade[=mouettes|racer] (les bornes de l'Arcade Galaxia, une partie lancée),
 ## --overview=x,z,hauteur,cap,inclinaison[,délai] (vue aérienne fixe, tout
 ## affiché ; avec un délai en secondes, elle ne prend la main qu'ensuite),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
@@ -390,6 +391,25 @@ func _ready() -> void:
 		for d in "555-3526":
 			if d != "-":
 				PhoneDial.current.press(d)
+	var arcade := ""
+	var wants_arcade := false
+	for arg in args:
+		if arg == "--arcade" or arg.begins_with("--arcade="):
+			wants_arcade = true
+			arcade = arg.trim_prefix("--arcade").trim_prefix("=")
+	if wants_arcade and ArcadePanel.current:
+		# Captures : les bornes, et une partie déjà bien entamée.
+		ArcadePanel.current.open()
+		if not arcade.is_empty():
+			ArcadePanel.current.start(StringName(arcade))
+			var panel := ArcadePanel.current
+			for i in 150:
+				if panel.invaders:
+					panel.invaders.step(1.0 / 30.0, sin(i * 0.05), i % 9 == 0)
+				elif panel.racer:
+					if i % 40 == 0:
+						panel.racer.steer(1 if i % 80 == 0 else -1)
+					panel.racer.step(1.0 / 30.0)
 	if TitleScreen.wanted_at_launch():
 		show_title()
 	elif resumed:

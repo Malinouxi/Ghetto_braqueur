@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"hachoir"
+display_name = "Hachoir de Doña Pilar"
+short_name = "HACHOIR"
+melee = true
+damage = 26.0
+reach = 1.7
+interval = 0.36
+pose = 18
+noise_radius = 10.0
+knockdown = 0.3
+knockback = 3.0
+sound = &"batte"
+price = 350

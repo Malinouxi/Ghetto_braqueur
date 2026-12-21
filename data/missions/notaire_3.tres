@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="4_van"]
+
+[sub_resource type="Resource" id="van"]
+script = ExtResource("2_steal")
+model = ExtResource("4_van")
+place = "Centre-ville"
+distance = 60.0
+paint = Color(0.97, 0.97, 0.95, 1)
+tag = &"traiteur"
+text = "Vole la camionnette blanche du traiteur Delicias"
+lines = PackedStringArray("notaire|La camionnette blanche du traiteur, garée près d'ici. Le dîner du critique est dedans, sous cloche.")
+
+[sub_resource type="Resource" id="poison"]
+script = ExtResource("3_goto")
+place = "Hôpital"
+radius = 10.0
+vehicle = &"traiteur"
+stop = true
+text = "Passe à la pharmacie de l'hôpital (le « sel spécial »)"
+arrival_toast = "L'interne de garde te glisse un flacon marqué « SEL ». Il a un petit rire nerveux."
+
+[sub_resource type="Resource" id="dinner"]
+script = ExtResource("3_goto")
+place = "golf:club"
+radius = 8.0
+vehicle = &"traiteur"
+stop = true
+leave_vehicle = true
+time_limit = 150.0
+late_text = "Le soufflé est retombé. Le critique a commandé une salade : il survivra."
+text = "Livre le dîner au critique, au club-house du golf, avant que le soufflé retombe"
+lines = PackedStringArray("critique|(au loin) Garçon ! Ce soufflé, il arrive ? Je note la ponctualité, vous savez. Sur vingt.")
+arrival_toast = "Gaston Fourchette goûte la langouste. « Une pointe d'amertume... intéressant... » Il tombe le nez dans le soufflé. Zéro sur vingt."
+checkpoint = true
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:notaire"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir le Notaire (sans la police aux trousses)."
+
+[resource]
+script = ExtResource("1_data")
+id = &"notaire_3"
+title = "Le contrat Gastronomique"
+giver = &"notaire"
+act = 0
+pitch = "Gaston Fourchette, critique gastronomique. Une étoile de moins dans son guide, et un restaurant ferme. Il en a fermé quarante. Ce soir il dîne au club-house du golf, livré par le traiteur Delicias. Mes clients, quarante chefs au chômage, aimeraient lui offrir un dernier repas. Trois mille dollars."
+intro = PackedStringArray("marisol|Empoisonner un critique.", "notaire|« Assaisonner », señorita. Nous assaisonnons.")
+outro = PackedStringArray("notaire|Le guide Fourchette ne paraîtra pas cette année. Quarante chefs ont rouvert. Ils vous invitent tous à dîner. À votre place, je mangerais avant eux.")
+steps = [SubResource("van"), SubResource("poison"), SubResource("dinner"), SubResource("back")]
+reward = 3000
+requires = Array[StringName]([&"notaire_2"])

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_jogger.gd" id="2_jog"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+
+[sub_resource type="Resource" id="hit"]
+script = ExtResource("2_jog")
+place = "Grande Plage"
+time_limit = 240.0
+text = "Abats Rick Sueur, le présentateur d'aérobic, sur la promenade"
+lines = PackedStringArray("notaire|Il court tous les matins sur la promenade, en survêtement rose. Il compte ses pas à voix haute. Vous ne pouvez pas le rater. Lui non plus ne rate jamais rien, c'est bien le problème.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:notaire"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir le Notaire (sans la police aux trousses)."
+lines = PackedStringArray("notaire|(au téléphone) Parfait. L'émission de demain est annulée. On repasse « Dallas ».")
+
+[resource]
+script = ExtResource("1_data")
+id = &"notaire_1"
+title = "Le contrat Aérobic"
+giver = &"notaire"
+act = 0
+pitch = "Maître Plumeau, notaire. J'établis des contrats, señorita. Celui-ci : un client mécontent de Rick Sueur, le présentateur de « Sueur et Paillettes », qui a épousé sa femme pendant une séance d'abdos. Il souhaite que l'émission s'arrête. Définitivement. Deux mille cinq cents dollars, frais de notaire compris."
+intro = PackedStringArray("marisol|Vous êtes notaire ou tueur à gages ?", "notaire|Les deux métiers ont beaucoup en commun : on règle des successions.")
+outro = PackedStringArray("notaire|Signez ici, ici et là. Non, c'est pour la forme. Votre argent.")
+steps = [SubResource("hit"), SubResource("back")]
+reward = 2500
+requires = Array[StringName]([&"chucho_4"])

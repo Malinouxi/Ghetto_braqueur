@@ -49,6 +49,12 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_cylinder(0.02, 0.016, 0.26, 6, Transform3D(tilt, tilt * Vector3(0, 0.06, 0)), GRIP)
 			kit.add_cylinder(0.008, 0.008, 0.7, 5, Transform3D(tilt, tilt * Vector3(0, 0.54, 0)), CHROME)
 			kit.add_box(Vector3(0.09, 0.03, 0.05), Transform3D(tilt, tilt * Vector3(0.035, 0.9, 0.01)), CHROME.darkened(0.1))
+		&"hachoir":
+			# Hachoir de boucher : manche de bois riveté, grande lame carrée.
+			var tilt := Basis(Vector3.RIGHT, BAT_TILT) * Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_box(Vector3(0.03, 0.14, 0.03), Transform3D(tilt, tilt * Vector3(0, 0.04, 0)), WOOD)
+			kit.add_box(Vector3(0.01, 0.17, 0.11), Transform3D(tilt, tilt * Vector3(0, 0.2, 0.04)), CHROME)
+			kit.add_box(Vector3(0.012, 0.17, 0.012), Transform3D(tilt, tilt * Vector3(0, 0.2, 0.1)), STEEL)
 		&"harpon":
 			# Fusil-harpon : tube noir, élastiques rouges, flèche qui dépasse.
 			var along := Basis(Vector3.RIGHT, -PI * 0.5)

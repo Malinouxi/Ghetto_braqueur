@@ -22,6 +22,10 @@ extends MissionStep
 ## départ, 0 % à `min_health` ; et la raison de l'échec quand elle casse.
 @export var health_label := ""
 @export var health_text := ""
+## La marchandise se gâte aussi avec le temps (Cabines 6/6 : le plat
+## refroidit) : la jauge perd tout en `cool_time` s depuis le début de
+## l'étape (0 : seulement les chocs). Vide, c'est raté (`health_text`).
+@export var cool_time := 0.0
 ## Vitesse en dessous de laquelle on est « arrêtée » (km/h).
 const STOP_KMH := 8.0
 
@@ -173,7 +177,11 @@ func cargo(run: MissionRun) -> float:
 	if v == null:
 		return 0.0
 	var start := float(run.vars.get("goto_health_%s" % run.step, 1.0))
-	return clampf((v.health - min_health) / maxf(start - min_health, 0.01), 0.0, 1.0)
+	var left := clampf((v.health - min_health) / maxf(start - min_health, 0.01), 0.0, 1.0)
+	if cool_time > 0.0:
+		var since := run.elapsed - float(run.vars.get("goto_start_%s" % run.step, run.elapsed))
+		left = minf(left, clampf(1.0 - since / cool_time, 0.0, 1.0))
+	return left
 
 
 func objective(run: MissionRun) -> String:
@@ -206,7 +214,7 @@ func _objective(run: MissionRun) -> String:
 func tick(run: MissionRun, _delta: float) -> Result:
 	if vehicle != &"" and run.vehicle_lost(vehicle):
 		return Result.FAILED
-	if vehicle != &"" and min_health > 0.0 and run.vehicle(vehicle).health < min_health:
+	if vehicle != &"" and (min_health > 0.0 and run.vehicle(vehicle).health < min_health or cool_time > 0.0 and cargo(run) <= 0.0):
 		run.fail_reason = health_text if not health_text.is_empty() else "La %s est trop abîmée : le client n'en voudra pas." % run.vehicle_name(vehicle)
 		return Result.FAILED
 	if time_left(run) <= 0.0:

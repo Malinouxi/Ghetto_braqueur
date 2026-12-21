@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+[ext_resource type="Resource" path="res://data/vehicles/mosquito_50.tres" id="5_scooter"]
+
+[sub_resource type="Resource" id="scooter"]
+script = ExtResource("2_steal")
+model = ExtResource("5_scooter")
+place = "Food truck Cubano"
+distance = 12.0
+paint = Color(0.95, 0.3, 0.15, 1)
+tag = &"scooter"
+text = "Monte sur le scooter de livraison de Doña Pilar"
+lines = PackedStringArray("pilar|Le scooter rouge. Le coffre est chaud, les plats aussi : chaque bosse, chaque minute, ils refroidissent. Un plat froid, c'est un client perdu. Un client perdu, c'est moi qui pleure.")
+
+[sub_resource type="Resource" id="d1"]
+script = ExtResource("3_goto")
+place = "Mairie"
+radius = 9.0
+vehicle = &"scooter"
+stop = true
+min_health = 0.75
+health_label = "Plat chaud"
+health_text = "Le plat est froid (ou par terre). Le client appelle sa mère pour se plaindre."
+cool_time = 70.0
+text = "Livre la paella au Maire (Mairie)"
+lines = PackedStringArray("pilar|La paella, pour la Mairie. Le Maire la mange tiède, il dit que c'est plus démocratique. Pas froide.")
+
+[sub_resource type="Resource" id="d2"]
+script = ExtResource("3_goto")
+place = "Centre-ville"
+radius = 9.0
+vehicle = &"scooter"
+stop = true
+min_health = 0.75
+health_label = "Plat chaud"
+health_text = "Le plat est froid (ou par terre). Le client appelle sa mère pour se plaindre."
+cool_time = 70.0
+text = "Livre les cubanos au centre-ville"
+
+[sub_resource type="Resource" id="d3"]
+script = ExtResource("3_goto")
+place = "Discothèque Saturno"
+radius = 9.0
+vehicle = &"scooter"
+stop = true
+min_health = 0.75
+health_label = "Plat chaud"
+health_text = "Le plat est froid (ou par terre). Le client appelle sa mère pour se plaindre."
+cool_time = 70.0
+text = "Livre les croquetas au Saturno"
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:pilar"
+radius = 6.0
+vehicle = &"scooter"
+leave_vehicle = true
+text = "Ramène le scooter à Doña Pilar."
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"hachoir"
+text = "Écoute Doña Pilar."
+lines = PackedStringArray("pilar|Mon hachoir. Je coupe le cochon, le jambon, et les clients qui ne paient pas. Et désormais, pour toi, le « Cubano piquant » chez mon cousin du Coco Loco : tu cours trois minutes comme une gazelle.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"pilar_1"
+title = "Les livraisons brûlantes"
+giver = &"pilar"
+act = 0
+pitch = "Mi hija, mon livreur s'est cassé la jambe. Contre un palmier. Trois livraisons, tout de suite : la Mairie, le centre-ville, le Saturno. Mes plats voyagent chauds, et ils doivent arriver chauds. Mon honneur est dans ce coffre."
+intro = PackedStringArray("marisol|Je ne suis pas livreuse.", "pilar|Aujourd'hui, si. Et je te paie en argent ET en cubanos.")
+outro = PackedStringArray("pilar|Trois clients contents ! Ça ne m'était pas arrivé depuis 1979.")
+steps = [SubResource("scooter"), SubResource("d1"), SubResource("d2"), SubResource("d3"), SubResource("back"), SubResource("give")]
+reward = 900
+requires = Array[StringName]([&"chucho_2"])

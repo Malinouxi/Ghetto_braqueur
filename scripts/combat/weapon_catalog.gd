@@ -2,7 +2,7 @@ class_name WeaponCatalog
 extends RefCounted
 ## Toutes les armes du jeu, dans l'ordre où on les fait défiler.
 
-const ORDER: Array[StringName] = [&"poings", &"batte", &"rouleau", &"fer_7", &"pistolet", &"pistolet_or", &"pm", &"pompe", &"fusil_chasse", &"harpon", &"minigun", &"lance_flammes", &"grenade", &"molotov", &"balles_golf", &"roquettes"]
+const ORDER: Array[StringName] = [&"poings", &"batte", &"rouleau", &"fer_7", &"hachoir", &"pistolet", &"pistolet_or", &"pm", &"pompe", &"fusil_chasse", &"harpon", &"minigun", &"lance_flammes", &"grenade", &"molotov", &"balles_golf", &"roquettes"]
 
 static var _cache := {}
 

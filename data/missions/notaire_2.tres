@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_heli_hit.gd" id="2_heli"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+
+[sub_resource type="Resource" id="heli"]
+script = ExtResource("2_heli")
+site = &"hopital"
+file = "colibri"
+heading = Vector3(0, 0, 800)
+text = "Abats l'hélicoptère doré de Don Ladrillo (toit de l'hôpital)"
+lines = PackedStringArray("notaire|Il est sur le toit de l'hôpital, il se fait poser des facettes. Son hélicoptère doré l'attend sur l'aire. Une roquette serait élégante. Un chargeur entier, plus économique.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:notaire"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir le Notaire (sans la police aux trousses)."
+lines = PackedStringArray("notaire|(au téléphone) Le permis de construire du parking sur la plage est... devenu sans objet. Mes condoléances au béton.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"notaire_2"
+title = "Le contrat Béton"
+giver = &"notaire"
+act = 0
+pitch = "Don Ladrillo, promoteur immobilier. Il veut couler un parking de douze étages sur la Grande Plage. Mes clients, les tortues de mer et un comité de retraités armés, aimeraient qu'il change d'avis. Il ne changera pas d'avis. Il change seulement d'altitude. Quatre mille dollars."
+intro = PackedStringArray("marisol|Un hélicoptère. En plein centre-ville.", "notaire|Les gens penseront à un accident. Les gens pensent toujours à un accident, c'est ce qui rend mon métier si reposant.")
+outro = PackedStringArray("notaire|Les tortues vous remercient. Le comité de retraités aussi : ils vous ont tricoté une écharpe. Je la garde, il fait chaud.")
+steps = [SubResource("heli"), SubResource("back")]
+reward = 4000
+requires = Array[StringName]([&"notaire_1"])

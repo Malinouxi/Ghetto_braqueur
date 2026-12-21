@@ -90,7 +90,9 @@ func test_buying() -> void:
 	assert_true(Businesses.owns(b.id))
 	assert_eq(Businesses.cash_in(b.id), 0, "caisse vide le jour de l'achat")
 	assert_false(Businesses.buy(b)[0], "pas deux fois")
-	assert_eq(Businesses.hint_for(b), "", "rien à faire tant que la caisse est vide")
+	# (L'arcade a ses bornes, même caisse vide : Cabines 6/6.)
+	var idle := Businesses.ARCADE_HINT if b.id == Businesses.ARCADE else ""
+	assert_eq(Businesses.hint_for(b), idle, "rien à faire tant que la caisse est vide")
 
 
 ## La caisse se remplit chaque nouveau jour (jours sautés compris), jusqu'au

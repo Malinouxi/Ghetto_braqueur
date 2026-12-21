@@ -21,6 +21,9 @@ var spots: Array[Dictionary] = []
 ## Un appareil par place (même ordre que `spots`), ou null.
 var crafts: Array[Aircraft] = []
 var _ids: Array[int] = []
+## Places prises par une mission (Cabines 6/6, l'hélicoptère du promoteur) :
+## index → instance_id de ce qui l'occupe ; rien n'y revient tant qu'il existe.
+var held := {}
 var _frame := 0
 
 
@@ -74,6 +77,10 @@ func _physics_process(_delta: float) -> void:
 
 ## Remet l'appareil de la place `index` en place si elle (en `her`) est loin.
 func refresh(index: int, her: Vector3) -> void:
+	if held.has(index):
+		if is_instance_valid(instance_from_id(int(held[index]))):
+			return
+		held.erase(index)
 	var at: Vector3 = spots[index]["position"]
 	if her.distance_to(at) < RETURN_FAR:
 		return

@@ -51,6 +51,11 @@ const PINK := Color(1.0, 0.35, 0.65)
 const SALE_COLOR := Color(1.0, 0.85, 0.3)
 const SIGN_HEIGHT := 2.9
 const SIGN_RANGE := 140.0
+## Cabines (6/6) : les bornes de l'Arcade Galaxia (`ArcadePanel`).
+const ARCADE := &"arcade"
+const ARCADE_HINT := "Jouer aux bornes"
+## Tableau des records dans la salle, à côté du comptoir (repère du bâtiment).
+const BOARD_LOCAL := Vector3(2.4, 2.0, 0.0)
 
 const RAID_FLAG := "raid_jour"
 const RAID_JOB := &"raid"
@@ -87,6 +92,9 @@ var list: Array[BusinessData] = []
 ## id → comptoir (repère monde), Vector3.INF si son bâtiment manque.
 var counters := {}
 var _signs := {}
+## Tableau des records des bornes (Cabines 6/6).
+var board: Label3D
+var board_at := Vector3.INF
 var _timer := 0.0
 var _last_day := -1
 ## Le raid en cours (vide : aucun) et le gérant mains en l'air.
@@ -242,7 +250,9 @@ static func hint_for(b: BusinessData) -> String:
 	if perk_ready(b):
 		return "Manger un cubano (gratuit)" if b.perk == PERK_CUBANO else "Alibi au Saturno (une étoile de moins)"
 	var cash := cash_in(b.id)
-	return "Vider la caisse : %d $" % cash if cash > 0 else ""
+	if cash > 0:
+		return "Vider la caisse : %d $" % cash
+	return ARCADE_HINT if b.id == ARCADE else ""
 
 
 ## Action devant le comptoir : achat, avantage ou caisse. Renvoie le message.
@@ -253,6 +263,9 @@ static func act(b: BusinessData) -> String:
 		return use_perk(b)
 	var amount := collect(b)
 	if amount <= 0:
+		# Cabines (6/6) : les bornes de l'arcade, quand la caisse est vide.
+		if b.id == ARCADE and ArcadePanel.current:
+			ArcadePanel.current.open()
 		return ""
 	return COLLECT_LINES[randi() % COLLECT_LINES.size()] % amount
 
@@ -267,6 +280,9 @@ func setup(map: IslandMap) -> void:
 				# (Le comptoir du food truck est sur sa terrasse, au niveau du plancher.)
 				at.y = svc.position.y if svc.kind == LandmarkModel.FOODTRUCK else map.ground_at(at.x, at.z)
 				counters[b.id] = at
+				if b.id == ARCADE:
+					board_at = svc.transform() * (LandmarkModel.counter_local(svc.kind) + BOARD_LOCAL)
+					board_at.y = at.y + BOARD_LOCAL.y
 				break
 
 
@@ -291,6 +307,20 @@ func _ready() -> void:
 		add_child(label)
 		_signs[b.id] = label
 		_refresh_sign(b)
+	if board_at != Vector3.INF:
+		board = Label3D.new()
+		board.name = "Records_arcade"
+		board.font_size = 48
+		board.pixel_size = 0.004
+		board.outline_size = 10
+		board.outline_modulate = Color(0.05, 0.05, 0.1)
+		board.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		board.shaded = false
+		board.modulate = Color(0.3, 1.0, 0.85)
+		board.visibility_range_end = 40.0
+		board.position = board_at
+		add_child(board)
+		refresh_board()
 
 
 func _exit_tree() -> void:
@@ -318,10 +348,21 @@ func _physics_process(delta: float) -> void:
 		try_raid(world.day_night.hour)
 
 
+## Records des bornes, affichés dans la salle (vide si l'arcade n'est pas à elle).
+func refresh_board() -> void:
+	if board == null:
+		return
+	board.visible = owns(ARCADE)
+	board.text = "RECORDS\nMouettes Invaders  %d\nTío Racer  %d" % [
+		ArcadePanel.record(&"mouettes"), ArcadePanel.record(&"racer")]
+
+
 func _refresh_sign(b: BusinessData) -> void:
 	var label: Label3D = _signs.get(b.id)
 	if label == null:
 		return
+	if b.id == ARCADE:
+		refresh_board()
 	if owns(b.id):
 		label.text = "¡ DE LA CHISPA !"
 		label.modulate = OFF_COLOR if is_off(b.id) else PINK

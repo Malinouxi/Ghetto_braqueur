@@ -49,6 +49,10 @@ const PATHS: Array[String] = [
 	"res://data/missions/caddie_1.tres",
 	"res://data/missions/caddie_2.tres",
 	"res://data/missions/caddie_3.tres",
+	"res://data/missions/notaire_1.tres",
+	"res://data/missions/notaire_2.tres",
+	"res://data/missions/notaire_3.tres",
+	"res://data/missions/pilar_1.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -110,6 +114,16 @@ const GIVERS := {
 		"name": "Le Caddie", "place": "Golf", "offset": Vector3(19.0, 0.0, 17.0),
 		"color": Color(0.55, 1.0, 0.55),
 	},
+	# Cabines 6/6 : maître Cornelius Plumeau, notaire, ses « contrats » au centre-ville.
+	&"notaire": {
+		"name": "Le Notaire", "place": "Centre-ville", "offset": Vector3(8.5, 0.0, -9.5),
+		"color": Color(0.8, 0.8, 0.95),
+	},
+	# Cabines 6/6 : Doña Pilar, la cheffe du food truck de la plage.
+	&"pilar": {
+		"name": "Doña Pilar", "place": "Food truck Cubano", "offset": Vector3(3.5, 0.0, -2.0),
+		"color": Color(1.0, 0.6, 0.3),
+	},
 }
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
@@ -126,6 +140,9 @@ const SPEAKERS := {
 	&"voisin": {"name": "Monsieur Gomez", "color": Color(0.7, 0.85, 0.6)},
 	&"bridge": {"name": "Doña Remedios", "color": Color(0.95, 0.65, 0.8)},
 	&"debiteur": {"name": "Le Docteur Bunker", "color": Color(0.85, 0.85, 0.6)},
+	&"rick": {"name": "Rick Sueur", "color": Color(1.0, 0.3, 0.7)},
+	&"ladrillo": {"name": "Don Ladrillo", "color": Color(0.95, 0.75, 0.3)},
+	&"critique": {"name": "Gaston Fourchette", "color": Color(0.9, 0.9, 0.9)},
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
 	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},
@@ -320,4 +337,29 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.BOTTOM] = Color(0.85, 0.75, 0.45)
 			l.colors[S.SHOES] = Color(0.95, 0.95, 0.95)
 			l.colors[S.HAT] = Color(0.97, 0.97, 0.95)
+		&"notaire":
+			# Le Notaire : costume noir trois pièces, lunettes, moustache fine.
+			l.top = &"veste"
+			l.hair = &"court"
+			l.glasses = true
+			l.mustache = true
+			l.height = 0.95
+			l.colors[S.SKIN] = Color(0.9, 0.78, 0.68)
+			l.colors[S.HAIR] = CharacterLook.GREY_HAIR
+			l.colors[S.TOP] = Color(0.1, 0.1, 0.12)
+			l.colors[S.BOTTOM] = Color(0.1, 0.1, 0.12)
+			l.colors[S.SHOES] = Color(0.05, 0.05, 0.05)
+		&"pilar":
+			# Doña Pilar : tablier blanc, chignon, boucles d'oreilles en or.
+			l.body = &"femme"
+			l.top = &"chemise"
+			l.bottom = &"jupe"
+			l.hair = &"chignon"
+			l.earrings = true
+			l.height = 0.92
+			l.colors[S.SKIN] = Color(0.72, 0.5, 0.36)
+			l.colors[S.HAIR] = Color(0.12, 0.08, 0.06)
+			l.colors[S.TOP] = Color(0.97, 0.97, 0.95)
+			l.colors[S.BOTTOM] = Color(0.85, 0.2, 0.15)
+			l.colors[S.SHOES] = Color(0.3, 0.2, 0.15)
 	return l
