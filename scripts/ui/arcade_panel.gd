@@ -25,6 +25,9 @@ static var current: ArcadePanel
 
 ## Jeu en cours : &"" = choix de la borne.
 var game_id: StringName = &""
+## Prix d'une partie (Retours 3/5) : 1 $ à la borne du trottoir, gratuit
+## quand l'Arcade Galaxia est à elle.
+var price := 0
 var invaders: InvadersGame
 var racer: RacerGame
 ## Dernière partie : nouveau record ?
@@ -132,7 +135,8 @@ static func submit(game: StringName, score: int) -> bool:
 	return true
 
 
-func open() -> void:
+func open(price_per_game := 0) -> void:
+	price = price_per_game
 	if not visible:
 		_was_paused = get_tree().paused
 	visible = true
@@ -153,6 +157,10 @@ func close() -> void:
 
 
 func start(game: StringName) -> void:
+	if price > 0 and not GameState.spend(price):
+		_status.text = "Pas un sou : une partie, c'est %d $." % price
+		SoundKit.ui(&"crac", -6.0)
+		return
 	game_id = game
 	new_record = false
 	_ended = false
@@ -191,13 +199,13 @@ func _show_menu() -> void:
 	invaders = null
 	racer = null
 	_title.text = "ARCADE GALAXIA"
-	_status.text = "Choisis ta borne. C'est la maison qui paie."
+	_status.text = "Une pièce, une partie : %d $." % price if price > 0 else "Choisis ta borne. C'est la maison qui paie."
 	for b in _pad:
 		b.visible = false
 	for child in _menu.get_children():
 		child.queue_free()
 	for game in GAMES:
-		var b := UiStyle.button("%s\nrecord : %d" % [TITLES[game], record(game)], UiStyle.BUTTON_COLOR, 380.0)
+		var b := UiStyle.button("%s\nrecord : %d%s" % [TITLES[game], record(game), " · %d $" % price if price > 0 else ""], UiStyle.BUTTON_COLOR, 380.0)
 		b.custom_minimum_size = Vector2(380, 86)
 		b.pressed.connect(start.bind(game))
 		_menu.add_child(b)
@@ -214,7 +222,7 @@ func _game_over() -> void:
 		UiStyle.GOLD if new_record else UiStyle.NEON_PINK)
 	said.label_settings.font = UiStyle.retro_font()
 	_menu.add_child(said)
-	var again := UiStyle.button("Rejouer", UiStyle.GO_COLOR, 300.0)
+	var again := UiStyle.button("Rejouer (%d $)" % price if price > 0 else "Rejouer", UiStyle.GO_COLOR, 300.0)
 	again.pressed.connect(start.bind(game_id))
 	_menu.add_child(again)
 	var back := UiStyle.button("Autre borne", UiStyle.BUTTON_COLOR, 300.0)

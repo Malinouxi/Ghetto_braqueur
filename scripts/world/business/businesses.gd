@@ -59,6 +59,11 @@ const SIGN_PIXEL := 0.0045
 ## Cabines (6/6) : les bornes de l'Arcade Galaxia (`ArcadePanel`).
 const ARCADE := &"arcade"
 const ARCADE_HINT := "Jouer aux bornes"
+## Retours (3/5) : la borne du trottoir, ouverte à tous.
+const CABINET_PRICE := 1
+const CABINET_RANGE := 1.6
+const CABINET_HINT := "Jouer à la borne : %d $"
+const CABINET_FREE_HINT := "Jouer à la borne (gratuit)"
 ## Tableau des records dans la salle, à côté du comptoir (repère du bâtiment).
 const BOARD_LOCAL := Vector3(2.4, 2.0, 0.0)
 
@@ -102,6 +107,8 @@ var _signs := {}
 ## Tableau des records des bornes (Cabines 6/6).
 var board: Label3D
 var board_at := Vector3.INF
+## Devant la borne du trottoir de l'arcade (INF : pas d'arcade).
+var cabinet_at := Vector3.INF
 var _timer := 0.0
 var _last_day := -1
 ## Le raid en cours (vide : aucun) et le gérant mains en l'air.
@@ -250,6 +257,32 @@ static func use_perk(b: BusinessData) -> String:
 	return ""
 
 
+## Elle est devant la borne du trottoir de l'arcade.
+func near_cabinet(at: Vector3) -> bool:
+	return cabinet_at != Vector3.INF and Vector2(at.x - cabinet_at.x, at.z - cabinet_at.z).length() < CABINET_RANGE \
+			and absf(at.y - cabinet_at.y) < 2.5
+
+
+## Prix d'une partie à la borne : gratuit si l'arcade est à elle.
+static func cabinet_price() -> int:
+	return 0 if owns(ARCADE) else CABINET_PRICE
+
+
+static func cabinet_hint() -> String:
+	var p := cabinet_price()
+	return CABINET_FREE_HINT if p == 0 else CABINET_HINT % p
+
+
+## Action devant la borne : le panneau des jeux, au prix d'une partie.
+static func play_cabinet() -> String:
+	var p := cabinet_price()
+	if p > 0 and not GameState.can_afford(p):
+		return "Une partie, c'est %d $. Même ça, tu ne l'as pas ?" % p
+	if ArcadePanel.current:
+		ArcadePanel.current.open(p)
+	return ""
+
+
 ## Texte du bouton Action devant le comptoir de `b` (vide : rien à faire).
 static func hint_for(b: BusinessData) -> String:
 	if not owns(b.id):
@@ -296,6 +329,9 @@ func setup(map: IslandMap) -> void:
 				p.y = at.y + SIGN_HEIGHT
 				sign_xf[b.id] = Transform3D(svc.transform().basis * Basis(Vector3.UP, PI), p)
 				if b.id == ARCADE:
+					var cab := svc.transform() * (LandmarkModel.arcade_cabinet_local() + Vector3(0.0, 0.0, -0.8))
+					cab.y = map.ground_at(cab.x, cab.z)
+					cabinet_at = cab
 					board_at = svc.transform() * (LandmarkModel.counter_local(svc.kind) + BOARD_LOCAL)
 					board_at.y = at.y + BOARD_LOCAL.y
 				break

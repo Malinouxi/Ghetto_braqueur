@@ -21,6 +21,7 @@ const ENTRIES := [
 	[&"hopital", "Hôpital"],
 	[&"public", "Bâtiment public"],
 	[&"garage", "Garage de Tío Fredo"],
+	[&"arcade", "Arcade (borne à 1 $)"],
 	[&"armes", "Armurerie"],
 	[&"superette", "Supérette"],
 	[&"stand", "Stand de bouffe"],
@@ -108,6 +109,8 @@ static func draw_icon(ci: CanvasItem, at: Vector2, key: StringName) -> bool:
 			Radar.draw_service(ci, at, LandmarkModel.MAIRIE)
 		&"garage":
 			Radar.draw_service(ci, at, LandmarkModel.GARAGE)
+		&"arcade":
+			Radar.draw_service(ci, at, LandmarkModel.ARCADE)
 		&"armes":
 			Radar.draw_gun_icon(ci, at)
 		&"superette", &"stand":

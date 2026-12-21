@@ -1221,6 +1221,11 @@ static func _glass_door(parts: Dictionary, x: float, fz: float, width: float, fr
 	_box(parts["main"], Vector3(0.05, 2.4, 0.06), Vector3(x, 1.2, fz - 0.16), frame)
 
 
+## La borne du trottoir de l'Arcade Galaxia (au sol, devant la vitrine).
+static func arcade_cabinet_local() -> Vector3:
+	return Vector3(-size_of(ARCADE).x * 0.5 + 1.2, 0.0, facade_z(ARCADE) - 0.75)
+
+
 ## Salle d'arcade : façade violette, bornes alignées derrière la vitrine.
 static func _build_arcade(parts: Dictionary) -> void:
 	var kind := ARCADE
@@ -1249,8 +1254,8 @@ static func _build_arcade(parts: Dictionary) -> void:
 			lights.add_box(Vector3(0.55, 0.42, 0.04), Transform3D(Basis.IDENTITY, Vector3(x, 1.9, fz - 0.16)), Color(0.4, 1.0, 0.6) if i % 2 else Color(1.0, 0.45, 0.9))
 	_glass_door(parts, 0.0, fz, 1.8, frame)
 	_steps(parts, 3.0, fz)
-	# Une borne dehors, contre la vitrine, en mode démonstration.
-	var cab := Vector3(-s.x * 0.5 + 1.2, 0.0, fz - 0.75)
+	# Une borne dehors, contre la vitrine : on y joue pour 1 $ (Retours 3/5).
+	var cab := arcade_cabinet_local()
 	_solid(parts, Vector3(0.8, 1.8, 0.7), cab + Vector3(0, 0.9, 0), Color(0.2, 0.35, 0.9))
 	lights.add_box(Vector3(0.55, 0.45, 0.04), Transform3D(Basis(Vector3.RIGHT, -0.2), cab + Vector3(0, 1.35, -0.37)), Color(0.4, 1.0, 0.6))
 	_box(kit, Vector3(0.7, 0.08, 0.3), cab + Vector3(0, 1.0, -0.45), DARK)

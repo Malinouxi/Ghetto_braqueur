@@ -1135,6 +1135,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 		# face à lui : --near=service,25.
 		for svc in map.services:
 			spots.append([svc.position, svc.yaw - 0.5])
+	elif kind == &"borne":
+		# Devant la borne du trottoir de l'Arcade Galaxia (Retours 3/5).
+		for svc in map.services:
+			if svc.kind == LandmarkModel.ARCADE:
+				spots.append([svc.transform() * (LandmarkModel.arcade_cabinet_local() + Vector3(0.0, 0.0, -1.0)), svc.yaw])
 	elif kind == &"cassette":
 		# À côté de la cassette la plus proche (Cabines 2/6).
 		for c: Dictionary in map.cassettes:

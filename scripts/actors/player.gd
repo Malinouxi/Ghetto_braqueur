@@ -604,6 +604,15 @@ func _update_interaction() -> void:
 	# Devant le comptoir d'un business (Les Affaires 1/6) : l'acheter, vider
 	# sa caisse, un cubano, un alibi.
 	var affairs := Businesses.current
+	# La borne du trottoir de l'Arcade Galaxia (Retours 3/5) : 1 $ la partie.
+	if affairs and affairs.near_cabinet(global_position):
+		_nearby_vehicle = null
+		_set_hint(Businesses.cabinet_hint())
+		if Input.is_action_just_pressed(&"interact"):
+			var said := Businesses.play_cabinet()
+			if not said.is_empty():
+				EventBus.toast_requested.emit(said)
+		return
 	var affair := affairs.near(global_position) if affairs else null
 	if affair:
 		var text := Businesses.hint_for(affair)

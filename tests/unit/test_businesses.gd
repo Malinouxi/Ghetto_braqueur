@@ -251,3 +251,49 @@ func test_counters_and_signs() -> void:
 	GameState.day += 1
 	node._physics_process(2.0)
 	assert_eq(Businesses.cash_in(arcade.id), arcade.income, "le nœud remplit les caisses")
+
+
+## Retours (3/5) : la borne du trottoir de l'arcade, 1 $ la partie, gratuite
+## quand la salle est à elle.
+func test_sidewalk_cabinet() -> void:
+	GameState.new_game()
+	var map := IslandTests._map()
+	var node := Businesses.new()
+	node.setup(map)
+	add_node(node)
+	node.set_physics_process(false)
+	var panel := ArcadePanel.new()
+	add_node(panel)
+	assert_true(node.cabinet_at != Vector3.INF, "la borne est placée")
+	assert_true(node.near_cabinet(node.cabinet_at + Vector3(0.5, 0.5, 0.0)), "devant la borne")
+	assert_false(node.near_cabinet(node.counters[Businesses.ARCADE]), "le comptoir est ailleurs")
+	assert_eq(node.near(node.cabinet_at), null, "pas le comptoir (achat) depuis la borne")
+	# Sans le sou.
+	GameState.money = 0
+	assert_eq(Businesses.cabinet_hint(), Businesses.CABINET_HINT % 1)
+	assert_false(Businesses.play_cabinet().is_empty(), "refusée sans un dollar")
+	assert_false(panel.visible, "pas de panneau")
+	# Un dollar : une partie.
+	GameState.money = 3
+	assert_eq(Businesses.play_cabinet(), "")
+	assert_true(panel.visible, "les jeux s'ouvrent")
+	assert_eq(panel.price, 1)
+	panel.start(&"mouettes")
+	assert_eq(GameState.money, 2, "la pièce est payée au lancement")
+	assert_eq(panel.game_id, &"mouettes")
+	panel.close()
+	GameState.money = 0
+	panel.open(1)
+	panel.start(&"racer")
+	assert_eq(panel.game_id, &"", "pas de partie sans pièce")
+	panel.close()
+	# La salle est à elle : gratuit.
+	GameState.money = Businesses.find(Businesses.ARCADE).price
+	Businesses.buy(Businesses.find(Businesses.ARCADE))
+	assert_eq(Businesses.cabinet_hint(), Businesses.CABINET_FREE_HINT)
+	assert_eq(Businesses.play_cabinet(), "")
+	assert_eq(panel.price, 0)
+	panel.start(&"racer")
+	assert_eq(GameState.money, 0, "gratuit")
+	assert_eq(panel.game_id, &"racer")
+	panel.close()
