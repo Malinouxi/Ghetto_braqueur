@@ -66,6 +66,8 @@ var pickups: Pickups
 var police: Police
 var breakables: Breakables
 var hideout: Hideout
+## Intérieurs visitables (mairie, musée, école, bunker).
+var interiors: Interiors
 var missions: Missions
 var jobs: Jobs
 var rally: Rally
@@ -208,6 +210,11 @@ func _ready() -> void:
 	services.map = map
 	services.far = builder.far
 	add_child(services)
+	interiors = Interiors.new()
+	interiors.name = "Interieurs"
+	interiors.world = self
+	interiors.map = map
+	add_child(interiors)
 	pickups = Pickups.new()
 	pickups.name = "Ramassage"
 	pickups.map = map
@@ -359,6 +366,24 @@ func _ready() -> void:
 		add_child(guards)
 		guards.spawn_posts()
 		site_guards.append(guards)
+	# Soldats de la base militaire : en alerte dès qu'elle passe le grillage.
+	for svc in map.services:
+		if svc.kind != LandmarkModel.BASE:
+			continue
+		var xf := svc.transform()
+		var posts: Array = []
+		var yaws: Array = []
+		for post: Array in LandmarkModel.base_guard_posts():
+			posts.append(xf * (post[0] as Vector3))
+			yaws.append(svc.yaw + float(post[1]))
+		var soldiers := SiteGuards.create_site(self, "Soldats", posts, yaws, &"soldat")
+		soldiers.solid_floors = true
+		soldiers.zone = xf
+		var s := LandmarkModel.size_of(svc.kind)
+		soldiers.zone_half = Vector2(s.x, s.z) * 0.5
+		add_child(soldiers)
+		soldiers.spawn_posts()
+		site_guards.append(soldiers)
 	EventBus.teleport_requested.connect(teleport)
 	EventBus.vehicle_spawn_requested.connect(_spawn_vehicle)
 	EventBus.player_spawned.connect(_on_player_spawned)
@@ -366,6 +391,7 @@ func _ready() -> void:
 	# La pluie se prépare sous l'écran de chargement (shaders compilés).
 	weather.warm_up()
 	ShaderWarmup.start(self)
+	VehicleModel.preload_models()
 	for i in 3:
 		await get_tree().process_frame
 	_loading.queue_free()
@@ -623,6 +649,10 @@ func _apply_command_line() -> void:
 			get_tree().create_timer(2.0).timeout.connect(func() -> void:
 				while GameState.wanted.stars < stars:
 					GameState.wanted.add_star(actor_position()))
+		elif arg.begins_with("--interieur="):
+			# Captures : dans un intérieur (« mairie », « mairie,coffre » : à un
+			# point nommé du plan), sans fondu.
+			get_tree().create_timer(1.0).timeout.connect(_debug_interior.bind(arg.trim_prefix("--interieur=")))
 		elif arg.begins_with("--atelier"):
 			# Captures : une voiture abîmée sur l'emplacement, menu de Fredo ouvert
 			# (--atelier=preparer : la page des pièces, moteur et pneus déjà montés).
@@ -1328,8 +1358,23 @@ func _physics_process(delta: float) -> void:
 		_update_zone()
 
 
+## Captures : dans l'intérieur `spec` (« genre[,point nommé] »).
+func _debug_interior(spec: String) -> void:
+	var parts := spec.split(",")
+	var it := interiors.find(StringName(parts[0])) if interiors else null
+	if it == null:
+		push_warning("Pas d'intérieur « %s »" % parts[0])
+		return
+	var xform := it.entry_transform()
+	if parts.size() > 1 and it.plan.spots.has(parts[1]):
+		xform.origin = it.to_world(it.plan.spots[parts[1]]) + Vector3.UP * 0.1
+	interiors.jump(it, xform)
+
+
+## Ce que la ville suit d'elle (police, GPS, casse) : dans un intérieur, la
+## porte du bâtiment.
 func actor_position() -> Vector3:
-	return actor().global_position
+	return Interiors.surface(actor().global_position)
 
 
 ## Mesure (après 3 s de mise en route) pendant `seconds` secondes : temps moyen

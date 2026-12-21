@@ -6,6 +6,8 @@ extends CanvasLayer
 ## Indispensable pour mesurer et régler le jeu directement sur le téléphone.
 
 const STATS_INTERVAL := 0.25
+## Objectif du plan « Évolution du monde » : moins de 350 appels de dessin.
+const DRAW_GOAL := 350
 const ISLAND := "res://scenes/world/island.tscn"
 const TEST_TRACK := "res://scenes/test/test_level.tscn"
 
@@ -16,6 +18,7 @@ var _items: Array[Dictionary] = []
 var _timer := 0.0
 var _spawn_index := 0
 var _teleport_index := 0
+var _interior_index := 0
 var _shop_index := 0
 
 
@@ -135,7 +138,7 @@ func _stats_text() -> String:
 		"%d FPS (%.1f ms)" % [int(fps), frame_ms],
 		"CPU : jeu %.1f · physique %.1f · rendu %.1f ms" % [process_ms, physics_ms, render_cpu_ms],
 		"GPU : %.1f ms" % gpu_ms,
-		"Draw calls %d · objets %d · %.0fk triangles" % [draws, objects, prims],
+		"Draw calls %d%s · objets %d · %.0fk triangles" % [draws, "" if draws <= DRAW_GOAL else " (> %d)" % DRAW_GOAL, objects, prims],
 		"RAM %.0f Mo · VRAM %.0f Mo" % [ram, vram],
 		"%s · %dx%d · %s" % [RenderingServer.get_current_rendering_method(), win.x, win.y, RetroRenderer.describe()],
 	])
@@ -146,7 +149,28 @@ func _stats_text() -> String:
 		lines.append("Trafic %d · %.2f ms" % [island.traffic.car_count(), island.traffic.cost_ms])
 	if island and island.police and island.police.units:
 		lines.append(island.police.units.debug_text())
+	if Interiors.inside and Interiors.here and is_instance_valid(Interiors.here):
+		lines.append(interior_text(Interiors.here, island.player.global_position if island and island.player else Vector3.ZERO,
+				island.police.units if island and island.police else null))
 	return "\n".join(lines)
+
+
+## Ligne « Intérieur » : où elle est, gardes debout, policiers entrés.
+static func interior_text(it: Interior, at: Vector3, units: PoliceUnits) -> String:
+	var local := it.to_local_point(at)
+	var level := it.plan.floor_index(local.y)
+	var guards := 0
+	if it.guards:
+		for g in it.guards.members:
+			if is_instance_valid(g) and g.alive:
+				guards += 1
+	var cops := 0
+	if units:
+		for cop in units.cops:
+			if is_instance_valid(cop) and cop.alive and PoliceUnits.is_indoors(cop):
+				cops += 1
+	return "Intérieur %s · %s · %s · %d gardes · %d policiers" % [it.plan.title, it.plan.floor_name(level),
+			it.plan.room_at(local), guards, cops]
 
 
 func _build_menu() -> void:
@@ -195,6 +219,8 @@ func _build_menu() -> void:
 			_spawn_index = (_spawn_index + 1) % VehicleCatalog.debug_paths().size())
 	_add_item(grid, func() -> String: return "Téléporter : %s" % _next_landmark_name(),
 		_teleport_next)
+	_add_item(grid, func() -> String: return "Intérieur : %s" % _next_interior_name(),
+		_enter_next_interior)
 	_add_item(grid, func() -> String: return "Heure : %s (+2 h)" % _hour_label(),
 		func() -> void:
 			var world := _island()
@@ -333,6 +359,30 @@ func _teleport_next() -> void:
 	var landmarks := world.map.landmarks
 	world.teleport(landmarks[_teleport_index % landmarks.size()]["name"])
 	_teleport_index = (_teleport_index + 1) % landmarks.size()
+
+
+func _next_interior_name() -> String:
+	var world := _island()
+	if world == null or world.interiors == null or world.interiors.list.is_empty():
+		return "(sur l'île)"
+	return world.interiors.list[_interior_index % world.interiors.list.size()].plan.title
+
+
+## Entre dans l'intérieur suivant (par sa porte principale), puis le suivant.
+func _enter_next_interior() -> void:
+	var world := _island()
+	if world == null or world.interiors == null or world.interiors.list.is_empty() or world.interiors.busy:
+		return
+	if world.player.vehicle:
+		EventBus.toast_requested.emit("Descends du véhicule d'abord.")
+		return
+	var list := world.interiors.list
+	var it := list[_interior_index % list.size()]
+	_interior_index = (_interior_index + 1) % list.size()
+	if Interiors.inside:
+		world.interiors.jump(it)
+	else:
+		world.interiors.enter(it)
 
 
 func _hour_label() -> String:

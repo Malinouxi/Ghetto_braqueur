@@ -34,6 +34,11 @@ const HOLD_TIME := 1.5
 ## braque avec une arme), sans plus s'occuper d'elle pendant IGNORE_TIME.
 const PATIENCE := 10.0
 const IGNORE_TIME := 6.0
+## Changement de voie : délai avant le suivant (s). Rangée pour une sirène :
+## allure (m/s) et décalage vers le trottoir (m).
+const LANE_COOLDOWN := 5.0
+const YIELD_SPEED := 2.5
+const YIELD_SHIFT := 1.7
 
 var traffic: Traffic
 var vehicle: Vehicle
@@ -96,6 +101,10 @@ var panic_time := 0.0
 
 ## Le conducteur une fois sorti (un passant qui fuit), ou null.
 var escaped: Node3D
+## Jalon « Monde » : temps avant de pouvoir changer encore de voie, et à se
+## ranger à droite (une sirène arrive derrière).
+var lane_cooldown := 0.0
+var yield_time := 0.0
 var _shock := 0.0
 var _stuck := 0.0
 var _reverse := 0.0
@@ -283,6 +292,23 @@ func step_rail(delta: float) -> void:
 	if stop_gap < gap:
 		gap = stop_gap
 		gap_speed = 0.0
+	lane_cooldown -= delta
+	yield_time = maxf(yield_time - delta, 0.0)
+	if yield_time > 0.0:
+		limit = minf(limit, YIELD_SPEED)
+	if not in_junction:
+		# Chantier devant : on se rabat, sinon on attend avant les cônes.
+		var works := traffic.works_ahead(self)
+		if works < Traffic.WORKS_MERGE:
+			if not (lane_cooldown <= 0.0 and traffic.try_change_lane(self)):
+				var stop := maxf(works - half_length() - 1.0, 0.0)
+				if stop < gap:
+					gap = stop
+					gap_speed = 0.0
+		# Une voiture lente devant : on double si l'autre voie est libre.
+		elif lane_cooldown <= 0.0 and yield_time <= 0.0 and leader_gap < Traffic.OVERTAKE_GAP \
+				and leader_speed < cruise * Traffic.OVERTAKE_RATIO and distance_to_end() > 50.0:
+			traffic.try_change_lane(self)
 	if not in_junction:
 		var to_end := distance_to_end()
 		# Ralentir avant de tourner.
@@ -319,9 +345,23 @@ func step_rail(delta: float) -> void:
 	else:
 		blocked_time = 0.0
 	_advance(speed * delta)
-	offset = offset.lerp(Vector3.ZERO, 1.0 - exp(-1.5 * delta))
+	var aside := Vector3.ZERO
+	if yield_time > 0.0 and not in_junction:
+		var d: Vector3 = traffic.lane_pose(road, dir, lane, s)[1]
+		aside = Vector3(-d.z, 0.0, d.x) * YIELD_SHIFT
+	offset = offset.lerp(aside, 1.0 - exp(-1.5 * delta))
 	yaw_offset = lerpf(yaw_offset, 0.0, 1.0 - exp(-1.5 * delta))
 	_pose_vehicle(delta)
+
+
+## Passe sur la voie `new_lane` en glissant (le décalage revient à zéro en
+## deux ou trois secondes).
+func change_lane(new_lane: int) -> void:
+	var before := point_ahead(0.0)
+	lane = new_lane
+	offset += before - point_ahead(0.0)
+	offset.y = 0.0
+	lane_cooldown = LANE_COOLDOWN
 
 
 ## Distance jusqu'à la ligne d'arrêt du bout de la voie.
@@ -363,7 +403,7 @@ func _enter_junction() -> void:
 	var a := traffic.lane_pose(road, dir, lane, s)
 	var b_s := traffic.entry_s(next_road, next_dir)
 	var b := traffic.lane_pose(next_road, next_dir, next_lane, b_s)
-	curve = Traffic.junction_curve(a[0], a[1], b[0], b[1])
+	curve = traffic.junction_path(junction_node, a[0], a[1], b[0], b[1])
 	curve_dist = Traffic.cumulative(curve)
 	curve_s = 0.0
 	in_junction = true

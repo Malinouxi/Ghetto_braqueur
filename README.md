@@ -64,6 +64,51 @@ la pré-version « dev » (onglet **Releases**).
   première, trois fois la mise ; sinon, elle est perdue. Un flic qui voit passer la course :
   une étoile.
 
+## Version 1.5 bis : « Intérieurs » (branche parallèle, rejointe en 1.6)
+
+- **On entre dans les bâtiments** : devant la porte, « Entrer : ... », fondu au noir, et
+  l'on est dedans, sans chargement. Le radar et la carte montrent le plan de l'étage et la
+  pièce. Dedans, ni pluie ni bruit de rue, mais la rue continue de vivre devant la porte.
+- **La mairie** : hall à damier, portiques détecteurs de métaux, guichets, archives, salle
+  des mariages, escalier double au tapis rouge, bureau du maire et son portrait.
+- **Le Musée d'Art et d'Histoire** (nouveau, au centre-ville) : atrium sous verrière,
+  galeries de l'or précolombien et des peintures, le Masque d'or derrière ses lasers ;
+  sous-sol avec salle de sécurité, réserves et quai de chargement qui sort dans la rue de
+  derrière.
+- **L'école** : casiers, cantine, préau, gymnase, et à l'étage salles de classe, labo de
+  chimie, bibliothèque ; porte de service aux vestiaires.
+- **La base militaire Punta Pólvora** (nouvelle, à côté de l'aérodrome) : grillage et
+  barbelés, miradors, casernement, armurerie, hangar ; le monte-charge descend au
+  **bunker** (poste de commandement, armurerie, dortoir, bureau du général) et au hangar
+  secret du prototype, dont la rampe remonte dans la cour.
+- **Gardes** : vigiles armés dans la mairie, le musée et l'école ; soldats qui tirent sur
+  quiconque passe le grillage. **Police** : recherchée, elle peut se cacher dedans, mais
+  au bout de quelques secondes des agents entrent à pied ; ressortir par une autre porte
+  pour leur filer entre les doigts.
+- **Quatre coups** : « Nitro scolaire » (Tío Fredo), « Le dossier du maire » (Commissaire
+  Lebœuf), « Le Masque d'or » (Don Chatarra), « Surplus de l'armée » (Capitaine Morue).
+- Plus de petit gel quand une voiture d'un modèle pas encore croisé apparaît.
+
+## Version 1.4 bis : « Évolution du monde » (branche parallèle, rejointe en 1.6)
+
+- **Des tours qui ont de l'allure** : étages en retrait, pyramides, dômes et flèches au
+  centre-ville et sur le front de mer, marquises au-dessus des entrées, climatiseurs,
+  hélistations et antennes sur les toits ; au port et à l'aérodrome, toits en sheds, tuyaux,
+  cheminées, silos et quais de chargement.
+- **Ruelles** : bennes, palettes et caisses entre les immeubles, et parfois une rampe de
+  planches pour sauter. Terrasses, étals, palettes et cartons se renversent quand on fonce
+  dedans.
+- **Trois ronds-points** (Avenida, entrée des Hauts, front de mer de la Grande Plage) avec
+  fontaine, fleurs et palmiers : la circulation en fait le tour et cède le passage, le GPS
+  aussi.
+- **Autopista del Sol** : une voie rapide à deux fois deux voies à travers Les Hauts, qui
+  passe sur un viaduc de 350 m au-dessus de l'Avenida Central (piles, parapets,
+  lampadaires). La circulation et le GPS l'empruntent.
+- **Circulation plus maligne** : chantiers sur les avenues (cônes, barrières à lampe
+  orange, panneau « travaux »), les voitures se rabattent et doublent les lentes, et se
+  rangent à droite devant une sirène.
+- Boutiques, services et missions n'ont pas bougé.
+
 ## Version 1.3 : « Puerto Ghetto vivant »
 
 - **Marisol plus vivante** : quand on la laisse tranquille, elle met les mains sur les
@@ -245,6 +290,13 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   d'urnes » (deux étoiles, trois bureaux de vote : école, poste, église), « Le débat » (une
   bombe sous sa camionnette sans être vue de ses trois gardes, puis s'éloigner). Élu :
   amendes et hôpital à moitié prix, zone de recherche plus petite.
+- **Coups dans les bâtiments** (à part de l'histoire) : « Nitro scolaire » (Tío Fredo, dès
+  l'acte 1 : les bonbonnes du labo de l'école), et à l'acte 3 « Le dossier du maire »
+  (Lebœuf : le coffre de la mairie), « Le Masque d'or » (Don Chatarra, la nuit : le musée),
+  « Surplus de l'armée » (Morue : l'armurerie du bunker de la base militaire).
+- **Intérieurs** : mairie, musée, école et bunker de la base militaire se visitent
+  (« Entrer : ... » devant la porte, plan de l'étage sur le radar) ; vigiles et soldats
+  armés ; recherchée, la police finit par entrer à pied.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.

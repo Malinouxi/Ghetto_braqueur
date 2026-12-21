@@ -242,7 +242,8 @@ func _update_ambience() -> void:
 			zone.pedestrian_density if zone else 0.0, DayNight.night, world.player.vehicle != null)
 	for id: StringName in ambience_players:
 		var p: AudioStreamPlayer = ambience_players[id]
-		var w: float = mix.get(id, 0.0) if Settings.ambience_volume > 0.0 else 0.0
+		# Dans un intérieur : ni mer, ni ville, ni grillons.
+		var w: float = mix.get(id, 0.0) if Settings.ambience_volume > 0.0 and not Interiors.inside else 0.0
 		var target := maxf(AMBIENCE_DB + linear_to_db(maxf(w, 0.001)), SILENT_DB)
 		_steer_ambience(p, target)
 

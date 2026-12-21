@@ -338,7 +338,7 @@ func _move_to(p: Vector3, speed: float, delta: float, avoid: bool, stop := 0.15)
 	var next := pos + direction * step_len
 	_heading = lerp_angle(_heading, atan2(-direction.x, -direction.z), 1.0 - exp(-12.0 * delta))
 	# Pas dans l'eau profonde (J7) : il attend au bord.
-	if Sea.active() and crew and crew.surface_height(next) < Sea.height_at(next.x, next.z) - Cop.WADE_DEPTH:
+	if Sea.active() and crew and next.y > Interiors.SURFACE_FROM and crew.surface_height(next) < Sea.height_at(next.x, next.z) - Cop.WADE_DEPTH:
 		rotation = Vector3(0.0, _heading, 0.0)
 		return false
 	_place(next)

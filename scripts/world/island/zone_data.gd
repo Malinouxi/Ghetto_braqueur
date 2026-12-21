@@ -65,6 +65,36 @@ extends Resource
 ## Réservoirs d'eau en bois sur les toits (ghetto, centre-ville).
 @export_range(0.0, 1.0) var water_tank_chance := 0.0
 
+@export_group("Architecture")
+## Jalon « Monde » (BuildingMassing) : immeubles en gradins. Part des
+## immeubles d'au moins `setback_floors` étages qui portent un ou deux étages
+## en retrait (terrasse côté rue), comme les tours des années 30.
+@export_range(0.0, 1.0) var setback_chance := 0.0
+@export var setback_floors := 5
+## Part des toits plats des immeubles hauts (au moins `setback_floors`
+## étages) coiffés d'un couronnement, tiré dans `crown_styles` : « pyramide »,
+## « dome », « fleche ».
+@export_range(0.0, 1.0) var crown_chance := 0.0
+@export var crown_styles := PackedStringArray(["pyramide"])
+## Part des bâtiments bas et larges (au plus 3 étages, 14 m de façade) couverts
+## de sheds en dents de scie (port, aérodrome).
+@export_range(0.0, 1.0) var sawtooth_chance := 0.0
+## Part des immeubles sur rue dont la porte a une marquise (auvent plat sur
+## deux poteaux, éclairé par en dessous la nuit).
+@export_range(0.0, 1.0) var marquee_chance := 0.0
+## Kit architectural (étape 2), parts des immeubles concernés : groupes de
+## climatisation sur les toits plats des immeubles hauts, hélisurface sur les
+## tours (au moins `HELIPAD_FLOORS` étages, toit plat), mât radio en treillis ;
+## tuyauteries en façade, cheminée d'usine (sur les sheds), quai de
+## chargement à l'arrière, silos.
+@export_range(0.0, 1.0) var hvac_chance := 0.0
+@export_range(0.0, 1.0) var helipad_chance := 0.0
+@export_range(0.0, 1.0) var mast_chance := 0.0
+@export_range(0.0, 1.0) var pipes_chance := 0.0
+@export_range(0.0, 1.0) var chimney_chance := 0.0
+@export_range(0.0, 1.0) var loading_dock_chance := 0.0
+@export_range(0.0, 1.0) var silo_chance := 0.0
+
 @export_group("Voitures garées")
 ## Probabilité d'une place occupée tous les ~12 m de trottoir.
 @export_range(0.0, 1.0) var parking_chance := 0.0
@@ -126,6 +156,10 @@ extends Resource
 @export_range(0.0, 1.0) var stoops := 0.0
 @export_range(0.0, 1.0) var wall_leaners := 0.0
 @export_range(0.0, 1.0) var boomboxes := 0.0
+## Ruelles entre deux immeubles sur rue (jalon « Monde ») : part de celles qui
+## ont une benne, des palettes ; part de celles qui ont une rampe de planches.
+@export_range(0.0, 1.0) var alley_clutter := 0.0
+@export_range(0.0, 1.0) var alley_ramps := 0.0
 
 @export_group("Équipements de la rue")
 ## Part des rues qui ont une ligne électrique (poteaux en bois et câbles) ; 0 :

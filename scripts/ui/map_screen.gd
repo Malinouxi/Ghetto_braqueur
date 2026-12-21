@@ -7,6 +7,8 @@ extends Control
 
 const BAR_HEIGHT := 84.0
 const MAX_ZOOM := 2.5
+## Dans un intérieur : on zoome jusqu'au plan des pièces (pixels par mètre).
+const INDOOR_ZOOM := 16.0
 const TAP_MOVE := 14.0
 const TAP_TIME := 0.45
 const BACKGROUND := IslandMapImage.SEA_DEEP
@@ -97,6 +99,12 @@ func open() -> void:
 	get_tree().paused = true
 	_touches.clear()
 	_fit()
+	if Interiors.inside and Interiors.here != null:
+		# Dans un intérieur : le plan de l'étage, en grand.
+		var p := world.player.global_position
+		_zoom = INDOOR_ZOOM * 0.6
+		_view_center = Vector2(p.x, p.z)
+		_clamp_view()
 	_refresh_info()
 
 
@@ -121,6 +129,10 @@ func _min_zoom() -> float:
 	var area := Vector2(size.x, size.y - BAR_HEIGHT)
 	var island := world.map_painter.size_m
 	return minf(area.x / island.x, area.y / island.y) * 0.98
+
+
+func _max_zoom() -> float:
+	return INDOOR_ZOOM if Interiors.inside else MAX_ZOOM
 
 
 func _fit() -> void:
@@ -150,7 +162,7 @@ func to_world(s: Vector2) -> Vector2:
 
 func _zoom_at(screen_point: Vector2, factor: float) -> void:
 	var anchor := to_world(screen_point)
-	_zoom = clampf(_zoom * factor, _min_zoom(), MAX_ZOOM)
+	_zoom = clampf(_zoom * factor, _min_zoom(), _max_zoom())
 	# Le point sous le doigt reste sous le doigt.
 	_view_center += anchor - to_world(screen_point)
 	_clamp_view()
@@ -339,6 +351,8 @@ func _draw_map() -> void:
 		var diamond := PackedVector2Array([t + Vector2(0, -14), t + Vector2(11, 0), t + Vector2(0, 14), t + Vector2(-11, 0)])
 		_canvas.draw_colored_polygon(diamond, OUTLINE)
 		_canvas.draw_colored_polygon(PackedVector2Array([t + Vector2(0, -10), t + Vector2(7, 0), t + Vector2(0, 10), t + Vector2(-7, 0)]), ROUTE_COLOR)
+	if Interiors.inside and Interiors.here != null:
+		_draw_floor_plan(Interiors.here, font)
 	_draw_player()
 
 
@@ -380,6 +394,29 @@ func _draw_turfs() -> void:
 		var pos := screen.position + Vector2(6, 20)
 		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, OUTLINE)
 		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color.lightened(0.35))
+
+
+## Dans un intérieur : les pièces de l'étage où elle est, avec leurs noms.
+func _draw_floor_plan(it: Interior, font: Font) -> void:
+	var local := it.to_local_point(world.player.global_position)
+	var level := it.plan.floor_index(local.y)
+	var current := it.plan.room_at(local)
+	var named := {}
+	for room: Array in it.room_polygons(level):
+		var pts := PackedVector2Array()
+		for w: Vector2 in (room[1] as PackedVector2Array):
+			pts.append(to_screen(w))
+		_canvas.draw_colored_polygon(pts, Radar.PLAN_HERE if room[0] == current else Radar.PLAN_ROOM)
+		var closed := pts.duplicate()
+		closed.append(pts[0])
+		_canvas.draw_polyline(closed, Radar.PLAN_WALL, 3.0)
+		var text: String = room[0]
+		if _zoom >= 4.0 and not named.has(text):
+			named[text] = true
+			var mid := (pts[0] + pts[2]) * 0.5
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			_canvas.draw_string_outline(font, mid - Vector2(width * 0.5, -6.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, OUTLINE)
+			_canvas.draw_string(font, mid - Vector2(width * 0.5, -6.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_COLOR)
 
 
 func _service_named(landmark_name: String) -> IslandMap.Service:

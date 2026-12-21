@@ -15,6 +15,10 @@ const L := preload("res://scripts/world/island/island_layout.gd")
 const TERRAIN_SHADER := preload("res://shaders/terrain.gdshader")
 const ROAD_SHADER := preload("res://shaders/road.gdshader")
 const BUILDING_SHADER := preload("res://shaders/building.gdshader")
+## Crépi taché (Poly Haven « Concrete Wall 003 », CC0), réduit à 128 px en gris.
+## Chargé à la construction : un preload empêche l'import à froid (CI), les
+## scripts étant compilés avant l'import des images.
+const WALL_GRIME_PATH := "res://textures/wall_grime.png"
 
 const TERRAIN_VISIBILITY := 1700.0
 const ROAD_VISIBILITY := 900.0
@@ -28,16 +32,19 @@ const DETAIL_NEAR_VISIBILITY := 280.0
 ## Relief des fenêtres (appuis, encadrements) : invisible au-delà.
 const DETAIL_RELIEF_VISIBILITY := 110.0
 const ROOF_VISIBILITY := 700.0
+## Rayon du bassin de la fontaine des ronds-points (m).
+const FOUNTAIN_RADIUS := 2.4
 const PALM_VISIBILITY := 420.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
 		&"etal": 140.0, &"kiosque": 200.0, &"terrasse": 180.0, &"bistrot": 120.0, &"cartons": 100.0, &"linge": 160.0,
 		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0,
-		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0}
+		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0, &"benne": 120.0, &"palettes": 100.0, &"rampe": 160.0,
+		&"cone": 140.0, &"barriere": 200.0, &"panneau_travaux": 200.0}
 ## Petits objets sans ombre portée.
 const PROP_NO_SHADOW: Array[StringName] = [&"serviette", &"bouche_incendie", &"sacs", &"pneus", &"cartons",
 		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot",
-		&"dominos", &"boombox"]
+		&"dominos", &"boombox", &"palettes", &"cone"]
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -118,6 +125,8 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 				_report(progress, 0.6 * done / steps)
 				await tree.process_frame
 	_build_roads()
+	_build_roundabouts()
+	ViaductBuilder.build(self)
 	_report(progress, 0.75)
 	await tree.process_frame
 	_build_buildings()
@@ -330,6 +339,8 @@ static func _volcano_color(map: IslandMap, k: int, h: float, tint: float) -> Col
 func _road_style(type: StringName) -> StringName:
 	if type == &"route":
 		return &"rue"
+	if type == &"voie_rapide":
+		return &"avenue"
 	return type
 
 
@@ -384,6 +395,9 @@ func _build_roads() -> void:
 			var y := p.y + ROAD_LIFT
 			var base := Vector3(p.x, y, p.z)
 			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - IslandMap.SHOULDER_EDGE), 0)
+			# Sur le viaduc, les bas-côtés restent à plat jusqu'au parapet.
+			if road.elevated and ViaductBuilder.lift_at(road, stations[idx]) > IslandMap.Road.RAISED_FROM:
+				shoulder_y = Vector3.ZERO
 			var cross := [
 				base - right * (hw + SHOULDER) + shoulder_y,
 				base - right * hw,
@@ -497,6 +511,7 @@ func _build_buildings() -> void:
 		by_chunk[chunk].append(b)
 	var material := ShaderMaterial.new()
 	material.shader = BUILDING_SHADER
+	material.set_shader_parameter(&"wall_grime", load(WALL_GRIME_PATH) as Texture2D)
 	var box := BoxMesh.new()
 	box.material = material
 	far.building_mesh = box
@@ -505,6 +520,12 @@ func _build_buildings() -> void:
 	root.add_child(node)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = L.SEED
+	# Immeubles à boutiques : rez-de-chaussée sans fenêtres (bande sombre des
+	# vitrines). Les autres ont des fenêtres dès le rez-de-chaussée.
+	var shops := {}
+	for sf in map.storefronts:
+		if sf.building >= 0:
+			shops[map.buildings[sf.building]] = true
 	# Collisions : un corps par case de COLLISION_CELL m, pour que la physique ne
 	# teste que les boîtes proches (un seul corps pour toute l'île coûtait cher).
 	var bodies := {}
@@ -520,10 +541,16 @@ func _build_buildings() -> void:
 			var b: IslandMap.Building = list[i]
 			var xform := b.transform()
 			mm.set_instance_transform(i, xform)
-			mm.set_instance_color(i, b.color)
-			var custom := Color(b.window_size, rng.randf(), b.position.y, b.position.y + b.size.y)
+			# Alpha = saleté du quartier : dose de la texture de crépi taché.
+			var color := b.color
+			color.a = map.zones[b.zone_index - 1].grime if b.zone_index > 0 else 0.0
+			mm.set_instance_color(i, color)
+			var windows := b.window_size
+			if b.base < 0 and not shops.has(b):
+				windows += 2.0
+			var custom := Color(windows, rng.randf(), b.window_floor(), b.position.y + b.size.y)
 			mm.set_instance_custom_data(i, custom)
-			far.add_building(xform, b.color, custom)
+			far.add_building(xform, color, custom)
 			var cell := Vector2i(floori(b.position.x / COLLISION_CELL), floori(b.position.z / COLLISION_CELL))
 			if not bodies.has(cell):
 				var created := _new_body("Batiments_collisions_%d_%d" % [cell.x, cell.y], null, Surfaces.Type.CONCRETE)
@@ -535,12 +562,43 @@ func _build_buildings() -> void:
 			(body.get_meta(&"shapes") as Array[Shape3D]).append(shape)
 			PhysicsServer3D.body_add_shape(body.get_rid(), shape.get_rid(),
 					Transform3D(Basis(Vector3.UP, b.yaw), xform.origin))
+			for extra: Array in solid_parts(b):
+				var part: Shape3D = extra[0]
+				(body.get_meta(&"shapes") as Array[Shape3D]).append(part)
+				PhysicsServer3D.body_add_shape(body.get_rid(), part.get_rid(), extra[1])
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "Batiments_%d_%d" % [chunk.x, chunk.y]
 		instance.multimesh = mm
 		instance.visibility_range_end = BUILDING_VISIBILITY
 		node.add_child(instance)
 		far.attach(instance, chunk)
+
+
+## Ce qui dépasse de la boîte d'un bâtiment et arrête les véhicules (jalon
+## « Monde ») : cheminée, silos, quai de chargement. [forme, transformation du
+## monde].
+static func solid_parts(b: IslandMap.Building) -> Array:
+	var out := []
+	if not (b.details & (IslandMap.DETAIL_CHIMNEY | IslandMap.DETAIL_SILOS | IslandMap.DETAIL_DOCK)):
+		return out
+	var xf := Transform3D(Basis(Vector3.UP, b.yaw), b.position - Vector3.UP * b.lift())
+	var cylinders := []
+	if b.details & IslandMap.DETAIL_CHIMNEY:
+		cylinders.append(BuildingDetails.chimney_parts(b)[0])
+	if b.details & IslandMap.DETAIL_SILOS:
+		cylinders.append_array(BuildingDetails.silo_parts(b))
+	for part: Array in cylinders:
+		var c := CylinderShape3D.new()
+		c.radius = part[1]
+		c.height = part[2]
+		var base: Vector3 = part[0]
+		out.append([c, xf * Transform3D(Basis.IDENTITY, base + Vector3(0, b.lift() + c.height * 0.5, 0))])
+	if b.details & IslandMap.DETAIL_DOCK:
+		var dock := BuildingDetails.dock_box(b)
+		var box := BoxShape3D.new()
+		box.size = dock.size
+		out.append([box, xf * Transform3D(Basis.IDENTITY, dock.position + dock.size * 0.5 + Vector3.UP * b.lift())])
+	return out
 
 
 # --- Détails des bâtiments ----------------------------------------------------------
@@ -834,6 +892,72 @@ func _fan(kit: MeshKit, base: Vector3, along: Vector3, out: Vector3, pts: Packed
 				base + along * a.x + Vector3.UP * a.y + out * lift, color)
 
 
+# --- Ronds-points -------------------------------------------------------------------
+
+## L'îlot central des ronds-points (jalon « Monde ») : bordure blanche et
+## rouge, pelouse, massif de fleurs, fontaine (bassin, colonne, vasque, eau).
+## Bordure basse (on peut monter dessus), fontaine solide. Les palmiers sont
+## dans `map.palms`.
+func _build_roundabouts() -> void:
+	var kits := {}
+	var water := {}
+	for j in map.junctions:
+		if not j.is_roundabout():
+			continue
+		var chunk := _chunk_of(j.position)
+		if not kits.has(chunk):
+			kits[chunk] = MeshKit.new()
+			water[chunk] = MeshKit.new()
+		var kit: MeshKit = kits[chunk]
+		var c := j.position + Vector3.UP * ROAD_LIFT
+		var h := IslandGenerator.ROUNDABOUT_CURB
+		var r := j.island
+		var segs := 24
+		kit.add_cylinder(r, r, h, segs, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h * 0.5 - 0.1)), Color(0.9, 0.9, 0.86))
+		for k in segs:
+			if k % 2 == 0:
+				var a := TAU * (k + 0.5) / segs
+				kit.add_box(Vector3(0.12, 0.05, TAU * r / segs * 0.95), Transform3D(Basis(Vector3.UP, -a),
+						c + Vector3(cos(a), 0.0, sin(a)) * (r + 0.01) + Vector3.UP * (h - 0.15)), Color(0.8, 0.15, 0.12))
+		kit.add_cylinder(r - 0.3, r - 0.3, 0.06, segs, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h - 0.06)), Color(0.32, 0.55, 0.22))
+		var flowers: Array[Color] = [Color(1.0, 0.3, 0.55), Color(1.0, 0.85, 0.2), Color(0.95, 0.95, 0.9)]
+		for k in 16:
+			var a := TAU * k / 16.0
+			kit.add_box(Vector3(0.7, 0.25, 0.7), Transform3D(Basis(Vector3.UP, a), c + Vector3(cos(a), 0, sin(a)) * (r * 0.38)
+					+ Vector3.UP * (h + 0.05)), flowers[k % flowers.size()])
+		var stone := Color(0.86, 0.82, 0.72)
+		kit.add_cylinder(FOUNTAIN_RADIUS, FOUNTAIN_RADIUS, 0.65, 12, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 0.3)), stone)
+		kit.add_cylinder(0.35, 0.3, 2.3, 8, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 1.6)), stone)
+		kit.add_cylinder(0.3, 1.0, 0.3, 10, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 2.8)), stone)
+		(water[chunk] as MeshKit).add_cylinder(FOUNTAIN_RADIUS - 0.2, FOUNTAIN_RADIUS - 0.2, 0.05, 12,
+				Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 0.58)), Color(0.25, 0.6, 0.75))
+		(water[chunk] as MeshKit).add_cylinder(0.85, 0.85, 0.05, 10, Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 2.92)),
+				Color(0.25, 0.6, 0.75))
+		# Collisions : bordure basse et fontaine.
+		var body := _new_body("RondPoint_%s" % j.node, null, Surfaces.Type.CONCRETE)
+		var curb := CylinderShape3D.new()
+		curb.radius = r
+		curb.height = h + 0.1
+		var basin := CylinderShape3D.new()
+		basin.radius = FOUNTAIN_RADIUS
+		basin.height = 3.2
+		var shapes: Array[Shape3D] = [curb, basin]
+		body.set_meta(&"shapes", shapes)
+		PhysicsServer3D.body_add_shape(body.get_rid(), curb.get_rid(), Transform3D(Basis.IDENTITY, c + Vector3.UP * ((h + 0.1) * 0.5 - 0.1)))
+		PhysicsServer3D.body_add_shape(body.get_rid(), basin.get_rid(), Transform3D(Basis.IDENTITY, c + Vector3.UP * (h + 1.6)))
+	var node := Node3D.new()
+	node.name = "RondsPoints"
+	root.add_child(node)
+	for chunk: Vector2i in kits:
+		var instance := MeshInstance3D.new()
+		instance.name = "RondPoint_%d_%d" % [chunk.x, chunk.y]
+		instance.mesh = (kits[chunk] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
+		(water[chunk] as MeshKit).commit(MeshKit.vertex_color_material(0.2), instance.mesh)
+		instance.visibility_range_end = 420.0
+		node.add_child(instance)
+		far.attach(instance, chunk)
+
+
 # --- Palmiers ----------------------------------------------------------------------
 
 func _build_palms() -> void:
@@ -924,7 +1048,7 @@ func _build_props() -> void:
 		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
 		if kind in PROP_NO_SHADOW:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus":
+		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus" or kind == &"barriere":
 			instance.add_to_group(STREET_LIGHTS)
 		node.add_child(instance)
 	for chunk: Vector2i in bodies:

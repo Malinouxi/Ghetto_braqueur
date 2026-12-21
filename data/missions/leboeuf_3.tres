@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_interior.gd" id="2_in"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="safe"]
+script = ExtResource("2_in")
+building = &"mairie"
+spot = "coffre"
+work_time = 10.0
+alarm_stars = 2
+enter_text = "Entre dans la mairie."
+work_text = "Monte au bureau du maire et perce le coffre caché derrière le tableau"
+out_text = "Ressors de la mairie avec le dossier."
+done_toast = "Le dossier « LEBŒUF · À GARDER AU CHAUD ». L'alarme de la mairie hurle !"
+text = "Vole le dossier du maire"
+lines = PackedStringArray("leboeuf|Le bureau du maire, à l'étage. Le coffre est derrière le portrait du maire. Il l'a fait peindre en plus mince.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+text = "Sème la police. Oui, mes collègues. Ne me les abîme pas trop."
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "Commissariat"
+radius = 4.0
+no_wanted = true
+wanted_text = "Sème les flics avant de venir au commissariat. Question de bon sens."
+text = "Rapporte le dossier au commissaire Lebœuf."
+
+[resource]
+script = ExtResource("1_data")
+id = &"leboeuf_3"
+title = "Le dossier du maire"
+giver = &"leboeuf"
+act = 3
+pitch = "Vega. Le maire a un dossier sur moi. Rien de grave : des photos, des relevés de banque, un témoignage sous serment de ma belle-mère. Il le garde dans le coffre de son bureau, à la mairie, en cas d'élections. Les élections, c'est dans un mois. Le dossier, c'est ce soir."
+intro = PackedStringArray("marisol|Tu veux que je cambriole la mairie. Avec des vigiles armés.", "leboeuf|Des vigiles municipaux. Ils visent comme ils travaillent : une fois sur trois, et jamais avant la pause.")
+outro = PackedStringArray("leboeuf|Parfait. Je vais lire ça au coin du feu, puis faire un feu avec.", "marisol|Il y avait aussi un dossier sur Chucho. Et un sur Fredo.", "leboeuf|Garde-les. On a tous besoin d'amis, à Puerto Ghetto. Surtout des amis qui ont peur.")
+steps = [SubResource("safe"), SubResource("lose"), SubResource("back")]
+reward = 1800
+requires = Array[StringName]([&"chucho_4"])

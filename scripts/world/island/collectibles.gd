@@ -13,7 +13,7 @@ extends RefCounted
 ## Chaque place repart d'une graine propre (`spot_seed`) : ajouter quelque
 ## chose ailleurs ne les déplace pas.
 
-const SALT := 163
+const SALT := 179
 const CASSETTES := 30
 const FLAMINGOS := 40
 ## Écart entre deux cassettes (m) ; on le réduit s'il n'y a pas assez de places.

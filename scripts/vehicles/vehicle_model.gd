@@ -84,6 +84,26 @@ static func body_mesh(data: VehicleData, paint := Color(-1, 0, 0)) -> ArrayMesh:
 	return _meshes[key]
 
 
+## Lit d'avance les modèles Blender de tous les véhicules (sous l'écran de
+## chargement). Relire un maillage importé attend le fil de rendu : la première
+## voiture d'un modèle jamais vu figeait le jeu (430 ms sous lavapipe, quand la
+## circulation en faisait apparaître une devant le musée). Renvoie le nombre de
+## modèles lus.
+static func preload_models() -> int:
+	var paths: Array[String] = VehicleCatalog.debug_paths()
+	var count := 0
+	for path in paths:
+		var data := load(path) as VehicleData
+		if data == null:
+			continue
+		var model := model_path(data)
+		if model.is_empty():
+			continue
+		BlenderModel.surfaces_of(model)
+		count += 1
+	return count
+
+
 ## Modèle Blender du véhicule (`models/vehicles/<nom du .tres>.glb`), ou "" s'il
 ## n'en a pas (il est alors construit ici, en boîtes).
 static func model_path(data: VehicleData) -> String:

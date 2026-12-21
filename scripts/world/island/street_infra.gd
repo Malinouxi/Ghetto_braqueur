@@ -31,7 +31,7 @@ const ADS := [
 const LOT_NAMES := ["PARKING EL GORDO", "PARKING DON PEPE", "PARKING 24 H", "PARKING LA TORTUGA",
 		"ESTACIONAMIENTO", "PARKING DEL PUEBLO", "PARKING SEGURO", "PARKING CENTRAL"]
 
-const DRIVE_TYPES := [&"avenue", &"route", &"rue", &"piste"]
+const DRIVE_TYPES := [&"avenue", &"route", &"rue", &"piste", &"voie_rapide"]
 ## Lignes électriques : écart entre poteaux, portée maximale d'un câble.
 const POLE_SPACING := Vector2(30.0, 38.0)
 const MAX_SPAN := 46.0
@@ -116,7 +116,7 @@ func _place_signals() -> void:
 				if road.half_width > widest:
 					widest = road.half_width
 					axis = TrafficSignals.arm_point(road, at_start, TrafficSignals.POLE_AT)[1]
-		if paved < 3 or not (avenue or (paved >= 4 and zone.furniture >= 0.9)):
+		if paved < 3 or not (avenue or (paved >= 4 and zone.furniture >= 0.9)) or j.is_roundabout():
 			continue
 		rng.seed = G.local_seed(79, String(j.node).hash())
 		j.signal_offset = rng.randf_range(0.0, TrafficSignals.CYCLE)

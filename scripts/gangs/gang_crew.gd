@@ -45,6 +45,10 @@ var rapid := false
 ## Au corps à corps (Cabines 1/6, le défi à la batte) : des battes, pas de
 ## pistolets (`set_melee`).
 var melee := false
+## Sols pleins (intérieurs, miradors de la base) : le sol sous un membre est
+## cherché par un rayon, pas sur le terrain de l'île. Sous l'île
+## (Interiors.SURFACE_FROM), toujours.
+var solid_floors := false
 
 var _player: Player
 var _heroine := Vector3.ZERO
@@ -54,6 +58,7 @@ var _fx: CombatFx
 var _ray := PhysicsRayQueryParameters3D.new()
 var _shot_ray := PhysicsRayQueryParameters3D.new()
 var _walk_ray := PhysicsRayQueryParameters3D.new()
+var _floor_ray := PhysicsRayQueryParameters3D.new()
 var _rng := RandomNumberGenerator.new()
 var _sight_timer := 0.0
 ## Dernier tir de chaque Requin (temps de la bande, s).
@@ -66,6 +71,7 @@ func _init() -> void:
 	_ray.collision_mask = 1
 	_shot_ray.collision_mask = Combat.SHOT_MASK
 	_walk_ray.collision_mask = 1 | Vehicle.LAYER_VEHICLES | Vehicle.LAYER_TRAFFIC
+	_floor_ray.collision_mask = 1
 	_fx = CombatFx.new()
 	_fx.name = "Tirs"
 	add_child(_fx)
@@ -480,7 +486,25 @@ func _check_vehicle_hits() -> void:
 # --- Outils pour les Requins -----------------------------------------------------------
 
 func surface_height(p: Vector3) -> float:
+	if solid_floors or p.y < Interiors.SURFACE_FROM:
+		var y := floor_below(self, _floor_ray, p)
+		if not is_nan(y):
+			return y
+		if p.y < Interiors.SURFACE_FROM:
+			# Plancher pas encore dans le monde physique (tout juste construit).
+			return p.y
 	return map.ground_at(p.x, p.z) if map else p.y
+
+
+## Le plancher (ou le terrain) juste sous `p` : un rayon de 1,2 m au-dessus à
+## 3 m en dessous ; NAN si rien.
+static func floor_below(node: Node3D, ray: PhysicsRayQueryParameters3D, p: Vector3) -> float:
+	if not node.is_inside_tree():
+		return NAN
+	ray.from = p + Vector3.UP * 1.2
+	ray.to = p + Vector3.DOWN * 3.0
+	var hit := node.get_world_3d().direct_space_state.intersect_ray(ray)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else NAN
 
 
 func blocked(from: Vector3, to: Vector3) -> bool:

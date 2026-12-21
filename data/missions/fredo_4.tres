@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_interior.gd" id="2_in"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="lab"]
+script = ExtResource("2_in")
+building = &"ecole"
+spot = "bonbonnes"
+work_time = 5.0
+alarm_stars = 1
+enter_text = "Entre dans l'école (porte principale ou porte des vestiaires)."
+work_text = "Décroche les bonbonnes du labo de chimie, à l'étage"
+out_text = "Ressors de l'école avec les bonbonnes."
+done_toast = "Quatre bonbonnes de « gaz hilarant ». Le surveillant général, lui, ne rit pas."
+text = "Vole le protoxyde d'azote du labo de chimie"
+lines = PackedStringArray("fredo|Le labo est à l'étage. Les bonbonnes rouges, au fond. Les bleues, c'est de l'oxygène : on n'en veut pas, ça ne fait rien rigoler.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+text = "Sème la police avec les bonbonnes."
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "Garage de Tío Fredo"
+radius = 4.0
+no_wanted = true
+wanted_text = "Pas de flics au garage : sème-les d'abord !"
+text = "Rapporte les bonbonnes au garage de Tío Fredo."
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo_4"
+title = "Nitro scolaire"
+giver = &"fredo"
+act = 1
+pitch = "Un client veut du protoxyde d'azote dans sa Vendetta. Le grossiste demande une ordonnance, un permis et un rein. Le lycée, lui, en a quatre bonbonnes au labo de chimie, pour « expériences pédagogiques ». Le prof ne s'en sert que le vendredi soir. Va lui faire une expérience pédagogique."
+intro = PackedStringArray("marisol|Voler une école, Tío. On est tombés si bas ?", "fredo|On ne vole pas l'école, on vole le prof. Et il a volé le budget de la classe de neige en 1983.")
+outro = PackedStringArray("fredo|Magnifique. Le client va battre le record de la Corniche. Ou mourir en essayant : les deux font de la publicité.", "marisol|Et le surveillant général ?", "fredo|Il m'a appelé. Il en veut une pour sa Fuego.")
+steps = [SubResource("lab"), SubResource("lose"), SubResource("back")]
+reward = 900
+requires = Array[StringName]([&"fredo_2"])

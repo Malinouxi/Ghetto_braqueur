@@ -177,7 +177,8 @@ func _update_player() -> void:
 	if not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group(&"player") as Node3D
 	if _player:
-		_player_pos = _player.global_position
+		# Dans un intérieur : la rue reste vivante devant la porte.
+		_player_pos = Interiors.surface(_player.global_position)
 
 
 # --- Apparition et disparition ---------------------------------------------------

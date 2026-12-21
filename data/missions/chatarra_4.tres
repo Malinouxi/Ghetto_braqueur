@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_interior.gd" id="2_in"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fence.gd" id="4_fence"]
+
+[sub_resource type="Resource" id="mask"]
+script = ExtResource("2_in")
+building = &"musee"
+spot = "socle"
+work_time = 6.0
+loot = 15000
+alarm_stars = 3
+enter_text = "Entre dans le musée (par l'entrée, ou par le quai de chargement, derrière)."
+work_text = "Passe les lasers et détache le Masque d'or de son socle"
+out_text = "Sors du musée avec le Masque d'or !"
+done_toast = "Le Masque d'or de Tupac Pescado ! Les lasers, l'alarme, tout hurle !"
+text = "Vole le Masque d'or"
+lines = PackedStringArray("chatarra|Les lasers sont reliés au commissariat. Ne cherche pas à les éviter : cherche à courir vite.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+text = "Sème la police avec le Masque d'or."
+
+[sub_resource type="Resource" id="fence"]
+script = ExtResource("4_fence")
+text = "Écoule le Masque d'or chez Don Chatarra"
+lines = PackedStringArray("chatarra|Trois kilos d'or massif. Enfin, deux kilos d'or et un kilo de plomb doré. Les Incas aussi savaient arrondir les fins de mois.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chatarra_4"
+title = "Le Masque d'or"
+giver = &"chatarra"
+act = 3
+pitch = "Le nouveau musée du centre-ville expose le Masque d'or de Tupac Pescado, roi inca de la sardine. Assuré pour un million. Un collectionneur de Miami m'en offre la moitié, sans poser de questions. Moi, je n'en pose qu'une : tu cours vite ?"
+intro = PackedStringArray("marisol|Un musée. Des vigiles, des lasers, une alarme reliée au commissariat.", "chatarra|Et une boutique de lamas en peluche. Prends-m'en un, pour ma petite-fille.")
+outro = PackedStringArray("chatarra|Le collectionneur est content. Le musée aussi : l'assurance paie, et la file d'attente pour voir le socle vide fait le tour du pâté de maisons.")
+steps = [SubResource("mask"), SubResource("lose"), SubResource("fence")]
+requires = Array[StringName]([&"chatarra_3"])
+hours = Vector2(20, 6)

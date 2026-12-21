@@ -16,7 +16,12 @@ semaine, et répond à une liste numérotée de points à vérifier.
 ## Outils
 
 Godot **4.7.2** (rendu Mobile, physique Jolt), GDScript typé. Aucun asset externe : maillages
-procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exception : des
+procéduraux (`MeshKit`), sons synthétisés, textures dans les shaders. Exceptions : quelques
+textures CC0 de Poly Haven réduites en cartes de détail rétro (`textures/`, sources dans
+`textures/LICENSES.md` : 128 px, gris, 0,5 = couleur inchangée, mipmaps à l'import ; les
+charger par `load()` à la construction, jamais par `preload`, qui casse l'import à froid
+de la CI) ; `textures/wall_grime.png` = crépi taché des murs de `building.gdshader`, dosé
+par `ZoneData.grime` (alpha de la couleur d'instance). Et des
 modèles faits dans Blender (MCP Blender sur le PC du joueur), de plus en plus nombreux depuis
 la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models/buildings/`),
 cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,
@@ -49,7 +54,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   distance : ses appels de dessin ne veulent rien dire ; avec un délai, elle ne prend la main
   qu'après), `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement), `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
-  (un tremplin), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
+  (un tremplin), `cone`, `barriere`, `panneau_travaux` (un chantier), `cabane`, `export` (panneau de Don Chatarra), `conteneurs` (caisses pour y grimper),
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
   (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
@@ -74,7 +79,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (météo forcée dès le chargement), `--endurance=<minutes>` (sans rendu de préférence : temps
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
   temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
-  (elle marche toute seule, joystick tenu : `0,-1` = tout droit).
+  (elle marche toute seule, joystick tenu : `0,-1` = tout droit), `--interieur=<type>[,endroit]`
+  (dans l'intérieur `mairie`, `musee`, `ecole`, `base_militaire`, à la porte ou à un endroit
+  de son plan : `--interieur=musee,socle`).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
   `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
   vu de près).
@@ -277,6 +284,43 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `attach_at`) et ne se dessinent qu'en deçà. Caméra en hélicoptère jusqu'à
   `CameraRig.HELI_FAR` (6 km), mer jusqu'à `Sea.FAR`, ciel sous l'horizon teinté comme la mer
   (`DayNight.SEA_HAZE`).
+- Monde (v1.4) : `BuildingMassing` (sel 163) : étages en retrait (`add_tier`, ajoutés en fin
+  de `map.buildings`, `Building.base` = socle, `upper`), couronnements `ROOF_PYRAMID`/
+  `DOME`/`SPIRE`, sheds `ROOF_SAWTOOTH`, kit `DETAIL_MARQUEE`... `SILOS` (`ZoneData`,
+  « Architecture ») dessiné par `BuildingDetails`. `AlleyClutter` (sel 167) : bennes,
+  palettes, rampes dans les ruelles. `Breakables.FURNITURE` : ce qui se renverse.
+  Ronds-points : `L.ROUNDABOUTS`, `Junction.island`/`ring_lane()`, `Traffic.ring_curve`,
+  `RoadGraph.rings` ; boutiques et services placés avec les rayons d'avant
+  (`_before_rings`, `_plain_radius`, `_plain_trims`) : **tout changement de carrefour
+  qui touche leurs places candidates les déplace sinon**. Voie rapide : type `voie_rapide`,
+  route `elevated` (`Road.lift`, `raised(i)`, `_raise_viaduct`), tablier hors de
+  `road_clearance_at` (on marche dessous), `IslandMap.deck_above`, `ViaductBuilder`
+  (tablier, parapets, piles `pillars()`). Chantiers : `Roadworks` (sel 173, dernière passe,
+  `map.roadworks` de `Roadworks.Site`, objets `cone`, `barriere`, `panneau_travaux`).
+  Circulation : `TrafficCar.change_lane`, `Traffic.works_ahead`/`try_change_lane`
+  (chantier, dépassement), `yield_time` (sirène derrière : `_check_sirens`).
+- Intérieurs (v1.5, `scripts/world/interiors/`) : construits au lancement sous leur
+  bâtiment, à `Interiors.DEPTH` (Y = −500), mêmes x, z. `Interiors` (nœud de l'île) : portes
+  (`portal_near`, « Entrer : ... »/« Sortir », fondu, `enter`/`leave`/`jump`), statiques
+  `inside`, `here`, `door_index`, remises à zéro par `reset()` ; `Interiors.surface(p)` = la
+  porte par laquelle elle est entrée tant qu'elle est sous `SURFACE_FROM` (la ville, la
+  circulation, les passants et `IslandWorld.actor_position` la suivent). `Interior` : corps
+  statique, lumières, gens (`folk`), gardes, portes `doors` [{name, outside, out_xf,
+  inside, in_xf}]. `InteriorPlan` (`MairiePlan`, `MuseePlan`, `EcolePlan`, `BasePlan` :
+  `Interiors.plan_for(kind)`) : `rooms` (radar, carte, `room_at`), `spots` (endroits des
+  missions et de `--interieur`), `people`, `portals` (portes de sortie en plus),
+  `guards` [position, cap] et `guard_kind`, `floor_name()` ; dessin par `InteriorKit`
+  (dalles, murs à ouvertures, escaliers, plafonniers, panneaux, tableaux). Ajouter un
+  intérieur : un plan, `plan_for`, et un bâtiment de `L.SERVICES` **en fin de liste** (les
+  autres ne bougent pas). Base militaire : `LandmarkModel.BASE` (cour à ciel ouvert,
+  `base_guard_posts()`, `base_hangar_door()`), soldats `SiteGuards` `&"soldat"`
+  (`strict` : dans `zone`, ils tirent dès qu'ils la voient). Gardes dedans :
+  `GangCrew.solid_floors` (`floor_below`, rayon vers le plancher). Police :
+  `PoliceUnits._maintain_raid` (agents à pied entrés par une porte après `RAID_DELAY`),
+  `is_indoors`, arrestation et tirs seulement du même côté. Missions : `StepInterior`
+  (porte → `spot` et pourcentage → sortie ; à la prise, `alarm_stars` et gardes
+  provoqués). Menu Debug : ligne « Intérieur » (`DebugOverlay.interior_text`), entrée
+  « Intérieur : ... ».
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le
@@ -582,7 +626,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
     131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`, 157 `StreetSounds`,
-    163 `Collectibles`) pour ne
+    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
@@ -615,6 +659,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   Fin du jalon « Modèles » : 283 appels et 724 000 triangles à la planque, 521 et 872 000 au
   centre-ville, 369 et 463 000 à la plage (les triangles ont augmenté d'un tiers, pas les
   appels de dessin).
+  Jalon « Monde » (v1.4, `--bench=10 --new-game` sous Xvfb, avant → après) : 515 → 504
+  appels à la planque, 532 → 506 au centre-ville, 382 → 388 à la plage, 336 → 370 dans
+  Les Hauts (sous le viaduc).
+  Jalon « Intérieurs » (v1.5) : 519 à la planque, 539 au centre-ville, 375 dans la cour de
+  la base ; dedans 140 (mairie), 148 (musée), 149 (école), 164 (bunker). Les modèles des
+  véhicules sont lus au chargement (`VehicleModel.preload_models`) : relire un maillage
+  importé en cours de partie attend le fil de rendu (pic de 430 ms).
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

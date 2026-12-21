@@ -25,7 +25,7 @@ const RIBBON_STEP := 8.0
 const SKIRT_DEPTH := 6.0
 const NODE_NAME := "Lointain"
 ## Bâtiments publics vus de loin : béton clair, petites fenêtres.
-const SERVICE_COLOR := Color(0.78, 0.75, 0.68)
+const SERVICE_COLOR := Color(0.78, 0.75, 0.68, 0.0)
 ## Terrains à ciel ouvert (épaves, bennes) : une boîte basse.
 const OPEN_YARDS: Array[StringName] = [&"casse", &"dechetterie"]
 const OPEN_YARD_HEIGHT := 2.5

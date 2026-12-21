@@ -31,6 +31,11 @@ const PATHS: Array[String] = [
 	"res://data/missions/chatarra_3.tres",
 	"res://data/missions/chucho_6.tres",
 	"res://data/missions/chucho_7.tres",
+	# Intérieurs : un coup par bâtiment visitable.
+	"res://data/missions/fredo_4.tres",
+	"res://data/missions/leboeuf_3.tres",
+	"res://data/missions/chatarra_4.tres",
+	"res://data/missions/morue_9.tres",
 	# Acte 3 : l'élection du Maire Probité (Les Affaires 5/6).
 	"res://data/missions/probite_1.tres",
 	"res://data/missions/probite_2.tres",

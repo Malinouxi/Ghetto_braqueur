@@ -37,6 +37,11 @@ const SATURATION := 1.12
 const CONTRAST := 1.03
 const GLOW_DAY := 0.2
 const GLOW_NIGHT := 0.85
+## Éclairage des intérieurs (jalon « Intérieurs ») : plafonniers chauds.
+const INDOOR_LIGHT := Color(1.0, 0.94, 0.82)
+const INDOOR_ENERGY := 0.55
+const INDOOR_AMBIENT := Color(0.9, 0.85, 0.78)
+const INDOOR_AMBIENT_ENERGY := 0.38
 static var night := 0.0
 ## Heure courante (0 à 24), lisible partout (boutiques, passants) ; midi sans cycle.
 static var clock := 12.0
@@ -188,11 +193,31 @@ func _apply() -> void:
 	_sky.set_shader_parameter(&"sun_visible", clampf(1.0 - grey * 1.1, 0.0, 1.0))
 	_sky.set_shader_parameter(&"sunset", sunset_amount(to_sun.y))
 	_sky.set_shader_parameter(&"stars", smoothstep(0.55, 1.0, night) * (1.0 - grey))
+	if Interiors.inside:
+		_apply_indoors()
 	RenderingServer.global_shader_parameter_set(&"night", night)
 	var lights := night > 0.3
 	if lights != _street_lights and is_inside_tree():
 		_street_lights = lights
 		get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 if lights else 0.0)
+
+
+## Dans un intérieur (Interiors) : la lumière des plafonniers, la même de
+## jour comme de nuit. Le « soleil » éclaire d'en haut, un peu de biais (les
+## murs du dedans ne portent pas d'ombre) ; pas de brouillard.
+func _apply_indoors() -> void:
+	_sun.visible = true
+	_sun.light_color = INDOOR_LIGHT
+	_sun.light_energy = INDOOR_ENERGY
+	_sun.basis = Basis.looking_at(Vector3(-0.3, -1.0, -0.45).normalized(), Vector3.UP)
+	_moon.visible = false
+	_env.ambient_light_color = INDOOR_AMBIENT
+	_env.ambient_light_energy = INDOOR_AMBIENT_ENERGY
+	_env.fog_depth_begin = 400.0
+	_env.fog_depth_end = 1000.0
+	_env.fog_density = 0.0
+	_env.fog_sky_affect = 0.0
+	_env.glow_intensity = GLOW_DAY
 
 
 ## Renvoie l'état des lumières à tout le groupe (une seconde après la

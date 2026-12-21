@@ -23,6 +23,8 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | v1.1 Armes lourdes (demandé après la v1.0.6) | ✅ terminé (3 étapes, **version 1.1.0**), à tester sur le téléphone (liste plus bas) |
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
+| Monde (plan « Évolution du monde », phases 1 et 2) | ✅ terminé (6 étapes, **version 1.4.0** sur une branche parallèle, rejointe en 1.6.0), à tester sur le téléphone (liste plus bas) |
+| Intérieurs (même plan, phases 3 et 4) | ✅ terminé (7 étapes, **version 1.5.0**, même branche), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 | Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 5 sur 6 faites) |
@@ -374,6 +376,140 @@ ralenti sans réglage.
    raté une fois dans la suite complète, jamais seul (deux passages) ; les deux tests des
    urgences roulent 150 s de jeu, sans doute sensibles à la charge de la machine.
 
+## Jalon « Intérieurs » (plan « Évolution du monde », phases 3 et 4)
+
+Choix du joueur : intérieurs **comme le plan**, sous l'île (Y = −500), base militaire à ciel
+ouvert avec un bunker dessous, dans un second jalon après « Monde ». Adapté au projet : pas
+de scènes `.tscn` par intérieur ni de chargement, tout est construit en code
+(`InteriorKit`) au lancement, sous le bâtiment (mêmes x, z) ; la ville suit la porte
+(`Interiors.surface`) pendant qu'elle est dedans.
+
+1. ✅ **Portes et mairie.** `Interiors` (portes « Entrer : ... », fondu, `inside`,
+   `surface()`), `Interior` (corps statique, lumières, gens), `InteriorPlan` (pièces,
+   endroits, portes de sortie), `InteriorKit` (dalles, murs à ouvertures, escaliers,
+   plafonniers, panneaux). Mairie : hall à damier, portiques, guichets, archives, salle des
+   mariages, escalier double, bureau du maire et son portrait. Radar et carte : plan de
+   l'étage. Ni pluie ni bruits de rue dedans ; musique et lumière d'intérieur.
+2. ✅ **Musée** (`LandmarkModel.MUSEE`, ajouté en fin de `L.SERVICES`) : atrium,
+   galeries, salle du Masque d'or et ses lasers, sous-sol (sécurité, réserves, quai de
+   chargement = seconde porte sur la rue de derrière).
+3. ✅ **École** (`EcolePlan`) : deux étages, gymnase double hauteur, labo de chimie,
+   porte de service des vestiaires.
+4. ✅ **Base militaire Punta Pólvora** (`LandmarkModel.BASE`, à côté de l'aérodrome, rien
+   d'autre n'a bougé) : grillage double et barbelés, portail, miradors, casernement,
+   armurerie, hangar 2 ; **bunker** (`BasePlan`) par le monte-charge : sas, poste de
+   commandement, armurerie, dortoir, bureau du général, hangar secret au niveau −2, rampe
+   qui remonte au hangar 2.
+5. ✅ **Gardes et police.** `InteriorPlan.guards` → `SiteGuards` posés sur les planchers
+   (`GangCrew.solid_floors`, `floor_below`) ; soldats (`&"soldat"`, `strict` : dans
+   l'enceinte (`zone`), ils tirent dès qu'ils la voient). Police : agents à pied qui entrent
+   (`PoliceUnits._maintain_raid` : après `RAID_DELAY` s, par la porte ou une autre),
+   dehors on attend à la porte ; arrestation et tirs seulement du même côté.
+6. ✅ **Missions** (`StepInterior` : porte → endroit et pourcentage → sortie ; à la prise,
+   alarme et gardes) : « Nitro scolaire » (Fredo, acte 1), « Le dossier du maire »
+   (Lebœuf, acte 3), « Le Masque d'or » (Chatarra, acte 3, de nuit), « Surplus de
+   l'armée » (Morue, acte 3).
+7. ✅ **Compteurs et mesures.** Menu Debug (F1) : ligne « Intérieur » (bâtiment, étage,
+   pièce, gardes, policiers entrés), appels de dessin marqués au-delà de 350, entrée
+   « Intérieur : ... » qui fait visiter les intérieurs à la suite. Corrigé en mesurant :
+   la première voiture de chaque modèle qui apparaissait figeait le jeu (relire un
+   maillage importé attend le fil de rendu : 430 ms sous lavapipe, partout sur l'île) ;
+   tous les modèles de véhicules sont maintenant lus sous l'écran de chargement
+   (`VehicleModel.preload_models`).
+
+Mesures (`--bench=10 --new-game`, Xvfb + lavapipe, avant le jalon → après) :
+
+| Lieu | Appels de dessin | Physique (ms) |
+|---|---|---|
+| Planque | 509 → 519 | 4,8 → 4,3 |
+| Centre-ville | 524 → 539 | 6,7 → 6,1 |
+| Aérodrome | 291 → 304 | 2,8 → 3,2 |
+| Base militaire (cour) | 375 | 4,3 |
+| Mairie (dedans) | 140 | 5,8 à 6,6 |
+| Musée (dedans) | 148 | 6,2 à 6,7 |
+| École (dedans) | 149 | 4,0 |
+| Bunker | 164 | 4,4 |
+
+Dedans, la ville ne se dessine plus (on est 500 m sous elle) : les appels de dessin
+tombent à 140-164. L'objectif de 350 du plan n'est tenu qu'en intérieur et dans les
+quartiers peu bâtis ; en ville, on reste autour de 500 comme à la v1.4 (mesure sous
+lavapipe, sans les fusions propres au GPU du téléphone). Version 1.5.0 (code 21).
+
+## Jalon « Monde » (plan « Évolution du monde », phases 1, 2 et mesures)
+
+Plan du joueur du 16 décembre (« Plan d'architecture et de développement : évolution du
+monde »). Ses choix : routes **ajoutées sans rien déplacer** (ronds-points, voie rapide
+surélevée sur un tronçon, ruelles ; missions, boutiques et services restent où ils sont),
+intérieurs **comme le plan** (sous l'île, Y = −500) mais dans un **second jalon** après ses
+retours. Adapté au projet : pas de « grammaire de façades » par scène ni de kit de
+`.tscn` : tout reste généré (`BuildingMassing`, `BuildingDetails` en MultiMesh), tirages
+locaux, nouvelles passes en fin de générateur ; les virages en courbe existaient déjà
+(Chaikin, 3 passes) ; les feux cassés et la priorité à droite aussi.
+
+1. ✅ **Immeubles en gradins et kit architectural.** `BuildingMassing` (sel 163, avant-
+   dernière passe) : retraits (`add_tier` : étage supérieur plus petit, reculé de la rue,
+   ajouté en fin de `map.buildings`, `Building.base` = index du socle, `upper` = son
+   empreinte sur le toit du socle), couronnements (`ROOF_PYRAMID`, `ROOF_DOME`,
+   `ROOF_SPIRE`), sheds (`ROOF_SAWTOOTH`), et le kit de toits et de façades (`DETAIL_MARQUEE`
+   marquise, `HVAC`, `HELIPAD`, `MAST`, `PIPES`, `CHIMNEY`, `DOCK`, `SILOS`) par quartier
+   (`ZoneData`, groupe « Architecture »). Dessin dans `BuildingDetails` ; collisions des
+   cheminées, silos et quais (`IslandBuilder.solid_parts`). Ni néon ni bruit de rue sur un
+   étage en retrait (`base >= 0`).
+2. ✅ **Ruelles et mobilier qui se renverse.** `AlleyClutter` (sel 167, hérite de
+   `StreetClutter`) : bennes (3 couleurs), palettes et caisses, rampes de planches (sauts)
+   dans les passages entre immeubles (`find_alleys`), selon `ZoneData.alley_clutter` et
+   `alley_ramps`. `Breakables.FURNITURE` : terrasses, étals, palettes, cartons se
+   renversent (`_scattered`) au lieu de bloquer la voiture.
+3. ✅ **Ronds-points.** `L.ROUNDABOUTS` (m_a4, r_a1, plage_2 ; rayon 15 m, anneau
+   `RING_WIDTH`) : `Junction.island`, `ring_lane()`, pas de feux ; `_build_roundabouts`
+   (bordure rouge et blanche, pelouse, fleurs, fontaine, palmiers `_plant_roundabouts`).
+   Circulation : `Traffic.junction_path` → `ring_curve` (on tourne l'îlot à gauche),
+   `may_enter` (céder à ceux qui tournent, `RING_CAPACITY`), `RING_SPEED`. GPS :
+   `RoadGraph.rings`, `around_rings`. **Boutiques et services ne bougent pas** : ils sont
+   placés avec les rayons et rognures d'avant les ronds-points (`_before_rings`,
+   `_plain_radius`, `_plain_trims`) — leurs tirages suivent la liste des places candidates.
+4. ✅ **Voie rapide surélevée.** « Autopista del Sol » (type `voie_rapide`, `bare`,
+   `elevated`), de r_c1 (bout de la Calle de las Palmas) à riche_ne (Corniche), par vr_1 à
+   vr_3 : `_raise_viaduct` (hauteur libre `VIADUCT_CLEARANCE` au-dessus des routes croisées
+   sur `VIADUCT_PLATEAU` m, rampes à `VIADUCT_GRADE`, palier raccourci si la rampe n'a pas
+   la place), `Road.lift` = hauteur au-dessus du terrain naturel (recalculée après le
+   raccord aux carrefours), `raised(i)` au-delà de `RAISED_FROM` (1,5 m ; en deçà : remblai
+   aplani). Terrain non aplani sous le tablier ; `road_clearance_at` l'ignore (on marche
+   dessous) ; `deck_above(x, z)` (index à part) ; rien n'est posé dessous (`_put_prop`).
+   `ViaductBuilder` : tablier, parapets à bande orange, dessous, murs de soutènement sous
+   `WALL_BELOW`, piles (`pillars()`, jamais sur une route), lampadaires du groupe
+   `STREET_LIGHTS`. Premier essai entre m_c4 et r_a2 abandonné : l'escarpement des Hauts
+   (8 m → 24 m) rendait la rampe trop raide ; puis riche_e : carrefour trop encombré pour
+   une quatrième branche (feux sur la chaussée voisine).
+5. ✅ **Chantiers, changements de voie, sirènes.** `Roadworks` (sel 173, dernière passe) :
+   voie de droite fermée sur une avenue sur trois environ (`CHANCE`), loin des carrefours,
+   des passages piétons et des voitures garées ; `map.roadworks` (`Roadworks.Site`),
+   objets `cone`, `barriere` (lampe allumée la nuit), `panneau_travaux` (renversables).
+   `TrafficCar.change_lane` (glisse par `offset`), `Traffic.works_ahead`, `lane_free`,
+   `try_change_lane` : on se rabat à `WORKS_MERGE` m, on double un lent
+   (`OVERTAKE_GAP`, `OVERTAKE_RATIO`). Sirène derrière à moins de `YIELD_RANGE` :
+   `yield_time`, allure `YIELD_SPEED`, décalage `YIELD_SHIFT` vers le trottoir ; une voiture
+   à sirène ne s'arrête pas derrière celles qui se rangent. Obstacles à plus de 3 m de
+   hauteur ignorés (viaduc).
+6. ✅ **Mesures, version 1.4.0.** Voir ci-dessous.
+
+**Mesures** (`--bench=10`, machine de dev, rendu logiciel : comparer, pas lire) :
+
+| Lieu | Avant le jalon | Après |
+|---|---|---|
+| Planque (Ghetto) | 515 appels, physique 4,7 ms, 890k triangles | 504 appels, 4,8 ms, 910k |
+| Centre-ville | 532 appels, 6,0 ms, 797k | 506 appels, 5,7 ms, 830k |
+| Grande Plage | 382 appels, 4,9 ms, 480k | 388 appels, 4,5 ms, 508k |
+| Les Hauts (sous le viaduc) | 336 appels, 3,6 ms, 451k | 368 à 376 appels, 4,0 à 4,3 ms, 465k |
+
+Mesurées dans la même configuration avant et après (les repères du CLAUDE.md, plus bas,
+venaient d'une autre configuration). Les appels de dessin ne bougent presque pas en ville
+(le kit architectural est dans les MultiMesh des détails) ; dans Les Hauts, +10 % : détails
+des étages en retrait (+18), le rond-point (+5), le viaduc (+10, un seul maillage). Les
+triangles augmentent de 2 à 4 %. L'objectif du plan (moins de 350 appels partout) n'est
+pas tenu au centre-ville et au ghetto, mais il ne l'était pas avant le jalon non plus ; à
+surveiller sur le téléphone (point 18).
+
 ## Rétro : avancement
 
 Demandé par le joueur après la v1.1 : son plan « Refonte esthétique PS1 / Vice City »
@@ -662,6 +798,134 @@ téléporter, heure, argent.
 14. « POSITION 2/4 » : juste pendant toute la course ? Les rivaux se coincent-ils quelque part ?
 15. Une étoile quand un flic voit passer la course : trop souvent ?
 16. Images/s pendant une course de nuit (trois rivaux en physique) et après 20 minutes.
+
+## À tester sur le téléphone (Intérieurs, version 1.5.0)
+
+Les numéros servent pour répondre. Commandes de Debug utiles (F1 ou le bouton Debug) :
+« Intérieur : ... » entre directement dans le bâtiment suivant ; téléporter à « Mairie »,
+« Musée d'Art et d'Histoire », « École », « Base militaire Punta Pólvora ».
+
+**Entrer et sortir**
+
+1. Devant la mairie, le musée, l'école : « Entrer : ... », fondu au noir, on est dedans ;
+   « Sortir » à la porte ramène dehors, face à la rue. Pas de chute, pas de mur dans le
+   dos.
+2. Les secondes portes : quai de chargement du musée (rue de derrière), porte de service
+   des vestiaires de l'école, rampe du hangar secret du bunker (sort au hangar 2 de la
+   cour). On ressort bien là où on pense.
+3. Le radar et la carte montrent le plan de l'étage, le nom de la pièce et les portes ;
+   changer d'étage (escaliers de la mairie, de l'école, du musée, grand escalier du
+   bunker) change le plan.
+4. Dedans : lumière correcte de jour comme de nuit, ni pluie ni bruit de rue ; dehors, la
+   rue devant la porte a continué de vivre.
+
+**Les bâtiments**
+
+5. Mairie : hall à damier, portiques, archives, salle des mariages, escalier double,
+   bureau du maire. Musée : atrium, galeries, lasers du Masque d'or, sous-sol. École :
+   couloir des casiers, cantine, gymnase, labo de chimie à l'étage. Quelque chose de raté
+   (objet qui flotte, porte murée, pièce vide) ?
+6. La base militaire à côté de l'aérodrome : grillage, barbelés, miradors, portail,
+   hangar 2 ; le monte-charge au milieu de la cour descend au bunker (sas, poste de
+   commandement, armurerie, dortoir, bureau du général, hangar secret et son prototype).
+7. Images/s dedans (devraient être meilleures que dehors) et dans la cour de la base.
+
+**Gardes et police**
+
+8. Les vigiles de la mairie, du musée et de l'école : arme à la main près d'eux, ou un
+   délit sous leur nez, et ils tirent ; sinon ils la laissent passer.
+9. La base : dans la rue devant, les soldats la laissent tranquille ; dès qu'elle passe
+   le grillage (ou saute dedans) et qu'ils la voient, ils tirent, miradors compris. Pareil
+   dans le bunker. Trop dur ? Pas assez ?
+10. Recherchée, entrer dans un bâtiment : les voitures attendent dehors, et quelques
+    secondes plus tard « La police entre dans le bâtiment ! », des agents à pied la
+    cherchent dedans (plus nombreux avec les étoiles). Ressortir par l'autre porte pour
+    leur échapper.
+11. Plus jamais arrêtée de l'intérieur par un agent resté sur le trottoir.
+
+**Missions**
+
+12. « Nitro scolaire » (Tío Fredo, acte 1) : les bonbonnes du labo de l'école, à ramener
+    au garage.
+13. « Le dossier du maire » (Commissaire Lebœuf, acte 3) : le coffre derrière le portrait,
+    à l'étage de la mairie.
+14. « Le Masque d'or » (Don Chatarra, acte 3, la nuit) : les lasers, le socle, sortie par
+    l'entrée ou le quai, puis la casse.
+15. « Surplus de l'armée » (Capitaine Morue, acte 3) : la cour sous le feu, l'armurerie du
+    bunker, sortie par le monte-charge ou la rampe, livraison au port.
+16. Dans chacune : le repère mène à la porte, puis à l'endroit (avec un pourcentage), puis
+    à la sortie ; à la prise, alarme et étoiles.
+
+**Debug et version**
+
+17. Menu Debug : la ligne « Intérieur » (bâtiment, étage, pièce, gardes, policiers), et
+    les appels de dessin marqués « (> 350) » quand ils dépassent.
+18. Plus de petit gel quand une voiture d'un modèle pas encore vu apparaît (en roulant
+    vers un nouveau quartier, ou devant le musée). Le chargement de l'île n'est pas
+    sensiblement plus long.
+19. L'écran titre affiche 1.5.0 ; la mise à jour garde la partie.
+
+## À tester sur le téléphone (Monde, version 1.4.0)
+
+Les numéros servent pour répondre (« 4 : trop raide »...). Commandes de Debug utiles :
+téléporter (« Les Hauts » est juste sous le viaduc, « Grande Plage » à 100 m d'un
+rond-point), heure.
+
+**Immeubles et ruelles (Monde 1 et 2)**
+
+1. Au centre-ville et sur le front de mer : des tours en gradins (étages en retrait),
+   pyramides, dômes et flèches sur les plus hautes, marquises au-dessus des entrées,
+   climatiseurs, hélistations et antennes sur les toits. Ça fait plus « ville » ? Une
+   silhouette ratée (étage qui flotte, flèche démesurée) ?
+2. Au port et à l'aérodrome : toits en sheds, tuyaux, cheminées, silos, quais de
+   chargement ; on se cogne dans les cheminées et les silos.
+3. Dans les passages entre les immeubles (ghetto, port surtout) : bennes, palettes, et
+   parfois une rampe de planches pour sauter. Trop chargé, ou pas assez ?
+4. Foncer dans une terrasse, un étal, des palettes ou des cartons : ils se renversent et la
+   voiture passe (au lieu de s'arrêter net).
+
+**Ronds-points (Monde 3)**
+
+5. Les trois ronds-points (sur l'Avenida entre les Palmiers et Les Hauts, à l'entrée des
+   Hauts, sur le front de mer de la Grande Plage) : fontaine, fleurs, palmiers ; de nuit
+   aussi.
+6. La circulation en fait le tour dans le bon sens (l'îlot à gauche), cède le passage à
+   ceux qui tournent, ressort sans couper l'îlot ; pas de bouchon qui dure.
+7. Le GPS fait le tour (la ligne contourne l'îlot) ; on peut monter sur la pelouse en
+   voiture sans rester coincée.
+8. Boutiques, services et donneurs de missions sont toujours à leur place (Poste,
+   déchetterie, bijouterie, Plaza Las Palmeras...).
+
+**Voie rapide (Monde 4)**
+
+9. L'« Autopista del Sol » (téléporter « Les Hauts », elle passe au-dessus) : rampes, piles,
+   parapets, lampadaires allumés la nuit. Belle à voir de loin, d'en dessous, en
+   hélicoptère ?
+10. La prendre à fond en voiture et à moto : la rampe n'est pas trop raide, pas de marche
+    au bout du tablier, les parapets retiennent ; sauter du viaduc fait mal.
+11. Passer dessous (Avenida) en voiture et à pied, et marcher sur le terrain sous le
+    tablier : rien de bizarre (passants qui volent, voitures qui freinent pour rien).
+12. Les voitures de la circulation y roulent plus vite ; la police y poursuit ; le GPS la
+    prend entre le golf et la Corniche du nord-est.
+
+**Circulation (Monde 5)**
+
+13. Les chantiers (Avenida au ghetto et aux Palmiers, front de mer près de la marina) :
+    panneau triangulaire, cônes en biseau, barrières rayées, lampe orange la nuit ;
+    foncer dedans renverse barrières et panneau.
+14. Les voitures se rabattent sur l'autre voie avant le chantier (en glissant, pas d'un
+    coup) et ne passent pas dans les cônes ; si l'autre voie est prise, elles attendent.
+15. Sur les avenues, une voiture plus rapide double une lente. Trop souvent ? Des
+    queues de poisson ?
+16. Devant une sirène (service d'ambulancière ou de pompière, police qui poursuit) : les
+    voitures devant ralentissent et se rangent à droite, puis repartent.
+
+**Version**
+
+17. L'écran titre affiche 1.4.0, la mise à jour s'installe par-dessus et garde la partie
+    (la planque, l'argent, les missions faites).
+18. Images/s au centre-ville, au port et sur le viaduc ; une session de 30 min sans
+    plantage ni ralentissement qui s'installe.
 
 ## À tester sur le téléphone (Rétro et Vie, version 1.3.0)
 

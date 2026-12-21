@@ -20,6 +20,8 @@ const CALM_AFTER := 25.0
 const IDLE_RANGE := 260.0
 ## Un vigile mort est remplacé quand elle est à plus de ça de son poste (m).
 const REPLACE_RANGE := 160.0
+## Soldats (`strict`) : vue dans l'enceinte à moins de ça, ils tirent (m).
+const STRICT_RANGE := 24.0
 
 const SHIRT := Color(0.55, 0.66, 0.8)
 const NAVY := Color(0.1, 0.13, 0.25)
@@ -27,7 +29,8 @@ const NAVY := Color(0.1, 0.13, 0.25)
 const SAND_SHIRT := Color(0.82, 0.72, 0.5)
 const BLACK := Color(0.06, 0.06, 0.07)
 
-## Tenue : &"vigile" (port, aérodrome) ou &"securite" (villas).
+## Tenue : &"vigile" (port, aérodrome), &"securite" (villas), &"contrebandier"
+## (îlot) ou &"soldat" (base militaire).
 var uniform := &"vigile"
 ## Rayon des cent pas autour du poste (m) : petit devant un portail.
 var pace := 1.2
@@ -35,6 +38,11 @@ var posts: Array[Vector3] = []
 var headings: Array[float] = []
 ## Temps depuis qu'un vigile l'a vue pour la dernière fois (s).
 var unseen := 0.0
+## Zone interdite (soldats de la base) : vue dedans à moins de STRICT_RANGE,
+## elle se fait tirer dessus, armée ou non. `zone_half` nul : partout.
+var strict := false
+var zone := Transform3D.IDENTITY
+var zone_half := Vector2.ZERO
 var _near := false
 
 
@@ -50,7 +58,11 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 	var guards := SiteGuards.new()
 	guards.name = site_name
 	guards.uniform = kind
-	if kind == &"securite":
+	if kind == &"soldat":
+		guards.kill_text = "Abattue par l'armée. Le rapport parlera d'un « exercice »."
+		guards.strict = true
+		guards.pace = 0.8
+	elif kind == &"securite":
 		guards.kill_text = "Abattue par la sécurité privée des Hauts. Ici, même les balles ont un code d'accès."
 		guards.pace = 0.4
 	elif kind == &"contrebandier":
@@ -69,6 +81,12 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 ## Uniforme des vigiles : chemisette bleu ciel, pantalon et casquette bleu
 ## marine. Sécurité privée : chemise sable, pantalon noir, lunettes noires.
 ## Contrebandiers (Islet) : débardeur ou chemise à fleurs, short.
+## Tenues de guard_look (les autres sont des styles de CharacterLook.random).
+const UNIFORMS: Array[StringName] = [&"vigile", &"securite", &"contrebandier", &"soldat"]
+## Treillis des soldats de la base militaire.
+const OLIVE := Color(0.33, 0.38, 0.24)
+
+
 static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> CharacterLook:
 	var l := CharacterLook.random(&"default", rng)
 	var S := CharacterLook.Slot
@@ -87,6 +105,17 @@ static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> Charact
 		l.colors[S.TOP] = Color(0.12, 0.12, 0.13) if l.top == &"debardeur" else Color(0.85, 0.3, 0.15)
 		l.colors[S.BOTTOM] = Color(0.35, 0.3, 0.22)
 		l.colors[S.HAT] = Color(0.2, 0.25, 0.15)
+		return l
+	if kind == &"soldat":
+		# Soldats de la base Punta Pólvora : treillis olive, casquette, moustache.
+		l.hat = &"casquette"
+		l.glasses = rng.randf() < 0.25
+		l.mustache = rng.randf() < 0.5
+		if l.hair in [&"long", &"permanente", &"afro", &"mulet"]:
+			l.hair = &"court"
+		l.colors[S.TOP] = OLIVE
+		l.colors[S.BOTTOM] = OLIVE.darkened(0.2)
+		l.colors[S.HAT] = OLIVE.darkened(0.1)
 		return l
 	if kind == &"securite":
 		l.hat = &"" if rng.randf() < 0.6 else &"casquette"
@@ -161,7 +190,30 @@ func _any_sees() -> bool:
 ## Arme à la main : ils ne la laissent pas approcher (plus de provocation sinon).
 func _update_sight() -> void:
 	aggro_range = ARMED_RANGE if _armed() else 0.0
+	if strict and in_zone(_heroine):
+		aggro_range = STRICT_RANGE
 	super._update_sight()
+
+
+## `p` est dans la zone interdite (partout si elle n'a pas de taille).
+func in_zone(p: Vector3) -> bool:
+	if zone_half == Vector2.ZERO:
+		return true
+	var local := zone.affine_inverse() * p
+	return absf(local.x) < zone_half.x and absf(local.z) < zone_half.y
+
+
+## Remplace tout de suite les morts et calme tout le monde (elle revient
+## dans un intérieur : la relève a eu lieu).
+func refresh() -> void:
+	calm()
+	for i in mini(members.size(), posts.size()):
+		var g := members[i]
+		if is_instance_valid(g) and g.alive:
+			continue
+		if is_instance_valid(g):
+			g.queue_free()
+		members[i] = _new_guard(i)
 
 
 func _armed() -> bool:

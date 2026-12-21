@@ -29,6 +29,12 @@ const SHOULDER_EDGE := 0.03
 const ROOF_FLAT := 0
 const ROOF_PARAPET := 1
 const ROOF_PITCHED := 2
+## Couronnements (jalon « Monde », BuildingMassing) : pyramide, dôme, flèche
+## (pyramide élancée et mât), sheds industriels en dents de scie.
+const ROOF_PYRAMID := 3
+const ROOF_DOME := 4
+const ROOF_SPIRE := 5
+const ROOF_SAWTOOTH := 6
 ## Détails d'un bâtiment (Building.details).
 const DETAIL_BALCONIES := 1
 const DETAIL_FIRE_ESCAPE := 2
@@ -38,6 +44,19 @@ const DETAIL_WATER_TANK := 16
 const DETAIL_ANTENNA := 32
 const DETAIL_STAIRWELL := 64
 const DETAIL_DISH := 128
+## Marquise au-dessus de la porte d'entrée (centre-ville, beaux quartiers).
+const DETAIL_MARQUEE := 256
+## Kit architectural (jalon « Monde », étape 2) : groupes de climatisation,
+## hélisurface décorative, mât radio en treillis (sur les toits) ; tuyauteries
+## en façade, cheminée d'usine, quai de chargement à volets roulants, silos
+## (industrie).
+const DETAIL_HVAC := 512
+const DETAIL_HELIPAD := 1024
+const DETAIL_MAST := 2048
+const DETAIL_PIPES := 4096
+const DETAIL_CHIMNEY := 8192
+const DETAIL_DOCK := 16384
+const DETAIL_SILOS := 32768
 ## Grille des fenêtres dessinées par shaders/building.gdshader (à garder égales).
 const FLOOR_HEIGHT := 3.2
 const WINDOW_SPACING := 3.6
@@ -126,15 +145,21 @@ var basins: Array[Dictionary] = []
 ## ({"position", "where"}) et flamants de Don Fortuna.
 var cassettes: Array[Dictionary] = []
 var fortuna_flamingos: Array[Transform3D] = []
+## Chantiers sur les avenues (jalon « Monde ») : `Roadworks.Site`.
+var roadworks: Array = []
 var graph := RoadGraph.new()
 
 ## Segments de chaussée (et carrefours) rangés par case, construit à la demande.
 var _road_index := {}
+## Tablier des viaducs (jalon « Monde »), rangé comme `_road_index`.
+var _deck_index := {}
 
 
 ## Un tronçon de route entre deux carrefours, échantillonné tous les ~4 m.
 class Road:
 	extends RefCounted
+	## En deçà, la rampe repose sur un remblai (terrain aplani comme sous une route).
+	const RAISED_FROM := 1.5
 	var name := ""
 	var type: StringName
 	var half_width := 4.5
@@ -152,6 +177,14 @@ class Road:
 	## Route nue (l'impasse du port) : ni immeubles, ni mobilier, ni poteaux le
 	## long, et les boutiques et services ne s'y installent pas.
 	var bare := false
+	## Voie rapide (jalon « Monde ») : par endroits sur un viaduc. `lift` :
+	## hauteur de la chaussée au-dessus du profil qu'elle aurait au sol, par point.
+	var elevated := false
+	var lift := PackedFloat32Array()
+
+	## Le point `i` est sur le viaduc (le terrain n'est pas aplani dessous).
+	func raised(i: int) -> bool:
+		return i >= 0 and i < lift.size() and lift[i] > RAISED_FROM
 
 	func length() -> float:
 		return distances[distances.size() - 1] if distances.size() > 0 else 0.0
@@ -171,9 +204,19 @@ class Junction:
 	var signal_offset := -1.0
 	var signal_axis := Vector2.RIGHT
 	var signal_broken := false
+	## Rond-point (jalon « Monde ») : rayon de l'îlot central (0 : carrefour
+	## ordinaire). On tourne autour, l'îlot à gauche.
+	var island := 0.0
 
 	func has_signals() -> bool:
 		return signal_offset >= 0.0
+
+	func is_roundabout() -> bool:
+		return island > 0.0
+
+	## Rayon de la trajectoire des voitures sur l'anneau.
+	func ring_lane() -> float:
+		return island + (radius - island) * 0.45
 
 	## Groupe de feux d'une branche (`away` : direction qui s'éloigne du carrefour).
 	func signal_group(away: Vector2) -> int:
@@ -201,6 +244,22 @@ class Building:
 	var details := 0
 	## Graine des détails (position des climatiseurs, des réservoirs...).
 	var detail_seed := 0
+	## Gradin (jalon « Monde ») : index du bâtiment sur le toit duquel il est
+	## posé (-1 : posé au sol), et altitude de la grille des fenêtres (celle
+	## du pied de l'immeuble, pour que les étages se suivent).
+	var base := -1
+	var floor_y := 0.0
+	## Emprise locale (centre x, z et taille) de ce qui est posé sur le toit
+	## (un gradin) : rien d'autre n'y est mis. Taille nulle : rien.
+	var upper := Rect2()
+
+	## Altitude d'où partent les étages (grille des fenêtres du shader).
+	func window_floor() -> float:
+		return floor_y if base >= 0 else position.y
+
+	## Hauteur de la base au-dessus de la grille des étages (0 au sol).
+	func lift() -> float:
+		return position.y - window_floor()
 
 	## Nombre d'étages complets au-dessus du rez-de-chaussée (fenêtres du shader).
 	func floors() -> int:
@@ -495,6 +554,9 @@ class RoadGraph:
 	var lengths := {}
 	## Clé "a:b" (a < b) → points du tronçon de a vers b (PackedVector2Array).
 	var polylines := {}
+	## Ronds-points (jalon « Monde ») : centre (x, z) → rayon de la voie de
+	## l'anneau. Un itinéraire en fait le tour, l'îlot à gauche.
+	var rings := {}
 
 	func key(a: int, b: int) -> String:
 		return "%d:%d" % [mini(a, b), maxi(a, b)]
@@ -608,7 +670,40 @@ class RoadGraph:
 		var tail := _partial(e, best_end)
 		tail.reverse()
 		result.append_array(tail.slice(1))
-		return result
+		return around_rings(result)
+
+	## L'itinéraire contourne l'îlot des ronds-points : les points dans
+	## l'anneau sont remplacés par un arc (sens de la circulation : l'îlot à
+	## gauche, l'angle atan2(z, x) diminue).
+	func around_rings(line: PackedVector2Array) -> PackedVector2Array:
+		if rings.is_empty() or line.size() < 3:
+			return line
+		var out := line
+		for c: Vector2 in rings:
+			var r: float = rings[c]
+			var first := -1
+			var last := -1
+			for i in out.size():
+				if out[i].distance_to(c) < r * 1.15:
+					if first < 0:
+						first = i
+					last = i
+			if first <= 0 or last >= out.size() - 1:
+				continue
+			var a_in := (out[first - 1] - c).angle()
+			var a_out := (out[last + 1] - c).angle()
+			var sweep := fposmod(a_in - a_out, TAU)
+			if sweep < 0.2:
+				sweep += TAU
+			var arc := PackedVector2Array()
+			var steps := maxi(ceili(sweep / 0.4), 2)
+			for k in steps + 1:
+				arc.append(c + Vector2.from_angle(a_in - sweep * k / steps) * r)
+			var next := out.slice(0, first)
+			next.append_array(arc)
+			next.append_array(out.slice(last + 1))
+			out = next
+		return out
 
 	## Longueur d'une polyligne (m).
 	static func length_of(line: PackedVector2Array) -> float:
@@ -804,8 +899,13 @@ func shop_floor_at(x: float, z: float) -> float:
 ## (Re)construit l'index des chaussées (une fois les routes posées).
 func index_roads() -> void:
 	_road_index.clear()
+	_deck_index.clear()
 	for road in roads:
 		for i in range(1, road.points.size()):
+			# Le tablier d'un viaduc n'est pas le sol : on marche dessous.
+			if road.raised(i - 1) or road.raised(i):
+				_index_segment(road.points[i - 1], road.points[i], road.half_width + SHOULDER, true)
+				continue
 			_index_segment(road.points[i - 1], road.points[i], road.half_width)
 	for j in junctions:
 		_index_segment(j.position, j.position, j.radius)
@@ -813,13 +913,32 @@ func index_roads() -> void:
 	_road_index[Vector2i(1 << 30, 1 << 30)] = []
 
 
-func _index_segment(a: Vector3, b: Vector3, half_width: float) -> void:
+## Altitude de la chaussée d'un viaduc au-dessus de (x, z), ou NAN.
+func deck_above(x: float, z: float) -> float:
+	if _road_index.is_empty():
+		index_roads()
+	var p := Vector2(x, z)
+	var best := NAN
+	for seg: Array in _deck_index.get(Vector2i(floori(x / ROAD_CELL), floori(z / ROAD_CELL)), []):
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var a2 := Vector2(a.x, a.z)
+		var ab := Vector2(b.x, b.z) - a2
+		var t := clampf((p - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if p.distance_to(a2 + ab * t) < float(seg[2]):
+			var y := lerpf(a.y, b.y, t) + ROAD_LIFT
+			best = y if is_nan(best) else maxf(best, y)
+	return best
+
+
+func _index_segment(a: Vector3, b: Vector3, half_width: float, deck := false) -> void:
+	var index := _deck_index if deck else _road_index
 	var reach := half_width + ROAD_MARGIN
 	var lo := Vector2i(floori((minf(a.x, b.x) - reach) / ROAD_CELL), floori((minf(a.z, b.z) - reach) / ROAD_CELL))
 	var hi := Vector2i(floori((maxf(a.x, b.x) + reach) / ROAD_CELL), floori((maxf(a.z, b.z) + reach) / ROAD_CELL))
 	for cz in range(lo.y, hi.y + 1):
 		for cx in range(lo.x, hi.x + 1):
 			var cell := Vector2i(cx, cz)
-			if not _road_index.has(cell):
-				_road_index[cell] = []
-			_road_index[cell].append([a, b, half_width])
+			if not index.has(cell):
+				index[cell] = []
+			index[cell].append([a, b, half_width])

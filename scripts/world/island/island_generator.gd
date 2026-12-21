@@ -85,7 +85,21 @@ var _key_nodes := {}
 var _chains: Array[Dictionary] = []
 var _clock := 0
 var _junction_points := PackedVector2Array()
+## Rayons et rognures d'avant les ronds-points, lus par les boutiques et les
+## services : leurs tirages suivent les places candidates le long des routes,
+## et un rond-point plus large en aurait retiré quelques-unes (tout le reste
+## de la liste aurait bougé : la Poste, la déchetterie, la bijouterie...).
+var _before_rings := false
+var _plain_radius := {}
+var _plain_trims := {}
+## Voie rapide : profil qu'elle aurait au sol (pour recalculer `lift` après le
+## raccord aux carrefours).
+var _viaduct_ground := {}
 
+
+
+## Hauteur de la bordure de l'îlot d'un rond-point (m).
+const ROUNDABOUT_CURB := 0.3
 
 
 func generate() -> IslandMap:
@@ -122,8 +136,10 @@ func generate() -> IslandMap:
 	seaside.reserve(self)
 	var golf := GolfCourse.new()
 	golf.reserve(self)
+	_before_rings = true
 	_place_shops()
 	_place_services()
+	_before_rings = false
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -163,9 +179,27 @@ func generate() -> IslandMap:
 	_lap("hélistations")
 	StreetClutter.new().place(self)
 	StreetLife.new().place(self)
+	BuildingMassing.new().place(self)
+	_lap("volumes")
+	AlleyClutter.new().place(self)
+	_lap("ruelles")
+	_plant_roundabouts()
+	Roadworks.new().place(self)
 	Collectibles.new().place(self)
 	_lap("collection")
 	return map
+
+
+## Quatre palmiers sur l'îlot de chaque rond-point (jalon « Monde »), autour
+## de la fontaine.
+func _plant_roundabouts() -> void:
+	for j in map.junctions:
+		if not j.is_roundabout():
+			continue
+		for k in 4:
+			var a := TAU * (k + 0.5) / 4.0
+			var at := j.position + Vector3(cos(a), 0.0, sin(a)) * j.island * 0.62 + Vector3.UP * ROUNDABOUT_CURB
+			map.palms.append(Transform3D(Basis(Vector3.UP, a * 1.7).scaled(Vector3.ONE * 0.9), at))
 
 
 ## Graine d'un tirage local (une route, un immeuble, un bout de la grille) :
@@ -495,14 +529,32 @@ func _build_chains() -> void:
 		if _key_nodes[node] < 2:
 			continue
 		var radius := 0.0
+		var plain_radius := 0.0
 		for c in _chains:
 			if c["from"] == node or c["to"] == node:
 				radius = maxf(radius, (c["road"] as IslandMap.Road).half_width)
+				if not (c["road"] as IslandMap.Road).elevated:
+					plain_radius = maxf(plain_radius, (c["road"] as IslandMap.Road).half_width)
 		var j := IslandMap.Junction.new()
 		j.node = node
 		var p: Vector2 = L.NODES[node]
 		j.position = Vector3(p.x, _node_height[node], p.y)
 		j.radius = radius + 1.5
+		var plain := plain_radius + 1.5
+		_plain_radius[j] = plain
+		for c in _chains:
+			var r: IslandMap.Road = c["road"]
+			var t := maxf(minf(plain - 1.0, sqrt(maxf(plain * plain - r.half_width * r.half_width, 0.0)) - 0.5), 0.5)
+			var cut: Array = _plain_trims.get(r, [0.0, 0.0])
+			if c["from"] == node:
+				cut[0] = maxf(cut[0], t)
+			if c["to"] == node:
+				cut[1] = maxf(cut[1], t)
+			_plain_trims[r] = cut
+		if L.ROUNDABOUTS.has(node):
+			j.radius = maxf(j.radius, float(L.ROUNDABOUTS[node]))
+			j.island = j.radius - L.RING_WIDTH
+			map.graph.rings[Vector2(j.position.x, j.position.z)] = j.ring_lane()
 		map.junctions.append(j)
 		for c in _chains:
 			var road: IslandMap.Road = c["road"]
@@ -516,6 +568,18 @@ func _build_chains() -> void:
 				road.trim_end = maxf(road.trim_end, trim)
 	for j in map.junctions:
 		_ease_into_junction(j)
+	# Hauteur au-dessus du terrain naturel, sous l'axe et sous les deux bords :
+	# là où la chaussée passe dessous, on creuse comme pour une route ordinaire.
+	for road: IslandMap.Road in _viaduct_ground:
+		var n := road.points.size()
+		for i in n:
+			var p := road.points[i]
+			var q := road.points[mini(i + 1, n - 1)] - road.points[maxi(i - 1, 0)]
+			var side := Vector2(-q.z, q.x).normalized() * (road.half_width + IslandMap.SHOULDER)
+			var ground := map.height_at(p.x, p.z)
+			for k: float in [-1.0, 1.0]:
+				ground = maxf(ground, map.height_at(p.x + side.x * k, p.z + side.y * k))
+			road.lift[i] = maxf(p.y - ground, 0.0)
 
 
 ## Le disque d'un carrefour est plat, à la hauteur du nœud : une route qui y
@@ -673,6 +737,7 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	road.from_node = nodes[0]
 	road.to_node = nodes[nodes.size() - 1]
 	road.bare = road_def.get("bare", false)
+	road.elevated = road_def.get("elevated", false)
 
 	# Profil en long : altitude du terrain lissée, extrémités calées sur les carrefours.
 	var n := pts.size()
@@ -697,6 +762,8 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 		h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(pts[i]))
 		h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_road_flatten(pts[i]))
 		road.points.append(Vector3(pts[i].x, h, pts[i].y))
+	if road.elevated:
+		_raise_viaduct(road)
 	for i in range(1, n):
 		var run := road.distances[i] - road.distances[i - 1]
 		if run > 0.5:
@@ -704,6 +771,69 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 			max_grades[type] = maxf(max_grades.get(type, 0.0), grade)
 	map.roads.append(road)
 	_chains.append({"road": road, "from": road.from_node, "to": road.to_node})
+
+
+## Voie rapide (jalon « Monde ») : la chaussée passe à `VIADUCT_CLEARANCE`
+## au-dessus des routes qu'elle croise, sur `VIADUCT_PLATEAU` m de part et
+## d'autre, et redescend vers son profil au sol à `VIADUCT_GRADE` ; les deux
+## bouts restent au niveau des carrefours. Les routes qui partent des mêmes
+## carrefours ne comptent pas (elles la rejoignent, elles ne la croisent pas).
+func _raise_viaduct(road: IslandMap.Road) -> void:
+	var n := road.points.size()
+	var base := PackedFloat32Array()
+	var need := PackedFloat32Array()
+	base.resize(n)
+	need.resize(n)
+	need.fill(-INF)
+	for i in n:
+		base[i] = road.points[i].y
+	var reach := road.half_width + 3.0
+	for c in _chains:
+		var other: IslandMap.Road = c["road"]
+		if other == road or other.elevated or other.type == &"piste_avion":
+			continue
+		if c["from"] in [road.from_node, road.to_node] or c["to"] in [road.from_node, road.to_node]:
+			continue
+		var gap := reach + other.half_width
+		for k in range(1, other.points.size()):
+			var a := other.points[k - 1]
+			var b := other.points[k]
+			var a2 := Vector2(a.x, a.z)
+			var ab := Vector2(b.x, b.z) - a2
+			for i in n:
+				var p := Vector2(road.points[i].x, road.points[i].z)
+				var t := clampf((p - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+				if p.distance_to(a2 + ab * t) < gap:
+					need[i] = maxf(need[i], lerpf(a.y, b.y, t) + L.VIADUCT_CLEARANCE)
+	# Palier raccourci là où la rampe n'aurait pas la place de redescendre
+	# jusqu'au carrefour.
+	var total := road.length()
+	var ys := PackedFloat32Array()
+	ys.resize(n)
+	for i in n:
+		var y := base[i]
+		for k in n:
+			if need[k] == -INF:
+				continue
+			var sk := road.distances[k]
+			var before := clampf(sk - (need[k] - base[0]) / L.VIADUCT_GRADE, 0.0, L.VIADUCT_PLATEAU)
+			var after := clampf((total - sk) - (need[k] - base[n - 1]) / L.VIADUCT_GRADE, 0.0, L.VIADUCT_PLATEAU)
+			var d := road.distances[i] - sk
+			var run := maxf(-d - before, 0.0) if d < 0.0 else maxf(d - after, 0.0)
+			y = maxf(y, need[k] - run * L.VIADUCT_GRADE)
+		ys[i] = y
+	# Cassures de pente arrondies, sans jamais descendre sous le profil au sol.
+	ys = _moving_average(ys, 3)
+	road.lift.resize(n)
+	for i in n:
+		var y := maxf(ys[i], base[i])
+		if i == 0 or i == n - 1:
+			y = base[i]
+		road.lift[i] = y - base[i]
+		_viaduct_ground[road] = base
+		var q := road.points[i]
+		q.y = y
+		road.points[i] = q
 
 
 ## Coupe les coins (Chaikin) en gardant les extrémités.
@@ -782,6 +912,12 @@ func _flatten_under_roads() -> void:
 			# laisserait le terrain au-dessus ou en dessous de la chaussée.
 			while k > i + 1 and _chord_error(pts, i, k) > 0.03:
 				k -= 1
+			# Sous le viaduc, le terrain reste tel quel.
+			if road.raised(i) or road.raised(k):
+				k = i + 1
+				if road.raised(i) or road.raised(k):
+					i = k
+					continue
 			_flatten_segment(pts[i], pts[k], road.half_width, target, weight, best)
 			i = k
 	for j in map.junctions:
@@ -976,8 +1112,11 @@ func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types
 				continue
 		elif not types.has(road.type):
 			continue
-		var s_min := road.trim_start + 8.0
-		var s_max := road.length() - road.trim_end - 8.0
+		var trims: Array = [road.trim_start, road.trim_end]
+		if _before_rings:
+			trims = _plain_trims.get(road, trims)
+		var s_min: float = trims[0] + 8.0
+		var s_max: float = road.length() - trims[1] - 8.0
 		for idx in range(1, road.points.size() - 1):
 			var s := road.distances[idx]
 			if s < s_min or s > s_max:
@@ -1688,7 +1827,9 @@ func _place_beach_spots() -> void:
 
 func _near_junction(p: Vector2, margin: float) -> bool:
 	for idx in _junction_points.size():
-		if p.distance_to(_junction_points[idx]) < map.junctions[idx].radius + SIDEWALK + margin:
+		var j := map.junctions[idx]
+		var radius: float = _plain_radius.get(j, j.radius) if _before_rings else j.radius
+		if p.distance_to(_junction_points[idx]) < maxf(radius + SIDEWALK + margin, j.radius + SIDEWALK):
 			return true
 	return false
 
@@ -1713,6 +1854,9 @@ func _put_prop(kind: StringName, at: Vector2, yaw: float, zid: int, radius: floa
 	# La grille est grossière : on vérifie aussi la distance exacte aux chaussées
 	# (près d'un carrefour, celle d'une autre route peut être toute proche).
 	if on_sidewalk and map.road_clearance_at(at.x, at.y).x < CURB_OFFSET - 0.05:
+		return false
+	# Rien sous le tablier d'un viaduc (un lampadaire y passait la tête).
+	if not is_nan(map.deck_above(at.x, at.y)):
 		return false
 	var k := _occ_index(at)
 	_occ[k] = OCC_FURNITURE

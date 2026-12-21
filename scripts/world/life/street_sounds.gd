@@ -51,7 +51,7 @@ static func create(island: IslandMap) -> StreetSounds:
 	s.name = "BruitsDeRue"
 	s.map = island
 	for b: IslandMap.Building in island.buildings:
-		if b.front == 0.0 or b.row != 0:
+		if b.front == 0.0 or b.row != 0 or b.base >= 0:
 			continue
 		var zone := island.zone_at(b.position.x, b.position.z)
 		if zone == null or zone.neon_signs <= 0.0:

@@ -291,7 +291,7 @@ func _update_drops() -> void:
 	var warming := _warm_frames > 0
 	if warming:
 		_warm_frames -= 1
-	var show := (rain > 0.01 or warming) and camera != null
+	var show := (rain > 0.01 or warming) and camera != null and not Interiors.inside
 	# Seulement quand ça change : `emitting` repart au serveur de rendu à
 	# chaque affectation, même identique.
 	if show != _drops.visible:
@@ -315,7 +315,7 @@ func _update_drops() -> void:
 
 
 func _update_noise() -> void:
-	var loud := rain > 0.01
+	var loud := rain > 0.01 and not Interiors.inside
 	if loud and not _noise.playing:
 		_noise.play()
 	elif not loud and _noise.playing:

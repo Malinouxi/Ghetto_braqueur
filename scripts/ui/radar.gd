@@ -23,6 +23,12 @@ const CALLER_COLOR := Color(1.0, 0.84, 0.15)
 const PHONE_COLOR := Color(0.96, 0.96, 0.92)
 const POLICE_BLUE := Color(0.3, 0.55, 1.0)
 const POLICE_RED := Color(1.0, 0.2, 0.2)
+## Plan d'un intérieur (jalon « Intérieurs ») : rayon montré (m) et couleurs.
+const RADIUS_INDOORS := 24.0
+const PLAN_BACK := Color(0.06, 0.05, 0.1, 0.92)
+const PLAN_ROOM := Color(0.25, 0.22, 0.35)
+const PLAN_HERE := Color(0.45, 0.38, 0.6)
+const PLAN_WALL := Color(0.85, 0.8, 0.95)
 ## Donneurs de missions : montrés à moins de cette distance (m), avec un fondu.
 const GIVER_RANGE := 250.0
 const GIVER_FADE := 50.0
@@ -38,7 +44,8 @@ const SERVICE_COLORS := {
 	&"casse": Color(0.62, 0.42, 0.26), &"dechetterie": Color(0.35, 0.7, 0.35), &"entrepot": Color(0.6, 0.62, 0.66),
 	&"hangar": Color(0.5, 0.7, 0.95),
 	&"arcade": Color(0.3, 1.0, 0.85), &"videoclub": Color(0.95, 0.8, 0.3), &"disco": Color(1.0, 0.4, 0.85),
-	&"foodtruck": Color(0.9, 0.3, 0.2),
+	&"foodtruck": Color(0.9, 0.3, 0.2), &"musee": Color(0.85, 0.6, 0.3),
+	&"base_militaire": Color(0.5, 0.6, 0.3),
 }
 
 var world: IslandWorld
@@ -89,7 +96,11 @@ func _process(delta: float) -> void:
 	_right = Vector2(cos(angle), -sin(angle))
 	_down = Vector2(sin(angle), cos(angle))
 	var target_radius := RADIUS_FOOT
-	if world.player.vehicle:
+	var indoors := Interiors.inside and Interiors.here != null
+	_map_rect.visible = not indoors
+	if indoors:
+		target_radius = RADIUS_INDOORS
+	elif world.player.vehicle:
 		target_radius = lerpf(RADIUS_FOOT * 1.2, RADIUS_FAST, clampf(world.player.vehicle.get_speed_kmh() / 140.0, 0.0, 1.0))
 	radius_m = lerpf(radius_m, target_radius, 1.0 - exp(-1.5 * delta))
 	_material.set_shader_parameter(&"center", _center)
@@ -123,6 +134,10 @@ func _inner_radius() -> float:
 func _draw_overlay() -> void:
 	var c := Vector2(SIZE, SIZE) * 0.5
 	var r := _inner_radius()
+	if Interiors.inside and Interiors.here != null:
+		_draw_floor_plan(c, r, Interiors.here)
+		_draw_player_arrow(c)
+		return
 	_draw_route(c, r)
 	# Nord, sur l'anneau.
 	var north := Vector2(-_right.y, -_down.y).normalized()
@@ -167,6 +182,42 @@ func _draw_overlay() -> void:
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
 	_draw_player_arrow(c)
+
+
+## Dans un intérieur : le plan de l'étage où elle est (pièces, celle où elle
+## est en clair), son nom et l'étage.
+func _draw_floor_plan(c: Vector2, r: float, it: Interior) -> void:
+	_overlay.draw_circle(c, r, PLAN_BACK)
+	var p := world.player.global_position
+	var local := it.to_local_point(p)
+	var level := it.plan.floor_index(local.y)
+	var current := it.plan.room_at(local)
+	var font := ThemeDB.fallback_font
+	var disc := PackedVector2Array()
+	for i in 32:
+		disc.append(c + Vector2.from_angle(TAU * i / 32.0) * r)
+	for room: Array in it.room_polygons(level):
+		var pts := PackedVector2Array()
+		for w: Vector2 in (room[1] as PackedVector2Array):
+			pts.append(c + to_radar(w))
+		# Rogné au disque du radar.
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(pts, disc):
+			_overlay.draw_colored_polygon(piece, PLAN_HERE if room[0] == current else PLAN_ROOM)
+			var closed := piece.duplicate()
+			closed.append(piece[0])
+			_overlay.draw_polyline(closed, PLAN_WALL, 2.0)
+	# Portes de sortie de cet étage.
+	for d: Dictionary in it.doors:
+		var e: Vector3 = d["inside"]
+		if it.plan.floor_index(it.to_local_point(e).y) == level:
+			_draw_icon(c, r, to_radar(Vector2(e.x, e.z)), HOME_COLOR, false)
+	var floors := it.plan.floors().size()
+	var text := it.plan.title
+	if floors > 1:
+		text += " · " + it.plan.floor_name(level)
+	_overlay.draw_string(font, Vector2(0.0, SIZE - 30.0), text, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 14, NORTH_COLOR)
+	if not current.is_empty():
+		_overlay.draw_string(font, Vector2(0.0, SIZE - 14.0), current, HORIZONTAL_ALIGNMENT_CENTER, SIZE, 13, ARROW_COLOR)
 
 
 func _draw_route(c: Vector2, r: float) -> void:

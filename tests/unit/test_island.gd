@@ -50,6 +50,8 @@ const LANDMARK_ZONES := {
 	"VHS Paradiso": &"centre",
 	"Discothèque Saturno": &"centre",
 	"Food truck Cubano": &"plage",
+	"Musée d'Art et d'Histoire": &"centre",
+	"Base militaire Punta Pólvora": &"aerodrome",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du
@@ -57,6 +59,7 @@ const LANDMARK_ZONES := {
 ## Quai des Yachts 12,6 %, Piste du Volcan au-dessus du V de v_2 28,4 %.
 const MAX_GRADE := {
 	&"avenue": 0.12,
+	&"voie_rapide": 0.085,
 	&"rue": 0.13,
 	&"route": 0.15,
 	&"piste": 0.3,
@@ -192,9 +195,16 @@ func test_buildings_do_not_overlap() -> void:
 		for dz in range(-1, 2):
 			for dx in range(-1, 2):
 				for j: int in grid.get(c + Vector2i(dx, dz), []):
-					if j > i and _footprints_overlap(a, map.buildings[j]):
+					if j > i and _root(map, i) != _root(map, j) and _footprints_overlap(a, map.buildings[j]):
 						overlaps += 1
 	assert_eq(overlaps, 0, "bâtiments qui se chevauchent (murs confondus)")
+
+
+## Le pied d'une tour (un gradin est posé sur l'immeuble dessous, jalon « Monde »).
+static func _root(map: IslandMap, i: int) -> int:
+	while map.buildings[i].base >= 0:
+		i = map.buildings[i].base
+	return i
 
 
 func test_physics_ground_matches_height_at() -> void:
@@ -418,7 +428,7 @@ func test_back_rows_keep_away_from_the_streets() -> void:
 
 func test_roofs_follow_the_building() -> void:
 	var map := _map()
-	var counts := [0, 0, 0]
+	var counts := [0, 0, 0, 0, 0, 0, 0]
 	for b in map.buildings:
 		counts[b.roof] += 1
 		var floors := b.floors()
@@ -435,7 +445,7 @@ func test_roofs_follow_the_building() -> void:
 		if b.details & IslandMap.DETAIL_FIRE_ESCAPE:
 			assert_true(floors >= 2, "escalier de secours sur deux étages au moins")
 			assert_eq(b.details & IslandMap.DETAIL_BALCONIES, 0, "balcons ou escalier, pas les deux")
-	print("      toits : %d plats, %d à rebord, %d en pente" % counts)
+	print("      toits : %d plats, %d à rebord, %d en pente, %d pyramides, %d dômes, %d flèches, %d sheds" % counts)
 	assert_true(counts[IslandMap.ROOF_PITCHED] > 100, "des toits en tuiles")
 	assert_true(counts[IslandMap.ROOF_PARAPET] > 500, "des toits-terrasses à rebord")
 
@@ -476,9 +486,14 @@ func test_building_details_stay_on_the_building() -> void:
 			var list: Array[Transform3D] = lists[li]
 			for k in range(start[li], list.size()):
 				var local := inv * list[k].origin
-				assert_true(absf(local.x) <= b.size.x * 0.5 + 1.6 and absf(local.z) <= b.size.z * 0.5 + 1.6,
+				# (Marquises : jusqu'à MARQUEE_DEPTH du mur ; cheminées, silos et
+				# mâts montent bien au-dessus du toit.)
+				var reach := BuildingDetails.MARQUEE_DEPTH + 0.2
+				assert_true(absf(local.x) <= b.size.x * 0.5 + reach and absf(local.z) <= b.size.z * 0.5 + reach,
 						"détail collé au bâtiment")
-				assert_true(local.y > -0.5 and local.y < b.size.y + 6.0, "détail à hauteur du bâtiment")
+				var tall := b.details & (IslandMap.DETAIL_CHIMNEY | IslandMap.DETAIL_SILOS | IslandMap.DETAIL_MAST) \
+						or b.roof in [IslandMap.ROOF_SPIRE, IslandMap.ROOF_DOME, IslandMap.ROOF_PYRAMID]
+				assert_true(local.y > -0.5 and local.y < b.size.y + (34.0 if tall else 6.0), "détail à hauteur du bâtiment (%.1f, toit %d, détails %d, haut %.1f)" % [local.y, b.roof, b.details, b.size.y])
 		assert_true(batch.near.size() + batch.far.size() + batch.cylinders.size() > before, "détails ajoutés")
 		tested += 1
 		if tested >= 150:

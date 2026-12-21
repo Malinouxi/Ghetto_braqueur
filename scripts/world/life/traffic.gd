@@ -26,11 +26,18 @@ const TICK := 0.5
 const SAMPLE_STEP := 20.0
 const GRID := 64.0
 ## Vitesse de croisière (m/s) par type de route.
-const SPEEDS := {&"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
+const SPEEDS := {&"voie_rapide": 19.0, &"avenue": 14.0, &"route": 16.5, &"rue": 10.5, &"piste": 8.0}
 ## Décalage de chaque voie depuis l'axe de la route (m), à droite du sens de
 ## marche. Assez près du milieu pour passer à côté des voitures garées.
-const LANES := {&"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
+const LANES := {&"voie_rapide": [1.6, 3.4], &"avenue": [1.6, 3.4], &"route": [1.45], &"rue": [1.25], &"piste": [1.35]}
 const TURN_SPEED := 6.0
+## Ronds-points (jalon « Monde ») : vitesse sur l'anneau, voitures engagées à
+## la fois, écart (s) entre deux entrées ; on entre et on sort de l'anneau à
+## cet angle (rad) de la branche.
+const RING_SPEED := 7.0
+const RING_CAPACITY := 3
+const RING_GAP := 1.3
+const RING_MERGE := 0.45
 const U_TURN_SPEED := 3.5
 ## Une voiture qui attend depuis si longtemps passe quand même (sur rails, elle
 ## traverse les autres : c'est la soupape contre les blocages).
@@ -41,6 +48,18 @@ const CONTACT_MARGIN := 0.35
 const OBSTACLE_RANGE := 30.0
 ## Une dépanneuse sur deux emmène une voiture (en panne, en fourrière...).
 const TOW_CARRY_CHANCE := 0.5
+## Jalon « Monde » : on se rabat sur l'autre voie à moins de ça (m) d'un
+## chantier ; on double une voiture plus lente que cette fraction de son
+## allure à moins de `OVERTAKE_GAP` m ; voie libre sur ça derrière et devant.
+const WORKS_MERGE := 45.0
+const OVERTAKE_GAP := 18.0
+const OVERTAKE_RATIO := 0.6
+const LANE_CLEAR_BACK := 10.0
+const LANE_CLEAR_FRONT := 14.0
+## Sirène (police, ambulance, pompiers) derrière une voiture à moins de ça (m) :
+## elle se range à droite et ralentit.
+const YIELD_RANGE := 45.0
+const YIELD_HOLD := 1.5
 
 var map: IslandMap
 var pedestrians: Pedestrians
@@ -72,8 +91,14 @@ var _clock := 0.0
 ## Carrefours à feux qui marchent : nœud → Junction ; groupe de feux de chaque
 ## bout de tronçon (route * 2 + 1 si c'est son début).
 var _signals := {}
+## Ronds-points : nœud → Junction.
+var _rings := {}
 var _signal_groups := {}
 var _player: Node3D
+## Voies fermées par un chantier : Vector3i(tronçon, sens, voie) → [Roadworks.Site].
+var _works := {}
+## Véhicules dont la sirène hurle, et vite (vus à chaque image).
+var _sirens: Array[Vehicle] = []
 var _player_pos := Vector3.ZERO
 
 
@@ -124,6 +149,10 @@ func _physics_process(delta: float) -> void:
 	_prevent_collisions(delta)
 	_find_leaders()
 	var obstacles := _gather_obstacles()
+	if not _sirens.is_empty():
+		for car in _cars:
+			if car.mode == TrafficCar.Mode.RAIL and not car.in_junction:
+				_check_sirens(car)
 	var heroine := _heroine_on_foot()
 	_waiting_next = {}
 	for i in _cars.size():
@@ -149,7 +178,8 @@ func _update_player() -> void:
 	if not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group(&"player") as Node3D
 	if _player:
-		_player_pos = _player.global_position
+		# Dans un intérieur : la rue reste vivante devant la porte.
+		_player_pos = Interiors.surface(_player.global_position)
 
 
 # --- Apparition et disparition ---------------------------------------------------
@@ -214,6 +244,8 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		car.dir = 1 if _rng.randf() < 0.5 else -1
 		car.lane = 0 if _lanes(road).size() == 1 or _rng.randf() < 0.65 else 1
 		car.s = _sample_s[idx]
+		if lane_closed(road, car.dir, car.lane, car.s, 8.0):
+			car.lane = 1 - car.lane
 		car.temper = _rng.randf_range(0.85, 1.15)
 		choose_next(car)
 		car.cruise = cruise_speed(car)
@@ -463,6 +495,8 @@ func choose_next(car: TrafficCar) -> void:
 
 ## Vitesse de passage du prochain carrefour.
 func turn_speed(car: TrafficCar) -> float:
+	if _rings.has(end_node(car.road, car.dir)):
+		return RING_SPEED
 	if car.next_road == car.road:
 		return U_TURN_SPEED
 	var angle := car.turn_angle
@@ -521,7 +555,7 @@ func red_light(car: TrafficCar, to_end: float) -> bool:
 
 func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var node := end_node(car.road, car.dir)
-	if _node_roads.get(node, []).size() < 3:
+	if _node_roads.get(node, []).size() < 3 and not _rings.has(node):
 		return true
 	var holders: Array = _locks.get(node, [])
 	if holders.has(car):
@@ -529,6 +563,18 @@ func may_enter(car: TrafficCar, to_end: float) -> bool:
 	var reserve_at := car.speed * car.speed / (2.0 * TrafficCar.COMFORT_BRAKE) + 8.0
 	if to_end > reserve_at:
 		return true
+	if _rings.has(node):
+		# Rond-point : on cède le passage à ceux qui y tournent déjà ; on
+		# s'engage s'il reste de la place et que le dernier entré a pris de l'avance.
+		var room := holders.size() < RING_CAPACITY and _clock - float(_lock_time.get(node, -99.0)) > RING_GAP
+		if room or car.wait_time > MAX_WAIT:
+			release_junction(car)
+			holders.append(car)
+			_locks[node] = holders
+			_lock_time[node] = _clock
+			car.junction_node = node
+			return true
+		return false
 	var granted := false
 	if car.wait_time > MAX_WAIT:
 		granted = true
@@ -566,6 +612,36 @@ func release_junction(car: TrafficCar) -> void:
 	if holders.is_empty():
 		_locks.erase(car.junction_node)
 	car.junction_node = &""
+
+
+## Trajectoire à travers le carrefour `node` : une courbe de Bézier, ou le
+## tour de l'anneau d'un rond-point.
+func junction_path(node: StringName, p0: Vector3, t0: Vector3, p3: Vector3, t3: Vector3) -> PackedVector3Array:
+	var j: IslandMap.Junction = _rings.get(node)
+	if j == null:
+		return junction_curve(p0, t0, p3, t3)
+	return ring_curve(j.position, j.ring_lane(), p0, t0, p3, t3)
+
+
+## Autour d'un rond-point (centre `c`, voie à `r` m du centre) : on rejoint
+## l'anneau, on tourne l'îlot à gauche (l'angle atan2(z, x) diminue), on sort.
+static func ring_curve(c: Vector3, r: float, p0: Vector3, t0: Vector3, p3: Vector3, t3: Vector3) -> PackedVector3Array:
+	var a_in := Vector2(p0.x - c.x, p0.z - c.z).angle() - RING_MERGE
+	var a_out := Vector2(p3.x - c.x, p3.z - c.z).angle() + RING_MERGE
+	var sweep := fposmod(a_in - a_out, TAU)
+	if sweep < 0.3:
+		sweep += TAU
+	var y := (p0.y + p3.y) * 0.5
+	var on_ring := func(a: float) -> Vector3: return Vector3(c.x + cos(a) * r, y, c.z + sin(a) * r)
+	var tangent := func(a: float) -> Vector3: return Vector3(sin(a), 0.0, -cos(a))
+	var points := junction_curve(p0, t0, on_ring.call(a_in), tangent.call(a_in))
+	points.remove_at(points.size() - 1)
+	var steps := maxi(ceili(sweep / 0.25), 2)
+	for k in steps + 1:
+		points.append(on_ring.call(a_in - sweep * k / steps))
+	var out := junction_curve(on_ring.call(a_out), tangent.call(a_out), p3, t3)
+	points.append_array(out.slice(1))
+	return points
 
 
 ## Courbe de Bézier d'une voie à l'autre à travers un carrefour.
@@ -673,6 +749,9 @@ func _find_leaders() -> void:
 			car.leader_speed = 0.0
 			if i + 1 < list.size():
 				var leader: TrafficCar = list[i + 1]
+				# Une voiture à sirène passe à côté de celles qui se rangent.
+				if car.vehicle.siren_on and leader.yield_time > 0.0:
+					continue
 				car.leader_gap = leader.progress() - car.progress() - leader.rear_length() - car.half_length()
 				car.leader_speed = leader.speed
 			elif not car.in_junction:
@@ -694,6 +773,7 @@ func _heroine_on_foot() -> Player:
 ## Ce qui peut bloquer une voiture : [position, rayon, est_l_heroine].
 func _gather_obstacles() -> Array:
 	var out: Array = []
+	_sirens.clear()
 	if _player:
 		var player := _player as Player
 		if player and player.vehicle:
@@ -707,9 +787,86 @@ func _gather_obstacles() -> Array:
 				out.append([ped.global_position, 0.35, false])
 	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
 		var v := node as Vehicle
-		if v and not v.on_rails and not v.is_player_driven() and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+		if v == null:
+			continue
+		if v.siren_on and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
+			_sirens.append(v)
+		if not v.on_rails and not v.is_player_driven() and v.global_position.distance_squared_to(_player_pos) < DESPAWN * DESPAWN:
 			out.append([v.global_position, v.data.body_size.x * 0.4, false])
 	return out
+
+
+## Une sirène arrive derrière : on se range (`TrafficCar.yield_time`).
+func _check_sirens(car: TrafficCar) -> void:
+	var xf := car.vehicle.global_transform
+	var forward := -xf.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	for v in _sirens:
+		if v == car.vehicle or not is_instance_valid(v):
+			continue
+		var rel := xf.origin - v.global_position
+		if absf(rel.y) > 3.0 or rel.length_squared() > YIELD_RANGE * YIELD_RANGE:
+			continue
+		# Derrière elle, dans le même sens (ou arrêtée, gyrophare : on laisse la place aussi).
+		var behind := rel.dot(forward)
+		var side := absf(rel.dot(Vector3(-forward.z, 0.0, forward.x)))
+		var heading := v.linear_velocity if not v.on_rails else -v.global_basis.z * 5.0
+		if behind > 2.0 and side < 9.0 and heading.dot(forward) > -1.0:
+			car.yield_time = YIELD_HOLD
+			return
+
+
+# --- Changements de voie (jalon « Monde ») ----------------------------------------
+
+## Distance (m) jusqu'au prochain chantier sur la voie de `car`, INF sans
+## chantier devant ; négative s'il est dedans.
+func works_ahead(car: TrafficCar) -> float:
+	if car.in_junction:
+		return INF
+	var best := INF
+	for site: Roadworks.Site in _works.get(Vector3i(car.road, car.dir, car.lane), []):
+		var d := site.ahead_of(car.s)
+		if d > -(site.to - site.from):
+			best = minf(best, d)
+	return best
+
+
+## La voie `lane` est-elle fermée par un chantier autour de `at_s` (± `margin`) ?
+func lane_closed(road: int, dir: int, lane: int, at_s: float, margin := 0.0) -> bool:
+	for site: Roadworks.Site in _works.get(Vector3i(road, dir, lane), []):
+		if site.covers(at_s, margin):
+			return true
+	return false
+
+
+## Personne sur la voie `lane` de `LANE_CLEAR_BACK` m derrière à
+## `LANE_CLEAR_FRONT` m devant `at_s`, et pas de chantier tout près devant.
+func lane_free(road: int, dir: int, lane: int, at_s: float) -> bool:
+	for site: Roadworks.Site in _works.get(Vector3i(road, dir, lane), []):
+		var d := site.ahead_of(at_s)
+		if d < WORKS_MERGE + 10.0 and d > -(site.to - site.from) - 2.0:
+			return false
+	for other in _cars:
+		if other.mode != TrafficCar.Mode.RAIL or other.in_junction:
+			continue
+		if other.road != road or other.dir != dir or other.lane != lane:
+			continue
+		var ahead := (other.s - at_s) * dir
+		if ahead > -LANE_CLEAR_BACK and ahead < LANE_CLEAR_FRONT:
+			return false
+	return true
+
+
+## Passe sur l'autre voie si elle est libre (routes à deux voies par sens).
+func try_change_lane(car: TrafficCar) -> bool:
+	if car.in_junction or _lanes(car.road).size() < 2:
+		return false
+	var target := 1 - car.lane
+	if not lane_free(car.road, car.dir, target, car.s):
+		return false
+	car.change_lane(target)
+	return true
 
 
 func _check_obstacles(car: TrafficCar, obstacles: Array) -> void:
@@ -729,7 +886,8 @@ func _check_obstacles(car: TrafficCar, obstacles: Array) -> void:
 		if d2 > OBSTACLE_RANGE * OBSTACLE_RANGE or d2 < 0.01:
 			continue
 		var ahead := rel.dot(forward)
-		if ahead < 0.0:
+		# (Sous le viaduc ou dessus : pas sur son chemin.)
+		if ahead < 0.0 or absf(rel.y) > 3.0:
 			continue
 		var radius: float = o[1]
 		if absf(rel.dot(right)) > half_w + radius:
@@ -809,9 +967,16 @@ func _index_roads() -> void:
 			var list: Array = _node_roads.get(node, [])
 			list.append([i, end == 0])
 			_node_roads[node] = list
+	for site: Roadworks.Site in map.roadworks:
+		var key := Vector3i(site.road, site.dir, site.lane)
+		var list: Array = _works.get(key, [])
+		list.append(site)
+		_works[key] = list
 	for j in map.junctions:
 		if j.has_signals() and not j.signal_broken:
 			_signals[j.node] = j
+		if j.is_roundabout():
+			_rings[j.node] = j
 	# Les nœuds qui ne mènent qu'à des routes interdites (piste d'avion) sont
 	# comme des culs-de-sac : on ne garde que les routes ouvertes.
 	for node: StringName in _node_roads:

@@ -94,4 +94,8 @@ signal player_swimming(swimming: bool)
 ## Une grenade a explosé sous l'eau (Cabines 5/6 : la pêche à la dynamite).
 signal underwater_blast(position: Vector3, radius: float)
 
+## Elle entre dans un intérieur (Interior) ou en sort (jalon « Intérieurs »).
+signal interior_entered(interior: Node3D)
+signal interior_exited(interior: Node3D)
+
 @warning_ignore_restore("unused_signal")

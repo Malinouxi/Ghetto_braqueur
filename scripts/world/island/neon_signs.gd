@@ -46,7 +46,7 @@ static func plan(map: IslandMap) -> Array[Dictionary]:
 	var signs: Array[Dictionary] = []
 	for i in map.buildings.size():
 		var b: IslandMap.Building = map.buildings[i]
-		if b.front == 0.0 or b.row != 0:
+		if b.front == 0.0 or b.row != 0 or b.base >= 0:
 			continue
 		var zone := map.zone_at(b.position.x, b.position.z)
 		if zone == null or (zone.neon_signs <= 0.0 and zone.neon_strips <= 0.0):
