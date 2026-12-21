@@ -10,7 +10,7 @@ const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
 		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse",
-		&"nitro"]
+		&"nitro", &"bipeur"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -80,6 +80,7 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"cascade": return _wav(_fanfare([72, 79], 0.06, 0.22))
 		&"caisse": return _wav(_fanfare([84, 88, 91, 96], 0.05, 0.35))
 		&"nitro": return _wav(_nitro(rng))
+		&"bipeur": return _wav(_pager())
 	return _wav(_click())
 
 
@@ -256,6 +257,30 @@ static func _radio(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		var whistle := sin(TAU * phase) * 0.18 * (0.5 + 0.5 * sin(TAU * 7.0 * t))
 		var env := minf(t / 0.02, 1.0) * minf((RADIO_TIME - t) / 0.12, 1.0)
 		out[i] = (band * 0.55 + crackle + whistle) * env * 0.6
+	return out
+
+
+## Bipeur (Les Affaires 2/6) : deux salves de trois bips aigus, en créneau
+## adouci.
+static func _pager() -> PackedFloat32Array:
+	var beep := 0.075
+	var gap := 0.055
+	var salvo := 3 * (beep + gap)
+	var total := salvo * 2.0 + 0.18
+	var n := int(RATE * total)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var in_salvo := fmod(t, salvo + 0.18)
+		if in_salvo >= salvo:
+			continue
+		var k := fmod(in_salvo, beep + gap)
+		if k >= beep:
+			continue
+		var env := minf(k / 0.004, 1.0) * minf((beep - k) / 0.004, 1.0)
+		var square := clampf(sin(TAU * 2900.0 * t) * 3.0, -1.0, 1.0)
+		out[i] = square * env * 0.32
 	return out
 
 

@@ -475,6 +475,10 @@ func _apply_command_line() -> void:
 			# Captures : devant le comptoir d'un business (`--affaire=arcade` ;
 			# `,achete` : à elle, la caisse pleine).
 			get_tree().create_timer(1.0).timeout.connect(_debug_business.bind(arg.trim_prefix("--affaire=").split(",")))
+		elif arg.begins_with("--raid="):
+			# Captures : les Requins rackettent un de ses business (à elle,
+			# caisse pleine), elle arrive à 30 m, le bipeur vient de sonner.
+			get_tree().create_timer(1.0).timeout.connect(_debug_raid.bind(arg.trim_prefix("--raid=")))
 		elif arg.begins_with("--combo"):
 			# Captures : en berline lancée sur la route, un combo de cascades en
 			# cours (`--combo=nitro` : nitro monté et lancé).
@@ -732,6 +736,21 @@ func _debug_business(args: PackedStringArray) -> void:
 	player.place(Transform3D(Basis(Vector3.UP, svc_yaw + PI), counter + Vector3.UP * 0.1 - out * 0.3))
 	player.camera_rig.yaw = svc_yaw + PI + 0.5
 	player.camera_rig.snap()
+
+
+func _debug_raid(id: String) -> void:
+	_debug_business(PackedStringArray([id, "achete"]))
+	var b := Businesses.find(StringName(id))
+	if b == null or player == null:
+		return
+	# Recule de 30 m vers la rue, face au business.
+	var counter: Vector3 = businesses.counters[b.id]
+	var back := player.global_position + (player.global_position - counter).normalized() * 30.0
+	back.y = map.ground_at(back.x, back.z) + 0.1
+	player.place(Transform3D(Basis.looking_at(counter - back, Vector3.UP), back))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	businesses.start_raid(b, rng)
 
 
 func _debug_workshop(parts := false) -> void:

@@ -13,8 +13,17 @@ extends Node3D
 ## alibi par jour à la discothèque (une étoile de moins).
 ##
 ## Sauvegarde : `GameState.flags["affaires"]` = {id: {"jour": dernier jour
-## compté, "caisse": somme dans la caisse}} ; un business absent n'est pas à
-## elle. Le port (PortBusiness) garde son versement automatique.
+## compté, "caisse": somme dans la caisse, "eteint": jour d'un raid perdu}} ;
+## un business absent n'est pas à elle. Le port (PortBusiness) garde son
+## versement automatique.
+##
+## Raids (Les Affaires 2/6) : certains jours (`raid_hour`), à une heure tirée,
+## le bipeur sonne : les Requins rackettent un de ses business qui a de
+## l'argent dans sa caisse. Une petite mission sans seconde chance
+## (`build_raid`) : y aller à temps, chasser la bande. Gagné : une prime. Raté
+## (trop tard, morte, arrêtée) : la caisse est vidée et le néon reste éteint
+## jusqu'au lendemain. Jamais en mission ni à plus de `RAID_MAX_STARS`
+## étoiles, au plus un par jour (`flags["raid_jour"]`).
 
 const PATHS: Array[String] = [
 	"res://data/business/fredo.tres",
@@ -43,6 +52,25 @@ const SALE_COLOR := Color(1.0, 0.85, 0.3)
 const SIGN_HEIGHT := 2.9
 const SIGN_RANGE := 140.0
 
+const RAID_FLAG := "raid_jour"
+const RAID_JOB := &"raid"
+## Un jour sur deux, entre ces heures.
+const RAID_CHANCE := 0.5
+const RAID_HOURS := Vector2(9.0, 22.0)
+const RAID_MAX_STARS := 2
+## Temps pour y aller (s) : au moins tant, plus le trajet à cette allure.
+const RAID_TIME := 180.0
+const RAID_PACE := 11.0
+const RAID_REWARD := 300
+const RAID_CREW := Vector2i(4, 6)
+const PAGER_NUMBER := "555-0199"
+const RAID_PAGES: Array[String] = [
+	"Les Requins rackettent %s ! Fonce !",
+	"%s : les Requins sont devant la caisse. Viens vite. Signé : le gérant.",
+	"SOS %s. Les Requins. Ils ont des battes. Et des moustaches.",
+]
+const OFF_COLOR := Color(0.32, 0.26, 0.3)
+
 const FILLED_TOAST := "Tes affaires ont rempli leurs caisses : %d $ à récupérer."
 const COLLECT_LINES: Array[String] = [
 	"Caisse vidée : +%d $. Le gérant compte ses doigts après la poignée de main.",
@@ -60,6 +88,10 @@ var list: Array[BusinessData] = []
 var counters := {}
 var _signs := {}
 var _timer := 0.0
+var _last_day := -1
+## Le raid en cours (vide : aucun) et le gérant mains en l'air.
+var raid_target := &""
+var _manager: CharacterVisual
 
 
 static func data_list() -> Array[BusinessData]:
@@ -82,6 +114,12 @@ static func _records() -> Dictionary:
 		r = {}
 		GameState.flags[FLAG] = r
 	return r
+
+
+## Néon éteint aujourd'hui (raid perdu).
+static func is_off(id: StringName) -> bool:
+	var rec: Variant = _records().get(String(id))
+	return rec is Dictionary and int(rec.get("eteint", -1)) == GameState.day
 
 
 static func owns(id: StringName) -> bool:
@@ -234,6 +272,8 @@ func setup(map: IslandMap) -> void:
 
 func _ready() -> void:
 	current = self
+	EventBus.mission_passed.connect(_on_mission_passed)
+	EventBus.mission_ended.connect(_on_mission_ended)
 	for b in list:
 		var at: Vector3 = counters[b.id]
 		if at == Vector3.INF:
@@ -269,6 +309,13 @@ func _physics_process(delta: float) -> void:
 		for b in list:
 			total += cash_in(b.id)
 		EventBus.toast_requested.emit(FILLED_TOAST % total)
+	if GameState.day != _last_day:
+		_last_day = GameState.day
+		for b in list:
+			_refresh_sign(b)
+	var world := IslandWorld.current
+	if is_instance_valid(world) and world.day_night:
+		try_raid(world.day_night.hour)
 
 
 func _refresh_sign(b: BusinessData) -> void:
@@ -277,7 +324,7 @@ func _refresh_sign(b: BusinessData) -> void:
 		return
 	if owns(b.id):
 		label.text = "¡ DE LA CHISPA !"
-		label.modulate = PINK
+		label.modulate = OFF_COLOR if is_off(b.id) else PINK
 	else:
 		label.text = "%s\n%d $" % [b.sale_sign, b.price]
 		label.modulate = SALE_COLOR
@@ -290,3 +337,171 @@ func near(at: Vector3) -> BusinessData:
 		if c != Vector3.INF and Vector2(at.x - c.x, at.z - c.z).length() < RANGE and absf(at.y - c.y) < 2.5:
 			return b
 	return null
+
+
+# --- Raids (Les Affaires 2/6) ----------------------------------------------------------
+
+## L'heure du raid du jour `day`, ou −1 s'il n'y en a pas (tirage fixe par
+## jour : recharger la partie ne change rien). Jamais le premier jour.
+static func raid_hour(day: int) -> float:
+	if day < 2:
+		return -1.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("raid_%d" % day)
+	if rng.randf() >= RAID_CHANCE:
+		return -1.0
+	return rng.randf_range(RAID_HOURS.x, RAID_HOURS.y)
+
+
+## Pourquoi pas de raid maintenant (vide : il peut avoir lieu).
+func raid_refusal(hour: float) -> String:
+	if raid_target != &"":
+		return "raid en cours"
+	if int(GameState.flags.get(RAID_FLAG, -1)) == GameState.day:
+		return "déjà un raid aujourd'hui"
+	var at := raid_hour(GameState.day)
+	if at < 0.0 or hour < at:
+		return "pas l'heure"
+	var missions := Missions.current
+	if missions == null or missions.run != null:
+		return "en mission"
+	if GameState.wanted.stars > RAID_MAX_STARS:
+		return "trop recherchée"
+	if GameState.is_dead():
+		return "à terre"
+	if _raid_candidates().is_empty():
+		return "rien à prendre"
+	return ""
+
+
+## Ses business qui ont de l'argent dans la caisse (un business vide
+## n'intéresse personne).
+func _raid_candidates() -> Array[BusinessData]:
+	var out: Array[BusinessData] = []
+	for b in list:
+		if owns(b.id) and cash_in(b.id) > 0 and counters.get(b.id, Vector3.INF) != Vector3.INF:
+			out.append(b)
+	return out
+
+
+## Lance le raid du jour si c'est le moment. Renvoie le business visé (null :
+## pas de raid).
+func try_raid(hour: float, rng: RandomNumberGenerator = null) -> BusinessData:
+	if not raid_refusal(hour).is_empty():
+		return null
+	if rng == null:
+		rng = RandomNumberGenerator.new()
+		rng.randomize()
+	# Plus il y a dans la caisse, plus ça les attire.
+	var targets := _raid_candidates()
+	var total := 0
+	for b in targets:
+		total += cash_in(b.id)
+	var pick := rng.randi_range(1, total)
+	var target := targets[0]
+	for b in targets:
+		pick -= cash_in(b.id)
+		if pick <= 0:
+			target = b
+			break
+	start_raid(target, rng)
+	return target
+
+
+func start_raid(b: BusinessData, rng: RandomNumberGenerator) -> void:
+	var missions := Missions.current
+	var counter: Vector3 = counters[b.id]
+	var from := counter
+	var world := IslandWorld.current
+	var map: IslandMap = null
+	if is_instance_valid(world):
+		map = world.map
+		if world.player:
+			from = world.player.global_position
+	GameState.flags[RAID_FLAG] = GameState.day
+	raid_target = b.id
+	EventBus.pager_message.emit(PAGER_NUMBER, RAID_PAGES[rng.randi() % RAID_PAGES.size()] % b.display_name)
+	_show_manager(b)
+	var data := build_raid(b, Jobs.route_length(map, from, counter), rng)
+	missions.start(data)
+	# La bande est déjà là quand elle arrive (pas surgie sous ses yeux).
+	var fight := data.steps[1] as StepEliminate
+	if missions.run:
+		missions.run.spawn_crew(fight.crew, counter, fight.count, false, 0.0, fight.style, fight.open_ground)
+
+
+## La mission du raid : y aller à temps, puis chasser la bande.
+static func build_raid(b: BusinessData, distance: float, rng: RandomNumberGenerator) -> MissionData:
+	var data := MissionData.new()
+	data.id = StringName("raid_%s" % b.id)
+	data.job = RAID_JOB
+	data.giver = &""
+	data.act = 0
+	data.retry = false
+	data.start_banner = false
+	data.title = "Racket : %s" % b.display_name
+	data.reward = RAID_REWARD
+	var go := StepGoTo.new()
+	go.place = "affaire:%s" % b.id
+	go.radius = 18.0
+	go.time_limit = maxf(RAID_TIME, distance / RAID_PACE + 40.0)
+	go.text = "Les Requins rackettent %s : vas-y !" % b.display_name
+	go.late_text = "Trop tard : les Requins ont vidé la caisse de %s." % b.display_name
+	var fight := StepEliminate.new()
+	fight.place = "affaire:%s" % b.id
+	fight.count = rng.randi_range(RAID_CREW.x, RAID_CREW.y)
+	fight.crew = &"racket"
+	fight.text = "Chasse les Requins"
+	fight.provoke_lines = PackedStringArray(["requin|C'est notre rue, Chispa. Ta caisse aussi, maintenant."])
+	data.steps = [go, fight]
+	data.outro = PackedStringArray(["gerant|¡ Gracias, patrona ! La caisse est intacte. Moi, un peu moins."])
+	return data
+
+
+## Le gérant, mains en l'air devant son comptoir, le temps du raid.
+func _show_manager(b: BusinessData) -> void:
+	_hide_manager()
+	var counter: Vector3 = counters[b.id]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(b.id)
+	var v := CharacterVisual.new()
+	v.name = "Gerant"
+	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	v.visibility_range_end = 90.0
+	add_child(v)
+	v.setup(CharacterLook.random(&"ghetto", rng))
+	v.top_level = true
+	v.global_position = counter
+	v.set_pose(CharacterVisual.Pose.HANDS_UP, true)
+	_manager = v
+
+
+func _hide_manager() -> void:
+	if is_instance_valid(_manager):
+		_manager.queue_free()
+	_manager = null
+
+
+func _on_mission_passed(data: Resource, _reward: int) -> void:
+	var mission := data as MissionData
+	if mission == null or mission.job != RAID_JOB or raid_target == &"":
+		return
+	raid_target = &""
+	_hide_manager()
+
+
+## Raid perdu (trop tard, morte, arrêtée, abandonné) : caisse vidée, néon
+## éteint jusqu'au lendemain.
+func _on_mission_ended() -> void:
+	if raid_target == &"":
+		return
+	var b := find(raid_target)
+	raid_target = &""
+	_hide_manager()
+	var rec: Variant = _records().get(String(b.id))
+	if rec is Dictionary:
+		var lost := int(rec["caisse"])
+		rec["caisse"] = 0
+		rec["eteint"] = GameState.day
+		_refresh_sign(b)
+		EventBus.toast_requested.emit("Les Requins sont repartis avec la caisse de %s : −%d $." % [b.display_name, lost])

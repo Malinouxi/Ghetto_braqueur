@@ -76,6 +76,8 @@ signal mission_passed(data: Resource, reward: int)
 signal mission_failed(reason: String)
 ## Mission abandonnée.
 signal mission_ended
+## Le bipeur sonne (Les Affaires 2/6) : numéro et message (Pager).
+signal pager_message(number: String, text: String)
 
 ## Arrêtée en voiture à l'atelier de Tío Fredo (Workshop, Vehicle) : le menu s'ouvre.
 signal workshop_opened(workshop: Node3D, vehicle: Node3D)

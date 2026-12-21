@@ -202,6 +202,8 @@ func _on_abandon() -> void:
 
 
 func _on_started(data: Resource) -> void:
+	if not (data as MissionData).start_banner:
+		return
 	_show_banner((data as MissionData).title.to_upper(), "", Color(1.0, 0.55, 0.85), 2.2)
 
 

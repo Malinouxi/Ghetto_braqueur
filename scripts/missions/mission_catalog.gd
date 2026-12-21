@@ -73,6 +73,9 @@ const SPEAKERS := {
 	&"bijoutier": {"name": "Señor Ortega", "color": Color(1.0, 0.85, 0.4)},
 	# Fin de l'acte 3 : le parrain de l'île, au téléphone.
 	&"fortuna": {"name": "Don Fortuna", "color": Color(1.0, 0.5, 0.75)},
+	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
+	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
+	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

@@ -147,6 +147,8 @@ func _ready() -> void:
 	add_child(HoldupHud.new())
 	# Score de cascades (Bitume), au-dessus du compteur.
 	add_child(StuntHud.new())
+	# Bipeur (Les Affaires) : raids sur ses business.
+	add_child(Pager.new())
 	add_child(MissionHud.new())
 	add_child(WorkshopMenu.new())
 	tutorial = Tutorial.new()

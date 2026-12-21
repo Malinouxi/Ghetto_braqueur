@@ -152,6 +152,11 @@ func _physics_process(delta: float) -> void:
 		var p := run.player()
 		if _fail_pending and (p == null or not p.is_down()):
 			_fail_pending = false
+			if not run.data.retry:
+				var reason := run.fail_reason
+				abandon()
+				EventBus.toast_requested.emit(reason)
+				return
 			EventBus.mission_failed.emit(run.fail_reason)
 		return
 	run.elapsed += delta

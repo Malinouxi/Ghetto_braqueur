@@ -24,9 +24,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Les Affaires (plan « Fun ») | en cours : étape 1/6 faite (business, caisse à vider) |
+| Les Affaires (plan « Fun ») | en cours : étapes 1 et 2 sur 6 faites (business, caisse à vider, raids) |
 
-Dernier commit : « Les Affaires (1/6) : acheter des business, vider leur caisse ».
+Dernier commit : « Les Affaires (2/6) : les Requins rackettent ses business, le bipeur ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
 (version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
@@ -50,6 +50,14 @@ place** (récupération), plus de versement automatique (le port garde le sien).
    l'achat, plafond trois jours, toast quand les caisses se remplissent ; carte : dollar
    rose (et la caisse) ou gris barré. Capture `--affaire=<id>[,achete]`. 11 tests
    (`test_businesses`), 633 en tout.
+2. ✅ **Raids des Requins, bipeur.** Un jour sur deux (pas le premier), à une heure tirée
+   pour le jour (9 h à 22 h), si elle n'est pas en mission ni à plus de deux étoiles : le
+   bipeur sonne (`Pager`, écran vert en haut, deux salves de bips) et les Requins (4 à 6)
+   rackettent un de ses business qui a de l'argent en caisse (le plus plein, le plus
+   souvent), le gérant mains en l'air. Trois minutes au moins pour y aller (plus si c'est
+   loin), puis chasser la bande : prime de 300 $, caisse intacte. Trop tard, morte ou
+   arrêtée : pas de « Réessayer », les Requins repartent avec la caisse et le néon reste
+   éteint jusqu'au lendemain. Capture `--raid=<id>`. 7 tests (`test_business_raids`), 640 en tout.
 
 ## Bitume : avancement
 

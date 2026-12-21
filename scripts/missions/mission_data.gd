@@ -32,6 +32,11 @@ extends Resource
 @export var job: StringName
 ## Rang atteint en la réussissant (MissionCatalog.RANKS ; 0 : pas de promotion).
 @export var promotes := 0
+## Faux : ratée, pas de « Réessayer » (un raid sur ses affaires) : la
+## mission s'arrête et `mission_ended` est émis, la raison en toast.
+@export var retry := true
+## Faux : pas de bandeau du titre au départ (le bipeur l'annonce déjà).
+@export var start_banner := true
 ## Heures où le donneur la propose (début, fin ; fin < début : la nuit).
 @export var hours := Vector2(0.0, 24.0)
 
