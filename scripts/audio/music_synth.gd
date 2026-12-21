@@ -43,6 +43,38 @@ const SONGS := {
 		"hat": "x.x.x.x.x.x.x.x.", "arp": "x.xx.xx.x.xx.xx.", "lead": false, "pad": 0.12, "seed": 41,
 		"octave": false, "gated": false, "duck": 0.0,
 	},
+	# Cabines (2/6) : les chansons des cassettes, à la radio des voitures
+	# (débloquées toutes les six cassettes, voir Collection.SONGS).
+	&"italo": {
+		"bpm": 120.0, "chords": [[45, true], [41, false], [43, false], [40, false]],
+		"bass": "x.x.x.x.x.x.x.x.", "kick": "x...x...x...x...", "snare": "....o.......o...",
+		"hat": "..x...x...x...x.", "arp": "xxxxxxxxxxxxxxxx", "lead": true, "pad": 0.2, "seed": 53,
+		"octave": true, "gated": false, "duck": 0.3,
+	},
+	&"hiphop": {
+		"bpm": 92.0, "chords": [[43, true], [43, true], [46, false], [41, false]],
+		"bass": "x......x..x.....", "kick": "x......x..x.....", "snare": "....o.......o...",
+		"hat": "x.x.x.x.x.x.x.xx", "arp": "", "lead": false, "pad": 0.1, "seed": 59,
+		"octave": false, "gated": true, "duck": 0.0,
+	},
+	&"merengue": {
+		"bpm": 136.0, "chords": [[48, false], [43, false], [48, false], [43, false]],
+		"bass": "x...x...x...x...", "kick": "x...x...x...x...", "snare": "..x...x..xx...x.",
+		"hat": "xxxxxxxxxxxxxxxx", "arp": "x.x.xx.x.x.xx.x.", "lead": false, "pad": 0.1, "seed": 61,
+		"octave": false, "gated": false, "duck": 0.0,
+	},
+	&"ballade": {
+		"bpm": 76.0, "chords": [[50, false], [47, true], [43, false], [45, false]],
+		"bass": "x.......x.......", "kick": "x.........x.....", "snare": "....o.......o...",
+		"hat": "x...x...x...x...", "arp": "x...x...x...x...", "lead": true, "pad": 0.4, "seed": 67,
+		"octave": false, "gated": true, "duck": 0.15,
+	},
+	&"puerto_nights": {
+		"bpm": 104.0, "chords": [[52, true], [48, false], [43, false], [50, false]],
+		"bass": "x.x.x.x.x.x.x.x.", "kick": "x...x...x...x...", "snare": "....o.......o...",
+		"hat": "..x...x...x...x.", "arp": "x.xxx.xxx.xxx.xx", "lead": true, "pad": 0.28, "seed": 71,
+		"octave": true, "gated": true, "duck": 0.4,
+	},
 }
 ## Les boucles calculées au chargement en plus des humeurs : (id, mesures).
 const EXTRA := {&"salsa": 4}
@@ -109,10 +141,14 @@ static func render(mood: StringName, bars := 8) -> AudioStreamWAV:
 				_hat(out, at, rng, 0.07 if s % 2 == 0 else 0.045)
 		# Mélodie (calme) : quelques notes de la gamme pentatonique, en cloche.
 		if song["lead"] and bar % 2 == 1:
-			var scale := [0, 3, 5, 7, 10, 12, 15]
+			# Pentatonique de la tonalité (le premier accord), à partir du la 57.
+			var key: int = chords[0][0]
+			while key < 57:
+				key += 12
+			var scale := [0, 3, 5, 7, 10, 12, 15] if chords[0][1] else [0, 2, 4, 7, 9, 12, 14]
 			for k in 3:
 				var s: int = [0, 6, 10][k]
-				var note := 57 + 12 + int(scale[rng.randi_range(0, scale.size() - 1)])
+				var note := key + 12 + int(scale[rng.randi_range(0, scale.size() - 1)])
 				_bell(out, int((bar_start + s) * step_len), int(step_len * 6), midi_hz(note), 0.12)
 	_mix_ducked(out, pads, kicks, float(song.get("duck", 0.0)), RATE * 60.0 / float(song["bpm"]))
 	_normalize(out, 0.8)

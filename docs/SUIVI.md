@@ -25,9 +25,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
-| Cabines (plan « Fun ») | 🚧 en cours (étape 1/6 faite) |
+| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 et 2 sur 6 faites) |
 
-Dernier commit : « Cabines (1/6) : les cabines qui sonnent ».
+Dernier commit : « Cabines (2/6) : cassettes et flamants ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
 1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
@@ -60,6 +60,31 @@ décembre : défis, collection, carnet, donneurs annexes.
    200 à 1 500 $, pas de « Réessayer », record par défi (`flags["record_cabine_<id>"]`,
    meilleur temps) et nombre de réussites. Capture `--cabine` (une cabine qui sonne devant
    elle) ou `--cabine=<défi>` (lancé). 25 tests (`test_payphones`), 706 en tout.
+2. ✅ **Cassettes et flamants.** Nouvelle passe du générateur `Collectibles` (sel 163, en
+   dernier, graine par endroit ; index des immeubles par carré de 64 m) : **30 cassettes
+   pirates** (`map.cassettes`) : huit places choisies (toit de l'hôpital par l'échelle de
+   façade, pont du cargo, fond du cratère, sous le dernier ponton de la marina (à la nage),
+   pied du phare de l'îlot, cascade, tour de contrôle, sommet du volcan), puis à tour de rôle
+   deux par sorte de coin (carrière, cabane de la jungle, départ du rallye, cabane et ponton
+   de l'îlot, grues, postes de maîtres-nageurs, paillotes, bunkers du golf, piscines des
+   villas, bout des tremplins, fond des parkings, pied des panneaux) et six ruelles derrière
+   les immeubles, écartées de 70 m (moins s'il en manque). Écart au plan : pas de toits par
+   les escaliers de secours (on ne peut pas y monter), seulement celui de l'hôpital. Elles
+   flottent, tournent et luisent la nuit (×7, une couleur d'étiquette sur quatre) ; ramassées
+   en passant dessus (à pied, à la nage ou en voiture) : « Cassette pirate 12/30 »,
+   sauvegarde (`flags["cassettes"]`). **Toutes les six, une chanson pour l'autoradio**
+   (`MusicSynth.SONGS` : « Amore Turbo » italo-disco, « Bloque Nueve » hip-hop, « Merengue
+   del Muelle », « Lágrimas de Neón » ballade synthé, « Puerto Ghetto Nights »), calculée
+   dans un fil seulement une fois débloquée ; bouton « RADIO : ... » au volant d'une voiture
+   à autoradio (`Settings.radio`, Ambiance puis les chansons). **40 flamants roses de Don
+   Fortuna** (`map.fortuna_flamingos`, couronne d'or) : pelouses des villas et des
+   pavillons, autour des greens, quai de la marina, promenade ; cassés en les touchant à
+   pied ou en voiture lancée (« crac », +50 $, jamais réparés : `flags["flamants"]`). Le
+   quarantième : bipeur de Don Fortuna, six hommes en costume à abattre (`StepEliminate.clear`
+   : ils arrivent à 14 m, quand elle est dans la rue), puis le **Pistolet plaqué or**
+   (dégâts ×1,5, munitions chez Paco) ; ratée, la vengeance revient 5 minutes plus tard.
+   Captures `--near=cassette`, `--near=flamant`, `--cassettes=N` (les N premières trouvées).
+   13 tests (`test_collection`).
 
 ## Les Affaires : avancement
 

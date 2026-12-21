@@ -10,7 +10,7 @@ const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
 		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse",
-		&"nitro", &"bipeur", &"sonnerie", &"decroche"]
+		&"nitro", &"bipeur", &"sonnerie", &"decroche", &"cassette", &"crac"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -84,6 +84,9 @@ static func make(id: StringName) -> AudioStreamWAV:
 		# Cabines (1/6) : la sonnerie d'une cabine (boucle), le combiné décroché.
 		&"sonnerie": return _ring()
 		&"decroche": return _wav(_hook(rng))
+		# Cabines (2/6) : une cassette ramassée, un flamant de Don Fortuna cassé.
+		&"cassette": return _wav(_cassette(rng))
+		&"crac": return _wav(_crack(rng))
 	return _wav(_click())
 
 
@@ -320,6 +323,39 @@ static func _hook(rng: RandomNumberGenerator) -> PackedFloat32Array:
 		var clack := rng.randf_range(-1.0, 1.0) * exp(-t * 90.0) * 0.6
 		var tick := sin(TAU * 2200.0 * t) * exp(-maxf(t - 0.07, 0.0) * 120.0) * (0.3 if t > 0.07 else 0.0)
 		out[i] = clack + tick
+	return out
+
+
+## Une cassette ramassée : le clac du boîtier, puis quatre notes qui montent.
+static func _cassette(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var notes := _fanfare([76, 79, 83, 88], 0.07, 0.4)
+	var lead := int(RATE * 0.08)
+	var out := PackedFloat32Array()
+	out.resize(notes.size() + lead)
+	for i in out.size():
+		var t := float(i) / RATE
+		out[i] = rng.randf_range(-1.0, 1.0) * exp(-t * 110.0) * 0.5
+		if i >= lead:
+			out[i] += notes[i - lead]
+	return out
+
+
+## Plastique creux qui casse : un craquement sec, deux éclats, un rebond.
+static func _crack(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.45)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		low += (noise - low) * 0.35
+		var v := low * exp(-t * 40.0) * 0.9
+		for at: float in [0.05, 0.11, 0.27]:
+			if t > at:
+				v += noise * exp(-(t - at) * 160.0) * 0.35
+		v += sin(TAU * 640.0 * t) * exp(-t * 55.0) * 0.3
+		out[i] = v
 	return out
 
 

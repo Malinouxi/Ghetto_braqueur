@@ -88,6 +88,8 @@ var businesses: Businesses
 var turf: Turf
 var squad: Squad
 var payphones: PayphoneCalls
+## Cassettes et flamants de Don Fortuna (Cabines 2/6).
+var collection: Collection
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -276,6 +278,11 @@ func _ready() -> void:
 	payphones.world = self
 	payphones.setup(map)
 	add_child(payphones)
+	collection = Collection.new()
+	collection.name = "Collection"
+	collection.world = self
+	add_child(collection)
+	collection.setup(map)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -500,6 +507,10 @@ func _apply_command_line() -> void:
 			# la rue (`--turf=2` ; `,guerre` : la guerre lancée ; `,carte` : la
 			# carte des territoires).
 			get_tree().create_timer(1.0).timeout.connect(_debug_turf.bind(arg.trim_prefix("--turf=").split(",")))
+		elif arg.begins_with("--cassettes="):
+			# Captures : les N premières cassettes trouvées (chansons à la radio).
+			for i in mini(arg.trim_prefix("--cassettes=").to_int(), map.cassettes.size()):
+				collection.collect(i)
 		elif arg.begins_with("--cabine"):
 			# Captures : devant une cabine qui sonne (`--cabine`) ; avec un défi
 			# (`--cabine=carnage_batte`) : décroché, accepté, lancé.
@@ -1054,6 +1065,15 @@ func _go_near(kind: StringName, distance: float) -> void:
 		# face à lui : --near=service,25.
 		for svc in map.services:
 			spots.append([svc.position, svc.yaw - 0.5])
+	elif kind == &"cassette":
+		# À côté de la cassette la plus proche (Cabines 2/6).
+		for c: Dictionary in map.cassettes:
+			var p: Vector3 = c["position"]
+			if absf(p.y - map.height_at(p.x, p.z) - 0.35) < 0.3:
+				spots.append([p, 0.0])  # pas celles d'un toit ou du cargo
+	elif kind == &"flamant":
+		for xf: Transform3D in map.fortuna_flamingos:
+			spots.append([xf.origin, 0.0])
 	elif kind == &"muret" or kind == &"grillage" or kind == &"barbele":
 		for fence in map.fences:
 			if fence.kind == kind:
@@ -1081,6 +1101,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 	var look := best_pos + Vector3.UP * (2.0 if kind == &"vitrine" else 0.0) - at
 	look.y = 0.0
 	_place(Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), at))
+	if kind == &"cassette" or kind == &"flamant":
+		# À pied, la caméra ne suit pas : derrière elle, vers l'objet (un peu de
+		# côté : elle le cacherait).
+		player.camera_rig.yaw = atan2(-look.x, -look.z) + 0.35
+		player.camera_rig.snap()
 
 
 ## Captures : devant la boutique n° `index`, face au comptoir ; `back` : on

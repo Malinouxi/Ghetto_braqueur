@@ -10,6 +10,9 @@ const CHROME := Color(0.72, 0.72, 0.76)
 const WOOD := Color(0.55, 0.33, 0.16)
 const BAT_WOOD := Color(0.86, 0.68, 0.42)
 const GRIP := Color(0.08, 0.06, 0.05)
+## Le pistolet plaqué or de Don Fortuna (Cabines 2/6) : crosse de nacre.
+const GOLD := Color(1.0, 0.76, 0.22)
+const PEARL := Color(0.93, 0.9, 0.84)
 ## La batte penche vers l'avant (elle ne traîne pas par terre en marchant).
 const BAT_TILT := 0.5
 
@@ -32,6 +35,10 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_box(Vector3(0.034, 0.11, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.02, 0.01)), GRIP)
 			kit.add_box(Vector3(0.036, 0.045, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.045, -0.06)), CHROME)
 			kit.add_box(Vector3(0.02, 0.02, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.008, -0.02)), STEEL)
+		&"pistolet_or":
+			kit.add_box(Vector3(0.034, 0.11, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.02, 0.01)), PEARL)
+			kit.add_box(Vector3(0.036, 0.045, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.045, -0.06)), GOLD)
+			kit.add_box(Vector3(0.02, 0.02, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.008, -0.02)), GOLD)
 		&"pm":
 			kit.add_box(Vector3(0.05, 0.075, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -0.05)), STEEL)
 			kit.add_box(Vector3(0.032, 0.17, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, -0.05, 0.0)), GRIP)
@@ -80,7 +87,8 @@ static func mesh(id: StringName) -> ArrayMesh:
 		_:
 			_meshes[id] = null
 			return null
-	var m := kit.commit(MeshKit.vertex_color_material(0.45))
+	# L'or brille au soleil : moins rugueux.
+	var m := kit.commit(MeshKit.vertex_color_material(0.2 if id == &"pistolet_or" else 0.45))
 	_meshes[id] = m
 	return m
 
@@ -88,7 +96,7 @@ static func mesh(id: StringName) -> ArrayMesh:
 ## Bout du canon dans le repère de l'arme (d'où partent le flash et la balle).
 static func muzzle(id: StringName) -> Vector3:
 	match id:
-		&"pistolet":
+		&"pistolet", &"pistolet_or":
 			return Vector3(0, 0.045, -0.17)
 		&"pm":
 			return Vector3(0, 0.055, -0.27)

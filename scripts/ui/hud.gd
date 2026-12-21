@@ -68,6 +68,8 @@ var _weapon_text := ""
 var _job: Button
 ## Hydrauliques (Bitume 3/6) : la caisse saute.
 var _hop: Button
+## Autoradio (Cabines 2/6) : change de chanson.
+var _radio: Button
 ## Bouton du nitro (Bitume 4/6) : charges qui restent.
 var _nitro: Button
 var _marker: Control
@@ -333,6 +335,20 @@ func _build_weapon() -> void:
 	_nitro.pressed.connect(_on_nitro_pressed)
 	_nitro.add_to_group(TouchControls.BLOCKER_GROUP)
 	add_child(_nitro)
+	# Cabines (2/6) : le morceau de l'autoradio (chansons des cassettes).
+	_radio = _hop.duplicate(0) as Button
+	_radio.name = "Radio"
+	_radio.offset_top = 340
+	_radio.offset_bottom = 392
+	_radio.offset_left = -470
+	_radio.offset_right = -190
+	_radio.add_theme_font_size_override("font_size", 20)
+	_radio.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	_radio.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.3))
+	_radio.visible = false
+	_radio.pressed.connect(_on_radio_pressed)
+	_radio.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_radio)
 	_marker = Control.new()
 	_marker.name = "Cible"
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,12 +389,21 @@ func _update_job() -> void:
 	_job.text = text
 	_job.visible = not text.is_empty()
 	_hop.visible = _vehicle != null and _vehicle.tuning != null and _vehicle.tuning.hydraulics
+	_radio.visible = MusicDirector.radio_in(_vehicle) and not Collection.songs_unlocked().is_empty()
+	if _radio.visible:
+		_radio.text = Collection.radio_text()
 
 
 func _on_nitro_pressed() -> void:
 	var n := Nitro.of(_vehicle)
 	if n:
 		n.fire()
+
+
+func _on_radio_pressed() -> void:
+	var next := Collection.next_station()
+	_radio.text = Collection.radio_text()
+	show_toast("Radio : %s" % ("la musique de l'île" if next == &"" else Collection.song_title(next)))
 
 
 func _on_hop_pressed() -> void:

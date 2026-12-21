@@ -76,6 +76,9 @@ var glow: bool = false
 var tips: bool = true
 ## Rendu rétro (voir Retro).
 var retro: int = Retro.HYBRID
+## Cabines (2/6) : le morceau de l'autoradio (&"" : la musique de
+## l'ambiance ; sinon une chanson de Collection.SONGS, si elle est débloquée).
+var radio: StringName = &""
 
 
 func _ready() -> void:
@@ -189,7 +192,7 @@ func _keys() -> PackedStringArray:
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
 		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
-		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips", "retro",
+		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips", "retro", "radio",
 	])
 
 

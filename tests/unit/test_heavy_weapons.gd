@@ -149,7 +149,9 @@ func test_paco_sells_heavy_weapons_after_missions() -> void:
 			heavy += 1
 			assert_true(WeaponCatalog.find(item.weapon) != null, "%s existe" % item.weapon)
 			assert_true(WeaponCatalog.find(item.weapon).price >= 1000, "%s : très cher" % item.weapon)
-			assert_true(ids.has(StringName(item.unlock.trim_prefix("mission_"))), "%s : une vraie mission" % item.unlock)
+			# Le pistolet plaqué or : la vengeance de Don Fortuna (Cabines 2/6).
+			assert_true(ids.has(StringName(item.unlock.trim_prefix("mission_"))) or item.unlock == Collection.FORTUNA_FLAG,
+					"%s : une vraie mission" % item.unlock)
 	assert_true(heavy >= 2, "des armes lourdes en réserve")
 	GameState.flags["mission_morue_4"] = true
 	assert_eq(ShopMenu.shown_items(paco).size(), shown.size() + 1, "les grenades arrivent")

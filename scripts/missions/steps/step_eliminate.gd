@@ -24,12 +24,15 @@ extends MissionStep
 ## mission (une contre-attaque).
 @export var time_limit := 0.0
 @export var late_text := "Trop tard !"
+## Ils apparaissent au moins à cette distance du lieu (m) : une bande qui
+## vient la chercher là où elle est (les hommes de Don Fortuna).
+@export var clear := 0.0
 
 
 func begin(run: MissionRun) -> void:
 	if run.crew(crew) != null:
 		return
-	var c := run.spawn_crew(crew, run.resolve(place) + offset, count, boss, 0.0, style, open_ground)
+	var c := run.spawn_crew(crew, run.resolve(place) + offset, count, boss, clear, style, open_ground)
 	c.aggro_range = aggro_range
 	c.rapid = rapid
 	if hostile:

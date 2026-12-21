@@ -76,6 +76,10 @@ func _ready() -> void:
 		_start_job(a, _render_ambience)
 	for e: StringName in MusicSynth.EXTRA:
 		_start_job(e, _render_music)
+	# Cabines (2/6) : les chansons des cassettes déjà trouvées (seulement
+	# celles-là : la mémoire du téléphone).
+	for song in Collection.songs_unlocked():
+		ensure_song(song)
 	# Les boucles des moteurs (v1.0.5), chargées ici, calculées dans un fil.
 	var datas: Array = VehicleCatalog.load_all() + VehicleCatalog.load_services() + VehicleCatalog.load_boats()
 	for path in VehicleCatalog.AIR_PATHS:
@@ -97,6 +101,20 @@ class SoundJob:
 
 static func _render_music(id: StringName, box: SoundJob) -> void:
 	box.result = MusicSynth.render(id, MusicSynth.EXTRA.get(id, 8))
+
+
+## Calcule la chanson `id` (MusicSynth.SONGS) si ce n'est pas déjà fait ou
+## en cours (une chanson débloquée).
+func ensure_song(id: StringName) -> void:
+	if _streams.has(id) or _tasks.has(id) or not MusicSynth.SONGS.has(id) or not render_on_ready:
+		return
+	_start_job(id, _render_music)
+
+
+## Ce que joue l'autoradio : la chanson choisie (Collection.station) quand
+## elle est au volant d'un véhicule qui en a un, sinon &"" (l'humeur).
+static func radio_for(vehicle: Node3D, station: StringName) -> StringName:
+	return station if station != &"" and radio_in(vehicle) else &""
 
 
 ## Une boucle prête (humeur, ambiance, `MusicSynth.EXTRA`), ou null.
@@ -171,6 +189,11 @@ func _process(delta: float) -> void:
 	_chase_left = CHASE_HOLD if wanted else maxf(_chase_left - delta, 0.0)
 	var running := world != null and world.missions != null and world.missions.is_running()
 	var want := mood_for(wanted, _chase_left, running)
+	var song := radio_for(world.player.vehicle if world and world.player else null, Collection.station())
+	if song != &"":
+		ensure_song(song)
+		if _streams.has(song):
+			want = song
 	if Settings.music_volume <= 0.0:
 		# Musique coupée : rien ne joue (rien à mélanger).
 		for p in music_players:
