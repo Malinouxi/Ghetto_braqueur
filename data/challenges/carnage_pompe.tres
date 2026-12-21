@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"carnage_pompe"
+title = "Carnage : le fusil à pompe"
+kind = &"carnage"
+pitch = "Les Barracudas ont garé leur bateau sur ma place. Sur la terre ferme. Cinq Barracudas, le fusil à pompe, quatre-vingt-dix secondes."
+outro = "Ma place est libre. Je n'ai pas de voiture, mais c'est le principe."
+reward = 700
+time_limit = 90.0
+count = 5
+weapon = &"pompe"
+ammo = 24
+style = &"barracudas"
+objective = "Abats les Barracudas au fusil à pompe (%d)"
+late_text = "Trop lent. Les Barracudas ont repeint ma place en turquoise."

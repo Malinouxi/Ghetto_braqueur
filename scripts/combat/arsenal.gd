@@ -83,6 +83,33 @@ func give(id: StringName, ammo := 0, select := true) -> void:
 	changed.emit()
 
 
+## Prête une arme (défis des cabines), en main, avec `ammo` munitions ;
+## renvoie de quoi la reprendre (`take_back`).
+func lend(id: StringName, ammo := 0) -> Dictionary:
+	var loan := {"id": id, "had": has(id), "clip": clip_ammo(id), "reserve": reserve_ammo(id), "current": current}
+	give(id, ammo, true)
+	select(id)
+	return loan
+
+
+## Reprend une arme prêtée : elle disparaît si elle ne l'avait pas, sinon
+## ses munitions redeviennent ce qu'elles étaient ; l'arme d'avant revient en main.
+func take_back(loan: Dictionary) -> void:
+	var id := StringName(str(loan.get("id", "")))
+	if id == &"" or id == FISTS:
+		return
+	if not bool(loan.get("had", false)):
+		owned.erase(id)
+		clip.erase(id)
+		reserve.erase(id)
+	elif WeaponCatalog.find(id) and WeaponCatalog.find(id).is_gun():
+		clip[id] = int(loan.get("clip", 0))
+		reserve[id] = int(loan.get("reserve", 0))
+	var before := StringName(str(loan.get("current", FISTS)))
+	current = before if has(before) else (current if has(current) else FISTS)
+	changed.emit()
+
+
 func clip_ammo(id := current) -> int:
 	return int(clip.get(id, 0))
 

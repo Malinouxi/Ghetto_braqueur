@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://data/vehicles/sedanita.tres" id="2_car"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"porcelaine"
+title = "Livraison intacte"
+kind = &"fragile"
+pitch = "Une valise à livrer. C'est de la porcelaine de Limoges. Et des explosifs. Surtout de la porcelaine. Au moindre choc... enfin, tu verras."
+outro = "Pas une fêlure ! Ma tante va pouvoir servir le thé. Et faire sauter le notaire."
+reward = 700
+vehicle = ExtResource("2_car")
+min_health = 0.82
+places = PackedStringArray("Mairie", "Poste", "Église San Judas", "École", "Plaza Las Palmeras", "Marina", "Golf", "Port", "Grande Plage", "Hôpital", "Commissariat", "Discothèque Saturno")
+distance = Vector2(300, 800)
+pace = 12.0
+objective = "Livre la valise à %s, sans un choc"
+late_text = "Trop tard. Ma tante a servi le thé dans des gobelets en plastique."

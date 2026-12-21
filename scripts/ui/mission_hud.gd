@@ -162,6 +162,8 @@ func _on_offered(data: Resource, giver: Node3D) -> void:
 	_offered = data as MissionData
 	var g := giver as MissionGiver
 	_offer_giver.text = "%s · %s" % [g.display_name if g else "", "Histoire, acte %d" % _offered.act if _offered.act > 0 else "Mission annexe"]
+	if _offered.job == PayphoneCalls.JOB:
+		_offer_giver.text = "Une voix au téléphone · Défi de la cabine"
 	_offer_title.text = _offered.title
 	_offer_pitch.text = "« %s »" % _offered.pitch
 	_offer_reward.text = "Récompense : %d $" % (_offered.promised if _offered.promised > 0 else _offered.reward)
@@ -179,7 +181,7 @@ func _on_decline() -> void:
 	_close(_offer)
 	var m := _missions()
 	if m:
-		m.decline()
+		m.decline(_offered)
 
 
 func _on_failed(reason: String) -> void:

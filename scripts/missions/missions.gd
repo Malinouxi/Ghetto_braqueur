@@ -107,7 +107,10 @@ func accept(data: MissionData) -> void:
 	start(data)
 
 
-func decline() -> void:
+func decline(data: MissionData = null) -> void:
+	if data and data.job == PayphoneCalls.JOB and PayphoneCalls.current:
+		PayphoneCalls.current.declined()
+		return
 	EventBus.toast_requested.emit("« Reviens quand tu veux, petite. »")
 
 

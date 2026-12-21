@@ -181,6 +181,9 @@ const BAIL_TIME := 0.6
 const SUNK_LIMIT := -35.0
 ## Part immergée (0 à 1), secondes à l'eau, moteur et habitacle sous l'eau.
 var submerged := 0.0
+## Véhicules qui ont sauté depuis le lancement (StepDestroy compte la
+## différence).
+static var explosions := 0
 static var _gravity_value: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _water_time := 0.0
 var _flood_time := 0.0
@@ -1190,6 +1193,7 @@ func _tick_fire(delta: float) -> void:
 func explode() -> void:
 	burn = -1.0
 	exploded = true
+	explosions += 1
 	can_sleep = true
 	if _fire:
 		_fire.emitting = false

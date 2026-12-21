@@ -95,6 +95,8 @@ const SPEAKERS := {
 	# L'élection : le candidat adverse et un fonctionnaire honnête.
 	&"limpio": {"name": "Honorato Limpio", "color": Color(0.7, 0.9, 1.0)},
 	&"fonctionnaire": {"name": "Un fonctionnaire", "color": Color(0.8, 0.8, 0.85)},
+	# Cabines (1/6) : la voix au bout du fil d'une cabine qui sonne.
+	&"voix": {"name": "Une voix au téléphone", "color": Color(0.75, 0.95, 0.7)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"carnage_batte"
+title = "Carnage : la batte"
+kind = &"carnage"
+pitch = "Les Requins ont traité ma mère de flamant. Six Requins, la batte, deux minutes. Ils ont des battes aussi : ma mère est une dame, on se bat à la loyale."
+outro = "Ma mère te remercie. Elle t'a tricoté un truc. C'est rose."
+reward = 800
+time_limit = 120.0
+count = 6
+weapon = &"batte"
+style = &"requins"
+melee = true
+objective = "Abats les Requins à la batte (%d)"
+late_text = "Deux minutes, j'avais dit. Ma mère est toujours un flamant."

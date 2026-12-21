@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"accouchement"
+title = "Contre la montre : la naissance"
+kind = &"chrono"
+pitch = "Ma femme accouche à l'hôpital. Moi, je suis coincé dans cette cabine. Va lui dire que j'arrive. Vite : le petit n'attendra pas."
+outro = "C'est une fille ! Ils vont l'appeler Chispa. Non, je plaisante. Si, en fait."
+reward = 800
+places = PackedStringArray("Hôpital")
+distance = Vector2(350, 2500)
+pace = 15.0
+objective = "Fonce à l'Hôpital"
+late_text = "Trop tard. Le petit est né, il a déjà une moustache."

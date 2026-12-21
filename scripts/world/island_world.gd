@@ -87,6 +87,7 @@ var garage: Garage
 var businesses: Businesses
 var turf: Turf
 var squad: Squad
+var payphones: PayphoneCalls
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -270,6 +271,11 @@ func _ready() -> void:
 	squad.map = map
 	squad.pedestrians = pedestrians
 	add_child(squad)
+	payphones = PayphoneCalls.new()
+	payphones.name = "Cabines"
+	payphones.world = self
+	payphones.setup(map)
+	add_child(payphones)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -494,6 +500,10 @@ func _apply_command_line() -> void:
 			# la rue (`--turf=2` ; `,guerre` : la guerre lancée ; `,carte` : la
 			# carte des territoires).
 			get_tree().create_timer(1.0).timeout.connect(_debug_turf.bind(arg.trim_prefix("--turf=").split(",")))
+		elif arg.begins_with("--cabine"):
+			# Captures : devant une cabine qui sonne (`--cabine`) ; avec un défi
+			# (`--cabine=carnage_batte`) : décroché, accepté, lancé.
+			get_tree().create_timer(1.0).timeout.connect(_debug_payphone.bind(arg.trim_prefix("--cabine").trim_prefix("=")))
 		elif arg.begins_with("--equipe"):
 			# Captures : N équipiers (1 ou 2) derrière elle (`--equipe=2,voiture` :
 			# une berline à côté, ils montent avec elle).
@@ -821,6 +831,39 @@ func _debug_turf(args: PackedStringArray) -> void:
 		var screen := find_child("Carte", true, false) as MapScreen
 		if screen:
 			screen.open()
+
+
+func _debug_payphone(id: String) -> void:
+	if payphones == null or player == null:
+		return
+	GameState.flags[PayphoneCalls.UNLOCK_FLAG] = true
+	var idx := payphones.booth_near(player.global_position, 400.0)
+	if idx < 0:
+		push_warning("--cabine : pas de cabine à moins de 400 m")
+		return
+	# Devant la cabine, à 5 m, face à elle.
+	var point := payphones.booth_point(idx)
+	var front := payphones.booth_front(idx)
+	var out := (front - point.position).normalized()
+	var at := front + out * 4.0
+	at.y = map.ground_at(at.x, at.z) + 0.1
+	player.place(Transform3D(Basis.looking_at(Vector3(front.x, at.y, front.z) - at, Vector3.UP), at))
+	player.camera_rig.snap()
+	if id.is_empty():
+		payphones.ring(idx)
+		return
+	var c := PayphoneCalls.find(StringName(id))
+	if c == null:
+		push_warning("--cabine : défi inconnu « %s »" % id)
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var data := PayphoneCalls.build(c, point.position, map, rng)
+	if data == null:
+		push_warning("--cabine : « %s » impossible ici" % id)
+		return
+	payphones.offered = c
+	missions.start(data)
 
 
 func _debug_squad(args: PackedStringArray) -> void:

@@ -22,6 +22,11 @@ const KEEP_DISTANCE := 8.0
 const SHOOT_INTERVAL := Vector2(0.7, 1.3)
 const BURST := 4
 const GUN := &"pistolet"
+## Bande au corps à corps (GangCrew.melee, Cabines 1/6) : une batte, un coup
+## à moins de MELEE_REACH m, toutes les MELEE_INTERVAL s.
+const BAT := &"batte"
+const MELEE_REACH := 1.7
+const MELEE_INTERVAL := Vector2(1.1, 1.8)
 
 var crew: GangCrew
 var visual: CharacterVisual
@@ -87,6 +92,7 @@ func setup(new_crew: GangCrew, look: CharacterLook, at: Vector3, heading: float,
 	post = at
 	_pace = randf() * TAU
 	shot_cd = randf_range(0.4, 1.2)
+	gun.mesh = WeaponModel.mesh(BAT if crew.melee else GUN)
 	add_to_group(Combat.TARGET_GROUP)
 	_place(at)
 
@@ -215,6 +221,9 @@ func _step_idle(delta: float, heroine: Vector3) -> void:
 
 func _step_attack(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 	var d := _flat_distance(heroine)
+	if crew.melee:
+		_step_melee(delta, heroine, d)
+		return
 	if sees and d < SHOOT_RANGE:
 		_face(heroine)
 		visual.set_pose(CharacterVisual.Pose.AIM_ONE)
@@ -237,6 +246,20 @@ func _step_attack(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 		_move_to(heroine, RUN_SPEED, delta, true, KEEP_DISTANCE)
 	else:
 		_turn_to(heroine, delta)
+
+
+## À la batte : il fonce sur elle et frappe quand il est assez près.
+func _step_melee(delta: float, heroine: Vector3, d: float) -> void:
+	if d > MELEE_REACH:
+		if shot_cd < MELEE_INTERVAL.x - 0.5:
+			visual.set_pose(CharacterVisual.Pose.NONE)
+		_move_to(heroine, RUN_SPEED * 0.9, delta, true, MELEE_REACH * 0.8)
+		return
+	_face(heroine)
+	if shot_cd <= 0.0 and crew.may_fire(self):
+		shot_cd = randf_range(MELEE_INTERVAL.x, MELEE_INTERVAL.y)
+		visual.set_pose(CharacterVisual.Pose.SWING, true)
+		crew.strike(self)
 
 
 func _step_flying(delta: float) -> void:

@@ -94,6 +94,8 @@ var threat_time := 0.0
 ## Des coups de feu tout près (secondes restantes) : il fonce sans s'arrêter.
 var panic_time := 0.0
 
+## Le conducteur une fois sorti (un passant qui fuit), ou null.
+var escaped: Node3D
 var _shock := 0.0
 var _stuck := 0.0
 var _reverse := 0.0
@@ -548,7 +550,7 @@ func _leave_car(danger: Vector3, thrown: bool) -> void:
 	mode = Mode.GONE
 	if visual:
 		var door := vehicle.global_transform * Vector3(-vehicle.data.body_size.x * 0.5 - 0.6, 0.0, 0.0)
-		traffic.driver_left(look, door, vehicle.global_rotation.y + PI * 0.5, danger, thrown)
+		escaped = traffic.driver_left(look, door, vehicle.global_rotation.y + PI * 0.5, danger, thrown)
 		visual.queue_free()
 		visual = null
 	if vehicle.driver == self:

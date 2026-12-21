@@ -10,7 +10,7 @@ const RATE := 22050
 const AMBIENCES: Array[StringName] = [&"ville", &"mer", &"jungle", &"grillons"]
 const SHORT: Array[StringName] = [&"pas_dur", &"pas_mou", &"portiere_ouvre", &"portiere_ferme",
 		&"clic", &"reussite", &"echec", &"radio", &"compacteur", &"neon", &"cascade", &"caisse",
-		&"nitro", &"bipeur"]
+		&"nitro", &"bipeur", &"sonnerie", &"decroche"]
 
 static var _cache := {}
 static var _ui: AudioStreamPlayer
@@ -81,6 +81,9 @@ static func make(id: StringName) -> AudioStreamWAV:
 		&"caisse": return _wav(_fanfare([84, 88, 91, 96], 0.05, 0.35))
 		&"nitro": return _wav(_nitro(rng))
 		&"bipeur": return _wav(_pager())
+		# Cabines (1/6) : la sonnerie d'une cabine (boucle), le combiné décroché.
+		&"sonnerie": return _ring()
+		&"decroche": return _wav(_hook(rng))
 	return _wav(_click())
 
 
@@ -281,6 +284,42 @@ static func _pager() -> PackedFloat32Array:
 		var env := minf(k / 0.004, 1.0) * minf((beep - k) / 0.004, 1.0)
 		var square := clampf(sin(TAU * 2900.0 * t) * 3.0, -1.0, 1.0)
 		out[i] = square * env * 0.32
+	return out
+
+
+## Sonnerie d'une cabine (Cabines 1/6) : deux « drrring » de cloche (deux
+## timbres frappés par un marteau à 25 coups par seconde), puis le silence ;
+## une boucle de RING_TIME s.
+const RING_TIME := 2.8
+
+
+static func _ring() -> AudioStreamWAV:
+	var n := int(RATE * RING_TIME)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var on := (t < 0.42) or (t > 0.62 and t < 1.04)
+		if not on:
+			continue
+		var k := t if t < 0.42 else t - 0.62
+		var env := minf(k / 0.01, 1.0) * minf((0.42 - k) / 0.03, 1.0)
+		var hammer := 0.55 + 0.45 * absf(sin(TAU * 12.5 * t))
+		var bell := sin(TAU * 1180.0 * t) + 0.7 * sin(TAU * 1460.0 * t) + 0.25 * sin(TAU * 2950.0 * t)
+		out[i] = bell * hammer * env * 0.24
+	return loop(_wav(out), n)
+
+
+## Le combiné qu'on décroche : un clac de plastique et un petit cliquetis.
+static func _hook(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	var n := int(RATE * 0.16)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var clack := rng.randf_range(-1.0, 1.0) * exp(-t * 90.0) * 0.6
+		var tick := sin(TAU * 2200.0 * t) * exp(-maxf(t - 0.07, 0.0) * 120.0) * (0.3 if t > 0.07 else 0.0)
+		out[i] = clack + tick
 	return out
 
 

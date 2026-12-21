@@ -12,6 +12,8 @@ const SIGHT := 45.0
 const AGGRO_RANGE := 22.0
 const SIGHT_EVERY := 0.2
 const SHOT_DAMAGE := 7.0
+## Un coup de batte d'une bande au corps à corps.
+const MELEE_DAMAGE := 6.0
 ## Pas plus de tireurs à la fois (les autres se placent) : sinon une bande
 ## entière la descend en trois secondes.
 const MAX_SHOOTERS := 3
@@ -40,6 +42,9 @@ var style := &"requins"
 var open_ground := false
 ## Rafales (Les Affaires 3/6 : la dernière vague d'une guerre de territoire).
 var rapid := false
+## Au corps à corps (Cabines 1/6, le défi à la batte) : des battes, pas de
+## pistolets (`set_melee`).
+var melee := false
 
 var _player: Player
 var _heroine := Vector3.ZERO
@@ -331,6 +336,28 @@ func _sees(eye: Vector3, target: Vector3) -> bool:
 	_ray.from = eye
 	_ray.to = target
 	return get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+
+
+func set_melee(on: bool) -> void:
+	melee = on
+	if on:
+		kill_text = "Assommée à coups de batte par les Requins"
+	for g in members:
+		g.gun.mesh = WeaponModel.mesh(Gangster.BAT if on else Gangster.GUN)
+
+
+## Un coup de batte (bande au corps à corps) : elle le prend si elle est
+## encore à portée, à pied. Pas plus de MAX_SHOOTERS à frapper à la fois
+## (`may_fire`).
+func strike(g: Gangster) -> void:
+	_last_shot[g] = _time
+	if _player == null or _player.vehicle != null:
+		return
+	if Vector2(_heroine.x - g.global_position.x, _heroine.z - g.global_position.z).length() > Gangster.MELEE_REACH + 0.4:
+		return
+	_player.hurt(MELEE_DAMAGE, kill_text)
+	if _fx:
+		_fx.play(&"batte", _heroine + Vector3.UP * 1.2, -2.0)
 
 
 ## Ce Requin peut-il tirer maintenant ? (Le chef, toujours.)

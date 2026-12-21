@@ -619,6 +619,14 @@ func _update_interaction() -> void:
 			if Input.is_action_just_pressed(&"interact"):
 				squad.recruit(recruit)
 			return
+	# Une cabine qui sonne (Cabines 1/6) : décrocher.
+	var calls := PayphoneCalls.current
+	if calls and calls.can_answer(global_position):
+		_nearby_vehicle = null
+		_set_hint(PayphoneCalls.HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			calls.answer()
+		return
 	# Recherchée, devant une cabine : un coup de fil à Lebœuf (acte 2).
 	var map := Missions.current.world.map if Missions.current and Missions.current.world else null
 	if map and Bribe.available(map, global_position):

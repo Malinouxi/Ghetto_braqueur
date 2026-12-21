@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"pizza"
+title = "Contre la montre : la pizza"
+kind = &"chrono"
+pitch = "Pizzeria Mamma Mafia. Un client a commandé une quatre-fromages, garantie chaude ou remboursée. Le livreur a été... remboursé. Cours, il attend."
+outro = "Chaude ! Le client a donné un pourboire. Et une dent, mais c'est une autre histoire."
+reward = 500
+places = PackedStringArray("Mairie", "Poste", "École", "Église San Judas", "Plaza Las Palmeras", "Marina", "Golf", "Grande Plage", "Port", "Caserne des pompiers", "Arcade Galaxia", "VHS Paradiso", "Discothèque Saturno", "Les Hauts", "Quartier des Palmiers", "Centre-ville")
+distance = Vector2(300, 750)
+pace = 13.0
+objective = "Livre la pizza à %s"
+late_text = "Froide. Le client a mangé le carton par dépit."

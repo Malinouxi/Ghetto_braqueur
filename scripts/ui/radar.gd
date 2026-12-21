@@ -19,6 +19,8 @@ const OUTLINE := Color(0.05, 0.03, 0.08)
 const HOME_COLOR := Color(0.3, 0.95, 0.5)
 const NORTH_COLOR := Color(1.0, 0.85, 0.3)
 const CALLER_COLOR := Color(1.0, 0.84, 0.15)
+## Cabine qui sonne (Cabines 1/6).
+const PHONE_COLOR := Color(0.96, 0.96, 0.92)
 const POLICE_BLUE := Color(0.3, 0.55, 1.0)
 const POLICE_RED := Color(1.0, 0.2, 0.2)
 ## Donneurs de missions : montrés à moins de cette distance (m), avec un fondu.
@@ -153,6 +155,14 @@ func _draw_overlay() -> void:
 			if cp.length() < r - 6.0:
 				draw_caller(_overlay, c + cp, 1.0)
 	_draw_givers(c, r)
+	# Une cabine qui sonne (Cabines 1/6) : un combiné qui clignote.
+	var calls := PayphoneCalls.current
+	if calls and calls.ringing >= 0 and int(Time.get_ticks_msec() / 220) % 3 != 0:
+		var at := calls.ringing_position()
+		var bp := to_radar(Vector2(at.x, at.z))
+		if bp.length() > r - 8.0:
+			bp = bp.normalized() * (r - 8.0)
+		draw_phone(_overlay, c + bp, 0.9)
 	# Destination GPS.
 	if world.gps.has_target():
 		_draw_icon(c, r, to_radar(world.gps.target), ROUTE_COLOR, false)
@@ -277,6 +287,17 @@ static func draw_dollar(ci: CanvasItem, at: Vector2, mine: bool, scale := 1.0) -
 	ci.draw_string(font, at + Vector2(-w * 0.5, size * 0.36), "$", HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(1, 1, 1))
 	if not mine:
 		ci.draw_line(at + Vector2(-r, r) * 0.75, at + Vector2(r, -r) * 0.75, Color(0.9, 0.15, 0.15), 2.5 * scale)
+
+
+## Une cabine qui sonne : un combiné noir sur un rond blanc.
+static func draw_phone(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, PHONE_COLOR)
+	ci.draw_line(at + Vector2(-4.5, 2.5) * scale, at + Vector2(4.5, 2.5) * scale, OUTLINE, 2.4 * scale)
+	ci.draw_circle(at + Vector2(-4.5, 1.2) * scale, 2.4 * scale, OUTLINE)
+	ci.draw_circle(at + Vector2(4.5, 1.2) * scale, 2.4 * scale, OUTLINE)
+	ci.draw_arc(at + Vector2(0.0, 2.0) * scale, 5.0 * scale, PI * 1.05, PI * 1.95, 8, OUTLINE, 2.0 * scale)
 
 
 static func draw_caller(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:

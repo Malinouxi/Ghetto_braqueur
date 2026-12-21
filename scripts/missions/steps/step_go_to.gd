@@ -18,6 +18,10 @@ extends MissionStep
 @export var wanted_text := "Sème les flics avant d'y aller !"
 ## Le véhicule doit arriver en meilleur état que ça (0 : peu importe).
 @export var min_health := 0.0
+## Une jauge de la marchandise dans l'objectif (« Porcelaine ») : 100 % au
+## départ, 0 % à `min_health` ; et la raison de l'échec quand elle casse.
+@export var health_label := ""
+@export var health_text := ""
 ## Vitesse en dessous de laquelle on est « arrêtée » (km/h).
 const STOP_KMH := 8.0
 
@@ -52,6 +56,9 @@ const CHASER_DISTANCE := 140.0
 func begin(run: MissionRun) -> void:
 	run.vars["goto_%s" % run.step] = (point if point != Vector3.INF else run.resolve(place)) + offset
 	run.vars["goto_start_%s" % run.step] = run.elapsed
+	var v := run.vehicle(vehicle) if vehicle != &"" else null
+	if v:
+		run.vars["goto_health_%s" % run.step] = v.health
 	if chasers > 0 and chasers_left(run).is_empty():
 		_spawn_chasers(run)
 	if shared_clock and _starts_clock(run):
@@ -144,7 +151,20 @@ func reached(at: Vector3, goal: Vector3) -> bool:
 	return Vector2(at.x - goal.x, at.z - goal.z).length() <= radius and absf(at.y - goal.y) <= height_tolerance
 
 
+## Ce qui reste de la marchandise (1 au départ, 0 à `min_health`).
+func cargo(run: MissionRun) -> float:
+	var v := run.vehicle(vehicle) if vehicle != &"" else null
+	if v == null:
+		return 0.0
+	var start := float(run.vars.get("goto_health_%s" % run.step, 1.0))
+	return clampf((v.health - min_health) / maxf(start - min_health, 0.01), 0.0, 1.0)
+
+
 func objective(run: MissionRun) -> String:
+	if not health_label.is_empty() and vehicle != &"" and run.in_vehicle(vehicle):
+		var line := "%s  (%s : %d %%)" % [_objective(run), health_label, roundi(cargo(run) * 100.0)]
+		var t := time_left(run)
+		return line if t == INF else "%s  %s" % [line, clock_text(ceilf(maxf(t, 0.0)))]
 	if shared_clock:
 		return "%s  %s" % [_objective(run), clock_text(clock(run))]
 	var left := time_left(run)
@@ -171,7 +191,7 @@ func tick(run: MissionRun, _delta: float) -> Result:
 	if vehicle != &"" and run.vehicle_lost(vehicle):
 		return Result.FAILED
 	if vehicle != &"" and min_health > 0.0 and run.vehicle(vehicle).health < min_health:
-		run.fail_reason = "La %s est trop abîmée : le client n'en voudra pas." % run.vehicle_name(vehicle)
+		run.fail_reason = health_text if not health_text.is_empty() else "La %s est trop abîmée : le client n'en voudra pas." % run.vehicle_name(vehicle)
 		return Result.FAILED
 	if time_left(run) <= 0.0:
 		run.fail_reason = late_text

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://data/vehicles/sedanita.tres" id="2_car"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"chemise_jaune"
+title = "Le type en chemise jaune"
+kind = &"cible"
+pitch = "Il y a un type en chemise jaune dans une Sedanita, pas loin. Il me doit 40 $. Il ne doit plus rien à personne, tu me suis ?"
+outro = "Les 40 $ sont dans sa boîte à gants ? Garde-les. Garde aussi la chemise."
+reward = 900
+time_limit = 240.0
+vehicle = ExtResource("2_car")
+distance = Vector2(350, 650)
+objective = "Trouve le type en chemise jaune"
+late_text = "Trop tard : il a pris le bateau pour Miami. En chemise jaune, évidemment."

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ChallengeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/challenge_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"flics"
+title = "Les flics m'ennuient"
+kind = &"flics"
+pitch = "Les flics m'ennuient. J'ai un petit déménagement à faire et ils regardent par ma fenêtre. Occupe-les deux minutes. Trois étoiles, minimum."
+outro = "Déménagement fini. Je t'ai laissé un pourboire. Les flics, tu les gardes."
+reward = 1500
+time_limit = 120.0
+stars = 3
+objective = "Occupe les flics : garde %d étoiles"

@@ -25,13 +25,41 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
+| Cabines (plan « Fun ») | 🚧 en cours (étape 1/6 faite) |
 
-Dernier commit : « Les Affaires (6/6) : équilibrage, version 1.5.0 ».
+Dernier commit : « Cabines (1/6) : les cabines qui sonnent ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
 1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
 annexes), puis les actes 4 et 5 (v2.0). D'abord : les retours du joueur sur les listes « Les
 Affaires » et « Bitume ». Réponses du joueur au plan : partie 8.
+
+## Cabines : avancement
+
+Troisième jalon du plan « Fun » ([`PLAN_FUN.md`](PLAN_FUN.md), partie 3), lancé le 21
+décembre : défis, collection, carnet, donneurs annexes.
+
+1. ✅ **Les cabines qui sonnent.** Après la première mission de Chucho, quand elle passe à
+   moins de 15 m d'une cabine qui marche, une fois sur 2,5 elle sonne (sonnerie en 3D,
+   combiné blanc qui clignote sur le radar, « Le téléphone de la cabine sonne... ») ;
+   au plus une fois par cabine et par jour, jamais en mission, en service, recherchée, ni
+   dans les 2 minutes après un défi ; elle raccroche si on s'éloigne (45 m) ou au bout de
+   30 s. « Décrocher » : une voix propose un défi (panneau Accepter / Plus tard, son record).
+   Huit défis (`data/challenges`, `ChallengeData`) : **Carnage** à la batte (six Requins
+   *eux aussi à la batte*, deux minutes : une bande `GangCrew.melee` qui frappe de près,
+   trois à la fois) ou au fusil à pompe (cinq Barracudas), l'arme prêtée puis reprise, un
+   gangster tombé avec une autre arme ou en voiture = raté (`StepKillCount`) ;
+   **Démolition** (cinq voitures qui sautent en deux minutes, grenades de l'assureur,
+   `StepDestroy`, `Vehicle.explosions`) ; **le type en chemise jaune** (`StepMark` : il
+   attend dans sa Sedanita, démarre quand elle approche et file chez sa mère ; voiture
+   criblée, braquée ou coincée, il court : l'abattre) ; **Livraison intacte** (une valise de
+   porcelaine dans une Sedanita fournie, jauge « Porcelaine » dans l'objectif : sous 82 %
+   d'état, crac) ; **Contre la montre** (l'hôpital : « ma femme accouche », ou une pizza à
+   livrer ; chrono d'après la distance, prime aussi) ; **Les flics m'ennuient** (trois
+   étoiles d'un coup, les garder deux minutes : les semer trop tôt, c'est raté). Primes de
+   200 à 1 500 $, pas de « Réessayer », record par défi (`flags["record_cabine_<id>"]`,
+   meilleur temps) et nombre de réussites. Capture `--cabine` (une cabine qui sonne devant
+   elle) ou `--cabine=<défi>` (lancé). 25 tests (`test_payphones`), 706 en tout.
 
 ## Les Affaires : avancement
 

@@ -644,9 +644,10 @@ func _on_stimulus(kind: StringName, origin: Vector3, radius: float, _source: Nod
 
 
 ## Un conducteur sort de sa voiture : il devient un passant (qui fuit).
-func driver_left(look: CharacterLook, at: Vector3, heading: float, danger: Vector3, thrown: bool) -> void:
+func driver_left(look: CharacterLook, at: Vector3, heading: float, danger: Vector3, thrown: bool) -> Pedestrian:
 	if pedestrians:
-		pedestrians.spawn_fleeing(look, at, heading, danger, thrown)
+		return pedestrians.spawn_fleeing(look, at, heading, danger, thrown)
+	return null
 
 
 # --- Distances, obstacles, chocs ------------------------------------------------------
