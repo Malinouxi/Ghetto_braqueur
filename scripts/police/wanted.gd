@@ -159,4 +159,7 @@ func _set_stars(n: int) -> void:
 	var before := stars
 	stars = n
 	zone_radius = ZONE_RADIUS[stars]
+	# Le Maire Probité élu (Les Affaires 5/6) : la police cherche moins large.
+	if MissionCatalog.mayor_elected():
+		zone_radius *= MissionCatalog.MAYOR_ZONE
 	stars_changed.emit(stars, before)

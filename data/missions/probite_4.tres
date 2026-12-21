@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_plant.gd" id="3_plant"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="4_lose"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="5_van"]
+
+[sub_resource type="Resource" id="go"]
+script = ExtResource("2_goto")
+place = "Mairie"
+radius = 40.0
+no_wanted = true
+wanted_text = "Sème les flics : le débat est filmé."
+text = "Va à la mairie : le débat télévisé va commencer"
+lines = PackedStringArray("probite|Limpio arrive dans sa camionnette de campagne, avec son haut-parleur et sa tête. Je voudrais qu'il n'arrive pas.")
+
+[sub_resource type="Resource" id="bomb"]
+script = ExtResource("3_plant")
+place = "Mairie"
+vehicle_model = ExtResource("5_van")
+tag = &"camionnette"
+paint = Color(0.95, 0.95, 0.98, 1)
+reach = 3.2
+hold_time = 3.0
+guards = 3
+aggro_range = 11.0
+seen_text = "La sécurité de Limpio t'a vue : le débat est annulé, et toi, recherchée."
+fuse = 8.0
+safe_distance = 12.0
+done_toast = "Bombe posée. Tic, tac."
+text = "Pose la bombe sous la camionnette de Limpio sans te faire voir de sa sécurité"
+lines = PackedStringArray("marisol|Trois gorilles en chemise sable. Je passe derrière, pas devant.")
+checkpoint = true
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("4_lose")
+text = "Disparais avant les caméras"
+lines = PackedStringArray("limpio|(au micro, au loin) Mes chers concitoyens, ce soir, je vous promets du chang...")
+
+[resource]
+script = ExtResource("1_data")
+id = &"probite_4"
+title = "Le débat"
+giver = &"probite"
+act = 3
+pitch = "Ce soir, le débat télévisé, devant la mairie. Limpio y vient dans sa camionnette de campagne. Je ne vous demande rien. Je dis seulement qu'une camionnette, ça peut avoir des problèmes de moteur. Des gros. Des spectaculaires. Personne ne doit vous voir."
+intro = PackedStringArray("marisol|Vous me demandez de faire sauter votre adversaire ?", "probite|Sa camionnette. Lui, il sera sur scène. Il n'y a pas de victimes, juste un symbole qui brûle.")
+outro = PackedStringArray("probite|Élu ! Réélu ! Le commissaire Lebœuf vous oubliera plus vite, et les amendes... disons qu'on a des arrangements.", "marisol|Félicitations, monsieur le maire.", "probite|Appelez-moi Gérard. Non, appelez-moi Monsieur le Maire. C'est plus joli.")
+steps = [SubResource("go"), SubResource("bomb"), SubResource("lose")]
+reward = 3000
+requires = Array[StringName]([&"probite_3"])

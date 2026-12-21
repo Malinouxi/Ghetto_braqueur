@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="3_lose"]
+
+[sub_resource type="Resource" id="boxes"]
+script = ExtResource("2_goto")
+place = "Mairie"
+radius = 6.0
+arrival_stars = 2
+arrival_toast = "Un fonctionnaire honnête a vu les cartons et appelé la police. Il en reste un, sur l'île."
+text = "Prends les cartons de bulletins à la mairie"
+lines = PackedStringArray("probite|Trois cartons de bulletins pré-remplis. Ils sont tous pour moi : j'ai voté pour les gens, ça leur fait gagner du temps.")
+
+[sub_resource type="Resource" id="school"]
+script = ExtResource("2_goto")
+place = "École"
+radius = 7.0
+text = "Livre le premier carton au bureau de vote de l'école"
+lines = PackedStringArray("fonctionnaire|(à la radio de la police) Une femme ! Avec des cartons ! Elle vole la démocratie !")
+checkpoint = true
+
+[sub_resource type="Resource" id="post"]
+script = ExtResource("2_goto")
+place = "Poste"
+radius = 7.0
+text = "Livre le deuxième carton à la poste"
+lines = PackedStringArray("marisol|Un bulletin, ça pèse combien ? Parce que là, j'en ai trois mille.")
+
+[sub_resource type="Resource" id="church"]
+script = ExtResource("2_goto")
+place = "Église San Judas"
+radius = 8.0
+text = "Livre le dernier carton à l'église San Judas"
+lines = PackedStringArray("probite|Le curé vote pour moi depuis 1971. Enfin, son bulletin.")
+
+[sub_resource type="Resource" id="lose"]
+script = ExtResource("3_lose")
+text = "Sème la police"
+
+[resource]
+script = ExtResource("1_data")
+id = &"probite_3"
+title = "Bourrage d'urnes"
+giver = &"probite"
+act = 3
+pitch = "Les sondages me donnent quarante-neuf pour cent. Les sondages ne savent pas compter. Trois bureaux de vote, trois cartons de bulletins « déjà remplis par commodité ». L'école, la poste, l'église San Judas. Attention : il reste un fonctionnaire honnête sur l'île. On le cherche."
+intro = PackedStringArray("marisol|Et si on m'arrête ?", "probite|Alors vous n'avez jamais entendu parler de moi. C'est le principe de la démocratie.")
+outro = PackedStringArray("probite|Cinquante-deux pour cent. Pas trop, pour que ça fasse vrai.")
+steps = [SubResource("boxes"), SubResource("school"), SubResource("post"), SubResource("church"), SubResource("lose")]
+reward = 2000
+requires = Array[StringName]([&"probite_2"])

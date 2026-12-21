@@ -127,6 +127,9 @@ func revive() -> int:
 ## plus d'avis de recherche. Renvoie l'amende payée.
 func arrest() -> int:
 	var fine := mini(maxi(ceili(money * ARREST_COST), ARREST_MIN_FINE), money)
+	# Le Maire Probité élu (Les Affaires 5/6) : les amendes de moitié.
+	if MissionCatalog.mayor_elected():
+		fine = ceili(fine * MissionCatalog.MAYOR_FINE)
 	money -= fine
 	arsenal.reset()
 	wanted.clear(&"arretee")

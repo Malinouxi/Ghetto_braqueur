@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_plant.gd" id="2_plant"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+
+[sub_resource type="Resource" id="posters"]
+script = ExtResource("2_plant")
+place = "Mairie"
+source = "pub"
+count = 6
+reach = 4.5
+hold_time = 2.0
+time_limit = 300.0
+late_text = "Trop tard : Limpio a recouvert la ville de sa tête de premier communiant."
+done_toast = "Affiche collée (%d / %d). Le sourire du maire vous suit des yeux."
+text = "Colle les affiches du maire sur les panneaux (à pied, arrêtée)"
+lines = PackedStringArray("probite|Arrache celles de Limpio. Il sourit trop. Un homme qui sourit autant cache quelque chose : moi, je ne cache rien, je ne souris jamais.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "Mairie"
+radius = 6.0
+text = "Reviens à la mairie"
+lines = PackedStringArray("marisol|Six fois la même moustache. Je vais en rêver.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"probite_1"
+title = "Affiches"
+giver = &"probite"
+act = 3
+pitch = "Mademoiselle Vega ? Gérard Probité, votre maire. Enfin, pour l'instant. Ce Limpio veut ma place : il promet des routes sans trous et une police honnête. Un dangereux utopiste. Six panneaux autour de la mairie, cinq minutes, mon visage à la place du sien. Je paie en liquide, comme tout bon élu."
+intro = PackedStringArray("marisol|Pourquoi moi ?", "probite|Parce que les colleurs d'affiches municipaux sont en grève. Je leur ai promis une augmentation en 1979.")
+outro = PackedStringArray("probite|Magnifique. On dirait presque que la ville m'aime.")
+steps = [SubResource("posters"), SubResource("back")]
+reward = 1200
+requires = Array[StringName]([&"chucho_5"])

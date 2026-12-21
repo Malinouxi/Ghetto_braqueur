@@ -31,7 +31,18 @@ const PATHS: Array[String] = [
 	"res://data/missions/chatarra_3.tres",
 	"res://data/missions/chucho_6.tres",
 	"res://data/missions/chucho_7.tres",
+	# Acte 3 : l'élection du Maire Probité (Les Affaires 5/6).
+	"res://data/missions/probite_1.tres",
+	"res://data/missions/probite_2.tres",
+	"res://data/missions/probite_3.tres",
+	"res://data/missions/probite_4.tres",
 ]
+
+## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
+## de recherche de la police réduites.
+const MAYOR_FLAG := "mission_probite_4"
+const MAYOR_FINE := 0.5
+const MAYOR_ZONE := 0.8
 
 ## Rangs de Marisol (un par acte : HISTOIRE.md), GameState.flags["rang"].
 const RANKS: Array[String] = ["Petite frappe", "Soldat", "Lieutenant", "Capo", "Marraine"]
@@ -61,6 +72,11 @@ const GIVERS := {
 		"name": "Commissaire Lebœuf", "place": "Commissariat", "offset": Vector3(2.2, 0.0, -3.2),
 		"color": Color(1.0, 0.55, 0.35),
 	},
+	# Acte 3 : le maire en campagne, sur les marches de sa mairie.
+	&"probite": {
+		"name": "Maire Probité", "place": "Mairie", "offset": Vector3(3.0, 0.0, -1.5),
+		"color": Color(0.95, 0.9, 0.55),
+	},
 }
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
@@ -76,6 +92,9 @@ const SPEAKERS := {
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
 	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},
+	# L'élection : le candidat adverse et un fonctionnaire honnête.
+	&"limpio": {"name": "Honorato Limpio", "color": Color(0.7, 0.9, 1.0)},
+	&"fonctionnaire": {"name": "Un fonctionnaire", "color": Color(0.8, 0.8, 0.85)},
 }
 ## Couleur des répliques de l'héroïne.
 const MARISOL_COLOR := Color(1.0, 0.45, 0.7)
@@ -90,6 +109,10 @@ static func load_all() -> Array[MissionData]:
 		else:
 			push_warning("Mission illisible : %s" % path)
 	return out
+
+
+static func mayor_elected() -> bool:
+	return bool(GameState.flags.get(MAYOR_FLAG, false))
 
 
 static func speaker_name(who: StringName) -> String:
@@ -192,4 +215,17 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.BOTTOM] = Color(0.12, 0.15, 0.28)
 			l.colors[S.SHOES] = Color(0.05, 0.05, 0.05)
 			l.colors[S.HAT] = Color(0.12, 0.15, 0.28)
+		&"probite":
+			# Le maire en campagne : costume crème, cheveux laqués, moustache
+			# de dentifrice.
+			l.body = &"costaud"
+			l.top = &"chemise"
+			l.hair = &"court"
+			l.mustache = true
+			l.height = 1.03
+			l.colors[S.SKIN] = Color(0.92, 0.72, 0.6)
+			l.colors[S.HAIR] = Color(0.18, 0.12, 0.08)
+			l.colors[S.TOP] = Color(0.95, 0.92, 0.82)
+			l.colors[S.BOTTOM] = Color(0.92, 0.9, 0.8)
+			l.colors[S.SHOES] = Color(0.5, 0.3, 0.15)
 	return l

@@ -24,9 +24,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Les Affaires (plan « Fun ») | en cours : étapes 1 à 4 sur 6 faites (business, caisse à vider, raids, territoires, équipe) |
+| Les Affaires (plan « Fun ») | en cours : étapes 1 à 5 sur 6 faites (business, caisse à vider, raids, territoires, équipe, élection) |
 
-Dernier commit : « Les Affaires (4/6) : son équipe ».
+Dernier commit : « Les Affaires (5/6) : l'élection du Maire Probité ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
 (version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
@@ -85,6 +85,18 @@ place** (récupération), plus de versement automatique (le port garde le sien).
    l'équipe rentre au quartier. Pas sauvegardée. Pas encore : se mettre à couvert, les
    policiers qui les visent. Capture `--equipe=N[,voiture]`. 12 tests (`test_squad`), 670 en
    tout.
+5. ✅ **L'élection du Maire Probité.** Nouveau donneur devant la mairie, après « Les vitrines
+   d'Oro Puro » : « Affiches » (six panneaux publicitaires autour de la mairie en cinq
+   minutes, à pied, arrêtée deux secondes devant chacun), « Le caniche » (voler la voiture
+   rose de Limpio dans Les Hauts, Fifi dedans, la ramener à la mairie à plus de 80 %),
+   « Bourrage d'urnes » (deux étoiles en prenant les cartons, puis l'école, la poste,
+   l'église San Judas, semer la police), « Le débat » (poser une bombe sous la camionnette
+   de Limpio devant la mairie sans être vue de ses trois gardes en chemise sable, 3 s,
+   puis s'éloigner : elle saute 8 s plus tard ; restée à moins de 12 m : ratée). Probité
+   élu : amendes de moitié à l'arrestation, zone de recherche de la police −20 %. Nouvelle
+   étape `StepPlant`. Capture `--mission=offre:probite[,vue]` (les missions requises
+   comptées faites). 10 tests (`test_election`), 680 en tout. Le rang « Lieutenant » était
+   déjà donné à la fin de l'acte 2 : pas de promotion.
 
 ## Bitume : avancement
 

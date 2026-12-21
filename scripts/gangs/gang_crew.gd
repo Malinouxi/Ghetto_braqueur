@@ -116,9 +116,14 @@ func set_style(new_style: StringName) -> void:
 	if style == &"barracudas":
 		name = "Barracudas"
 		kill_text = RivalBoat.KILL_TEXT
+	elif style == &"securite":
+		name = "Securite"
+		kill_text = "Abattue par la sécurité privée. Facture envoyée à la famille."
 
 
 func _member_look() -> CharacterLook:
+	if style == &"securite":
+		return SiteGuards.guard_look(_rng, &"securite")
 	return RivalBoat.look(_rng) if style == &"barracudas" else look(_rng)
 
 

@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/grosso_familia.tres" id="4_car"]
+
+[sub_resource type="Resource" id="steal"]
+script = ExtResource("2_steal")
+model = ExtResource("4_car")
+place = "Les Hauts"
+distance = 40.0
+paint = Color(0.98, 0.78, 0.86, 1)
+tag = &"caniche"
+text = "Vole la voiture rose de Limpio : Fifi le caniche attend sur la banquette"
+lines = PackedStringArray("probite|Fifi est le vrai cerveau de la campagne de Limpio. Sans Fifi, plus de photos avec les mamies.")
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "Mairie"
+radius = 6.0
+vehicle = &"caniche"
+leave_vehicle = true
+min_health = 0.8
+text = "Ramène Fifi à la mairie sans une égratignure (la voiture non plus)"
+lines = PackedStringArray("limpio|(à la radio) Fifi a disparu ! Si quelqu'un voit une voiture rose avec un caniche dedans... c'est la mienne.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"probite_2"
+title = "Le caniche"
+giver = &"probite"
+act = 3
+pitch = "Limpio ne fait pas un pas sans Fifi, son caniche. Les électrices adorent Fifi. Moi, Fifi me mord. Sa voiture est garée dans Les Hauts : ramenez-moi le chien, intact. Un caniche cabossé, c'est trente points dans les sondages."
+intro = PackedStringArray("marisol|Je kidnappe des chiens, maintenant ?", "probite|Vous « organisez une visite de courtoisie ». C'est le vocabulaire de campagne.")
+outro = PackedStringArray("probite|Fifi ! Fais coucou aux photographes. Voilà : « Le maire sauve le chien de son adversaire ». Je suis un génie.")
+steps = [SubResource("steal"), SubResource("deliver")]
+reward = 1500
+requires = Array[StringName]([&"probite_1"])

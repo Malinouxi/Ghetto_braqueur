@@ -616,7 +616,27 @@ func _apply_command_line() -> void:
 
 func _debug_mission(what: String) -> void:
 	if what.begins_with("offre:"):
-		var g := missions.giver(StringName(what.trim_prefix("offre:")))
+		# « offre:probite,vue » : devant lui, sans le panneau.
+		var only_look := what.ends_with(",vue")
+		var id := StringName(what.trim_prefix("offre:").trim_suffix(",vue"))
+		var g := missions.giver(id)
+		if g and missions.available_for(id) == null:
+			# Pas encore de mission pour elle : comme si ce qu'il faut avant était fait.
+			for data in missions.catalog:
+				if data.giver == id and not data.is_done():
+					for need in data.requires:
+						GameState.flags["mission_%s" % need] = true
+					break
+			missions._update_givers()
+		if g and (only_look or missions.available_for(id) != null):
+			var spot := g.talk_spot()
+			var away := (spot - g.global_position) * Vector3(1, 0, 1)
+			spot += away.normalized() * (4.0 if only_look else 0.0)
+			player.respawn_at(Transform3D(Basis.looking_at(g.global_position - spot, Vector3.UP), spot + Vector3.UP * 0.3))
+			if only_look:
+				player.camera_rig.yaw = atan2(away.x, away.z)
+				player.camera_rig.snap()
+				return
 		if g:
 			missions.offer(g)
 		return
