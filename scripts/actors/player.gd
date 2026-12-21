@@ -601,6 +601,24 @@ func _update_interaction() -> void:
 				if not said.is_empty():
 					EventBus.toast_requested.emit(said)
 			return
+	# Son équipe (Les Affaires 4/6) : « Reste ici / Suis-moi » près d'un de
+	# ses gars, « Recruter » près d'un des siens en rose.
+	var squad := Squad.current
+	if squad:
+		var mate := squad.mate_near(global_position)
+		if mate:
+			_nearby_vehicle = null
+			_set_hint(squad.toggle_hint())
+			if Input.is_action_just_pressed(&"interact"):
+				EventBus.toast_requested.emit(squad.toggle())
+			return
+		var recruit := squad.recruit_candidate(global_position)
+		if recruit:
+			_nearby_vehicle = null
+			_set_hint("Recruter (%d / %d)" % [squad.size() + 1, Squad.MAX])
+			if Input.is_action_just_pressed(&"interact"):
+				squad.recruit(recruit)
+			return
 	# Recherchée, devant une cabine : un coup de fil à Lebœuf (acte 2).
 	var map := Missions.current.world.map if Missions.current and Missions.current.world else null
 	if map and Bribe.available(map, global_position):

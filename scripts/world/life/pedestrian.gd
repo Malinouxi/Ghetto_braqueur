@@ -47,6 +47,8 @@ var lane := 0.0
 var walk_speed := 1.3
 ## Point de scénario occupé (index dans map.scenario_points), ou -1.
 var point := -1
+## Un de ses gars (Les Affaires 4/6 : en rose dans ses secteurs, recrutable).
+var her_crew := false
 ## Ce qu'on fait en arrivant au but d'un déplacement libre.
 var target := Vector3.ZERO
 var timer := 0.0
@@ -102,6 +104,7 @@ func reset(look: CharacterLook, at: Vector3, heading: float) -> void:
 	visual.blend_speed = 4.0
 	alive = true
 	point = -1
+	her_crew = false
 	road = -1
 	_offset = Vector3.ZERO
 	_velocity = Vector3.ZERO

@@ -343,6 +343,12 @@ func may_fire(g: Gangster) -> bool:
 func fire(g: Gangster, target: Vector3) -> void:
 	_last_shot[g] = _time
 	var muzzle := g.muzzle()
+	# Un de ses équipiers plus près (Les Affaires 4/6) : c'est lui qui prend.
+	var squad := Squad.current
+	var decoy := squad.decoy_for(muzzle, muzzle.distance_to(_heroine), _rng) if squad and squad != self else null
+	if decoy:
+		_fire_at_mate(g, muzzle, decoy)
+		return
 	var chest := _heroine_chest() if target.distance_to(_heroine) < 0.5 else target + Vector3.UP * 1.25
 	var d := muzzle.distance_to(chest)
 	var chance := lerpf(ACCURACY.x, ACCURACY.y, clampf(d / Gangster.SHOOT_RANGE, 0.0, 1.0))
@@ -367,6 +373,24 @@ func fire(g: Gangster, target: Vector3) -> void:
 		stop = wall["position"] if not wall.is_empty() else _shot_ray.to
 		if not wall.is_empty():
 			_fx.impact(stop, wall["normal"], false)
+	_fx.muzzle_flash(muzzle, dir, 0.8)
+	_fx.tracer(muzzle, stop)
+	_fx.play(weapon.sound if weapon else &"pistolet", muzzle, -2.0)
+	EventBus.stimulus_emitted.emit(&"coup_de_feu", muzzle, 40.0, g)
+
+
+func _fire_at_mate(g: Gangster, muzzle: Vector3, mate: Follower) -> void:
+	var chest := mate.aim_point()
+	var d := muzzle.distance_to(chest)
+	var chance := lerpf(ACCURACY.x, ACCURACY.y, clampf(d / Gangster.SHOOT_RANGE, 0.0, 1.0))
+	var dir := (chest - muzzle).normalized()
+	var stop := chest
+	if _rng.randf() < chance:
+		mate.take_hit(Squad.DECOY_DAMAGE, muzzle, dir, null)
+		_fx.impact(chest, -dir, true)
+	else:
+		stop = muzzle + Combat.spread(dir, 4.0, _rng) * (d + 15.0)
+	var weapon := WeaponCatalog.find(Gangster.GUN)
 	_fx.muzzle_flash(muzzle, dir, 0.8)
 	_fx.tracer(muzzle, stop)
 	_fx.play(weapon.sound if weapon else &"pistolet", muzzle, -2.0)

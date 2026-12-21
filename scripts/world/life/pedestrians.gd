@@ -356,14 +356,22 @@ func _roll_points(budget: int, camera: Camera3D, room := MAX_SEATED) -> int:
 		var look := CharacterLook.random(style, _rng)
 		# Ses gars (Les Affaires 3/6) sur les perrons et contre les murs de ses
 		# secteurs.
-		if HER_CREW_POINTS.has(point.kind) and Turf.owns_at(point.position.x, point.position.z):
+		var hers := HER_CREW_POINTS.has(point.kind) and Turf.owns_at(point.position.x, point.position.z)
+		if hers:
 			look = Turf.crew_look(look)
 		ped.reset(look, point.position, point.yaw)
+		ped.her_crew = hers
 		_point_user[idx] = ped
 		ped.start_using(idx, use_duration(idx) * _rng.randf_range(0.3, 1.0))
 		budget -= 1
 		room -= 1
 	return budget
+
+
+## Il s'en va pour de bon (recruté dans son équipe : un `Follower` prend sa place).
+func dismiss(ped: Pedestrian) -> void:
+	if _active.has(ped):
+		_despawn(ped)
 
 
 ## Quelqu'un qui sort d'une voiture (braqué, accidenté) : il s'enfuit.

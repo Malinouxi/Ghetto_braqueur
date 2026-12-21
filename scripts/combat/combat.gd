@@ -403,6 +403,9 @@ func _line_of_sight(point: Vector3, hull := 0.0) -> bool:
 
 
 func _can_aim_at(t: Node3D) -> bool:
+	# Ses équipiers (Les Affaires 4/6) : jamais visés d'office.
+	if t is Follower:
+		return false
 	return t.is_visible_in_tree() and bool(t.call(&"is_target_valid"))
 
 

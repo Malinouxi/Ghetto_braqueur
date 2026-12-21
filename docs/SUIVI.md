@@ -24,9 +24,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Les Affaires (plan « Fun ») | en cours : étapes 1 à 3 sur 6 faites (business, caisse à vider, raids, territoires) |
+| Les Affaires (plan « Fun ») | en cours : étapes 1 à 4 sur 6 faites (business, caisse à vider, raids, territoires, équipe) |
 
-Dernier commit : « Les Affaires (3/6) : territoires ».
+Dernier commit : « Les Affaires (4/6) : son équipe ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
 (version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
@@ -72,6 +72,19 @@ place** (récupération), plus de versement automatique (le port garde le sien).
    secteur est perdu. Tout prendre : « Reine du ghetto », 5 000 $. Carte : secteurs aux
    couleurs des bandes, noms en zoomant. Capture `--turf=N[,guerre|,carte]`. 18 tests
    (`test_turf`), 658 en tout.
+4. ✅ **Son équipe.** Dans ses secteurs, « Recruter » près d'un de ses gars en rose (perron,
+   mur) : il la suit (deux au plus, chacun son prénom : Ramón, Yoyo, Flaco...). Ils marchent
+   à côté d'elle (derrière, ou à côté quand elle a le dos au mur), rattrapent au sprint,
+   reviennent hors de vue s'ils sont semés à plus de 80 m. En voiture : ils montent s'il y a
+   une place (deux dans une voiture fermée, une dans une voiture ouverte, aucune sur une
+   moto, un quad, un bateau ou ce qui vole ; sinon ils attendent) et descendent avec elle.
+   Ils tirent sur les bandes hostiles et les policiers quand elle est recherchée (à pied et
+   par la fenêtre), jamais sur un passant ; la visée automatique ne les prend jamais ; une
+   balle de Requin sur deux va à l'équipier plus près du tireur qu'elle. « Reste ici /
+   Suis-moi » près de l'un d'eux. Tué : perdu (« Pobre Ramón... ») ; morte ou arrêtée :
+   l'équipe rentre au quartier. Pas sauvegardée. Pas encore : se mettre à couvert, les
+   policiers qui les visent. Capture `--equipe=N[,voiture]`. 12 tests (`test_squad`), 670 en
+   tout.
 
 ## Bitume : avancement
 

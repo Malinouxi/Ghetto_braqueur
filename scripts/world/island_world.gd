@@ -86,6 +86,7 @@ var garage: Garage
 ## Les business à vendre (Les Affaires 1/6).
 var businesses: Businesses
 var turf: Turf
+var squad: Squad
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -265,6 +266,10 @@ func _ready() -> void:
 	turf.name = "Territoires"
 	turf.setup(map)
 	add_child(turf)
+	squad = Squad.new()
+	squad.map = map
+	squad.pedestrians = pedestrians
+	add_child(squad)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -489,6 +494,10 @@ func _apply_command_line() -> void:
 			# la rue (`--turf=2` ; `,guerre` : la guerre lancée ; `,carte` : la
 			# carte des territoires).
 			get_tree().create_timer(1.0).timeout.connect(_debug_turf.bind(arg.trim_prefix("--turf=").split(",")))
+		elif arg.begins_with("--equipe"):
+			# Captures : N équipiers (1 ou 2) derrière elle (`--equipe=2,voiture` :
+			# une berline à côté, ils montent avec elle).
+			get_tree().create_timer(1.0).timeout.connect(_debug_squad.bind(arg.trim_prefix("--equipe").trim_prefix("=").split(",")))
 		elif arg.begins_with("--combo"):
 			# Captures : en berline lancée sur la route, un combo de cascades en
 			# cours (`--combo=nitro` : nitro monté et lancé).
@@ -792,6 +801,31 @@ func _debug_turf(args: PackedStringArray) -> void:
 		var screen := find_child("Carte", true, false) as MapScreen
 		if screen:
 			screen.open()
+
+
+func _debug_squad(args: PackedStringArray) -> void:
+	if squad == null or player == null:
+		return
+	var count := clampi(int(args[0]) if not args.is_empty() and args[0].is_valid_int() else 2, 1, Squad.MAX)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var back := -player.facing()
+	for i in count:
+		# Devant elle, de chaque côté (derrière, c'est souvent un mur).
+		var side := Vector3(-back.z, 0.0, back.x) * (1.6 if i == 1 else -1.6)
+		var at := player.global_position - back * 1.8 + side
+		at.y = map.ground_at(at.x, at.z)
+		squad.add_mate(Turf.crew_look(CharacterLook.random(&"ghetto", rng)), at, player.model.rotation.y)
+	# La caméra devant elle : ses gars derrière, dans l'image.
+	player.camera_rig.yaw += PI
+	player.camera_rig.snap()
+	if args.has("voiture"):
+		var v := Vehicle.create(load("res://data/vehicles/sedanita.tres"))
+		var side := Vector3(-back.z, 0.0, back.x)
+		var at := player.global_position + side * 3.5
+		v.transform = Transform3D(Basis(Vector3.UP, player.model.rotation.y), Vector3(at.x, map.ground_at(at.x, at.z) + 0.6, at.z))
+		add_child(v)
+		player.enter_vehicle(v)
 
 
 func _debug_workshop(parts := false) -> void:
