@@ -28,6 +28,9 @@ const CLERK_RESPAWN := 150.0
 const RESPAWN_AWAY := 60.0
 ## Un coup de feu de l'héroïne à moins de ça du comptoir l'impressionne (m).
 const SHOT_RANGE := 12.0
+## Largeur des enseignes : magasin (façade de 12 m), stand (panneau de 2,7 m).
+const SIGN_WIDTH := 6.6
+const STAND_SIGN_WIDTH := 2.45
 ## Entre deux répliques du vendeur (s).
 const LINE_EVERY := 5.0
 
@@ -114,11 +117,11 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 	_sign.visibility_range_end = 300.0
 	if ShopModel.has_store(kind):
 		_sign.font_size = 96
-		_sign.pixel_size = minf(0.0095, 6.6 / (data.sign_text.length() * 0.62 * 96.0))
+		_sign.pixel_size = SignFit.pixel_size(data.sign_text, 96, 10, SIGN_WIDTH, 0.0095)
 		_sign.position = Vector3(0.0, 3.55, -ShopModel.SUPERETTE_SIZE.z * 0.5 - 0.15)
 	else:
 		_sign.font_size = 64
-		_sign.pixel_size = minf(0.0055, 2.45 / (data.sign_text.length() * 0.62 * 64.0))
+		_sign.pixel_size = SignFit.pixel_size(data.sign_text, 64, 10, STAND_SIGN_WIDTH, 0.0055)
 		_sign.position = Vector3(0.0, 3.0, -0.9)
 	# Le texte d'un Label3D se lit depuis +Z : on le tourne vers la rue.
 	_sign.rotation.y = PI

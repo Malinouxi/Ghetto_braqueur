@@ -51,6 +51,11 @@ const PINK := Color(1.0, 0.35, 0.65)
 const SALE_COLOR := Color(1.0, 0.85, 0.3)
 const SIGN_HEIGHT := 2.9
 const SIGN_RANGE := 140.0
+## Largeur au plus du panneau « SE VENDE » / « DE LA CHISPA » (Retours 1/5) :
+## collé à la façade, à plat, au lieu de tourner avec la caméra (il
+## traversait les murs).
+const SIGN_WIDTH := 4.4
+const SIGN_PIXEL := 0.0045
 ## Cabines (6/6) : les bornes de l'Arcade Galaxia (`ArcadePanel`).
 const ARCADE := &"arcade"
 const ARCADE_HINT := "Jouer aux bornes"
@@ -91,6 +96,8 @@ static var current: Businesses
 var list: Array[BusinessData] = []
 ## id → comptoir (repère monde), Vector3.INF si son bâtiment manque.
 var counters := {}
+## Où se pose le panneau de chaque business (face à la rue).
+var sign_xf := {}
 var _signs := {}
 ## Tableau des records des bornes (Cabines 6/6).
 var board: Label3D
@@ -280,6 +287,14 @@ func setup(map: IslandMap) -> void:
 				# (Le comptoir du food truck est sur sa terrasse, au niveau du plancher.)
 				at.y = svc.position.y if svc.kind == LandmarkModel.FOODTRUCK else map.ground_at(at.x, at.z)
 				counters[b.id] = at
+				# Le panneau, à plat devant la façade, au-dessus du comptoir,
+				# sans dépasser les bords du bâtiment.
+				var local := LandmarkModel.counter_local(svc.kind)
+				var half := LandmarkModel.size_of(svc.kind).x * 0.5 - SIGN_WIDTH * 0.5 - 0.3
+				local.x = clampf(local.x, -half, half)
+				var p := svc.transform() * local
+				p.y = at.y + SIGN_HEIGHT
+				sign_xf[b.id] = Transform3D(svc.transform().basis * Basis(Vector3.UP, PI), p)
 				if b.id == ARCADE:
 					board_at = svc.transform() * (LandmarkModel.counter_local(svc.kind) + BOARD_LOCAL)
 					board_at.y = at.y + BOARD_LOCAL.y
@@ -297,13 +312,12 @@ func _ready() -> void:
 		var label := Label3D.new()
 		label.name = "Panneau_%s" % b.id
 		label.font_size = 96
-		label.pixel_size = 0.0045
+		label.pixel_size = SIGN_PIXEL
 		label.outline_size = 14
 		label.outline_modulate = Color(0.05, 0.05, 0.1)
-		label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		label.shaded = false
 		label.visibility_range_end = SIGN_RANGE
-		label.position = at + Vector3.UP * SIGN_HEIGHT
+		label.transform = sign_xf.get(b.id, Transform3D(Basis.IDENTITY, at + Vector3.UP * SIGN_HEIGHT))
 		add_child(label)
 		_signs[b.id] = label
 		_refresh_sign(b)
@@ -369,6 +383,7 @@ func _refresh_sign(b: BusinessData) -> void:
 	else:
 		label.text = "%s\n%d $" % [b.sale_sign, b.price]
 		label.modulate = SALE_COLOR
+	label.pixel_size = SignFit.pixel_size(label.text, label.font_size, label.outline_size, SIGN_WIDTH, SIGN_PIXEL)
 
 
 ## Le business dont le comptoir est devant elle (en `at`), ou null.

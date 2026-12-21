@@ -716,7 +716,7 @@ func _build_facades() -> void:
 		label.modulate = sf.neon
 		label.outline_modulate = sf.neon.darkened(0.7)
 		var board := minf(sf.width - 0.6, 5.5)
-		label.pixel_size = minf(0.0065, (board - 0.3) / (maxf(sf.name.length(), 4) * 0.62 * 64.0))
+		label.pixel_size = SignFit.pixel_size(sf.name, 64, 10, board - 0.3, 0.0065)
 		label.visibility_range_end = 110.0
 		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Un Label3D se lit depuis +Z : on le tourne vers la rue (-Z de la vitrine).

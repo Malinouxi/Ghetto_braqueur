@@ -589,8 +589,11 @@ func _on_island_ready(_map: RefCounted) -> void:
 	# Les messages restent lisibles par-dessus la carte.
 	move_child(_toast, -1)
 	move_child(shop_menu, -1)
-	if "--map" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "--map" in args or "--map=legende" in args:
 		_map_screen.open()
+		if "--map=legende" in args:
+			_map_screen.toggle_legend()
 
 
 func _unhandled_input(event: InputEvent) -> void:

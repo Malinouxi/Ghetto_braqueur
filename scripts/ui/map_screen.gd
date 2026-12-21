@@ -22,6 +22,7 @@ var world: IslandWorld
 var _canvas: Control
 var _info: Label
 var _clear_button: Button
+var legend: MapLegend
 ## Zoom (pixels par mètre) à partir duquel on lit le nom des bâtiments publics.
 const NAMES_ZOOM := 0.75
 var _zoom := 0.3
@@ -82,8 +83,22 @@ func setup(island: IslandWorld) -> void:
 	bar.add_child(_button("Moi", _center_on_player))
 	_clear_button = _button("Effacer l'itinéraire", func() -> void: world.gps.clear())
 	bar.add_child(_clear_button)
+	bar.add_child(_button("Légende", toggle_legend))
 	bar.add_child(_button("Retour", close))
+	legend = MapLegend.new()
+	legend.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	legend.size = MapLegend.panel_size()
+	legend.offset_left = -MapLegend.panel_size().x - 12.0
+	legend.offset_right = -12.0
+	legend.offset_top = 70.0
+	legend.offset_bottom = 70.0 + MapLegend.panel_size().y
+	add_child(legend)
 	EventBus.gps_changed.connect(_refresh_info)
+
+
+## Ouvre ou ferme la légende (bouton « Légende »).
+func toggle_legend() -> void:
+	legend.toggle()
 
 
 func _notification(what: int) -> void:
@@ -112,6 +127,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	legend.visible = false
 	get_tree().paused = false
 
 

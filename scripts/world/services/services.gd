@@ -50,6 +50,7 @@ func _build(svc: IslandMap.Service, variant: int) -> void:
 		cs.transform = pair[1]
 		body.add_child(cs)
 	var signs := LandmarkModel.signs(svc.kind, variant) if landmark else ServiceModel.signs(svc.kind)
+	var facade_width := (LandmarkModel.size_of(svc.kind) if landmark else ServiceModel.size_of(svc.kind)).x
 	for sign: Array in signs:
 		var label := Label3D.new()
 		var text: String = sign[0]
@@ -59,6 +60,8 @@ func _build(svc: IslandMap.Service, variant: int) -> void:
 		label.pixel_size = float(sign[2]) / (96.0 * 0.72)
 		label.modulate = sign[3]
 		label.outline_size = 14
+		# Jamais plus large que la façade (Retours 1/5).
+		SignFit.fit(label, facade_width - 1.0)
 		label.outline_modulate = Color(0.05, 0.05, 0.1)
 		label.shaded = false
 		label.double_sided = false
