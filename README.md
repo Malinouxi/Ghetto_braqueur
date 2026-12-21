@@ -20,6 +20,29 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.8 : « Retours »
+
+Ce que le joueur a demandé après la 1.7.
+
+- **Légende de la carte** : bouton « Légende » sur la carte plein écran : chaque icône
+  (planque, boutiques, business, donneurs, courses, territoires, police...) avec son nom.
+- **Enseignes qui tiennent dans leur façade** : les noms des boutiques, des bâtiments publics
+  et des business rétrécissent pour ne plus dépasser des murs ; les panneaux des business
+  sont plaqués sur la façade au lieu de flotter face à la caméra.
+- **Garage de la planque plus clair** : un grand « GARAGE n/m » au-dessus de l'anneau orange,
+  les places tracées au sol et numérotées (« 5000 $ » sur celles à acheter), une astuce la
+  première fois qu'on s'en approche, et l'icône sur la carte avec le nombre de voitures rangées.
+- **Bornes d'arcade ouvertes à tous** : la borne sur le trottoir devant l'Arcade Galaxia se
+  joue à 1 $ la partie, gratuite une fois l'arcade achetée (Mouettes Invaders, Tío Racer).
+- **La fournée des années 80** : Escarabajo 1300 (la coccinelle), Dos Caballos (la deuche),
+  Cuatro Ele (la 4L), Mínimo 1000, Tiburón Diosa (la DS), Golfo GTI, Kombi Paz y Amor et
+  Meharito Playa, chacune selon les quartiers (deuches et 4L au ghetto et à la campagne,
+  Diosa chez les riches, combis et Meharito à la plage).
+- **Circulation qui suit l'heure** : le matin, on quitte le ghetto et les Palmiers pour le
+  centre-ville et le port ; le soir, on rentre. Bouchons aux heures de pointe (7 h 30 - 9 h,
+  17 h 30 - 19 h), rues presque vides la nuit sauf au centre-ville et sur le front de mer.
+  Les voitures garées changent de quartier : le ghetto se vide le jour, le centre la nuit.
+
 ## Version 1.7 : « Rues »
 
 - **Des rues en plus** : onze nouvelles rues coupent les grands pâtés du ghetto et du
@@ -295,7 +318,7 @@ hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'
 « Missions et économie ». Après la v1.0 : les personnages refaits (voir
 [`docs/PLAN.md`](docs/PLAN.md)).
 
-## Ce qu'il y a dans la version actuelle (acte 3, version 1.7)
+## Ce qu'il y a dans la version actuelle (acte 3, version 1.8)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -345,8 +368,8 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Cabines** : une cabine qui sonne propose un défi chronométré (record par défi) ;
   « Composer un numéro » ouvre le cadran (codes 555-...). **Collection** : 30 cassettes
   (chansons de l'autoradio), 40 flamants de Don Fortuna. **Carnet** dans le menu pause.
-- **Bornes d'arcade** : à l'Arcade Galaxia, une fois achetée, « Jouer aux bornes » (caisse
-  vidée) : Mouettes Invaders, Tío Racer.
+- **Bornes d'arcade** : la borne sur le trottoir devant l'Arcade Galaxia, « Jouer à la
+  borne : 1 $ » (gratuite une fois l'arcade achetée) : Mouettes Invaders, Tío Racer.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.
@@ -366,9 +389,11 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   et les pièces montées ; pas les voitures de police), **préparer** : moteur, pneus, freins,
   suspension, blindage, hydrauliques, nitro (pas sur la police, les services, les bateaux ni
   ce qui vole).
-- **Garage de la planque** : l'anneau orange « GARAGE » devant la laverie ; arrêtée dessus,
-  « Ranger au garage » : la voiture va sur une place le long du trottoir et ne disparaît plus
-  (2 places, 4 pour 5 000 $). On la reprend en roulant avec.
+- **Garage de la planque** : l'anneau orange sous le panneau « GARAGE n/m » devant la
+  laverie ; arrêtée dessus, « Ranger au garage » : la voiture va sur une place tracée et
+  numérotée le long du trottoir et ne disparaît plus (2 places, 4 pour 5 000 $). On la
+  reprend en roulant avec. Sur la carte : carré orange et nombre de voitures rangées.
+- **Carte** : bouton « Légende » (toutes les icônes et leur nom).
 - **Cascades** : figures en voiture et à moto (drift, vol plané, deux roues, contresens,
   frôler, entre deux flics, barrage forcé, tonneau, nitro), multiplicateur jusqu'à ×5, payées
   en dollars hors mission ; record dans la progression.
@@ -520,7 +545,11 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   Percutées, elles valsent pour de vrai puis reprennent leur route. On voit les conducteurs
   (et Marisol) au volant. On y croise des camionnettes, des motos, des scooters et des
   dépanneuses qui emmènent une voiture accrochée. Près d'une frontière, passants et voitures
-  viennent aussi du quartier voisin.
+  viennent aussi du quartier voisin. Elle suit l'heure : vers le centre-ville et le port le
+  matin, vers le ghetto et les Palmiers le soir, bouchons aux heures de pointe, rues vides la
+  nuit sauf au centre et sur le front de mer ; les voitures garées changent de quartier.
+  Voitures populaires des années 80 : Escarabajo, Dos Caballos, Cuatro Ele, Mínimo, Tiburón
+  Diosa, Golfo GTI, Kombi Paz y Amor, Meharito Playa.
 - **Dépanneuse** : au volant de la Grúa Paco, reculer jusqu'à une voiture garée puis
   **Remorquer** (touche T) : la voiture est soulevée et suit, elle tangue et se met en travers
   dans les virages ; **Lâcher** pour la reposer.

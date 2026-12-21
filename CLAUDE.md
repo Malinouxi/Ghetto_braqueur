@@ -27,7 +27,10 @@ la refonte « Modèles » (style low-poly détaillé) : mairie, église (`models
 cargo et *La Dolce Mafia* (`models/ships/`), voitures (`models/vehicles/<nom du .tres>.glb`,
 générées par `models/sources/cars.py` et `bikes.py` depuis les cotes des `.tres`, bateaux
 `models/boats/` par `boats.py`, aéronefs `models/aircraft/` par `aircraft.py`), chargées par
-`VehicleModel.model_path` ; matériau `peinture*` = couleur de la voiture). Chaque modèle est un script Python de
+`VehicleModel.model_path` ; matériau `peinture*` = couleur de la voiture ; sans Blender sous
+la main, `pip install bpy` dans un venv Python 3.13 fait tourner `cars.py` en ligne de
+commande : exécuter `lowpoly.py` puis `cars.py` avec `PROJECT` = le dépôt, `build_car(nom)`,
+`export_glb(chemin, objets)`). Chaque modèle est un script Python de
 `models/sources/` (outils communs `lowpoly.py` : `Builder`, `mat()`, `export_glb()` ; repère
 Blender +Y = avant = −Z dans Godot ; `.gdignore` : Godot ne les importe pas), lancé dans
 Blender : `exec(open(".../lowpoly.py").read())` puis le script, puis `export_glb(...)`.
@@ -50,7 +53,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Arguments de l'île (après `--`) : `--at=<lieu>` (lieux de `LANDMARKS` dans
   `island_layout.gd` : « Planque (Ghetto) », « Centre-ville », « Port », « Grande Plage »,
   « Pontons », « Les Hauts », « Îlot des Contrebandiers »...), `--hour=21.5`, `--yaw=90`, `--gps=<lieu>`,
-  `--map`, `--overview=x,z,hauteur,cap,inclinaison[,délai]` (caméra fixe, tout affiché à toute
+  `--map` (`--map=legende` : avec la légende), `--overview=x,z,hauteur,cap,inclinaison[,délai]` (caméra fixe, tout affiché à toute
   distance : ses appels de dessin ne veulent rien dire ; avec un délai, elle ne prend la main
   qu'après), `--etoiles=N` (recherchée, N étoiles, 2 s après le chargement), `--near=<type>[,distance]` (type de mobilier comme
   `feu` ou `cabine`, ou `vitrine`, `parking`, `pub`, `muret`, `grillage`, `barbele`, `saut`
@@ -624,6 +627,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   bornes de l'arcade : `InvadersGame`, `RacerGame` (logique pure), `ArcadePanel` (HUD, jeu en
   pause, `flags["record_arcade_*"]`), branchées par `Businesses.ARCADE_HINT` (caisse vide),
   tableau `Businesses.board`.
+- Retours (v1.8) : `MapLegend` (bouton « Légende » de la carte, `draw_icon`, capture
+  `--map=legende`), `SignFit` (enseigne à la largeur de sa façade : `fit(label, largeur)`,
+  `pixel_size`), panneaux et places tracées du `Garage` (`refresh_signs`, astuce par
+  `EventBus.tip_requested`), borne d'arcade publique (`Businesses.near_cabinet`,
+  `CABINET_PRICE`, `ArcadePanel.open(prix)`, `--near=borne`). Voitures des années 80 :
+  `VehicleData.shape` (silhouette Blender de `cars.py` : `CLASSICS`). Circulation
+  pendulaire : `Commute` (statique, d'après `DayNight.clock` : `density`, `max_cars`,
+  `pace`, `goal_zones`, `occupancy`, `parked`), `TrafficCar.commute_to`/`commuting`,
+  `Traffic.commute_goal`/`zone_center`, `ParkedCars.spot_used` (une place vide selon
+  l'heure : les tests qui veulent une voiture garée à une place donnée fixent
+  `DayNight.clock`).
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

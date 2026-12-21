@@ -6,7 +6,9 @@ extends Node3D
 ## Il y a des centaines de places sur l'île, mais seules les plus proches de
 ## l'héroïne reçoivent une voiture ; les autres sont retirées quand elle
 ## s'éloigne. Une fois posée, une voiture s'endort et ne coûte plus rien tant
-## qu'on ne la touche pas. Chaque place a toujours la même voiture (graine fixe).
+## qu'on ne la touche pas. Chaque place a toujours la même voiture (graine fixe),
+## quand elle en a une : selon l'heure, les voitures changent de quartier
+## (`spot_used`, Commute).
 
 const SPAWN_RADIUS := 110.0
 const DESPAWN_RADIUS := 150.0
@@ -84,8 +86,20 @@ func _tick(budget: int) -> void:
 			continue
 		if map.parking[idx].position.distance_to(center) < 5.0:
 			continue
+		if not spot_used(idx, DayNight.clock):
+			continue
 		_spawn(idx)
 		budget -= 1
+
+
+## La place a-t-elle une voiture à cette heure ? Les quartiers où l'on dort
+## se vident le jour, ceux où l'on travaille se vident la nuit (Commute). Une
+## place à véhicule imposé (voiturette du golf) est toujours prise.
+func spot_used(idx: int, hour: float) -> bool:
+	var spot := map.parking[idx]
+	if spot.model != &"":
+		return true
+	return Commute.parked(map.zones[spot.zone_index - 1].id, idx, hour)
 
 
 ## Réserve une place (voiture de mission) : la voiture garée là, s'il y en a

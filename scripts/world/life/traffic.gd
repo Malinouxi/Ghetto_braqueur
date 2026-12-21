@@ -12,7 +12,10 @@ extends Node3D
 ## direction d'arrivée à la fois, le plus ancien en attente d'abord.
 ##
 ## Le nombre de voitures dépend du quartier (ZoneData.traffic_density) et
-## de l'heure ; les modèles, de la richesse (comme les voitures garées).
+## de l'heure (Commute : pointes du matin et du soir, rues vides la nuit sauf
+## là où l'on sort) ; les modèles, de la richesse (comme les voitures garées).
+## Aux heures de pointe, la plupart des voitures vont vers le travail (le
+## matin) ou vers la maison (le soir) : `TrafficCar.commute_to`.
 
 const MAX_CARS := 14
 ## Part des voitures gardée sous une averse (Weather.rain = 1).
@@ -84,6 +87,10 @@ var _sample_road := PackedInt32Array()
 var _sample_s := PackedFloat32Array()
 var _sample_pos := PackedVector3Array()
 var _sample_weight := PackedFloat32Array()
+## Quartier de chaque échantillon (pour la densité selon l'heure).
+var _sample_zone: Array[StringName] = []
+## Centre de chaque quartier (moyenne de ses échantillons de route).
+var _zone_centers := {}
 var _sample_grid := {}
 var _timer := 0.0
 var _frame := 0
@@ -129,8 +136,8 @@ func refresh_now() -> void:
 	for car in _cars.duplicate():
 		if not car.vehicle.is_player_driven() and not car.vehicle.has_meta(&"mission"):
 			_remove(car)
-	var wanted := mini(_wanted_cars(), MAX_CARS)
-	for i in MAX_CARS * 3:
+	var wanted := mini(_wanted_cars(), max_cars())
+	for i in max_cars() * 3:
 		if car_count() >= wanted:
 			break
 		_spawn(null, 35.0)
@@ -197,18 +204,49 @@ func _tick() -> void:
 			continue
 		if car.vehicle.global_position.distance_to(_player_pos) > DESPAWN:
 			_remove(car)
-	var wanted := mini(_wanted_cars(), MAX_CARS)
+	var wanted := mini(_wanted_cars(), max_cars())
 	if car_count() < wanted:
 		_spawn(get_viewport().get_camera_3d(), SPAWN_NEAR)
 
 
+## Plafond de voitures autour d'elle à cette heure (plus haut aux pointes).
+func max_cars() -> int:
+	return Commute.max_cars(MAX_CARS, DayNight.clock)
+
+
 func _wanted_cars() -> int:
 	var total := 0.0
+	var hour := DayNight.clock
+	var factors := {}
 	for idx in _grid_near(_player_pos, SPAWN_FAR):
 		if _sample_pos[idx].distance_to(_player_pos) <= SPAWN_FAR:
-			total += _sample_weight[idx]
-	# La nuit, moins de monde sur les routes ; un peu moins sous la pluie.
-	return roundi(total * lerpf(1.0, 0.45, DayNight.night) * lerpf(1.0, RAIN_TRAFFIC, Weather.rain))
+			var zone := _sample_zone[idx]
+			if not factors.has(zone):
+				factors[zone] = Commute.density(zone, hour)
+			total += _sample_weight[idx] * float(factors[zone])
+	# Selon l'heure et le quartier (Commute) ; un peu moins sous la pluie.
+	return roundi(total * lerpf(1.0, RAIN_TRAFFIC, Weather.rain))
+
+
+## Où va une voiture qui part de `p` à cette heure : le centre du quartier de
+## travail (le matin) ou de maison (le soir) le plus proche. [] hors des pointes.
+func commute_goal(p: Vector3, hour: float) -> Array:
+	var best: Array = []
+	var best_d := INF
+	for zone: StringName in Commute.goal_zones(hour):
+		if not _zone_centers.has(zone):
+			continue
+		var c: Vector3 = _zone_centers[zone]
+		var d := c.distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = [c]
+	return best
+
+
+## Centre d'un quartier (moyenne de ses routes), ou Vector3.INF.
+func zone_center(zone: StringName) -> Vector3:
+	return _zone_centers.get(zone, Vector3.INF)
 
 
 func _spawn(camera: Camera3D, near: float) -> bool:
@@ -242,6 +280,17 @@ func _spawn(camera: Camera3D, near: float) -> bool:
 		car.setup(self, v, CharacterLook.random(style, _rng))
 		car.road = road
 		car.dir = 1 if _rng.randf() < 0.5 else -1
+		# Heure de pointe : la plupart vont dans le sens du flux.
+		var goal := commute_goal(p, DayNight.clock)
+		if not goal.is_empty():
+			car.commute_to = goal[0]
+			car.commuting = true
+			var ahead: Vector3 = lane_pose(road, 1, 0, _sample_s[idx])[1]
+			var toward := ahead.dot(car.commute_to - p) >= 0.0
+			var with_flow := _rng.randf() < Commute.FLOW_SHARE
+			car.dir = 1 if toward == with_flow else -1
+			if not with_flow:
+				car.commuting = false
 		car.lane = 0 if _lanes(road).size() == 1 or _rng.randf() < 0.65 else 1
 		car.s = _sample_s[idx]
 		if lane_closed(road, car.dir, car.lane, car.s, 8.0):
@@ -477,7 +526,14 @@ func choose_next(car: TrafficCar) -> void:
 		var pose := lane_pose(other, next_dir, 0, entry_s(other, next_dir))
 		var angle := heading.angle_to(pose[1])
 		options.append([other, next_dir])
-		weights.append(3.0 if angle < 0.5 else (1.5 if angle < 2.3 else 0.3))
+		var w := 3.0 if angle < 0.5 else (1.5 if angle < 2.3 else 0.3)
+		# Qui va au travail ou rentre chez soi prend la route qui y mène.
+		if car.commuting:
+			var to_goal := car.commute_to - (end_pose[0] as Vector3)
+			to_goal.y = 0.0
+			if to_goal.length() > 1.0:
+				w *= 1.0 + Commute.GOAL_PULL * maxf((pose[1] as Vector3).dot(to_goal.normalized()), 0.0)
+		weights.append(w)
 	if options.is_empty():
 		# Cul-de-sac : demi-tour.
 		car.next_road = car.road
@@ -507,7 +563,8 @@ func turn_speed(car: TrafficCar) -> float:
 ## sans dépasser ce que l'engin peut faire (voiturette de golf, scooter).
 func cruise_speed(car: TrafficCar) -> float:
 	# Route mouillée : on lève le pied (Weather.caution).
-	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper * Weather.caution()
+	# Aux heures de pointe, on se traîne (Commute.pace).
+	var road := float(SPEEDS.get(map.roads[car.road].type, 10.0)) * car.temper * Weather.caution() * Commute.pace(DayNight.clock)
 	return minf(road, car.vehicle.data.top_speed_kmh / 3.6 * 0.8)
 
 
@@ -985,6 +1042,7 @@ func _index_roads() -> void:
 			if _road_ok[entry[0]] == 1:
 				open.append(entry)
 		_node_roads[node] = open
+	var sums := {}
 	for i in map.roads.size():
 		if _road_ok[i] == 0:
 			continue
@@ -1002,7 +1060,12 @@ func _index_roads() -> void:
 				_sample_s.append(s)
 				_sample_pos.append(p)
 				_sample_weight.append(zone.traffic_density * SAMPLE_STEP / 150.0)
+				_sample_zone.append(zone.id)
+				var sum: Array = sums.get(zone.id, [Vector3.ZERO, 0])
+				sums[zone.id] = [sum[0] + p, sum[1] + 1]
 			s += SAMPLE_STEP
+	for id: StringName in sums:
+		_zone_centers[id] = sums[id][0] / float(sums[id][1])
 
 
 func _grid_near(p: Vector3, radius: float) -> PackedInt32Array:

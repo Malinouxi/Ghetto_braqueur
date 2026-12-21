@@ -70,6 +70,10 @@ var speed := 0.0
 var cruise := 12.0
 ## Caractère du conducteur : multiplie sa vitesse de croisière.
 var temper := 1.0
+## Heure de pointe : là où elle va (centre du quartier de travail ou de maison),
+## préféré aux carrefours (Traffic.choose_next).
+var commute_to := Vector3.ZERO
+var commuting := false
 ## Longueur approximative du carrefour à venir (m), pour les distances, et
 ## angle du virage (rad).
 var junction_length := 0.0

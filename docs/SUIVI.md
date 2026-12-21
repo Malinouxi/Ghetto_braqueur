@@ -29,9 +29,67 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
+| Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Rues : onze rues de plus au ghetto et aux Palmiers, version 1.7.0 ».
-834 tests, 0 échec.
+Dernier commit : « Retours (5/5) : circulation pendulaire, version 1.8.0 ».
+848 tests, 0 échec.
+
+## Jalon « Retours » (version 1.8.0)
+
+Demande du joueur : « Je ne comprends pas le garage. Ajoute une légende à la map. Où sont
+les bornes arcades avec mini-jeux ? L'écriture sur les bâtiments dépasse les bords. Il faut
+ajouter d'autres types de véhicules (coccinelle, 2CV, 4L...) et avoir une circulation qui
+s'adapte au créneau horaire (migration pendulaire). » Ses choix : le garage de la planque ;
+bornes jouables sans acheter l'arcade ; une fournée années 80 ; flux et heures de pointe.
+
+1. ✅ **Légende de la carte, enseignes** : `MapLegend` (bouton « Légende » de `MapScreen`,
+   `draw_icon(ci, at, clé)` reprend les icônes du radar et de la carte ; `--map=legende`).
+   `SignFit` (`text_width`, `pixel_size`, `fit`) : enseignes des boutiques, vitrines,
+   bâtiments publics et business à la largeur de leur façade ; panneaux des business
+   plaqués sur la façade (plus de panneau face caméra qui traversait les murs).
+2. ✅ **Garage de la planque** : panneau « GARAGE n/m » au-dessus de l'anneau, places tracées
+   au sol (lignes orange, numéros, « 5000 $ » sur les places à acheter), astuce `garage`
+   (`EventBus.tip_requested`, à moins de `TIP_RADIUS`), icône et compte sur la carte.
+3. ✅ **Borne d'arcade** : la borne du trottoir (`LandmarkModel.arcade_cabinet_local`) se joue
+   sans acheter : `Businesses.CABINET_PRICE` (1 $, `ArcadePanel.open(prix)`), gratuite à
+   elle ; `--near=borne`. La caisse de l'arcade achetée reste vidée au comptoir.
+4. ✅ **Huit voitures des années 80** (`data/vehicles` : `escarabajo`, `dos_caballos`,
+   `cuatro_ele`, `minimo`, `tiburon_diosa`, `golfo_gti`, `kombi_paz`, `meharito`), modèles
+   Blender (`VehicleData.shape` choisit la silhouette dans `cars.py` : `bug`, `deuche`,
+   `cuatro`, `mini`, `ds`, `hatch`, `combi`, `mehari`), réparties par quartier
+   (`vehicle_weights` des `data/zones`). Test `test_classic_cars_have_a_model_and_a_district`.
+5. ✅ **Circulation pendulaire** : `Commute` (statique, d'après `DayNight.clock`) : densité
+   par quartier et par heure (`density` : 0,12 à 0,18 la nuit, jusqu'à 1,55 à la pointe ;
+   `NIGHTLIFE` = centre, plage, marina gardent du monde le soir), plafond `max_cars` (14 →
+   `RUSH_CARS` 22 à la pointe), allure `pace` (× 0,78), flux `goal_zones` : le matin vers
+   le centre et le port, le soir vers le ghetto et les Palmiers ; 80 % des voitures
+   (`FLOW_SHARE`) partent dans le sens du flux (`TrafficCar.commute_to`, `commuting`) et
+   préfèrent aux carrefours la route qui y mène (`GOAL_PULL`). Stationnement :
+   `Commute.occupancy` (ghetto et Palmiers 95 % la nuit, 50 % le jour ; centre et port 95 %
+   le jour, 40 % la nuit) et `ParkedCars.spot_used` (seuil fixe par place : ce sont
+   toujours les mêmes qui partent). Midi garde la circulation d'avant.
+   Captures : 18 voitures en file à 8 h au centre-ville (588 appels de dessin, 539 à midi),
+   une seule à 3 h devant la planque.
+
+### À tester sur le téléphone (Retours, version 1.8.0)
+
+1. Carte plein écran, bouton « Légende » : toutes les icônes ont un nom ; toucher la légende
+   la ferme.
+2. Enseignes : supérettes, Paco, stands, bâtiments publics, business : le texte tient dans la
+   façade, plus rien ne dépasse ni ne traverse un mur.
+3. Garage de la planque : le panneau « GARAGE 0/2 », les places tracées et numérotées,
+   l'astuce en s'approchant ; ranger une voiture, le compte passe à 1/2 (et sur la carte).
+4. Arcade Galaxia sans l'avoir achetée : la borne sur le trottoir, « Jouer à la borne : 1 $ »,
+   une partie de chaque jeu ; achetée, la borne est gratuite.
+5. Les nouvelles voitures en ville : coccinelle et deuche au ghetto, Diosa dans Les Hauts,
+   combi et Meharito à la plage. En voler une de chaque : conduite, roues visibles, phares la
+   nuit, garage, atelier de Fredo.
+6. 8 h au centre-ville : beaucoup plus de voitures, qui arrivent du ghetto, bouchons aux
+   feux ; toujours 60 images par seconde ?
+7. 18 h : le flux s'inverse (vers le ghetto et les Palmiers).
+8. 3 h du matin : ghetto presque vide, un peu de monde au centre et sur le front de mer.
+9. Voitures garées : le ghetto à moitié vide en journée, plein la nuit ; l'inverse au
+   centre-ville.
 
 ## Jalon « Rues » (version 1.7.0)
 
