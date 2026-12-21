@@ -67,7 +67,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>[,vue]` (panneau de proposition, les missions requises comptées faites ; `vue` : devant le donneur, sans le panneau), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--raid=<id>` (raid lancé sur ce business, elle à 30 m), `--turf=N[,guerre|,carte]` (à 10 m des guetteurs du secteur N ; `guerre` : la guerre lancée ; `carte` : la carte des territoires), `--cabine[=<défi>]` (devant une cabine qui sonne ; avec un défi de `data/challenges` : lancé), `--near=cassette`, `--near=flamant`, `--cassettes=N` (les N premières cassettes trouvées), `--equipe=N[,voiture]` (N équipiers devant elle, caméra face à elle ; `voiture` : elle monte dans une berline, ils la rejoignent), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
-  `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause),
+  `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause), `--carnet` (son carnet), `--cadran` (cadran d'une cabine),
   `--reglages` (ses réglages), `--arme=<id>[,tir[=secondes]]` (une arme en main avec
   des munitions ; elle tire droit devant 2 s après le chargement), `--degats[=boum]` (une berline cabossée et une en feu devant
   elle ; `boum` : elle saute tout de suite), `--no-shadows`, `--weather=pluie|brouillard|beau`
@@ -540,6 +540,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `MusicDirector.ensure_song`, jouées au volant : `radio_for`, `Settings.radio`,
   `next_station`, bouton « Radio » du HUD), `break_flamingo(i)` (`flags["flamants"]`), la
   vengeance `build_fortuna` (job `fortuna`, `fortuna_refusal`) → arme `pistolet_or`.
+  Carnet (étape 3) : `Stats` (« Carnet » de l'île : `flags["stat_*"]`, `add`, `travel`,
+  `mode_of`, écouteurs de l'`EventBus`, `notebook(info)`), `Completion` (`WEIGHTS`,
+  `items`/`percent(info)`, `info_for(world)`), page « Carnet » de `PauseMenu` ; cadran
+  `PhoneDial` (HUD, « Composer un numéro » devant une cabine) → `Cheats.dial` (« Triche »,
+  `CODES`, `digits` du clavier, `flags["tricheuse"]`, `IslandWorld.spawn_vehicle`).
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

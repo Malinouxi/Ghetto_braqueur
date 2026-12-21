@@ -96,6 +96,8 @@ func _exit_tree() -> void:
 ## Pose ce qui reste de la collection (après la lecture de la sauvegarde).
 func setup(island: IslandMap) -> void:
 	map = island
+	# Préparé même s'ils sont tous cassés (la pluie de flamants, 555-FLAMANT).
+	flamingo_mesh()
 	for i in map.cassettes.size():
 		if not has_cassette(i):
 			_add_cassette(i)

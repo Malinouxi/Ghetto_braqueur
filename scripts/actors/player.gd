@@ -59,6 +59,7 @@ const HOIST_REACH := 0.9
 const LADDER_REACH := 1.8
 ## Échelle d'un toit (J7) : au pied et au sommet.
 const CLIMB_HINT := "Grimper sur le toit"
+const DIAL_HINT := "Composer un numéro"
 const DESCEND_HINT := "Descendre l'échelle"
 const CLIMB_SPEED := 1.8
 const SINK_LINES: Array[String] = [
@@ -634,6 +635,14 @@ func _update_interaction() -> void:
 		_set_hint(Bribe.HINT % Bribe.current_price())
 		if Input.is_action_just_pressed(&"interact"):
 			Bribe.pay()
+		return
+	# Devant une cabine qui marche : composer un numéro (Cabines 3/6 : les
+	# codes de triche).
+	if map and PhoneDial.current and Bribe.booth_near(map, global_position) >= 0:
+		_nearby_vehicle = null
+		_set_hint(DIAL_HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			PhoneDial.current.open()
 		return
 	if _update_roof_ladder():
 		return

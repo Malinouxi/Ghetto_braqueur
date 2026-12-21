@@ -13,6 +13,7 @@ extends Node3D
 ## --at=<lieu> (ex. --at=Centre-ville), --hour=<heure>, --yaw=<degrés>,
 ## --gps=<lieu> (destination du GPS), --map (ouvre la carte, géré par le HUD),
 ## --titre (écran titre), --pause (menu pause), --reglages (ses réglages),
+## --carnet (le carnet du menu pause), --cadran (le cadran d'une cabine),
 ## --overview=x,z,hauteur,cap,inclinaison[,délai] (vue aérienne fixe, tout
 ## affiché ; avec un délai en secondes, elle ne prend la main qu'ensuite),
 ## --near=<objet>[,distance] (se place devant l'objet de ce type le plus proche,
@@ -90,6 +91,9 @@ var squad: Squad
 var payphones: PayphoneCalls
 ## Cassettes et flamants de Don Fortuna (Cabines 2/6).
 var collection: Collection
+## Le carnet et les codes de triche (Cabines 3/6).
+var stats: Stats
+var cheats: Cheats
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -283,6 +287,14 @@ func _ready() -> void:
 	collection.world = self
 	add_child(collection)
 	collection.setup(map)
+	stats = Stats.new()
+	stats.name = "Carnet"
+	stats.world = self
+	add_child(stats)
+	cheats = Cheats.new()
+	cheats.name = "Triche"
+	cheats.world = self
+	add_child(cheats)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -365,11 +377,19 @@ func _ready() -> void:
 	# l'état des lumières un peu après (voir DayNight.refresh_lights).
 	get_tree().create_timer(1.0).timeout.connect(day_night.refresh_lights)
 	var args := OS.get_cmdline_user_args()
-	if args.has("--pause") or args.has("--reglages"):
-		# Captures : menu pause (et ses réglages) ouvert.
+	if args.has("--pause") or args.has("--reglages") or args.has("--carnet"):
+		# Captures : menu pause (et ses réglages, ou le carnet) ouvert.
 		$HUD.pause_menu.open()
 		if args.has("--reglages"):
 			$HUD.pause_menu._on_settings()
+		if args.has("--carnet"):
+			$HUD.pause_menu._on_notebook()
+	if args.has("--cadran") and PhoneDial.current:
+		# Captures : le cadran d'une cabine, un code à moitié composé.
+		PhoneDial.current.open()
+		for d in "555-3526":
+			if d != "-":
+				PhoneDial.current.press(d)
 	if TitleScreen.wanted_at_launch():
 		show_title()
 	elif resumed:
@@ -1211,6 +1231,11 @@ func _spawn_vehicle(index: int) -> void:
 	var data := load(paths[index % paths.size()]) as VehicleData
 	if data == null:
 		return
+	spawn_vehicle(data)
+
+
+## Un véhicule devant la caméra (menu Debug, code de triche 555-TANK).
+func spawn_vehicle(data: VehicleData) -> Vehicle:
 	var yaw := player.camera_rig.yaw
 	var forward := Basis(Vector3.UP, yaw) * Vector3.FORWARD
 	var at := actor().global_position + forward * (12.0 if data.is_aircraft() else 7.0)
@@ -1220,12 +1245,13 @@ func _spawn_vehicle(index: int) -> void:
 		var water := water_near(actor().global_position, forward)
 		if water == Vector3.INF:
 			EventBus.toast_requested.emit("Pas assez d'eau par ici pour un bateau.")
-			return
+			return null
 		xf = Transform3D(Basis(Vector3.UP, yaw), water + Vector3.UP * 0.3)
 	var v := VehicleCatalog.instantiate(data)
 	v.transform = xf
 	add_child(v)
 	_remember(v)
+	return v
 
 
 func _debug_damage(now: bool) -> void:

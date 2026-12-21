@@ -25,9 +25,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
-| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 et 2 sur 6 faites) |
+| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 3 sur 6 faites) |
 
-Dernier commit : « Cabines (2/6) : cassettes et flamants ».
+Dernier commit : « Cabines (3/6) : le carnet et les codes de triche ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
 1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
@@ -85,6 +85,24 @@ décembre : défis, collection, carnet, donneurs annexes.
    (dégâts ×1,5, munitions chez Paco) ; ratée, la vengeance revient 5 minutes plus tard.
    Captures `--near=cassette`, `--near=flamant`, `--cassettes=N` (les N premières trouvées).
    13 tests (`test_collection`).
+3. ✅ **Le carnet et les codes de triche.** Bouton « Carnet » du menu pause : **jeu complété
+   en %** (`Completion` : missions 40, territoires 10, cassettes 8, courses 8, business 8,
+   défis 6, sauts uniques 6, flamants et Don Fortuna 4 ; une ligne à moitié faite compte à
+   moitié), chaque ligne « fait / total », puis les compteurs (`Stats`, nœud « Carnet »,
+   `flags["stat_*"]`) : kilomètres à pied (et à la nage), sur la route, en bateau, dans les
+   airs, véhicules « empruntés » (chacun une fois), « Gens renversés : 214. Excuses
+   présentées : 0. », passants tués, policiers abattus, polices semées, arrestations,
+   hôpital, boutiques braquées, véhicules partis en fumée, plus gros combo. **Cadran des
+   cabines** : devant une cabine qui marche (pas recherchée avec Lebœuf joignable : le pot-
+   de-vin passe d'abord), « Composer un numéro » ouvre le `PhoneDial` (jeu en pause, touches
+   avec les lettres, Effacer, Appeler, Raccrocher ; chiffres et Entrée au clavier).
+   `Cheats` (« Triche ») : **555-PLUIE** (la pluie, encore une fois : le temps normal),
+   **555-TANK** (le véhicule le plus blindé devant elle), **555-FLAMANT** (24 flamants qui
+   tombent du ciel), **555-PIOU** (les passants ont des armes : un coup de feu, et les quatre
+   plus proches sortent un pistolet ; encore une fois : plus), **555-ZEN** (plus aucune
+   étoile) ; faux numéro : « n'est pas attribué », 911 : musique d'attente. Une triche marque
+   la partie : « Tricheuse » dans le carnet, rien n'est bloqué. Captures `--carnet`,
+   `--cadran`. 14 tests (`test_notebook`), 732 en tout.
 
 ## Les Affaires : avancement
 

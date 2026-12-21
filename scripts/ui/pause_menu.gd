@@ -13,6 +13,9 @@ var settings: SettingsPanel
 var _panel: Control
 var _info: Label
 var _map_button: Button
+## Le carnet (Cabines 3/6) : compteurs et pourcentage de jeu complété.
+var _notebook: Control
+var _notebook_text: RichTextLabel
 
 
 func _ready() -> void:
@@ -55,6 +58,9 @@ func _ready() -> void:
 	_map_button = UiStyle.button("Carte")
 	_map_button.pressed.connect(_on_map)
 	box.add_child(_map_button)
+	var notebook := UiStyle.button("Carnet")
+	notebook.pressed.connect(_on_notebook)
+	box.add_child(notebook)
 	var tune := UiStyle.button("Réglages")
 	tune.pressed.connect(_on_settings)
 	box.add_child(tune)
@@ -65,6 +71,8 @@ func _ready() -> void:
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit)
 
+	_build_notebook()
+
 	settings = SettingsPanel.new()
 	settings.name = "Reglages"
 	add_child(settings)
@@ -72,7 +80,7 @@ func _ready() -> void:
 
 
 func is_open() -> bool:
-	return _panel.visible or settings.visible
+	return _panel.visible or settings.visible or _notebook.visible
 
 
 ## Ouvre la pause (sauf si un autre menu a déjà arrêté le jeu).
@@ -92,6 +100,7 @@ func close() -> void:
 		return
 	_panel.visible = false
 	settings.visible = false
+	_notebook.visible = false
 	get_tree().paused = false
 
 
@@ -108,6 +117,57 @@ func _info_text() -> String:
 func _on_map() -> void:
 	close()
 	map_requested.emit()
+
+
+func _build_notebook() -> void:
+	_notebook = Control.new()
+	_notebook.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_notebook.mouse_filter = Control.MOUSE_FILTER_STOP
+	_notebook.add_to_group(TouchControls.BLOCKER_GROUP)
+	_notebook.visible = false
+	add_child(_notebook)
+	_notebook.add_child(UiStyle.dim(0.6))
+	var panel := UiStyle.panel()
+	_notebook.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	box.add_child(UiStyle.neon_title("CARNET", 44))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(820, 470)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	_notebook_text = RichTextLabel.new()
+	_notebook_text.bbcode_enabled = true
+	_notebook_text.fit_content = true
+	_notebook_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_notebook_text.add_theme_font_size_override("normal_font_size", 22)
+	_notebook_text.add_theme_font_size_override("bold_font_size", 22)
+	_notebook_text.mouse_filter = Control.MOUSE_FILTER_PASS
+	scroll.add_child(_notebook_text)
+	var back := UiStyle.button("Retour")
+	back.pressed.connect(_on_notebook_closed)
+	box.add_child(back)
+
+
+## Le texte du carnet : une ligne par compteur, la valeur en couleur.
+static func notebook_text(lines: Array) -> String:
+	var out := PackedStringArray()
+	for line: Array in lines:
+		var color := "#ff5ac0" if line[0] == "Tricheuse" else "#ffd447"
+		out.append("%s : [color=%s][b]%s[/b][/color]" % [line[0], color, line[1]])
+	return "\n".join(out)
+
+
+func _on_notebook() -> void:
+	_notebook_text.text = notebook_text(Stats.notebook(Completion.info_for(IslandWorld.current)))
+	_panel.visible = false
+	_notebook.visible = true
+
+
+func _on_notebook_closed() -> void:
+	_notebook.visible = false
+	_panel.visible = true
 
 
 func _on_settings() -> void:
@@ -133,7 +193,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle() -> void:
-	if settings.visible:
+	if _notebook.visible:
+		_on_notebook_closed()
+	elif settings.visible:
 		settings.close()
 	elif is_open():
 		close()

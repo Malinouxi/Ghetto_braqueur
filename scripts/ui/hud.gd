@@ -153,6 +153,8 @@ func _ready() -> void:
 	add_child(Pager.new())
 	add_child(MissionHud.new())
 	add_child(WorkshopMenu.new())
+	# Cadran des cabines (Cabines 3/6).
+	add_child(PhoneDial.new())
 	tutorial = Tutorial.new()
 	tutorial.name = "Astuces"
 	add_child(tutorial)
