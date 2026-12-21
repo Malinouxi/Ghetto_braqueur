@@ -76,6 +76,9 @@ const RACKET_LINES: Array[String] = [
 	"« Pas le visage ! Prends le portefeuille, pas le visage ! »",
 ]
 
+## Points où ses gars s'installent dans ses secteurs.
+const HER_CREW_POINTS: Array[StringName] = [&"perron", &"mur"]
+
 var map: IslandMap
 ## Pour savoir si une boutique est ouverte (facultatif : tout est ouvert sans).
 var shops: Shops
@@ -350,7 +353,12 @@ func _roll_points(budget: int, camera: Camera3D, room := MAX_SEATED) -> int:
 		if style == &"":
 			style = StringName(zone.pedestrian_styles[_rng.randi() % zone.pedestrian_styles.size()])
 		var ped := _take(zone, &"point")
-		ped.reset(CharacterLook.random(style, _rng), point.position, point.yaw)
+		var look := CharacterLook.random(style, _rng)
+		# Ses gars (Les Affaires 3/6) sur les perrons et contre les murs de ses
+		# secteurs.
+		if HER_CREW_POINTS.has(point.kind) and Turf.owns_at(point.position.x, point.position.z):
+			look = Turf.crew_look(look)
+		ped.reset(look, point.position, point.yaw)
 		_point_user[idx] = ped
 		ped.start_using(idx, use_duration(idx) * _rng.randf_range(0.3, 1.0))
 		budget -= 1

@@ -221,11 +221,13 @@ func _step_attack(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 		if may_shoot and shot_cd <= 0.0 and crew.may_fire(self):
 			shots += 1
 			crew.fire(self, heroine)
-			if shots >= BURST:
+			# Pistolet-mitrailleur (crew.rapid) : rafales deux fois plus longues et serrées.
+			var rapid := crew.rapid
+			if shots >= BURST * (2 if rapid else 1):
 				shots = 0
 				shot_cd = randf_range(1.0, 1.8) * (0.6 if boss else 1.0)
 			else:
-				shot_cd = randf_range(SHOOT_INTERVAL.x, SHOOT_INTERVAL.y) * (0.6 if boss else 1.0)
+				shot_cd = randf_range(SHOOT_INTERVAL.x, SHOOT_INTERVAL.y) * (0.6 if boss else 1.0) * (0.35 if rapid else 1.0)
 		# Trop loin pour être précis : il avance quand même un peu.
 		if d > KEEP_DISTANCE * 2.0 and shot_cd > 0.4:
 			_move_to(heroine, RUN_SPEED * 0.5, delta, true, KEEP_DISTANCE)

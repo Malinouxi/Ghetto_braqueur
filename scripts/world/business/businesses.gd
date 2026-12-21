@@ -375,11 +375,12 @@ func raid_refusal(hour: float) -> String:
 
 
 ## Ses business qui ont de l'argent dans la caisse (un business vide
-## n'intéresse personne).
+## n'intéresse personne), hors de ses secteurs (ses gars veillent).
 func _raid_candidates() -> Array[BusinessData]:
 	var out: Array[BusinessData] = []
 	for b in list:
-		if owns(b.id) and cash_in(b.id) > 0 and counters.get(b.id, Vector3.INF) != Vector3.INF:
+		var at: Vector3 = counters.get(b.id, Vector3.INF)
+		if owns(b.id) and cash_in(b.id) > 0 and at != Vector3.INF and not Turf.owns_at(at.x, at.z):
 			out.append(b)
 	return out
 

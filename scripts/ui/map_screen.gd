@@ -279,6 +279,7 @@ func _draw_map() -> void:
 	var painter := world.map_painter
 	var rect := Rect2(to_screen(painter.origin), painter.size_m * _zoom)
 	_canvas.draw_texture_rect(world.map_texture, rect, false)
+	_draw_turfs()
 	_draw_search_zone()
 	var font := ThemeDB.fallback_font
 	var gps := world.gps
@@ -358,6 +359,27 @@ func _draw_businesses(font: Font) -> void:
 			var text := "%d $" % cash
 			_canvas.draw_string_outline(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 			_canvas.draw_string(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Businesses.PINK)
+
+
+## Couche « Territoires » (Les Affaires 3/6) : les secteurs aux couleurs de
+## leur bande (bleu Requins, turquoise Barracudas, rose à elle), leur nom en
+## zoomant.
+func _draw_turfs() -> void:
+	if world.turf == null:
+		return
+	var font := ThemeDB.fallback_font
+	for n in Turf.count():
+		var r := Turf.rect(n)
+		var color: Color = Turf.COLORS[Turf.gang_of(n)]
+		var screen := Rect2(to_screen(r.position), r.size * _zoom)
+		_canvas.draw_rect(screen, Color(color, 0.16))
+		_canvas.draw_rect(screen, Color(color, 0.7), false, 2.0)
+		if _zoom < NAMES_ZOOM:
+			continue
+		var text := Turf.turf_name(n)
+		var pos := screen.position + Vector2(6, 20)
+		_canvas.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, OUTLINE)
+		_canvas.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color.lightened(0.35))
 
 
 func _service_named(landmark_name: String) -> IslandMap.Service:

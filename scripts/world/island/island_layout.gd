@@ -381,6 +381,25 @@ const SERVICES: Array[Dictionary] = [
 	{"kind": &"foodtruck", "name": "Food truck Cubano", "near": "Grande Plage", "distance": 70.0},
 ]
 
+## Territoires (Les Affaires 3/6) : les secteurs du ghetto, du port et du
+## centre-ville, des rectangles (x, z, largeur, profondeur) tracés sur les
+## rues ; `gang` : à qui ils sont au début (&"chispa" : à elle, la rue de la
+## planque). Non typé exprès (voir PropMeshes.TOWELS).
+const TURFS := [
+	{"name": "Chez Chucho", "rect": Rect2(-655, 50, 265, 190), "gang": &"chispa"},
+	{"name": "Los Bloques", "rect": Rect2(-860, -420, 205, 370), "gang": &"requins"},
+	{"name": "La Avenida", "rect": Rect2(-655, -420, 265, 470), "gang": &"requins"},
+	{"name": "Las Cuadras", "rect": Rect2(-860, -50, 205, 290), "gang": &"requins"},
+	{"name": "El Cuartel", "rect": Rect2(-1000, 240, 520, 280), "gang": &"requins"},
+	{"name": "Los Muelles", "rect": Rect2(-1300, -760, 440, 300), "gang": &"barracudas"},
+	{"name": "Los Almacenes", "rect": Rect2(-1300, -460, 440, 300), "gang": &"barracudas"},
+	{"name": "El Carguero", "rect": Rect2(-1300, -160, 440, 300), "gang": &"barracudas"},
+	{"name": "Plaza Mayor", "rect": Rect2(-480, 240, 355, 180), "gang": &"requins"},
+	{"name": "Las Galerías", "rect": Rect2(-125, 240, 555, 180), "gang": &"barracudas"},
+	{"name": "Calle del Arcade", "rect": Rect2(-480, 420, 355, 230), "gang": &"requins"},
+	{"name": "La Banca", "rect": Rect2(-125, 420, 555, 230), "gang": &"barracudas"},
+]
+
 ## Golf du Flamant Rose (J6, GolfCourse) : six trous au sud de l'Avenue du
 ## Flamant Rose, chacun [départ, green] ; le club-house au bout de l'avenue,
 ## face à elle.

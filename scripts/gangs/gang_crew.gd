@@ -38,6 +38,8 @@ var kill_text := "Abattue par les Requins du Bitume"
 var style := &"requins"
 ## Postés sur un terre-plein (le quai du port) plutôt que sur des trottoirs.
 var open_ground := false
+## Rafales (Les Affaires 3/6 : la dernière vague d'une guerre de territoire).
+var rapid := false
 
 var _player: Player
 var _heroine := Vector3.ZERO

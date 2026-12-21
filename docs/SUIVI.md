@@ -24,9 +24,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Les Affaires (plan « Fun ») | en cours : étapes 1 et 2 sur 6 faites (business, caisse à vider, raids) |
+| Les Affaires (plan « Fun ») | en cours : étapes 1 à 3 sur 6 faites (business, caisse à vider, raids, territoires) |
 
-Dernier commit : « Les Affaires (2/6) : les Requins rackettent ses business, le bipeur ».
+Dernier commit : « Les Affaires (3/6) : territoires ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
 (version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
@@ -58,6 +58,20 @@ place** (récupération), plus de versement automatique (le port garde le sien).
    loin), puis chasser la bande : prime de 300 $, caisse intacte. Trop tard, morte ou
    arrêtée : pas de « Réessayer », les Requins repartent avec la caisse et le néon reste
    éteint jusqu'au lendemain. Capture `--raid=<id>`. 7 tests (`test_business_raids`), 640 en tout.
+3. ✅ **Territoires.** Douze secteurs (`L.TURFS`) : Chez Chucho (à elle), cinq aux Requins
+   (ghetto, Plaza Mayor, Calle del Arcade), six aux Barracudas (port, Las Galerías, La
+   Banca). Dans un secteur ennemi, trois guetteurs au coin de la rue (arme à la main, ils
+   la surveillent à 14 m) ; abattus : la **guerre**, sans seconde chance : trois vagues
+   (4, 5 puis 6 gars, la dernière en rafales) qui arrivent à 45-100 m, puis 45 s à tenir le
+   secteur (dix secondes dehors au plus) ; gagnée : 500 $, le secteur en rose. Chaque
+   secteur pris rapporte 100 $ par jour, mis de côté par Chucho (plafond trois jours),
+   payés quand elle dort à la planque. Ses gars en blouson rose sur les perrons et contre
+   les murs de ses secteurs ; pas de racket de ses business chez elle. Contre-attaque
+   quatre jours sur dix (10 h à 23 h, à moins de 300 m d'un secteur pris, pas en mission
+   ni à plus de deux étoiles) : bipeur, cinq minutes pour chasser cinq gars, sinon le
+   secteur est perdu. Tout prendre : « Reine du ghetto », 5 000 $. Carte : secteurs aux
+   couleurs des bandes, noms en zoomant. Capture `--turf=N[,guerre|,carte]`. 18 tests
+   (`test_turf`), 658 en tout.
 
 ## Bitume : avancement
 

@@ -137,6 +137,10 @@ func rest() -> bool:
 	if world:
 		world.day_night.set_hour(wake.x)
 	GameState.heal(GameState.MAX_HEALTH)
+	# La part des quartiers (Les Affaires 3/6), mise de côté par Chucho.
+	var share := Turf.collect()
+	if share > 0:
+		EventBus.toast_requested.emit("Chucho a mis de côté ta part des quartiers : +%d $." % share)
 	var saved := SaveGame.save(wake.x)
 	EventBus.game_saved.emit(saved)
 	return saved

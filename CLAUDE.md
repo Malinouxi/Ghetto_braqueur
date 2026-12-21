@@ -64,7 +64,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--eboueurs` (un camion poubelle part devant elle), `--urgence=feu|malaise|bagarre` (une urgence devant elle, secours lancés ; ou une histoire : `voleur`, `montres`, `mariage`, `predicateur`, `tournage`), `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--raid=<id>` (raid lancé sur ce business, elle à 30 m), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
+  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>` (panneau de proposition), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--raid=<id>` (raid lancé sur ce business, elle à 30 m), `--turf=N[,guerre|,carte]` (à 10 m des guetteurs du secteur N ; `guerre` : la guerre lancée ; `carte` : la carte des territoires), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause),
@@ -501,6 +501,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   bande `racket` posée dès le départ, gérant mains en l'air ; perdu (`mission_ended`) :
   caisse vidée, `eteint` = jour. Lieu de mission `affaire:<id>` (`MissionRun.resolve`).
   Bipeur : `EventBus.pager_message(numéro, texte)` → `Pager` (HUD), son `bipeur`.
+  Territoires (Les Affaires 3/6) : `Turf` (« Territoires » de l'île, `Turf.current`,
+  `IslandWorld.turf`) : secteurs `L.TURFS` (rectangles), bande `gang_of(n)` (`flags["turf_<n>"]`,
+  sinon celle du plan ; `give_to`), `sector_at`/`owns_at`, places des trottoirs `spots` et coin
+  `posts` par secteur ; guetteurs (`update_loiterers`) puis guerre `build_war` (job `turf` :
+  trois `StepEliminate` (`rapid` à la dernière), `StepHold`) ; contre-attaque `attack_hour`,
+  `try_attack`, `build_defense` (job `turf_defense`, `StepEliminate.time_limit`) ; revenu
+  `accrue`/`collect` (`Hideout.rest`) ; `crew_look` (passants roses des points `perron`/`mur`) ;
+  lieu de mission `turf:<n>` (`rally_point`) ; `check_queen`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

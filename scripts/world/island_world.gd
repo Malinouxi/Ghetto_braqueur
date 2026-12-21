@@ -85,6 +85,7 @@ var workshop: Workshop
 var garage: Garage
 ## Les business à vendre (Les Affaires 1/6).
 var businesses: Businesses
+var turf: Turf
 var gps: Gps
 ## Carte dessinée (radar et carte plein écran).
 var map_painter: IslandMapImage
@@ -260,6 +261,10 @@ func _ready() -> void:
 	businesses.name = "Affaires"
 	businesses.setup(map)
 	add_child(businesses)
+	turf = Turf.new()
+	turf.name = "Territoires"
+	turf.setup(map)
+	add_child(turf)
 	jobs = Jobs.new()
 	jobs.name = "Jobs"
 	jobs.missions = missions
@@ -479,6 +484,11 @@ func _apply_command_line() -> void:
 			# Captures : les Requins rackettent un de ses business (à elle,
 			# caisse pleine), elle arrive à 30 m, le bipeur vient de sonner.
 			get_tree().create_timer(1.0).timeout.connect(_debug_raid.bind(arg.trim_prefix("--raid=")))
+		elif arg.begins_with("--turf="):
+			# Captures : au bord d'un secteur ennemi, ses guetteurs au coin de
+			# la rue (`--turf=2` ; `,guerre` : la guerre lancée ; `,carte` : la
+			# carte des territoires).
+			get_tree().create_timer(1.0).timeout.connect(_debug_turf.bind(arg.trim_prefix("--turf=").split(",")))
 		elif arg.begins_with("--combo"):
 			# Captures : en berline lancée sur la route, un combo de cascades en
 			# cours (`--combo=nitro` : nitro monté et lancé).
@@ -751,6 +761,37 @@ func _debug_raid(id: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	businesses.start_raid(b, rng)
+
+
+func _debug_turf(args: PackedStringArray) -> void:
+	var n := int(args[0])
+	if turf == null or n < 0 or n >= Turf.count():
+		push_warning("--turf : secteur inconnu « %s »" % args[0])
+		return
+	# Deux secteurs déjà à elle, pour la carte.
+	Turf.give_to(0 if n != 0 else 1, Turf.CHISPA)
+	Turf.give_to(3 if n != 3 else 2, Turf.CHISPA)
+	var post := turf.posts[n]
+	turf._spawn_loiter(n)
+	# À 10 m du coin, face aux guetteurs.
+	var away := Vector3(1, 0, 0)
+	for q: Vector3 in turf.spots[n]:
+		var d := q.distance_to(post)
+		if d > 8.0 and d < 14.0:
+			away = (q - post).normalized()
+			break
+	var at := post + away * 10.0
+	at.y = map.ground_at(at.x, at.z) + 0.1
+	player.place(Transform3D(Basis.looking_at(post - at, Vector3.UP), at))
+	player.camera_rig.yaw = atan2(at.x - post.x, at.z - post.z)
+	player.camera_rig.snap()
+	if args.has("guerre"):
+		turf._drop_loiter()
+		turf.start_war(n)
+	if args.has("carte"):
+		var screen := find_child("Carte", true, false) as MapScreen
+		if screen:
+			screen.open()
 
 
 func _debug_workshop(parts := false) -> void:
