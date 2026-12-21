@@ -353,6 +353,7 @@ func _draw_map() -> void:
 	for shop in world.map.shops:
 		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
 	_draw_businesses(font)
+	_draw_garage(font)
 	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.
 	if world.missions:
 		for g: MissionGiver in world.missions.givers.values():
@@ -389,6 +390,21 @@ func _draw_businesses(font: Font) -> void:
 			var text := "%d $" % cash
 			_canvas.draw_string_outline(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
 			_canvas.draw_string(font, at + Vector2(13, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Businesses.PINK)
+
+
+## Le garage de la planque (Retours 2/5) : un carré orange à l'anneau, le
+## nombre de voitures rangées à côté.
+func _draw_garage(font: Font) -> void:
+	var garage := world.garage
+	if garage == null or garage.slots.is_empty():
+		return
+	var at := to_screen(Vector2(garage.bay.origin.x, garage.bay.origin.z)) + Vector2(-16, 16)
+	MapLegend.draw_stored_car(_canvas, at, 1.1)
+	var stored := Garage.records().size()
+	if stored > 0:
+		var text := "%d/%d" % [stored, mini(Garage.capacity(), garage.slots.size())]
+		_canvas.draw_string_outline(font, at + Vector2(-14 - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, OUTLINE)
+		_canvas.draw_string(font, at + Vector2(-14 - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Garage.BAY_COLOR)
 
 
 ## Couche « Territoires » (Les Affaires 3/6) : les secteurs aux couleurs de

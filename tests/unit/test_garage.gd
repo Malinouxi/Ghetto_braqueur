@@ -242,3 +242,39 @@ func test_parked_cars_keep_off() -> void:
 		assert_true(parked.is_reserved(idx), "place %d gardée pour elle" % idx)
 	assert_false(parked.is_reserved(3), "les autres restent à la ville")
 	g.free()
+
+
+## Retours (2/5) : un garage qui se comprend : compteur, places numérotées,
+## prix des places à acheter, astuce en passant devant.
+func test_signs_and_tip() -> void:
+	GameState.new_game()
+	var g := _garage()
+	assert_eq(g._sign.text, "GARAGE\n0/2", "compteur vide")
+	assert_eq(g._slot_labels.size(), g.slots.size(), "un numéro par place peinte")
+	assert_eq(g._slot_labels[0].text, "1")
+	assert_eq(g._slot_labels[1].text, "2")
+	assert_eq(g._slot_labels[2].text, "%d $" % Garage.AGRANDIR_PRICE, "les places à acheter montrent leur prix")
+	var v := _car(g.bay.origin + Vector3(0, 0.4, 0))
+	assert_true(g.store(v)[0], "rangée")
+	g.refresh_signs()
+	assert_eq(g._sign.text, "GARAGE\n1/2", "le compteur suit")
+	GameState.flags[Garage.PLACES_FLAG] = Garage.MAX_PLACES
+	g.refresh_signs()
+	assert_eq(g._slot_labels[2].text, "3", "agrandi : la place est à elle")
+	# L'astuce, en passant à côté de l'anneau.
+	var tips: Array[StringName] = []
+	var on_tip := func(id: StringName) -> void: tips.append(id)
+	EventBus.tip_requested.connect(on_tip)
+	var player := Node3D.new()
+	player.add_to_group(&"player")
+	player.position = g.bay.origin + Vector3(Garage.TIP_RADIUS + 5.0, 0, 0)
+	add_node(player)
+	g._timer = 0.0
+	g._physics_process(1.0)
+	assert_true(tips.is_empty(), "pas de loin")
+	player.position = g.bay.origin + Vector3(5.0, 0, 0)
+	g._timer = 0.0
+	g._physics_process(1.0)
+	EventBus.tip_requested.disconnect(on_tip)
+	assert_eq(tips, [&"garage"] as Array[StringName], "astuce près de l'anneau")
+	assert_true(Tutorial.TIPS.has(&"garage"), "le texte de l'astuce existe")

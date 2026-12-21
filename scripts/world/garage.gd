@@ -38,6 +38,12 @@ const TICK := 0.4
 ## Le carrossier prend la moitié du prix de Fredo.
 const REPAIR_SHARE := 0.5
 const BAY_COLOR := Color(1.0, 0.55, 0.15)
+## Retours (2/5) : astuce quand elle passe à moins de TIP_RADIUS de l'anneau,
+## places peintes au sol (largeur, longueur).
+const TIP_RADIUS := 18.0
+const SLOT_SIZE := Vector2(2.4, 5.6)
+const LINE := 0.14
+const LOCKED_COLOR := Color(0.55, 0.5, 0.45)
 const REFUSE_POLICE := "Une voiture de police devant la laverie ? Chucho va faire une attaque."
 const REFUSE_CRAFT := "Le garage, c'est pour les voitures. Ton bateau, tu le gares à la marina."
 const REFUSE_MISSION := "Celle-là, on t'attend avec. Range-la après."
@@ -59,6 +65,9 @@ var _cars := {}
 ## Voitures reprises (plus rangées), effacées quand elle est loin.
 var _released: Array[Vehicle] = []
 var _timer := 0.0
+## Panneau au-dessus de l'anneau (« GARAGE 1/2 ») et numéros des places.
+var _sign: Label3D
+var _slot_labels: Array[Label3D] = []
 
 
 ## L'anneau : la place de stationnement la plus proche de la porte de la
@@ -129,18 +138,67 @@ func _ready() -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.visibility_range_end = 120.0
 	add_child(ring)
-	var label := Label3D.new()
-	label.text = "GARAGE"
-	label.font_size = 96
-	label.pixel_size = 0.006
-	label.modulate = BAY_COLOR.lightened(0.3)
-	label.outline_size = 14
-	label.outline_modulate = Color(0.05, 0.05, 0.1)
-	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	label.shaded = false
-	label.position = bay.origin + Vector3.UP * 2.2
-	label.visibility_range_end = 120.0
-	add_child(label)
+	_sign = Label3D.new()
+	_sign.font_size = 96
+	_sign.pixel_size = 0.006
+	_sign.modulate = BAY_COLOR.lightened(0.3)
+	_sign.outline_size = 14
+	_sign.outline_modulate = Color(0.05, 0.05, 0.1)
+	_sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_sign.shaded = false
+	_sign.position = bay.origin + Vector3.UP * 2.4
+	_sign.visibility_range_end = 120.0
+	add_child(_sign)
+	# Les places, peintes au sol, numérotées (Retours 2/5).
+	var lines := MeshInstance3D.new()
+	lines.mesh = _slot_lines(slots)
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.visibility_range_end = 120.0
+	add_child(lines)
+	for i in slots.size():
+		var number := Label3D.new()
+		number.font_size = 64
+		number.pixel_size = 0.008
+		number.outline_size = 10
+		number.outline_modulate = Color(0.05, 0.05, 0.1)
+		number.shaded = false
+		number.visibility_range_end = 60.0
+		# À plat sur la place, lisible depuis le trottoir.
+		number.transform = Transform3D(slots[i].basis * Basis(Vector3.RIGHT, -PI * 0.5), slots[i].origin + Vector3.UP * 0.08)
+		add_child(number)
+		_slot_labels.append(number)
+	refresh_signs()
+
+
+## Contours des places (en orange ; MAX_PLACES au plus, même matériau
+## lumineux que l'anneau).
+static func _slot_lines(places: Array[Transform3D]) -> ArrayMesh:
+	var kit := MeshKit.new()
+	for xf in places:
+		var hw := SLOT_SIZE.x * 0.5
+		var hl := SLOT_SIZE.y * 0.5
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(LINE, 0.02, SLOT_SIZE.y), Transform3D(xf.basis, xf * Vector3(side * hw, 0.07, 0.0)), BAY_COLOR)
+			kit.add_box(Vector3(SLOT_SIZE.x, 0.02, LINE), Transform3D(xf.basis, xf * Vector3(0.0, 0.07, side * hl)), BAY_COLOR)
+	return kit.commit(CombatFx._glow_material())
+
+
+## « GARAGE 1/2 » au-dessus de l'anneau ; sur chaque place, son numéro, ou le
+## prix pour l'agrandir si elle n'est pas encore à elle.
+func refresh_signs() -> void:
+	if _sign == null:
+		return
+	var open := mini(capacity(), slots.size())
+	var text := "GARAGE\n%d/%d" % [records().size(), open]
+	if _sign.text != text:
+		_sign.text = text
+	for i in _slot_labels.size():
+		var label := _slot_labels[i]
+		var locked := i >= open
+		var t := ("%d $" % AGRANDIR_PRICE) if locked else str(i + 1)
+		if label.text != t:
+			label.text = t
+			label.modulate = LOCKED_COLOR if locked else BAY_COLOR.lightened(0.2)
 
 
 func _exit_tree() -> void:
@@ -300,6 +358,9 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Node3D
 	if player:
 		refresh(player.global_position)
+		if not slots.is_empty() and player.global_position.distance_to(bay.origin) < TIP_RADIUS:
+			EventBus.tip_requested.emit(&"garage")
+	refresh_signs()
 
 
 ## Fait apparaître ou efface les voitures rangées selon la distance au point

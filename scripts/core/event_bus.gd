@@ -34,6 +34,9 @@ signal vehicle_exploded(vehicle: Node3D)
 ## Une dépanneuse accroche (vrai) ou lâche (faux) une voiture.
 signal tow_changed(truck: Node3D, towing: bool)
 
+## Propose une astuce (`Tutorial.TIPS`) : affichée une fois par partie.
+signal tip_requested(id: StringName)
+
 ## Texte de l'action possible à proximité (« Voler : Sedanita GL »), vide s'il n'y en a pas.
 signal interaction_hint_changed(text: String)
 

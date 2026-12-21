@@ -33,7 +33,7 @@ const ENTRIES := [
 	[&"territoire", "Territoire d'une bande"],
 	[&"recherche", "Zone de recherche"],
 	[&"temoin", "Témoin qui appelle"],
-	[&"garee", "Voiture au garage"],
+	[&"garee", "Garage de la planque"],
 ]
 
 

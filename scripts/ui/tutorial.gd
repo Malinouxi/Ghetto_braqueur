@@ -41,6 +41,9 @@ const TIPS := {
 	&"argent": ["Des sous",
 		"Les boutiques vendent à manger et des armes ; l'atelier de Tío Fredo répare et repeint. Le menu « II » met en pause.",
 		"Les boutiques vendent à manger et des armes ; l'atelier de Tío Fredo répare et repeint. Échap met en pause."],
+	&"garage": ["Le garage de la planque",
+		"Arrête une voiture sur l'anneau orange et « Action » : elle est rangée sur une place marquée, sauvegardée, réparée le lendemain. Pour la reprendre, monte et roule.",
+		"Arrête une voiture sur l'anneau orange et E : elle est rangée sur une place marquée, sauvegardée, réparée le lendemain. Pour la reprendre, monte et roule."],
 	&"rate": ["Ce n'est pas fini",
 		"Hôpital ou commissariat : on y laisse un peu d'argent, et les armes au commissariat. Une mission ratée se retente.",
 		"Hôpital ou commissariat : on y laisse un peu d'argent, et les armes au commissariat. Une mission ratée se retente."],
@@ -103,6 +106,7 @@ func _connect() -> void:
 	EventBus.player_died.connect(_on_died)
 	EventBus.player_arrested.connect(_on_arrested)
 	EventBus.mission_passed.connect(_on_mission_passed)
+	EventBus.tip_requested.connect(offer)
 
 
 func _on_island_ready(_map: RefCounted) -> void:
