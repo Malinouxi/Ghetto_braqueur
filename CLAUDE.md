@@ -554,6 +554,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `rouleau` (`WeaponData.stun` → `Pedestrian.knock_out`), `fusil_chasse`, `molotov`
   (`Projectile` kind `molotov` → `shatter` → `FirePool`) ; bétonnière `betonniere.tres`
   (style `mixer`, `VehicleModel._mixer_drum` → `MixerDrum` qui tourne).
+  Donneurs de l'étape 5 : `pecheur` (Pontons) et `caddie` (Golf) ; grenade ou balle de golf
+  à l'eau : `Projectile.sunk`, `underwater_blast` → `EventBus.underwater_blast` ;
+  `FishShoal` + `StepDynamite` (grenades prêtées), `Dolphin` + `StepDolphin`,
+  `StepCollect.on_floor` (`floor_spot`, bouées) ; `WeaponData.underwater` (harpon : le
+  combat continue à la nage, `Player._physics_process`) ; projectile `golf`
+  (`Combat.GOLF_LOFT`) ; lieux `golf:<n>`/`golf:club` (`MissionRun.golf_spot`) ;
+  `StepGoTo.no_hit_text` ; `Debtor` + `StepConvince` ; `MissionRun.clear_vehicles` rend
+  tout de suite les `WeaponLoan`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

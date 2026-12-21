@@ -91,5 +91,7 @@ signal game_saved(ok: bool)
 signal player_arrested
 ## L'héroïne entre dans l'eau (elle nage) ou en sort (J7).
 signal player_swimming(swimming: bool)
+## Une grenade a explosé sous l'eau (Cabines 5/6 : la pêche à la dynamite).
+signal underwater_blast(position: Vector3, radius: float)
 
 @warning_ignore_restore("unused_signal")

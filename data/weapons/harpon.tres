@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"harpon"
+display_name = "Fusil-harpon « Moby Chispa »"
+short_name = "HARPON"
+damage = 70.0
+reach = 18.0
+interval = 0.8
+clip_size = 1
+reload_time = 1.6
+spread_deg = 0.5
+pose = 16
+noise_radius = 15.0
+knockdown = 1.0
+knockback = 8.0
+underwater = true
+sound = &"lancer"
+price = 1500
+ammo_pack = 10
+ammo_price = 80
+ammo_word = "harpons"

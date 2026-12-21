@@ -43,6 +43,12 @@ const PATHS: Array[String] = [
 	"res://data/missions/prophete_1.tres",
 	"res://data/missions/prophete_2.tres",
 	"res://data/missions/prophete_3.tres",
+	"res://data/missions/pecheur_1.tres",
+	"res://data/missions/pecheur_2.tres",
+	"res://data/missions/pecheur_3.tres",
+	"res://data/missions/caddie_1.tres",
+	"res://data/missions/caddie_2.tres",
+	"res://data/missions/caddie_3.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -94,6 +100,16 @@ const GIVERS := {
 		"name": "Le Prophète du parking", "place": "Centre-ville", "offset": Vector3(-8.5, 0.0, 9.5),
 		"color": Color(1.0, 0.95, 0.4),
 	},
+	# Cabines 5/6 : Aristide, le pêcheur qui cite Sénèque, sur le quai des pontons.
+	&"pecheur": {
+		"name": "Le Pêcheur Philosophe", "place": "Pontons", "offset": Vector3(-4.0, 0.0, -22.0),
+		"color": Color(0.5, 0.85, 1.0),
+	},
+	# Cabines 5/6 : Ramón, le caddie du club, devant le club-house.
+	&"caddie": {
+		"name": "Le Caddie", "place": "Golf", "offset": Vector3(19.0, 0.0, 17.0),
+		"color": Color(0.55, 1.0, 0.55),
+	},
 }
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
@@ -109,6 +125,7 @@ const SPEAKERS := {
 	# Cabines 4/6 : le voisin de Mamie Paulette, et la présidente du club rival.
 	&"voisin": {"name": "Monsieur Gomez", "color": Color(0.7, 0.85, 0.6)},
 	&"bridge": {"name": "Doña Remedios", "color": Color(0.95, 0.65, 0.8)},
+	&"debiteur": {"name": "Le Docteur Bunker", "color": Color(0.85, 0.85, 0.6)},
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
 	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},
@@ -276,4 +293,31 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.TOP] = Color(0.95, 0.94, 0.88)
 			l.colors[S.BOTTOM] = Color(0.9, 0.88, 0.8)
 			l.colors[S.SHOES] = Color(0.55, 0.38, 0.2)
+		&"pecheur":
+			# Le Pêcheur Philosophe : ciré jaune, bonnet, barbe blanche.
+			l.body = &"costaud"
+			l.top = &"veste"
+			l.hair = &"court"
+			l.hat = &"casquette"
+			l.mustache = true
+			l.height = 0.98
+			l.colors[S.SKIN] = Color(0.82, 0.6, 0.45)
+			l.colors[S.HAIR] = CharacterLook.GREY_HAIR
+			l.colors[S.TOP] = Color(1.0, 0.82, 0.1)
+			l.colors[S.BOTTOM] = Color(1.0, 0.82, 0.1)
+			l.colors[S.SHOES] = Color(0.15, 0.2, 0.15)
+			l.colors[S.HAT] = Color(0.75, 0.15, 0.12)
+		&"caddie":
+			# Le Caddie : polo vert, visière, short à carreaux, chaussettes hautes.
+			l.top = &"tshirt"
+			l.bottom = &"short"
+			l.hair = &"court"
+			l.hat = &"casquette"
+			l.height = 0.97
+			l.colors[S.SKIN] = Color(0.66, 0.45, 0.32)
+			l.colors[S.HAIR] = Color(0.1, 0.07, 0.05)
+			l.colors[S.TOP] = Color(0.25, 0.65, 0.3)
+			l.colors[S.BOTTOM] = Color(0.85, 0.75, 0.45)
+			l.colors[S.SHOES] = Color(0.95, 0.95, 0.95)
+			l.colors[S.HAT] = Color(0.97, 0.97, 0.95)
 	return l

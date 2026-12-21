@@ -50,6 +50,10 @@ const STOP_KMH := 8.0
 ## qu'on ne valide pas depuis le quai en contrebas.
 @export var height_tolerance := 6.0
 @export var arrival_toast := ""
+## Renverser quelqu'un en route fait rater (Cabines 5/6, « Le parcours » :
+## pas un golfeur) ; vide : peu importe. Compté depuis la première étape qui
+## l'a (Stats.RUN_OVER).
+@export var no_hit_text := ""
 const CHASER_DISTANCE := 140.0
 
 
@@ -63,6 +67,8 @@ func begin(run: MissionRun) -> void:
 		_spawn_chasers(run)
 	if shared_clock and _starts_clock(run):
 		run.vars["clock_start"] = run.elapsed
+	if not no_hit_text.is_empty() and (_starts_no_hit(run) or not run.vars.has("renverses_depart")):
+		run.vars["renverses_depart"] = Stats.count(Stats.RUN_OVER)
 
 
 ## Première étape au chrono commun (on y repart aussi après « Réessayer »).
@@ -70,6 +76,16 @@ func _starts_clock(run: MissionRun) -> bool:
 	for i in mini(run.step, run.data.steps.size()):
 		var other := run.data.steps[i] as StepGoTo
 		if other and other.shared_clock:
+			return false
+	return true
+
+
+## Première étape « sans renverser personne » (on repart de zéro après
+## « Réessayer »).
+func _starts_no_hit(run: MissionRun) -> bool:
+	for i in mini(run.step, run.data.steps.size()):
+		var other := run.data.steps[i] as StepGoTo
+		if other and not other.no_hit_text.is_empty():
 			return false
 	return true
 
@@ -195,6 +211,9 @@ func tick(run: MissionRun, _delta: float) -> Result:
 		return Result.FAILED
 	if time_left(run) <= 0.0:
 		run.fail_reason = late_text
+		return Result.FAILED
+	if not no_hit_text.is_empty() and Stats.count(Stats.RUN_OVER) > int(run.vars.get("renverses_depart", Stats.count(Stats.RUN_OVER))):
+		run.fail_reason = no_hit_text
 		return Result.FAILED
 	var at := run.actor_position()
 	var goal := target(run)

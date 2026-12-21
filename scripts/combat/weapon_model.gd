@@ -43,6 +43,28 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_cylinder(0.018, 0.018, 0.1, 6, Transform3D(tilt, tilt * Vector3(0, 0.4, 0)), DOUGH_WOOD.darkened(0.25))
 			# Un reste de farine.
 			kit.add_cylinder(0.035, 0.035, 0.06, 8, Transform3D(tilt, tilt * Vector3(0, 0.28, 0)), Color(0.95, 0.93, 0.88))
+		&"fer_7":
+			# Fer 7 : grip de cuir, long manche d'acier, tête de fer biseautée.
+			var tilt := Basis(Vector3.RIGHT, BAT_TILT) * Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.02, 0.016, 0.26, 6, Transform3D(tilt, tilt * Vector3(0, 0.06, 0)), GRIP)
+			kit.add_cylinder(0.008, 0.008, 0.7, 5, Transform3D(tilt, tilt * Vector3(0, 0.54, 0)), CHROME)
+			kit.add_box(Vector3(0.09, 0.03, 0.05), Transform3D(tilt, tilt * Vector3(0.035, 0.9, 0.01)), CHROME.darkened(0.1))
+		&"harpon":
+			# Fusil-harpon : tube noir, élastiques rouges, flèche qui dépasse.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.02, 0.02, 0.62, 6, Transform3D(along, Vector3(0, 0.045, -0.2)), Color(0.08, 0.08, 0.09))
+			kit.add_cylinder(0.006, 0.006, 0.8, 4, Transform3D(along, Vector3(0, 0.072, -0.32)), STEEL)
+			kit.add_cylinder(0.0, 0.014, 0.05, 4, Transform3D(along, Vector3(0, 0.072, -0.74)), STEEL)
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(0.008, 0.008, 0.3), Transform3D(Basis.IDENTITY, Vector3(side * 0.02, 0.06, -0.36)), Color(0.85, 0.15, 0.1))
+			kit.add_box(Vector3(0.03, 0.11, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.02, 0.0)), Color(0.95, 0.75, 0.1))
+		&"balles_golf":
+			# Une balle blanche tenue avec le fer : on la frappe.
+			var tilt := Basis(Vector3.RIGHT, BAT_TILT) * Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.02, 0.016, 0.26, 6, Transform3D(tilt, tilt * Vector3(0, 0.06, 0)), GRIP)
+			kit.add_cylinder(0.008, 0.008, 0.7, 5, Transform3D(tilt, tilt * Vector3(0, 0.54, 0)), GOLD)
+			kit.add_box(Vector3(0.09, 0.03, 0.05), Transform3D(tilt, tilt * Vector3(0.035, 0.9, 0.01)), GOLD)
+			kit.add_cylinder(0.045, 0.045, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3(0.06, -0.02, 0)), Color(0.97, 0.97, 0.94))
 		&"pistolet":
 			kit.add_box(Vector3(0.034, 0.11, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.02, 0.01)), GRIP)
 			kit.add_box(Vector3(0.036, 0.045, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.045, -0.06)), CHROME)
@@ -134,6 +156,10 @@ static func muzzle(id: StringName) -> Vector3:
 			return Vector3(0, 0.065, -0.71)
 		&"grenade", &"molotov":
 			return Vector3(0, 0.05, -0.05)
+		&"harpon":
+			return Vector3(0, 0.072, -0.76)
+		&"balles_golf":
+			return Vector3(0.06, 0.0, -0.1)
 		&"lance_flammes":
 			return Vector3(0, 0.07, -0.66)
 		&"minigun":

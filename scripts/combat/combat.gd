@@ -57,6 +57,8 @@ const AIR_HULL := 3.0
 const GRENADE_DEFAULT := 14.0
 ## Elle vise ça plus court que la cible (m) : la grenade roule après.
 const GRENADE_SHORT := 2.0
+## Balle de golf explosive : vitesse vers le haut au départ (m/s).
+const GOLF_LOFT := 3.0
 ## Lance-flammes : dégâts à chaque bouffée sur un véhicule dans le jet.
 const FLAME_VEHICLE := 0.02
 ## Les flammes restent allumées ça après la dernière bouffée (s).
@@ -574,6 +576,11 @@ func _launch(w: WeaponData) -> void:
 			var back := _flat(player.global_position - spot)
 			spot += back * minf(GRENADE_SHORT, spot.distance_to(player.global_position) * 0.2)
 		velocity = throw_velocity(muzzle, spot, Projectile.GRAVITY)
+	elif w.projectile == &"golf":
+		# Frappée au fer : presque à plat, elle rebondit jusqu'à la cible.
+		var spot: Vector3 = t.global_position if t else player.global_position + _view_forward() * w.reach
+		var flat := _flat(spot - player.global_position)
+		velocity = flat * w.projectile_speed + Vector3.UP * GOLF_LOFT
 	else:
 		var aim: Vector3 = t.call(&"aim_point") if t else _chest() + _view_forward() * w.reach
 		velocity = (aim - muzzle).normalized() * w.projectile_speed

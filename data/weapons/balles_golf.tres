@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"balles_golf"
+display_name = "Balles de golf explosives"
+short_name = "GOLF"
+damage = 0.0
+reach = 26.0
+interval = 0.8
+clip_size = 1
+reload_time = 0.4
+pose = 18
+noise_radius = 40.0
+sound = &"batte"
+price = 1400
+ammo_pack = 12
+ammo_price = 350
+ammo_word = "balles"
+projectile = &"golf"
+projectile_speed = 20.0
+blast_radius = 4.0

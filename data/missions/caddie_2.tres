@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="2_give"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_convince.gd" id="3_convince"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="club"]
+script = ExtResource("2_give")
+weapon = &"fer_7"
+text = "Le Caddie te tend un club."
+lines = PackedStringArray("caddie|Le Fer 7 de la Mort. Tête forgée, manche en acier suédois. Un swing, et le monsieur décolle. Deux swings, et il paie.")
+
+[sub_resource type="Resource" id="debts"]
+script = ExtResource("3_convince")
+places = PackedStringArray("golf:2", "golf:4", "golf:6")
+time_limit = 300.0
+text = "Convaincs les trois mauvais payeurs au Fer 7 (sur les greens 2, 4 et 6), sans les tuer"
+lines = PackedStringArray("caddie|Au corps à corps, s'il vous plaît. Un mort ne paie pas ses cotisations. C'est dans le règlement intérieur, article 12.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "giver:caddie"
+radius = 3.0
+no_wanted = true
+text = "Rapporte l'argent au Caddie."
+lines = PackedStringArray("debiteur|(couché sur le green) Je vais écrire au comité ! Avec mon autre main !")
+
+[resource]
+script = ExtResource("1_data")
+id = &"caddie_2"
+title = "Le recouvrement"
+giver = &"caddie"
+act = 0
+pitch = "Trois membres n'ont pas payé leurs cotisations depuis 1983. Le docteur Bunker, le notaire Albatros et le colonel Slice. Le club a envoyé trois lettres. Maintenant, le club vous envoie, vous."
+intro = PackedStringArray("marisol|Et vous ne pouvez pas leur parler vous-même ?", "caddie|Je suis caddie, señorita. Je porte les sacs. Vous, vous portez le message.")
+outro = PackedStringArray("caddie|Tout est payé, avec les intérêts et les excuses. Gardez le Fer 7 : il vous va bien. Paco en vendra des copies, il copie tout.")
+steps = [SubResource("club"), SubResource("debts"), SubResource("back")]
+reward = 1200
+requires = Array[StringName]([&"caddie_1"])

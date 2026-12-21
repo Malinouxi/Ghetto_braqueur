@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_collect.gd" id="2_collect"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+
+[sub_resource type="Resource" id="dive"]
+script = ExtResource("2_collect")
+place = "Pontons"
+points = PackedVector3Array(100, 0, -80, 140, 0, -80, 180, 0, -75)
+on_floor = true
+noun = "coffres"
+text = "Plonge (bouton Saut) près des bouées et remonte les coffres du galion"
+lines = PackedStringArray("pecheur|Trois coffres. Un galion espagnol de 1622, ou la cargaison d'un contrebandier de 1979 : l'histoire ne tranche pas. Plongez près des bouées rouges.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:pecheur"
+radius = 3.0
+no_wanted = true
+text = "Rapporte les coffres au Pêcheur Philosophe."
+lines = PackedStringArray("pecheur|(au loin) Des doublons ? Des cassettes vidéo ? Peu importe ! Le trésor, c'est le chemin. Mais rapportez quand même les coffres.")
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"harpon"
+ammo = 10
+text = "Écoute le Pêcheur Philosophe."
+lines = PackedStringArray("pecheur|Mon fusil-harpon, « Moby Chispa ». Il tire sous l'eau. Il tire aussi sur terre, mais c'est moins élégant. Il cloue les gens au sol, comme une bonne citation.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"pecheur_3"
+title = "Le trésor"
+giver = &"pecheur"
+act = 0
+pitch = "Fidel le dauphin m'a montré quelque chose, en échange de la paix : des coffres, au nord des pontons, par trois ou quatre mètres de fond. Je suis trop vieux pour plonger. Mes oreilles sifflent dès que je mets la tête dans le bain."
+intro = PackedStringArray("marisol|Vous faites des affaires avec le dauphin, maintenant ?", "pecheur|« Nul vent n'est favorable à qui ne connaît pas son port. » Sénèque. Fidel connaît tous les ports.")
+outro = PackedStringArray("pecheur|Des lingots ! Enfin, du plomb peint en or. Mais quel beau plomb. Gardez la moitié, et le harpon. La sagesse, c'est de partager... la moitié.")
+steps = [SubResource("dive"), SubResource("back"), SubResource("give")]
+reward = 2200
+requires = Array[StringName]([&"pecheur_2"])

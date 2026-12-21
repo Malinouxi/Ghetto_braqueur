@@ -6,8 +6,12 @@ extends Node3D
 ##   fumée ; explose au premier obstacle : décor, véhicule, personne (capsules
 ##   des cibles), l'eau, ou au bout de sa portée.
 ## - Grenade : lancée en cloche, rebondit sur le décor et les véhicules,
-##   roule, explose au bout de sa mèche (`FUSE`) ; dans l'eau, elle coule
-##   (plouf, pas d'explosion).
+##   roule, explose au bout de sa mèche (`FUSE`) ; dans l'eau, elle coule et
+##   explose au fond (Cabines 5/6) : grande gerbe, boum sourd, et
+##   `EventBus.underwater_blast` (la pêche à la dynamite).
+## - Balle de golf explosive (Cabines 5/6) : frappée au fer, part presque à
+##   plat, rebondit beaucoup, explose sur la première personne touchée ou au
+##   bout de sa mèche (`GOLF_FUSE`) ; dans l'eau, comme la grenade.
 ## - Cocktail Molotov (Cabines 4/6) : lancé en cloche comme la grenade, se
 ##   brise au premier contact (décor, véhicule, personne) et laisse une
 ##   flaque de feu (FirePool) ; dans l'eau, il s'éteint.
@@ -25,6 +29,13 @@ const ROCKET_LIFE := 4.0
 const ROCKET_COLOR := Color(0.32, 0.36, 0.24)
 const GRENADE_COLOR := Color(0.25, 0.3, 0.18)
 const MOLOTOV_LIFE := 4.0
+const GOLF_FUSE := 2.2
+## La balle de golf garde plus de sa vitesse aux rebonds.
+const GOLF_BOUNCE := 0.62
+const GOLF_SLIDE := 0.8
+## Sous l'eau : vitesse de chute (m/s), freinage.
+const SINK_SPEED := 1.6
+const WATER_DRAG := 4.0
 
 var kind: StringName = &"roquette"
 var velocity := Vector3.ZERO
@@ -36,6 +47,8 @@ var exploded := false
 
 var _ray := PhysicsRayQueryParameters3D.new()
 var _resting := false
+## Tombée à l'eau : elle coule vers le fond (grenade, balle de golf).
+var sunk := false
 var _bounce_cd := 0.0
 
 static var _meshes := {}
@@ -44,12 +57,12 @@ static var _meshes := {}
 ## Tire un projectile de l'arme `w` depuis `from`, à la vitesse `velocity`.
 static func launch(parent: Node, w: WeaponData, from: Vector3, start_velocity: Vector3, by: Node3D, exclude: Array[RID] = []) -> Projectile:
 	var p := Projectile.new()
-	p.name = {&"roquette": "Roquette", &"molotov": "Molotov"}.get(w.projectile, "Grenade")
+	p.name = {&"roquette": "Roquette", &"molotov": "Molotov", &"golf": "BalleDeGolf"}.get(w.projectile, "Grenade")
 	p.kind = w.projectile
 	p.velocity = start_velocity
 	p.blast_radius = w.blast_radius
 	p.offender = by
-	p.timer = {&"grenade": FUSE, &"molotov": MOLOTOV_LIFE}.get(w.projectile, ROCKET_LIFE)
+	p.timer = {&"grenade": FUSE, &"molotov": MOLOTOV_LIFE, &"golf": GOLF_FUSE}.get(w.projectile, ROCKET_LIFE)
 	p._ray.collision_mask = Combat.SHOT_MASK
 	p._ray.exclude = exclude
 	parent.add_child(p)
@@ -104,6 +117,12 @@ static func mesh(id: StringName) -> ArrayMesh:
 		for k in 4:
 			var fin := Basis(Vector3.BACK, TAU * k / 4.0)
 			kit.add_box(Vector3(0.01, 0.16, 0.12), Transform3D(fin, fin * Vector3(0, 0.07, 0) + Vector3(0, 0, 0.3)), ROCKET_COLOR.darkened(0.3))
+	elif id == &"golf":
+		var white := Color(0.97, 0.97, 0.94)
+		kit.add_cylinder(0.05, 0.05, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3.ZERO), white)
+		kit.add_cylinder(0.05, 0.025, 0.025, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.037, 0)), white)
+		kit.add_cylinder(0.025, 0.05, 0.025, 8, Transform3D(Basis.IDENTITY, Vector3(0, -0.037, 0)), white)
+		kit.add_box(Vector3(0.02, 0.02, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)), Color(0.8, 0.1, 0.08))
 	elif id == &"molotov":
 		kit.add_cylinder(0.035, 0.035, 0.15, 8, Transform3D(Basis.IDENTITY, Vector3.ZERO), WeaponModel.BOTTLE)
 		kit.add_cylinder(0.014, 0.035, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0)), WeaponModel.BOTTLE)
@@ -126,13 +145,18 @@ func _physics_process(delta: float) -> void:
 	if timer <= 0.0:
 		if kind == &"molotov":
 			shatter(global_position)
+		elif sunk:
+			underwater_blast(global_position)
 		else:
 			explode(global_position)
+		return
+	if sunk:
+		_sink(delta)
 		return
 	if _resting:
 		return
 	var from := global_position
-	if kind == &"grenade" or kind == &"molotov":
+	if kind != &"roquette":
 		velocity.y -= GRAVITY * delta
 		if kind == &"molotov":
 			rotate_x(-9.0 * delta)
@@ -158,18 +182,29 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty():
 			shatter(stop)
 			return
-	elif not hit.is_empty():
-		_bounce(hit)
-		return
+	else:
+		if kind == &"golf":
+			var person := _person_on(from, hit["position"] if not hit.is_empty() else to)
+			if person >= 0.0:
+				explode(from.lerp(hit["position"] if not hit.is_empty() else to, person))
+				return
+		if not hit.is_empty():
+			_bounce(hit)
+			return
 	global_position = to
 	_orient()
 	if _in_water():
 		if kind == &"roquette":
 			explode(global_position)
-		else:
-			# Grenade qui coule, Molotov qui s'éteint.
+		elif kind == &"molotov":
+			# Le Molotov s'éteint.
 			Sea.splash(global_position, 0.6)
 			queue_free()
+		else:
+			# Grenade ou balle de golf : plouf, elle coule (explose au fond).
+			Sea.splash(global_position, 0.6)
+			sunk = true
+			_resting = false
 
 
 ## Rebond d'une grenade sur ce qu'elle touche (elle finit par s'arrêter).
@@ -177,7 +212,8 @@ func _bounce(hit: Dictionary) -> void:
 	var n: Vector3 = hit["normal"]
 	var at: Vector3 = hit["position"]
 	var normal_part := n * velocity.dot(n)
-	velocity = (velocity - normal_part) * SLIDE - normal_part * BOUNCE
+	var golf := kind == &"golf"
+	velocity = (velocity - normal_part) * (GOLF_SLIDE if golf else SLIDE) - normal_part * (GOLF_BOUNCE if golf else BOUNCE)
 	global_position = at + n * 0.06
 	if _bounce_cd <= 0.0 and velocity.length() > 1.5:
 		_bounce_cd = 0.15
@@ -215,6 +251,20 @@ func _person_on(from: Vector3, to: Vector3) -> float:
 	return best
 
 
+## Elle coule : freinée par l'eau, jusqu'au fond.
+func _sink(delta: float) -> void:
+	var p := global_position
+	var bottom := Sea.floor_at(p.x, p.z) + 0.08
+	velocity.x = move_toward(velocity.x, 0.0, WATER_DRAG * delta)
+	velocity.z = move_toward(velocity.z, 0.0, WATER_DRAG * delta)
+	velocity.y = move_toward(velocity.y, -SINK_SPEED, WATER_DRAG * 2.0 * delta)
+	p += velocity * delta
+	if p.y <= bottom:
+		p.y = bottom
+		velocity = Vector3.ZERO
+	global_position = p
+
+
 func _in_water() -> bool:
 	return Sea.current != null and global_position.y < Sea.height_at(global_position.x, global_position.z)
 
@@ -248,6 +298,28 @@ func shatter(at: Vector3) -> void:
 	parent.add_child(p)
 	p.global_position = at
 	p.play()
+	queue_free()
+
+
+## Boum sous l'eau : une grande gerbe à la surface, un boum sourd, et ceux
+## qui l'écoutent (bancs de poissons) le savent.
+func underwater_blast(at: Vector3) -> void:
+	if exploded:
+		return
+	exploded = true
+	Sea.splash(at, 3.0)
+	var boom := AudioStreamPlayer3D.new()
+	boom.stream = CombatSounds.get_sound(&"explosion")
+	boom.unit_size = 10.0
+	boom.max_distance = 160.0
+	boom.pitch_scale = 0.55
+	boom.volume_db = -4.0
+	boom.finished.connect(boom.queue_free)
+	get_parent().add_child(boom)
+	boom.global_position = at
+	boom.play()
+	EventBus.underwater_blast.emit(at, blast_radius)
+	EventBus.stimulus_emitted.emit(&"coup_de_feu", at, 40.0, offender)
 	queue_free()
 
 

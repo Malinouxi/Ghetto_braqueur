@@ -33,6 +33,9 @@ extends Resource
 ## Corps à corps qui assomme sans tuer (rouleau à pâtisserie, Cabines 4/6) :
 ## le passant tombe, reste à terre tant de secondes, puis se relève.
 @export var stun := 0.0
+## Tire aussi à la nage et sous l'eau (fusil-harpon, Cabines 5/6) ; sa
+## `knockdown` cloue la victime au sol.
+@export var underwater := false
 ## Son synthétisé (CombatSounds).
 @export var sound: StringName = &"pistolet"
 ## Prix chez le vendeur, munitions données avec l'arme, prix d'un paquet de munitions.

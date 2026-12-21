@@ -63,6 +63,8 @@ func resolve(place: String) -> Vector3:
 			return at
 	if place.begins_with("turf:") and Turf.current:
 		return Turf.current.rally_point(int(place.trim_prefix("turf:")), actor_position())
+	if place.begins_with("golf:") and missions.world and not missions.world.map.golf.is_empty():
+		return golf_spot(missions.world.map, place.trim_prefix("golf:"))
 	if place.begins_with("giver:"):
 		var giver := missions.giver(StringName(place.trim_prefix("giver:")))
 		return giver.talk_spot() if giver else actor_position()
@@ -71,6 +73,21 @@ func resolve(place: String) -> Vector3:
 		push_warning("Mission %s : lieu inconnu « %s »" % [data.id, place])
 		return actor_position()
 	return l["position"]
+
+
+## Un endroit du golf (Cabines 5/6) : « club » devant le club-house, sinon
+## le drapeau du trou n° `what` (1 à 6).
+static func golf_spot(map: IslandMap, what: String) -> Vector3:
+	if what == "club":
+		var house: Dictionary = map.golf["clubhouse"]
+		var hp: Vector3 = house["position"]
+		var size: Vector3 = house["size"]
+		var front := Vector3(hp.x, 0.0, hp.z - size.z * 0.5 - 6.0)
+		front.y = map.ground_at(front.x, front.z)
+		return front
+	var holes: Array = map.golf["holes"]
+	var n := clampi(int(what) - 1, 0, holes.size() - 1)
+	return holes[n]["flag"]
 
 
 func vehicle(tag: StringName) -> Vehicle:
@@ -281,6 +298,10 @@ func clear_vehicles(keep_crews := false) -> void:
 	crews.clear()
 	for node in props:
 		if is_instance_valid(node):
+			# Une arme prêtée est rendue tout de suite (avant le prêt d'un
+			# « Réessayer » : sinon, rendue à la fin de l'image, elle l'effaçait).
+			if node is WeaponLoan:
+				(node as WeaponLoan).give_back()
 			node.queue_free()
 	props.clear()
 	var p := player()

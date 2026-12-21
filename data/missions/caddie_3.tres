@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="2_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_eliminate.gd" id="3_kill"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+
+[sub_resource type="Resource" id="go"]
+script = ExtResource("2_goto")
+place = "golf:club"
+radius = 6.0
+text = "Défends le club-house : place-toi devant la porte"
+lines = PackedStringArray("caddie|Don Fortuna veut racheter le club pour en faire un parcours de flamants miniatures. Ses hommes arrivent par l'avenue. Pas de quartier : on est au 19e trou.")
+
+[sub_resource type="Resource" id="wave1"]
+script = ExtResource("3_kill")
+place = "golf:club"
+count = 6
+crew = &"fortuna_golf"
+hostile = true
+style = &"securite"
+open_ground = true
+clear = 25.0
+text = "Repousse les hommes de Don Fortuna"
+provoke_lines = PackedStringArray("fortuna|(au mégaphone) Le Golf du Flamant Rose sera le Golf du Flamant en Plastique ! Rendez-vous, et on vous laisse le minigolf !")
+
+[sub_resource type="Resource" id="wave2"]
+script = ExtResource("3_kill")
+place = "golf:club"
+count = 6
+crew = &"fortuna_golf_2"
+hostile = true
+style = &"securite"
+open_ground = true
+rapid = true
+clear = 25.0
+text = "Deuxième vague : ils ont des pistolets-mitrailleurs"
+lines = PackedStringArray("caddie|Ils reviennent ! Avec des sulfateuses ! Au bunker du 1, vite !")
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"balles_golf"
+ammo = 12
+text = "Écoute le Caddie."
+lines = PackedStringArray("caddie|Mes balles de compétition. Remplies de poudre noire : je les réservais au président. Frappez-les au fer, elles roulent jusqu'aux pieds du monsieur. Et boum. Trou en un.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"caddie_3"
+title = "Le 19e trou"
+giver = &"caddie"
+act = 0
+pitch = "Don Fortuna veut le club. Il a fait une offre au président, le président a refusé, alors Don Fortuna envoie ses hommes faire une offre plus convaincante. Le club-house, c'est ma maison. Le bar surtout."
+intro = PackedStringArray("marisol|Vous vous battez pour un club de golf ?", "caddie|Pour le bar du 19e trou, señorita. Trente ans que j'y bois à crédit. On ne laisse pas tomber sa famille.")
+outro = PackedStringArray("caddie|Le club est sauvé ! Le président m'a offert une carte de membre. Je l'ai refusée : je préfère porter les sacs. On voit mieux les gens d'en bas.")
+steps = [SubResource("go"), SubResource("wave1"), SubResource("wave2"), SubResource("give")]
+reward = 2000
+requires = Array[StringName]([&"caddie_2"])

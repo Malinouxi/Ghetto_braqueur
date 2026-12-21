@@ -25,9 +25,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
-| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 4 sur 6 faites) |
+| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 5 sur 6 faites) |
 
-Dernier commit : « Cabines (4/6) : Mamie Paulette et le Prophète ».
+Dernier commit : « Cabines (5/6) : le Pêcheur Philosophe et le Caddie ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
 1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
@@ -130,6 +130,34 @@ décembre : défis, collection, carnet, donneurs annexes.
    (`Burning`), allume les bûchers et abîme les voitures ; six au plus). Les trois armes
    sont ensuite revendues chez Paco (munitions après une arrestation). 19 tests
    (`test_neighbours`).
+5. ✅ **Le Pêcheur Philosophe et le Caddie.** Deux autres donneurs annexes. **Le Pêcheur
+   Philosophe** (Aristide, ciré jaune, sur le quai des pontons de la marina, après
+   « morue_1 » ; cite Sénèque) : *La pêche à la dynamite* (six grenades prêtées, trois bancs
+   de mérous qui tournent au bout des pontons sous deux mouettes : `FishShoal`,
+   `StepDynamite` ; une grenade qui tombe à l'eau **coule et explose au fond** (grande
+   gerbe, boum sourd, `EventBus.underwater_blast`), à moins de 7 m d'un banc il remonte le
+   ventre en l'air ; plus de grenades : raté) ; *Le dauphin* (le jet-ski Delfín 900 du
+   Pêcheur, et Fidel, un dauphin qui porte sa casquette de capitaine : `Dolphin`, fuit par
+   bonds de 4 s à 54 km/h en sautant hors de l'eau, toujours en eau profonde, puis fait le
+   malin 2,2 s ; l'accoster à 6 m en bateau (ou 1,8 m à la nage), 3 minutes ; `StepDolphin`)
+   ; *Le trésor* (trois coffres au fond, par 2,7 à 4,2 m d'eau au nord des pontons, une
+   bouée rouge au-dessus de chacun : `StepCollect.on_floor`, `floor_spot` ; on les prend en
+   plongeant) → **fusil-harpon « Moby Chispa »** (`WeaponData.underwater` : il tire aussi à
+   la nage et en plongée, 70 de dégâts, cloue la victime au sol, presque sans bruit). **Le
+   Caddie** (Ramón, polo vert et visière, devant le club-house du golf, après
+   « chatarra_2 ») : *Le parcours* (sa voiturette verte, les six drapeaux dans l'ordre en
+   3 minutes sans renverser de golfeur : lieux `golf:1` à `golf:6` et `golf:club` dans
+   `MissionRun.resolve`, `StepGoTo.no_hit_text` (compté par `Stats.RUN_OVER`)) ; *Le
+   recouvrement* (le **Fer 7 de la Mort** donné : corps à corps qui fait décoller (recul
+   14) ; trois mauvais payeurs sur les greens 2, 4 et 6 : `Debtor`, il s'éloigne quand elle
+   approche, deux coups au corps à corps et il paie les mains en l'air ; une balle ou une
+   explosion le tue : raté ; `StepConvince`) ; *Le 19e trou* (deux vagues de six hommes de
+   Don Fortuna au club-house, la seconde aux pistolets-mitrailleurs) → **balles de golf
+   explosives** (frappées presque à plat, elles rebondissent beaucoup et explosent sur la
+   première personne touchée ou au bout de 2,2 s ; à l'eau, comme la grenade). Les trois
+   armes ensuite chez Paco. Correction en passant : une arme prêtée est rendue tout de suite
+   quand la mission est reprise (« Réessayer » effaçait la nouvelle). Écart au plan : pas de
+   lancer depuis un bateau (elle lance du bout des pontons). 20 tests (`test_fisher_caddie`), 771 en tout.
 
 ## Les Affaires : avancement
 

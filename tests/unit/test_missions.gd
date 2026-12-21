@@ -72,6 +72,8 @@ func test_catalog_is_consistent() -> void:
 					var place: String = s.get(prop)
 					if place.begins_with("villa:"):
 						assert_true(Villas.heist_villa(map) >= 0, "%s : une villa à cambrioler" % data.id)
+					elif place.begins_with("golf:"):
+						assert_false(map.golf.is_empty(), "%s : un golf" % data.id)
 					elif not place.begins_with("giver:") and not place.is_empty():
 						assert_false(map.landmark(place).is_empty(), "%s : lieu « %s » sur la carte" % [data.id, place])
 			if s is StepSteal:
@@ -690,6 +692,10 @@ func test_crates_are_reachable() -> void:
 				var where := "%s : caisse en (%.0f, %.0f)" % [data.id, p.x, p.z]
 				if collect.at_sea:
 					assert_true(map.coast_distance_at(p.x, p.z) < -10.0, "%s en mer" % where)
+					continue
+				if collect.on_floor:
+					# Au fond : vérifié par test_fisher_caddie (StepCollect.floor_spot).
+					assert_true(map.coast_distance_at(p.x, p.z) < 0.0, "%s sous l'eau" % where)
 					continue
 				assert_true(map.is_land(p.x, p.z), "%s sur terre" % where)
 				for box in map.boxes:

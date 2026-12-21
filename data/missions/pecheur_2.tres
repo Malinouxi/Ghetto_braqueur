@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_dolphin.gd" id="3_dolphin"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+[ext_resource type="Resource" path="res://data/boats/delfin_900.tres" id="5_jet"]
+
+[sub_resource type="Resource" id="jet"]
+script = ExtResource("2_steal")
+model = ExtResource("5_jet")
+place = "Pontons"
+distance = 25.0
+tag = &"jetski"
+text = "Monte sur le jet-ski du Pêcheur"
+lines = PackedStringArray("pecheur|Mon jet-ski. Je l'ai gagné aux cartes contre un dentiste. Il s'appelle Delfín, comme le voleur : c'est une coïncidence cruelle.")
+
+[sub_resource type="Resource" id="chase"]
+script = ExtResource("3_dolphin")
+place = "Pontons"
+offset = Vector3(200, 0, 0)
+time_limit = 180.0
+text = "Reprends la casquette à Fidel le dauphin (accoste-le quand il s'arrête)"
+lines = PackedStringArray("pecheur|Il saute, il plonge, il se moque. Attendez qu'il fasse le malin : c'est là qu'on l'attrape. Comme les hommes.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+place = "giver:pecheur"
+radius = 4.0
+text = "Rapporte la casquette au Pêcheur Philosophe."
+lines = PackedStringArray("pecheur|(au loin) MA CASQUETTE ! Fidel, tu es un être libre, mais tu es un être libre sans casquette !")
+
+[resource]
+script = ExtResource("1_data")
+id = &"pecheur_2"
+title = "Le dauphin"
+giver = &"pecheur"
+act = 0
+pitch = "Un dauphin m'a volé ma casquette de capitaine. Ne riez pas. Fidel, il s'appelle. Il vient tous les matins, il me regarde pêcher, et hier il a pris ma casquette. Il la porte. Il nage devant les pontons avec. Toute la marina rigole."
+intro = PackedStringArray("marisol|Un dauphin qui porte une casquette.", "pecheur|« L'homme est un animal social. » Aristote. Le dauphin aussi, hélas, et il a de l'humour.")
+outro = PackedStringArray("pecheur|Merci. Elle sent le poisson, mais elle sentait déjà le poisson. Rien n'a changé, et c'est ça, la sagesse.")
+steps = [SubResource("jet"), SubResource("chase"), SubResource("back")]
+reward = 900
+requires = Array[StringName]([&"pecheur_1"])

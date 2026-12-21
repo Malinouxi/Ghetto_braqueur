@@ -58,7 +58,9 @@ func test_every_weapon_file_is_valid() -> void:
 			assert_true(w.clip_size > 0 and w.ammo_pack > 0, "%s : chargeur et munitions" % w.id)
 			assert_true(w.price > 0 and w.ammo_price > 0, "%s : vendu" % w.id)
 			assert_true(WeaponModel.mesh(w.id) != null, "%s : un modèle 3D" % w.id)
-			assert_true(w.noise_radius > 30.0, "%s : ça s'entend de loin" % w.id)
+			# Sauf le harpon : un élastique, ça ne fait pas de bruit.
+			if not w.underwater:
+				assert_true(w.noise_radius > 30.0, "%s : ça s'entend de loin" % w.id)
 		else:
 			assert_eq(w.clip_size, 0, "%s : pas de chargeur" % w.id)
 	assert_true(WeaponModel.mesh(&"batte") != null, "la batte a un modèle")

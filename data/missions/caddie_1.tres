@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/birdie_royal.tres" id="4_cart"]
+
+[sub_resource type="Resource" id="cart"]
+script = ExtResource("2_steal")
+model = ExtResource("4_cart")
+place = "golf:club"
+distance = 12.0
+paint = Color(0.2, 0.55, 0.25, 1)
+tag = &"voiturette"
+text = "Prends la voiturette du Caddie"
+lines = PackedStringArray("caddie|La verte, c'est la mienne. Le volant tire à gauche, comme le président du club.")
+
+[sub_resource type="Resource" id="hole1"]
+script = ExtResource("3_goto")
+place = "golf:1"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 1 sans renverser de golfeur"
+lines = PackedStringArray("caddie|Les six drapeaux, dans l'ordre, en moins de trois minutes. Et on ne roule pas sur les membres : ça abîme le green.")
+
+[sub_resource type="Resource" id="hole2"]
+script = ExtResource("3_goto")
+place = "golf:2"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 2 sans renverser de golfeur"
+
+[sub_resource type="Resource" id="hole3"]
+script = ExtResource("3_goto")
+place = "golf:3"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 3 sans renverser de golfeur"
+
+[sub_resource type="Resource" id="hole4"]
+script = ExtResource("3_goto")
+place = "golf:4"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 4 sans renverser de golfeur"
+
+[sub_resource type="Resource" id="hole5"]
+script = ExtResource("3_goto")
+place = "golf:5"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 5 sans renverser de golfeur"
+
+[sub_resource type="Resource" id="hole6"]
+script = ExtResource("3_goto")
+place = "golf:6"
+radius = 7.0
+vehicle = &"voiturette"
+time_limit = 180.0
+shared_clock = true
+no_hit_text = "Tu as renversé un golfeur. Le club a ses règles : on ne roule pas sur les membres. Sauf le Caddie."
+text = "Passe au drapeau du trou n° 6 sans renverser de golfeur"
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:caddie"
+radius = 6.0
+vehicle = &"voiturette"
+leave_vehicle = true
+text = "Ramène la voiturette au Caddie."
+
+[resource]
+script = ExtResource("1_data")
+id = &"caddie_1"
+title = "Le parcours"
+giver = &"caddie"
+act = 0
+pitch = "Les membres parient sur tout, ici. Le dernier pari : personne ne fait les six trous en voiturette en moins de trois minutes sans écraser un golfeur. Le président a misé contre. Moi, j'ai misé sur vous. Avec l'argent du président."
+intro = PackedStringArray("marisol|Et si j'écrase un golfeur ?", "caddie|Alors on perd. Et lui aussi, il perd. Tout le monde perd. Le golf, quoi.")
+outro = PackedStringArray("caddie|Deux minutes quarante ! Le président a avalé son cigare. Voilà votre part, et ne le dites pas au fisc : il est membre.")
+steps = [SubResource("cart"), SubResource("hole1"), SubResource("hole2"), SubResource("hole3"), SubResource("hole4"), SubResource("hole5"), SubResource("hole6"), SubResource("back")]
+reward = 800
+requires = Array[StringName]([&"chatarra_2"])

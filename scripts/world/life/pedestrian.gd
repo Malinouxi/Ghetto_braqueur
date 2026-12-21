@@ -188,7 +188,7 @@ func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponDa
 	if state == State.DOWN:
 		# Déjà à terre : il y reste un peu plus.
 		timer = maxf(timer, 2.0)
-	elif weapon and weapon.melee and randf() < weapon.knockdown:
+	elif weapon and (weapon.melee or weapon.underwater) and randf() < weapon.knockdown:
 		_fall(push + Vector3.UP * 2.0, 4.0)
 	else:
 		_flee()

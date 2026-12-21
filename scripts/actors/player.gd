@@ -215,7 +215,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_swimming()
 	if _swimming:
-		combat.idle()
+		# Le fusil-harpon tire aussi dans l'eau (Cabines 5/6).
+		if combat.weapon().underwater:
+			combat.step(delta)
+		else:
+			combat.idle()
 		_step_swim(delta)
 		return
 

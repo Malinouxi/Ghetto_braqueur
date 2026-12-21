@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_dynamite.gd" id="2_dyn"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+
+[sub_resource type="Resource" id="fish"]
+script = ExtResource("2_dyn")
+place = "Pontons"
+points = PackedVector3Array(150, 0, -15, 155, 0, 15, 150, 0, 40)
+weapon = &"grenade"
+ammo = 6
+time_limit = 240.0
+text = "Lance les grenades dans les bancs de mérous (au bout des pontons, sous les mouettes)"
+lines = PackedStringArray("pecheur|Six grenades. Mon cousin du Nicaragua appelle ça « l'appât universel ». Visez sous les mouettes : la mouette sait toujours où est le poisson. Comme le fisc.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:pecheur"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir le Pêcheur Philosophe."
+lines = PackedStringArray("pecheur|(de loin) Magnifique ! Trois bancs ! Sénèque disait : « La pêche est un art. » Il n'avait pas de grenades, Sénèque.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"pecheur_1"
+title = "La pêche à la dynamite"
+giver = &"pecheur"
+act = 0
+pitch = "Quarante ans que je pêche à la ligne, señorita, et quarante ans que les mérous se moquent de moi. La sagesse, c'est savoir changer de méthode. J'ai des grenades. Je n'ai plus le bras. Vous, vous avez le bras."
+intro = PackedStringArray("marisol|Vous voulez pêcher à la grenade ?", "pecheur|« Ce n'est pas parce que les choses sont difficiles que nous n'osons pas, c'est parce que nous n'osons pas qu'elles sont difficiles. » Sénèque. Il parlait des mérous.")
+outro = PackedStringArray("pecheur|Voilà de quoi tenir l'hiver. Il n'y a pas d'hiver ici, mais c'est le principe.")
+steps = [SubResource("fish"), SubResource("back")]
+reward = 700
+requires = Array[StringName]([&"morue_1"])
