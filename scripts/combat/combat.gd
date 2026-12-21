@@ -18,7 +18,9 @@ extends Node
 ## is_target_valid(), can_take_hit(), aim_point(), hit_capsule() -> [a, b, rayon],
 ## take_hit(dégâts, d'où, direction, arme) -> tué ?, is_threat(),
 ## et facultativement aimed_at(d'où, par qui) et is_airborne() (en l'air,
-## l'hélicoptère de la police : visé plus haut et plus loin, AIR_REACH).
+## l'hélicoptère de la police : visé plus haut et plus loin, AIR_REACH), et
+## aim_hull() (m : ce qui l'entoure de si près ne la cache pas, ni des balles ;
+## le témoin au fond de sa cabine).
 
 const TARGET_GROUP := &"cible"
 ## Corps à corps : elle se tourne vers une victime à moins de ça (m).
@@ -53,6 +55,8 @@ const MENACE_EVERY := 6.0
 ## l'arme × ça ; la coque de la cible ne cache pas la cible (AIR_HULL m).
 const AIR_REACH := 1.8
 const AIR_HULL := 3.0
+## Visée auto : bonus du témoin qui appelle la police (note plus petite = mieux).
+const CALLER_BONUS := 0.4
 ## Grenade lancée sans cible : à cette distance devant elle (m).
 const GRENADE_DEFAULT := 14.0
 ## Elle vise ça plus court que la cible (m) : la grenade roule après.
@@ -369,6 +373,10 @@ func _best_target(w: WeaponData, current: Node3D) -> Node3D:
 			score -= 0.3
 		if t.call(&"is_threat"):
 			score -= 0.5
+		# Un témoin qui court appeler la police (ou qui appelle) passe avant les
+		# autres passants : c'est lui qu'elle veut faire taire.
+		elif t.has_method(&"is_calling") and bool(t.call(&"is_calling")):
+			score -= CALLER_BONUS
 		options.append([score, t, p])
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	# Les murs : on ne teste que les meilleures.
@@ -422,7 +430,9 @@ func _reach_for(t: Node3D, w: WeaponData) -> float:
 
 
 func _hull(t: Node3D) -> float:
-	return AIR_HULL if is_airborne(t) else 0.0
+	if is_airborne(t):
+		return AIR_HULL
+	return float(t.call(&"aim_hull")) if t.has_method(&"aim_hull") else 0.0
 
 
 func _set_target(t: Node3D) -> void:
@@ -621,23 +631,32 @@ func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
 	_ray.to = end
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(_ray)
 	var stop: Vector3 = hit["position"] if not hit.is_empty() else end
+	var blocked := eye.distance_to(stop)
 	var victim: Node3D = null
 	var best := INF
 	for node in get_tree().get_nodes_in_group(TARGET_GROUP):
 		var t := node as Node3D
 		if t == null or not t.is_visible_in_tree() or not bool(t.call(&"can_take_hit")):
 			continue
+		# Une cible à coque (le témoin dans sa cabine) : ce qui la touche presque
+		# n'arrête pas la balle.
+		var hull := _hull(t) if not hit.is_empty() else 0.0
+		var reach_to := end if hull > 0.0 else stop
 		# Tri grossier avant le calcul exact.
-		var c := Geometry3D.get_closest_point_to_segment(t.global_position + Vector3.UP, eye, stop)
+		var c := Geometry3D.get_closest_point_to_segment(t.global_position + Vector3.UP, eye, reach_to)
 		if c.distance_squared_to(t.global_position + Vector3.UP) > 4.0:
 			continue
 		var capsule: Array = t.call(&"hit_capsule")
-		var along := ray_hits_capsule(eye, stop, capsule[0], capsule[1], capsule[2])
-		if along >= 0.0 and along < best:
-			best = along
-			victim = t
+		var along := ray_hits_capsule(eye, reach_to, capsule[0], capsule[1], capsule[2])
+		if along < 0.0:
+			continue
+		var d := along * eye.distance_to(reach_to)
+		if d > blocked + hull or d >= best:
+			continue
+		best = d
+		victim = t
 	if victim:
-		var at := eye.lerp(stop, best)
+		var at := eye + (end - eye).normalized() * best
 		var killed: bool = victim.call(&"take_hit", w.damage_at(eye.distance_to(at)), player.global_position, dir, w)
 		_fx.impact(at, -dir, true)
 		_on_hit(victim, killed, w)

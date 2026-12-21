@@ -29,7 +29,16 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Cabines (6/6b) : fin du jalon, version 1.6.0 ». 829 tests, 0 échec.
+Dernier commit : « Corrigé : viser les témoins qui appellent la police ». 830 tests, 0 échec.
+
+**Correctif après la 1.6.0** (signalé par le joueur) : on ne pouvait pas viser un témoin au
+téléphone. Il se met au fond de la cabine, dont la collision est une boîte pleine
+(1 × 2,4 × 1 m) : le rayon de visée et les balles s'arrêtaient sur la paroi. Le passant au
+téléphone a maintenant une « coque » (`Pedestrian.aim_hull`, 1 m, lue par `Combat._hull`
+comme celle des cibles en l'air) : la paroi tout près de lui ne le cache plus, ni de la
+visée ni des balles ; un vrai mur devant, si. Et la visée automatique préfère un témoin qui
+court appeler (ou qui appelle) aux autres passants (`Combat.CALLER_BONUS`). Test
+`test_witness_in_a_booth_can_be_shot`.
 
 **Fusion du 21 décembre** : les jalons Monde et Intérieurs (versions 1.4.0 et 1.5.0, branche
 `claude/cool-goodall-yp9yj5`) et ceux du plan « Fun » (Bitume 1.4.0, Les Affaires 1.5.0,

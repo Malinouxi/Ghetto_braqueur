@@ -18,6 +18,8 @@ enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DO
 
 const GRAVITY := 9.8
 const RUN_SPEED := 4.6
+## Coque du témoin dans sa cabine (voir aim_hull) : la cabine fait 0,5 m de rayon.
+const BOOTH_HULL := 1.0
 const DODGE_SPEED := 4.2
 const LAYER := 1 << 3
 ## Le décalage hors trottoir (esquive, bousculade) revient à zéro à ce rythme.
@@ -158,6 +160,12 @@ func hit_capsule() -> Array:
 
 func is_threat() -> bool:
 	return false
+
+
+## Au téléphone, il est au fond de la cabine : les parois tout près de lui ne le
+## cachent pas (Combat._hull), on le vise et on le touche à travers la vitre.
+func aim_hull() -> float:
+	return BOOTH_HULL if state == State.CALL else 0.0
 
 
 func _body_height() -> float:

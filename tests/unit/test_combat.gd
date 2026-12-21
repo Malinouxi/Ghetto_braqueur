@@ -385,6 +385,64 @@ func test_pedestrian_wounded_then_killed() -> void:
 	assert_false(ped.is_in_group(Combat.TARGET_GROUP), "rangé : plus une cible")
 
 
+## Bug du joueur : le témoin au téléphone est au fond de la cabine (une boîte
+## pleine) : on doit pouvoir le viser et le toucher à travers, pas à travers un mur.
+func test_witness_in_a_booth_can_be_shot() -> void:
+	GameState.new_game()
+	var peds := _peds()
+	var ped := _ped(peds)
+	var booth_at := ped.global_position
+	_ground(booth_at)
+	var player := _player(booth_at + Vector3(0, 0.1, 7.0))
+	await physics_frames(5)
+	player.model.rotation.y = 0.0
+	# La cabine, avec sa vraie forme de collision, autour de lui.
+	var collision: Array = PropMeshes.collision(&"cabine")
+	var booth := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = collision[0]
+	shape.position = collision[1]
+	booth.add_child(shape)
+	booth.position = booth_at
+	add_node(booth)
+	ped.global_position = booth_at
+	ped.state = Pedestrian.State.CALL
+	ped.timer = 100.0
+	assert_true(ped.aim_hull() > 0.5, "au téléphone : il a une coque")
+	GameState.arsenal.give(&"pistolet", 36)
+	await physics_frames(20)
+	assert_eq(player.combat.target(), ped, "le témoin dans sa cabine est visé")
+	# Un passant plus près, juste à côté : le témoin reste la cible préférée.
+	var other := _ped(peds)
+	other.global_position = booth_at + Vector3(1.5, 0.0, 3.5)
+	player.combat._set_target(null)
+	player.combat._locked = 0.0
+	await physics_frames(20)
+	assert_eq(player.combat.target(), ped, "le témoin passe avant un passant plus proche")
+	peds._despawn(other)
+	var health := ped.health
+	Input.action_press(&"attack")
+	await physics_frames(2)
+	Input.action_release(&"attack")
+	await physics_frames(2)
+	assert_true(ped.health < health or not ped.alive, "la balle le touche à travers la vitre")
+	# Un mur devant la cabine le cache toujours.
+	ped.health = 100.0
+	ped.alive = true
+	ped.state = Pedestrian.State.CALL
+	var wall := StaticBody3D.new()
+	var wshape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(6.0, 4.0, 0.3)
+	wshape.shape = box
+	wall.add_child(wshape)
+	wall.position = booth_at + Vector3(0, 2.0, 3.0)
+	add_node(wall)
+	await physics_frames(20)
+	assert_true(player.combat.target() == null, "derrière un mur : pas de cible")
+	GameState.new_game()
+
+
 func test_bat_knocks_pedestrians_down() -> void:
 	var peds := _peds()
 	var ped := _ped(peds)
