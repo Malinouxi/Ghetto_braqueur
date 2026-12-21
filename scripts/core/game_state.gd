@@ -115,6 +115,9 @@ func sprint_bonus() -> float:
 ## Renvoie la somme perdue.
 func revive() -> int:
 	var lost := ceili(money * DEATH_COST)
+	# Le Maire Probité élu (Les Affaires 5/6) : l'hôpital à moitié prix.
+	if MissionCatalog.mayor_elected():
+		lost = ceili(lost * MissionCatalog.MAYOR_FINE)
 	money -= lost
 	health = MAX_HEALTH
 	energy = 0.0

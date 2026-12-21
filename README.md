@@ -20,6 +20,29 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.5 : « Les Affaires »
+
+- **Business à acheter** : le garage de Tío Fredo (associée), l'**Arcade Galaxia**, le
+  vidéo-club **VHS Paradiso**, le **Food truck Cubano** (Grande Plage) et la **Discothèque
+  Saturno**, de 4 000 à 25 000 $. Chacun remplit **sa caisse** chaque jour (trois jours au
+  plus) : il faut passer la vider au comptoir. Et un avantage : tuning −20 % chez Fredo,
+  receleur à 20 % au vidéo-club, cubano gratuit (soin), alibi au Saturno (une étoile de
+  moins, une fois par jour). Dollar rose sur la carte, et ce qui attend dans la caisse.
+- **Raids** : certains jours, le **bipeur** sonne : les Requins rackettent un de ses business.
+  Trois minutes pour y aller et les chasser, sinon la caisse est vidée et le néon reste
+  éteint jusqu'au lendemain. Pas de « Réessayer ».
+- **Territoires** : douze secteurs (ghetto, port, centre-ville) aux couleurs des bandes sur la
+  carte. Abattre les trois guetteurs d'un secteur déclenche la **guerre** : trois vagues, puis
+  45 s à tenir. Chaque secteur pris : 100 $ par jour, payés par Chucho quand elle dort ; ses
+  gars en rose sur les perrons ; plus de racket chez elle. Les bandes contre-attaquent parfois
+  (cinq minutes, sinon le secteur est perdu). Tout prendre : « Reine du ghetto ».
+- **Son équipe** : « Recruter » un de ses gars en rose (deux au plus). Ils la suivent, montent
+  dans sa voiture, tirent sur ce qui l'attaque, prennent des balles à sa place. « Reste ici /
+  Suis-moi ». Tué : perdu.
+- **L'élection du Maire Probité** (acte 3, après la bijouterie, devant la mairie) :
+  « Affiches », « Le caniche », « Bourrage d'urnes », « Le débat ». Élu : amendes et hôpital
+  à moitié prix, la police cherche moins large.
+
 ## Version 1.4 : « Bitume »
 
 - **Cascades payées** : drift, vol plané, deux roues, contresens, frôler les voitures, passer
@@ -216,6 +239,12 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   nuit), « Le casse de la Banque Centrale » et « Le partage » (Chucho). Le butin des
   braquages est **marqué** : on l'écoule chez Don Chatarra (moins 30 %), sans étoile.
   Sacs de billets sur le dos : plus lente à pied.
+- **L'élection du Maire Probité** (après « Les vitrines d'Oro Puro », devant la mairie) :
+  « Affiches » (six panneaux publicitaires en cinq minutes, à pied, arrêtée devant chacun),
+  « Le caniche » (la voiture rose de Limpio et Fifi, à ramener à plus de 80 %), « Bourrage
+  d'urnes » (deux étoiles, trois bureaux de vote : école, poste, église), « Le débat » (une
+  bombe sous sa camionnette sans être vue de ses trois gardes, puis s'éloigner). Élu :
+  amendes et hôpital à moitié prix, zone de recherche plus petite.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.
@@ -244,6 +273,23 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Courses de rue** : la nuit, damiers sur la carte (Carrera del Ghetto, del Puerto, del
   Malecón) ; mise, trois rivaux en voitures préparées, position à l'écran, pot ×3 pour la
   gagnante.
+- **Business** : Taller Tío Fredo (4 000 $, 200 $ par jour, tuning −20 %), Arcade Galaxia
+  (8 000 $, 400 $), VHS Paradiso (12 000 $, 600 $, receleur à 20 %), Food truck Cubano
+  (5 000 $, 250 $, cubano gratuit), Discothèque Saturno (25 000 $, 1 200 $, un alibi par
+  jour). Panneau « SE VENDE » puis « ¡ DE LA CHISPA ! » ; au comptoir : acheter, vider la
+  caisse (trois jours au plus), profiter. Raids des Requins certains jours (bipeur, trois
+  minutes au moins pour y aller) : perdu, la caisse est vidée.
+- **Territoires** : douze secteurs (carte : bleu Requins, turquoise Barracudas, rose à elle).
+  Trois guetteurs au coin d'un secteur ennemi (arme à la main, ils la surveillent) ; abattus :
+  la guerre (4, 5 puis 6 gars, la dernière vague en rafales, puis 45 s à tenir le secteur ;
+  500 $). 100 $ par jour et par secteur pris, versés en dormant (trois jours au plus).
+  Contre-attaques : quatre jours sur dix, à moins de 300 m d'un secteur pris (bipeur, cinq
+  minutes). Les douze : « Reine du ghetto », 5 000 $.
+- **Équipe** : dans ses secteurs, « Recruter » un de ses gars en rose (perron, mur), deux au
+  plus. Ils suivent, montent en voiture (deux places dans une voiture fermée, une dans une
+  ouverte, aucune sur une moto, un bateau ou ce qui vole), tirent sur les bandes hostiles et
+  sur les policiers quand elle est recherchée. « Reste ici / Suis-moi ». Morte ou arrêtée :
+  l'équipe rentre au quartier (elle n'est pas sauvegardée).
 - **Jobs** : au volant d'un taxi jaune, « Faire le taxi » (prendre un client au bord du
   trottoir, s'arrêter, le déposer avant la fin du chrono) ; au volant d'un fourgon,
   « Livraisons express » (1 à 3 colis par tournée). Les niveaux s'enchaînent, plus loin et plus

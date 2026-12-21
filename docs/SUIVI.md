@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 12 décembre 2026
+## État au 21 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -24,14 +24,14 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rétro (refonte « console des années 90 + Miami 1986 ») | ✅ terminé (5 étapes, **version 1.2.0**), à tester sur le téléphone (liste commune avec Vie, plus bas) |
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
-| Les Affaires (plan « Fun ») | en cours : étapes 1 à 5 sur 6 faites (business, caisse à vider, raids, territoires, équipe, élection) |
+| Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Les Affaires (5/6) : l'élection du Maire Probité ».
+Dernier commit : « Les Affaires (6/6) : équilibrage, version 1.5.0 ».
 
-**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume fait
-(version 1.4.0) ; ensuite Les Affaires (business à caisse à vider sur place, territoires,
-équipe, élection), Cabines (défis, collection, carnet, annexes), puis les actes 4 et 5 (v2.0).
-Réponses du joueur : partie 8 du plan.
+**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
+1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
+annexes), puis les actes 4 et 5 (v2.0). D'abord : les retours du joueur sur les listes « Les
+Affaires » et « Bitume ». Réponses du joueur au plan : partie 8.
 
 ## Les Affaires : avancement
 
@@ -97,6 +97,18 @@ place** (récupération), plus de versement automatique (le port garde le sien).
    étape `StepPlant`. Capture `--mission=offre:probite[,vue]` (les missions requises
    comptées faites). 10 tests (`test_election`), 680 en tout. Le rang « Lieutenant » était
    déjà donné à la fin de l'acte 2 : pas de promotion.
+6. ✅ **Équilibrage, version 1.5.0.** Revenus comme au plan (partie 6) : business 200 à
+   1 200 $ par jour (54 000 $ pour tout acheter), secteurs 100 $ par jour (1 100 $ pour les
+   onze), guerre 500 $, raid 300 $, contre-attaque 200 $, Reine 5 000 $, élection 1 200 à
+   3 000 $ par mission. Probité élu : l'hôpital aussi à moitié prix. Endurance
+   (`--endurance=30` sans rendu) avec tous les business, deux secteurs, deux équipiers, un
+   raid toutes les sept étapes et une guerre toutes les huit : 45 lieux, 13 jours de jeu,
+   11 relevés en plein raid ou en pleine guerre ; aucune erreur de script, aucun nœud
+   orphelin, ressources 472 → 473, objets 38 292 → 38 957 (39 431 au plus), mémoire 382 →
+   421 Mo, de moins en moins vite (414 à 18 min, 418-421 les dix dernières), comme à la
+   v1.4. Centre-ville sans rendu (`--bench=10`) : jeu 2,9 ms et physique 5,7 ms au calme,
+   2,4 et 5,9 ms en pleine guerre avec deux équipiers (le bruit de la mesure). Version
+   1.5.0 (code 21).
 
 ## Bitume : avancement
 
@@ -431,6 +443,54 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    ressources stables (435 → 436), objets 37 959 → 38 184 ; mémoire 372 → 397 Mo, de moins
    en moins vite (392, 392, 396, 395, 397 les cinq dernières minutes), comme au J6 (réserve
    de passants, urgences et histoires qui se remplissent). Version 1.3.0 (code 19).
+
+## À tester sur le téléphone (Les Affaires, version 1.5.0)
+
+Les numéros servent pour répondre (« 4 : trop dur »...). Commandes de Debug utiles :
+téléporter, heure, argent. Pour faire passer les jours : dormir à la planque.
+
+**Business (étapes 1 et 2)**
+
+1. Les quatre nouveaux bâtiments (Arcade Galaxia, VHS Paradiso, Discothèque Saturno au
+   centre-ville, Food truck Cubano à la Grande Plage) : se trouvent-ils facilement (GPS,
+   carte) ? Panneaux « SE VENDE » lisibles, ni trop grands ni trop petits ?
+2. Acheter un business (de l'argent par le menu Debug), dormir, revenir : la caisse s'est
+   remplie ? Le toast « Tes affaires ont rempli leurs caisses » et le dollar rose sur la carte
+   (avec la somme) aident-ils à savoir où passer ?
+3. Les avantages : tuning moins cher chez Fredo, receleur à 20 % au vidéo-club, cubano
+   gratuit (soin), alibi au Saturno (une étoile de moins). Utiles ? Trop forts ?
+4. Un raid (à partir du jour 2, un jour sur deux, entre 9 h et 22 h, s'il y a de l'argent en
+   caisse) : le bipeur s'entend et se lit ? Trois minutes suffisent pour arriver ? Perdre la
+   caisse et le néon éteint : juste ou trop punitif ?
+
+**Territoires (étape 3)**
+
+5. Carte : les secteurs colorés (bleu, turquoise, rose) se lisent sans gêner le reste ?
+6. Les trois guetteurs au coin d'un secteur ennemi : se repèrent-ils ? Les abattre lance la
+   guerre : trois vagues puis 45 s à tenir. Difficulté (seule, puis avec l'équipe) ?
+7. Après une guerre gagnée : ses gars en rose sur les perrons et contre les murs, Chucho qui
+   paie la part des quartiers en dormant. Ça se remarque ?
+8. Une contre-attaque (bipeur, cinq minutes) : arrive-t-elle trop souvent, ou jamais ?
+
+**Équipe (étape 4)**
+
+9. « Recruter » un de ses gars en rose : il suit bien (à pied, en courant, dans les
+   escaliers, sans se coincer dans les murs) ? Revient-il quand il est semé ?
+10. En voiture : ils montent et descendent avec elle ? Ils tirent par la fenêtre ?
+11. Dans une fusillade : ils aident vraiment ? Ils meurent trop vite, ou jamais ? « Reste
+    ici / Suis-moi » pratique ?
+
+**Élection (étape 5)**
+
+12. Le Maire Probité devant la mairie (après « Les vitrines d'Oro Puro ») : « Affiches » en
+    cinq minutes, trop court, trop long ? Les panneaux se trouvent (repère, radar) ?
+13. « Le caniche » : ramener la voiture rose à plus de 80 % : faisable ?
+14. « Bourrage d'urnes » à deux étoiles et « Le débat » (bombe sans être vue, s'éloigner
+    avant l'explosion) : clairs ? Les gardes en chemise sable te voient trop tôt ?
+15. Après l'élection : amendes et hôpital à moitié prix, la police perd ta trace plus vite.
+    Ça se sent ?
+16. Fluidité : une guerre de territoire avec l'équipe au centre-ville, à 60 images par
+    seconde ?
 
 ## À tester sur le téléphone (Bitume, version 1.4.0)
 

@@ -1258,12 +1258,21 @@ func _bench(seconds: float) -> void:
 ## sur six en mer ou dans les airs : une course lancée gaz à fond (tour de
 ## l'île, puis circuit des anneaux), puis un hélicoptère ou un avion en vol à
 ## 150 m ; recherchée à quatre étoiles deux fois sur trois (vedettes,
-## hélicoptère de police). Une ligne par minute (images, physique, objets,
+## hélicoptère de police). Les Affaires : tous les business à elle, deux
+## secteurs pris, deux équipiers (refaits s'ils tombent) ; un raid une étape
+## sur sept, une guerre de territoire une sur huit. Une ligne par minute (images, physique, objets,
 ## nœuds, mémoire, monde), puis le bilan : ce qui grossit sans arrêt est une
 ## fuite.
 func _endurance(minutes: float) -> void:
 	await get_tree().create_timer(3.0).timeout
 	day_night.time_scale = 10.0
+	var affairs_rng := RandomNumberGenerator.new()
+	affairs_rng.seed = 17
+	if businesses:
+		for b in businesses.list:
+			Businesses._records()[String(b.id)] = {"jour": GameState.day, "caisse": b.income * b.cap_days}
+	Turf.give_to(2, Turf.CHISPA)
+	Turf.give_to(3, Turf.CHISPA)
 	var names: Array[String] = []
 	for l: Dictionary in map.landmarks:
 		names.append(l["name"])
@@ -1328,6 +1337,23 @@ func _endurance(minutes: float) -> void:
 			if stop % 5 == 4:
 				# J9 : une voiture saute près d'elle (feu, explosion, débris, étincelles).
 				_debug_damage(true)
+			# Les Affaires : son équipe, les raids et les guerres de territoire.
+			if squad:
+				while squad.size() < Squad.MAX:
+					var side := Vector3(affairs_rng.randf_range(-2.0, 2.0), 0.0, 2.0)
+					var at := player.global_position + side
+					at.y = map.ground_at(at.x, at.z)
+					squad.add_mate(Turf.crew_look(CharacterLook.random(&"ghetto", affairs_rng)), at)
+			if stop % 7 == 6 and businesses and not missions.is_running():
+				var b: BusinessData = businesses.list[(stop / 7) % businesses.list.size()]
+				Businesses._records()[String(b.id)] = {"jour": GameState.day, "caisse": b.income}
+				GameState.flags.erase(Businesses.RAID_FLAG)
+				businesses.start_raid(b, affairs_rng)
+			elif stop % 8 == 7 and turf and not missions.is_running():
+				for n in Turf.count():
+					if Turf.gang_of(n) != Turf.CHISPA:
+						turf.start_war(n)
+						break
 			stop += 1
 		if t >= probe:
 			# Les étapes en mer et dans les airs ne tombent jamais sur la ligne de la minute.

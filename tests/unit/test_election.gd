@@ -206,6 +206,12 @@ func test_mayor_elected_effects() -> void:
 	GameState.flags[MissionCatalog.MAYOR_FLAG] = true
 	var elected := GameState.arrest()
 	assert_eq(elected, ceili(normal * MissionCatalog.MAYOR_FINE), "amendes de moitié")
+	GameState.money = 10000
+	var hospital := GameState.revive()
+	GameState.flags.erase(MissionCatalog.MAYOR_FLAG)
+	GameState.money = 10000
+	assert_eq(hospital, ceili(GameState.revive() * MissionCatalog.MAYOR_FINE), "l'hôpital aussi")
+	GameState.flags[MissionCatalog.MAYOR_FLAG] = true
 	GameState.wanted.add_star(Vector3.ZERO)
 	assert_almost(GameState.wanted.zone_radius, Wanted.ZONE_RADIUS[1] * MissionCatalog.MAYOR_ZONE, 0.01, "zone de recherche plus petite")
 	GameState.flags.erase(MissionCatalog.MAYOR_FLAG)
