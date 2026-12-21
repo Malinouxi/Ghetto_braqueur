@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Dos Caballos"
+wealth_tier = 0
+body_style = &"sedan"
+shape = &"deuche"
+body_color = Color(0.62, 0.6, 0.52, 1)
+body_size = Vector3(1.48, 0.5, 3.85)
+ground_clearance = 0.32
+cabin_size = Vector3(1.36, 0.78, 2.15)
+cabin_offset_z = 0.1
+mass = 600.0
+center_of_mass_height = 0.5
+power_kw = 21.0
+max_drive_force = 2900.0
+top_speed_kmh = 112.0
+reverse_speed_kmh = 28.0
+drivetrain = 0
+gear_count = 4
+idle_rpm = 900.0
+redline_rpm = 6500.0
+cylinders = 2
+engine_brake = 700.0
+brake_force = 8000.0
+max_steer_deg = 35.0
+steer_rate = 3.2
+high_speed_steer = 0.4
+wheel_radius = 0.32
+wheel_width = 0.13
+wheelbase = 2.4
+track_width = 1.26
+suspension_rest = 0.34
+suspension_frequency = 1.05
+suspension_damping = 0.3
+anti_roll = 3000.0
+tire = 0
+grip = 1.0
+lateral_response = 0.55
+handbrake_grip = 0.3
+stability = 0.45
+downforce = 0.3

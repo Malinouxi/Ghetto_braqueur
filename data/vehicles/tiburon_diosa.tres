@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Tiburón Diosa"
+wealth_tier = 2
+body_style = &"sedan"
+shape = &"ds"
+body_color = Color(0.2, 0.25, 0.3, 1)
+body_size = Vector3(1.78, 0.56, 4.8)
+ground_clearance = 0.3
+cabin_size = Vector3(1.58, 0.55, 2.3)
+cabin_offset_z = 0.15
+mass = 1250.0
+center_of_mass_height = 0.48
+power_kw = 80.0
+max_drive_force = 6000.0
+top_speed_kmh = 176.0
+reverse_speed_kmh = 28.0
+drivetrain = 0
+gear_count = 5
+idle_rpm = 850.0
+redline_rpm = 5800.0
+cylinders = 4
+engine_brake = 700.0
+brake_force = 13000.0
+max_steer_deg = 35.0
+steer_rate = 3.2
+high_speed_steer = 0.4
+wheel_radius = 0.33
+wheel_width = 0.18
+wheelbase = 3.1
+track_width = 1.5
+suspension_rest = 0.3
+suspension_frequency = 1.0
+suspension_damping = 0.6
+anti_roll = 10000.0
+tire = 0
+grip = 1.15
+lateral_response = 0.55
+handbrake_grip = 0.3
+stability = 0.65
+downforce = 0.3

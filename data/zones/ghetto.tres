@@ -32,14 +32,18 @@ roof_clutter = 0.85
 water_tank_chance = 0.35
 parking_chance = 0.3
 vehicle_weights = {
-"grosso_familia": 52,
+"grosso_familia": 30,
 "mulo_4x4": 4,
 "taxi": 3,
-"sedanita": 24,
+"sedanita": 18,
 "furgon": 7,
 "grua_paco": 3,
 "rayo_250": 8,
-"mosquito_50": 10
+"mosquito_50": 10,
+"escarabajo": 14,
+"dos_caballos": 12,
+"cuatro_ele": 12,
+"kombi_paz": 4
 }
 vehicle_colors = PackedColorArray(0.45, 0.35, 0.25, 1, 0.35, 0.4, 0.33, 1, 0.55, 0.5, 0.4, 1, 0.42, 0.26, 0.2, 1, 0.6, 0.58, 0.5, 1, 0.3, 0.32, 0.4, 1, 0.55, 0.3, 0.12, 1)
 palm_chance = 0.05

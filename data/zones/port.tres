@@ -45,7 +45,9 @@ vehicle_weights = {
 "sedanita": 14,
 "furgon": 20,
 "grua_paco": 5,
-"rayo_250": 5
+"rayo_250": 5,
+"cuatro_ele": 8,
+"kombi_paz": 4
 }
 vehicle_colors = PackedColorArray(0.92, 0.92, 0.9, 1, 0.85, 0.65, 0.12, 1, 0.3, 0.35, 0.4, 1)
 pedestrian_density = 1.2

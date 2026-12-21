@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Golfo GTI"
+wealth_tier = 1
+body_style = &"sedan"
+shape = &"hatch"
+body_color = Color(0.92, 0.92, 0.9, 1)
+body_size = Vector3(1.63, 0.56, 3.8)
+ground_clearance = 0.22
+cabin_size = Vector3(1.5, 0.6, 2.05)
+cabin_offset_z = 0.4
+mass = 850.0
+center_of_mass_height = 0.42
+power_kw = 82.0
+max_drive_force = 6400.0
+top_speed_kmh = 182.0
+reverse_speed_kmh = 28.0
+drivetrain = 0
+gear_count = 5
+idle_rpm = 850.0
+redline_rpm = 6800.0
+cylinders = 4
+engine_brake = 700.0
+brake_force = 12500.0
+max_steer_deg = 35.0
+steer_rate = 3.6
+high_speed_steer = 0.4
+wheel_radius = 0.29
+wheel_width = 0.19
+wheelbase = 2.4
+track_width = 1.4
+suspension_rest = 0.28
+suspension_frequency = 2.0
+suspension_damping = 0.42
+anti_roll = 14000.0
+tire = 0
+grip = 1.32
+lateral_response = 0.68
+handbrake_grip = 0.3
+stability = 0.68
+downforce = 0.3

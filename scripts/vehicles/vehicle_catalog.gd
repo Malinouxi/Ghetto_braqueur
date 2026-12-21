@@ -19,6 +19,16 @@ const PATHS: Array[String] = [
 	"res://data/vehicles/toro_350.tres",
 	"res://data/vehicles/pulga_playera.tres",
 	"res://data/vehicles/birdie_royal.tres",
+	# Retours (4/5) : la fournée des années 80, répartie par quartier
+	# (`ZoneData.vehicle_weights`).
+	"res://data/vehicles/escarabajo.tres",
+	"res://data/vehicles/dos_caballos.tres",
+	"res://data/vehicles/cuatro_ele.tres",
+	"res://data/vehicles/minimo.tres",
+	"res://data/vehicles/tiburon_diosa.tres",
+	"res://data/vehicles/golfo_gti.tres",
+	"res://data/vehicles/kombi_paz.tres",
+	"res://data/vehicles/meharito.tres",
 	# Voiture de police (J4) : jamais tirée au hasard dans les quartiers.
 	"res://data/vehicles/patrulla.tres",
 	# Quad de la police de la plage (J6), pas plus tiré au hasard.

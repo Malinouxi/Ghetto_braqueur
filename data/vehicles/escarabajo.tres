@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Escarabajo 1300"
+wealth_tier = 0
+body_style = &"sedan"
+shape = &"bug"
+body_color = Color(0.55, 0.75, 0.85, 1)
+body_size = Vector3(1.55, 0.47, 4)
+ground_clearance = 0.26
+cabin_size = Vector3(1.38, 0.8, 1.95)
+cabin_offset_z = 0.12
+mass = 820.0
+center_of_mass_height = 0.45
+power_kw = 37.0
+max_drive_force = 4200.0
+top_speed_kmh = 128.0
+reverse_speed_kmh = 28.0
+drivetrain = 1
+gear_count = 4
+idle_rpm = 850.0
+redline_rpm = 5000.0
+cylinders = 4
+engine_brake = 700.0
+brake_force = 9500.0
+max_steer_deg = 35.0
+steer_rate = 3.2
+high_speed_steer = 0.4
+wheel_radius = 0.3
+wheel_width = 0.16
+wheelbase = 2.4
+track_width = 1.32
+suspension_rest = 0.28
+suspension_frequency = 1.6
+suspension_damping = 0.42
+anti_roll = 9000.0
+tire = 0
+grip = 1.05
+lateral_response = 0.55
+handbrake_grip = 0.3
+stability = 0.55
+downforce = 0.3

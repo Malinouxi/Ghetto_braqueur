@@ -98,6 +98,30 @@ func test_every_car_has_its_blender_model() -> void:
 		assert_true(styles.has(style), "un modèle Blender : %s" % style)
 
 
+## La fournée des années 80 : chaque silhouette a son modèle, roule quelque part, et
+## toutes les voitures citées par les quartiers existent.
+func test_classic_cars_have_a_model_and_a_district() -> void:
+	var used := {}
+	var dir := DirAccess.open("res://data/zones")
+	for f: String in dir.get_files():
+		if not f.ends_with(".tres"):
+			continue
+		var zone := load("res://data/zones/" + f) as ZoneData
+		for key: Variant in zone.vehicle_weights:
+			used[str(key)] = true
+			assert_true(ResourceLoader.exists("res://data/vehicles/%s.tres" % key), "%s : %s existe" % [f, key])
+	var shapes := {}
+	for data in VehicleCatalog.load_all():
+		if data.shape == &"":
+			continue
+		shapes[data.shape] = true
+		var file := data.resource_path.get_file().get_basename()
+		assert_true(FileAccess.file_exists(VehicleModel.model_path(data)), "%s a son modèle" % data.display_name)
+		assert_true(used.has(file), "%s roule dans un quartier" % data.display_name)
+	for shape: StringName in [&"bug", &"deuche", &"cuatro", &"mini", &"ds", &"hatch", &"combi", &"mehari"]:
+		assert_true(shapes.has(shape), "une voiture %s" % shape)
+
+
 ## Tous les modèles sont lus au chargement : une voiture d'un modèle jamais vu ne
 ## fige plus le jeu en apparaissant (relire un maillage attend le fil de rendu).
 func test_vehicle_models_are_read_while_loading() -> void:

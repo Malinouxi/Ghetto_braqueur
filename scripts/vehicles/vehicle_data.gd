@@ -19,6 +19,10 @@ enum Drivetrain { FWD, RWD, AWD }
 ## (moto-cross), scooter ; engins ouverts : quad, buggy, golfcart (voiturette) ;
 ## services (jalon « Vie ») : garbage (camion poubelle), fire (pompiers), ambulance.
 @export var body_style: StringName = &"sedan"
+## Retours (4/5) : silhouette du modèle Blender (`models/sources/cars.py`)
+## quand elle diffère du style (bug, deuche, cuatro, mini, ds, hatch, combi,
+## mehari) ; le jeu ne s'en sert pas, le style décide de tout le reste.
+@export var shape: StringName = &""
 @export var body_color := Color(0.8, 0.8, 0.8)
 ## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
 @export var livery := false
