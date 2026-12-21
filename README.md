@@ -20,6 +20,29 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
+## Version 1.6 : « Cabines », et tout réuni
+
+- **Tout réuni** : les jalons « Évolution du monde » et « Intérieurs » (tours en gradins,
+  ruelles, ronds-points, voie rapide, mairie, musée, école, base militaire) avaient été faits
+  sur une branche à part ; ils sont maintenant dans la même version que Bitume, Les Affaires
+  et Cabines. Le bas des bâtiments n'est plus masqué (fenêtres au rez-de-chaussée des
+  maisons et immeubles sans boutique).
+- **Les cabines sonnent** : en passant près d'une cabine, parfois, elle sonne. « Décrocher » :
+  un défi (carnage à la batte ou au fusil à pompe, démolition, le type en chemise jaune,
+  livraison de porcelaine, contre la montre, garder trois étoiles), prime et record.
+- **Collection** : 30 cassettes pirates cachées (toutes les six, une chanson pour l'autoradio,
+  bouton « RADIO ») et 40 flamants de Don Fortuna à casser (le dernier déclenche sa
+  vengeance, puis un pistolet plaqué or).
+- **Carnet** (menu pause) : jeu complété en %, kilomètres, gens renversés, polices semées...
+  **Codes de triche** au cadran des cabines (« Composer un numéro »).
+- **Donneurs annexes** et leurs armes : Mamie Paulette (rouleau à pâtisserie, fusil de
+  chasse), le Prophète (cocktails Molotov), le Pêcheur Philosophe (fusil-harpon, qui tire
+  sous l'eau), le Caddie (Fer 7, balles de golf explosives), le Notaire (trois contrats :
+  un présentateur d'aérobic, un hélicoptère doré, un critique gastronomique), Doña Pilar du
+  food truck (livraisons brûlantes en scooter, hachoir, Cubano piquant au Coco Loco).
+- **Bornes de l'Arcade Galaxia** (quand elle est à elle) : Mouettes Invaders et Tío Racer,
+  records affichés dans la salle.
+
 ## Version 1.5 : « Les Affaires »
 
 - **Business à acheter** : le garage de Tío Fredo (associée), l'**Arcade Galaxia**, le
@@ -258,7 +281,7 @@ hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'
 « Missions et économie ». Après la v1.0 : les personnages refaits (voir
 [`docs/PLAN.md`](docs/PLAN.md)).
 
-## Ce qu'il y a dans la version actuelle (acte 3)
+## Ce qu'il y a dans la version actuelle (acte 3, version 1.6)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -297,6 +320,19 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Intérieurs** : mairie, musée, école et bunker de la base militaire se visitent
   (« Entrer : ... » devant la porte, plan de l'étage sur le radar) ; vigiles et soldats
   armés ; recherchée, la police finit par entrer à pied.
+- **Missions annexes** (panneau « Mission annexe », un « ! » sur la carte) : Mamie Paulette
+  (Palmiers : la haie, le chat insolent, le club de bridge), le Prophète du parking
+  (centre-ville : les conserves, la bétonnière, les bûchers), le Pêcheur Philosophe
+  (pontons : pêche à la dynamite, le dauphin, les coffres au fond), le Caddie (golf : la
+  tournée, les mauvais payeurs, la défense du club-house), le Notaire (centre-ville, après
+  l'acte 1 : « Le contrat Aérobic », « Le contrat Béton », « Le contrat Gastronomique ») et
+  Doña Pilar (food truck de la Grande Plage : « Les livraisons brûlantes »). Leurs armes sont
+  ensuite en vente chez Paco.
+- **Cabines** : une cabine qui sonne propose un défi chronométré (record par défi) ;
+  « Composer un numéro » ouvre le cadran (codes 555-...). **Collection** : 30 cassettes
+  (chansons de l'autoradio), 40 flamants de Don Fortuna. **Carnet** dans le menu pause.
+- **Bornes d'arcade** : à l'Arcade Galaxia, une fois achetée, « Jouer aux bornes » (caisse
+  vidée) : Mouettes Invaders, Tío Racer.
 - **Pot-de-vin** : après « La part du Commissaire », recherchée, à pied devant une cabine
   téléphonique en état de marche : « Appeler Lebœuf : N $ » efface les étoiles (300 $
   l'étoile, +25 % à chaque appel payé). Pas d'argent, pas de cadeau.

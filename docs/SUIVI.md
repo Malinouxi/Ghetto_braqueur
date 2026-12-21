@@ -27,14 +27,26 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Intérieurs (même plan, phases 3 et 4) | ✅ terminé (7 étapes, **version 1.5.0**, même branche), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
-| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 5 sur 6 faites) |
+| Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Cabines (5/6) : le Pêcheur Philosophe et le Caddie ».
+Dernier commit : « Cabines (6/6b) : fin du jalon, version 1.6.0 ». 829 tests, 0 échec.
 
-**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
-1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
-annexes), puis les actes 4 et 5 (v2.0). D'abord : les retours du joueur sur les listes « Les
-Affaires » et « Bitume ». Réponses du joueur au plan : partie 8.
+**Fusion du 21 décembre** : les jalons Monde et Intérieurs (versions 1.4.0 et 1.5.0, branche
+`claude/cool-goodall-yp9yj5`) et ceux du plan « Fun » (Bitume 1.4.0, Les Affaires 1.5.0,
+Cabines) étaient partis tous deux de la v1.3.0 sans jamais se rejoindre : la session de
+Cabines a démarré sur la ligne « Fun », sans le correctif du bas des bâtiments. Tout est
+fusionné dans `claude/sharp-archimedes-zdiupd` (commit « Fusion : jalons Monde et
+Intérieurs... ») : bâtiments publics à la suite (business puis musée et base), passes du
+générateur (volumes, ruelles, ronds-points, chantiers, puis la collection, sel 179 au lieu
+de 163, pris par `BuildingMassing`) ; la porte d'un intérieur passe avant les comptoirs.
+Conséquence : **cassettes et flamants changent de place** (ceux déjà ramassés restent
+comptés par numéro). Les deux anciennes listes « À tester » (Monde, Intérieurs) restent plus
+bas.
+
+**Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) : Bitume, Les Affaires et Cabines faits ;
+ensuite les actes 4 et 5 (v2.0). D'abord : les retours du joueur sur les listes « Cabines »,
+« Intérieurs », « Monde », « Les Affaires » et « Bitume ». Réponses du joueur au plan :
+partie 8.
 
 ## Cabines : avancement
 
@@ -62,7 +74,7 @@ décembre : défis, collection, carnet, donneurs annexes.
    200 à 1 500 $, pas de « Réessayer », record par défi (`flags["record_cabine_<id>"]`,
    meilleur temps) et nombre de réussites. Capture `--cabine` (une cabine qui sonne devant
    elle) ou `--cabine=<défi>` (lancé). 25 tests (`test_payphones`), 706 en tout.
-2. ✅ **Cassettes et flamants.** Nouvelle passe du générateur `Collectibles` (sel 163, en
+2. ✅ **Cassettes et flamants.** Nouvelle passe du générateur `Collectibles` (sel 163, puis 179 après la fusion, en
    dernier, graine par endroit ; index des immeubles par carré de 64 m) : **30 cassettes
    pirates** (`map.cassettes`) : huit places choisies (toit de l'hôpital par l'échelle de
    façade, pont du cargo, fond du cratère, sous le dernier ponton de la marina (à la nage),
@@ -160,6 +172,36 @@ décembre : défis, collection, carnet, donneurs annexes.
    armes ensuite chez Paco. Correction en passant : une arme prêtée est rendue tout de suite
    quand la mission est reprise (« Réessayer » effaçait la nouvelle). Écart au plan : pas de
    lancer depuis un bateau (elle lance du bout des pontons). 20 tests (`test_fisher_caddie`), 771 en tout.
+
+6. ✅ **Le Notaire, Doña Pilar et les bornes de l'arcade.** **Le Notaire** (Maître Plumeau,
+   costume gris, au coin d'une avenue du centre-ville, après « chucho_4 ») : trois
+   contrats. *Le contrat Aérobic* (`StepJogger`, `Jogger` : Rick Sueur, survêtement rose et
+   turquoise, trottine à 3 m/s sur la promenade du front de mer, parti du point le plus
+   proche de la Grande Plage ; à 22 m il la reconnaît, crie et sprinte à 7 m/s à l'opposé
+   pendant 6 s, puis souffle 2,5 s mains sur les genoux ; 45 points de vie ; 4 minutes),
+   *Le contrat Béton* (`StepHeliHit`, `PromoterHeli` : l'hélicoptère doré de Don Ladrillo
+   sur l'hélistation du toit de l'hôpital, dont l'hélicoptère garé s'efface (`AircraftSpots.held` :
+   rien n'y revient tant que la mission l'occupe) ; il décolle quand elle approche à 45 m,
+   au premier coup reçu ou au bout de 75 s, monte de 60 m et file à 22 m/s ; cible en l'air
+   de 160 points, une explosion compte double ; abattu, il tombe en vrille et explose ; à
+   650 m, envolé : raté) et *Le contrat Gastronomique* (camionnette blanche du traiteur à
+   voler au centre-ville, détour par la pharmacie de l'hôpital pour le « sel », puis le
+   dîner au club-house du golf en 2 min 30 : Gaston Fourchette tombe le nez dans le
+   soufflé). 2 500, 4 000 et 3 000 $. **Doña Pilar** (food truck de la Grande Plage, après
+   « chucho_2 ») : *Les livraisons brûlantes* : son scooter, trois livraisons (Mairie,
+   centre-ville, Saturno), jauge « Plat chaud » qui baisse avec le temps (`StepGoTo.cool_time` :
+   70 s par livraison) et les bosses (sous 75 % d'état : raté) → **hachoir** (mêlée,
+   rapide, puis chez Paco) et le **Cubano piquant** au stand Coco Loco (25 $, soin et
+   3 minutes de sprint ; écart au plan : au Coco Loco, pas au comptoir du food truck, qui
+   sert déjà le cubano gratuit quand il est à elle). **Bornes de l'Arcade Galaxia** :
+   quand l'arcade est à elle et la caisse vide, « Jouer aux bornes » au comptoir ouvre
+   `ArcadePanel` (jeu en pause ; flèches à gauche, Tir à droite ; clavier : flèches ou A/D,
+   Espace, Échap) : **Mouettes Invaders** (`InvadersGame` : 28 mouettes qui descendent en
+   zigzag et lâchent des fientes, canon à churros, trois vies, vagues de plus en plus
+   rapides) et **Tío Racer** (`RacerGame` : trois voies, voitures en face de plus en plus
+   vite, pesos à ramasser, un choc et c'est fini). Records `flags["record_arcade_*"]`,
+   affichés sur un tableau dans la salle. Captures `--arcade[=mouettes|racer]`. 16 tests
+   (`test_contracts`).
 
 ## Les Affaires : avancement
 
@@ -705,6 +747,64 @@ personnage, pas de `SoftBody3D` ni d'`OmniLight3D` par néon.
    ressources stables (435 → 436), objets 37 959 → 38 184 ; mémoire 372 → 397 Mo, de moins
    en moins vite (392, 392, 396, 395, 397 les cinq dernières minutes), comme au J6 (réserve
    de passants, urgences et histoires qui se remplissent). Version 1.3.0 (code 19).
+
+## À tester sur le téléphone (Cabines et fusion, version 1.6.0)
+
+Les numéros servent pour répondre (« 4 : trop dur »...). Commandes de Debug utiles (F1 ou le
+bouton Debug) : téléporter aux lieux, argent, recherche ; les captures `--cabine`,
+`--cassettes=N`, `--arcade` sont pour le PC.
+
+**La fusion**
+
+1. Le bas des bâtiments n'est plus masqué : maisons et immeubles sans boutique ont des
+   fenêtres au rez-de-chaussée, les immeubles à boutiques gardent leur pied sombre.
+2. Tours en gradins, ruelles, ronds-points, voie rapide, intérieurs (mairie, musée, école,
+   base) sont là ; les business (arcade, vidéo-club, food truck, Saturno) aussi, et à
+   leur place.
+3. La partie se garde à la mise à jour (argent, missions, business, territoires) ; les
+   cassettes et flamants ont changé de place.
+
+**Cabines qui sonnent et collection**
+
+4. Une cabine sonne de temps en temps en passant : trop souvent, pas assez ? Les défis
+   (batte, fusil à pompe, démolition, chemise jaune, porcelaine, contre la montre, flics) :
+   trop durs, trop faciles ?
+5. Cassettes : visibles de loin ? Les places difficiles (toit de l'hôpital, sous le ponton,
+   sommet du volcan) sont-elles atteignables ? Les chansons de l'autoradio (bouton
+   « RADIO »).
+6. Flamants de Don Fortuna : se cassent-ils bien à pied et en voiture ? La vengeance au
+   quarantième et le pistolet plaqué or.
+
+**Carnet et triche**
+
+7. Carnet (menu pause) : pourcentage et compteurs crédibles ?
+8. Cadran d'une cabine : 555-PLUIE, 555-TANK, 555-FLAMANT, 555-PIOU, 555-ZEN.
+
+**Donneurs annexes**
+
+9. Mamie Paulette (haie, chat, club de bridge) et le rouleau à pâtisserie, le fusil de
+   chasse.
+10. Le Prophète (conserves, bétonnière, bûchers) et les cocktails Molotov.
+11. Le Pêcheur (dynamite au bout des pontons, dauphin en jet-ski, coffres au fond) et le
+    fusil-harpon sous l'eau.
+12. Le Caddie (tournée du golf sans renverser personne, mauvais payeurs au Fer 7, défense
+    du club-house) et les balles de golf explosives.
+13. Le Notaire : Rick Sueur sur la promenade (le retrouver, le rattraper) ; l'hélicoptère
+    doré (a-t-on le temps de l'abattre ? au pistolet, au fusil, à la roquette ?) ; le dîner
+    du critique (2 min 30 : assez ?).
+14. Doña Pilar : les plats refroidissent-ils trop vite (70 s par livraison) ? Le scooter
+    trop fragile (75 %) ? Le hachoir, le Cubano piquant au Coco Loco.
+
+**Arcade**
+
+15. « Jouer aux bornes » à l'Arcade Galaxia (à elle, caisse vidée) : Mouettes Invaders et
+    Tío Racer jouables au pouce ? Trop durs, trop faciles ? Le tableau des records dans la
+    salle.
+
+**Version**
+
+16. L'écran titre affiche 1.6.0, la mise à jour s'installe par-dessus.
+17. Images/s au centre-ville, au port, sur le viaduc et à la plage ; 30 min sans plantage.
 
 ## À tester sur le téléphone (Les Affaires, version 1.5.0)
 

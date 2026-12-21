@@ -69,7 +69,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `--shop=N[,back[,menu]]`, `--eboueurs` (un camion poubelle part devant elle), `--urgence=feu|malaise|bagarre` (une urgence devant elle, secours lancés ; ou une histoire : `voleur`, `montres`, `mariage`, `predicateur`, `tournage`), `--watch-traffic[=style]` (circulation figée, à côté de la voiture la plus
   proche, d'un style donné : `tow`, `moto`...),
   `--casse[=rayon]` (tout casser autour d'elle), `--new-game` (ignore la sauvegarde du PC),
-  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>[,vue]` (panneau de proposition, les missions requises comptées faites ; `vue` : devant le donneur, sans le panneau), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--raid=<id>` (raid lancé sur ce business, elle à 30 m), `--turf=N[,guerre|,carte]` (à 10 m des guetteurs du secteur N ; `guerre` : la guerre lancée ; `carte` : la carte des territoires), `--cabine[=<défi>]` (devant une cabine qui sonne ; avec un défi de `data/challenges` : lancé), `--near=cassette`, `--near=flamant`, `--cassettes=N` (les N premières cassettes trouvées), `--equipe=N[,voiture]` (N équipiers devant elle, caméra face à elle ; `voiture` : elle monte dans une berline, ils la rejoignent), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
+  `--combo[=nitro]` (en berline lancée sur sa voie, combo de cascades en cours ; `nitro` : nitro lancé), `--mission=<id>` (lance une mission) ou `--mission=offre:<donneur>[,vue]` (panneau de proposition, les missions requises comptées faites ; `vue` : devant le donneur, sans le panneau), `--rue=N[,depart]` (de nuit, sur la ligne de la course de rue N, rivaux sur la grille ; `depart` : course lancée), `--garage` (deux voitures rangées au garage de la planque, elle sur l'anneau), `--affaire=<id>[,achete]` (devant le comptoir d'un business : `fredo`, `arcade`, `videoclub`, `foodtruck`, `saturno` ; `achete` : à elle, caisse pleine), `--raid=<id>` (raid lancé sur ce business, elle à 30 m), `--turf=N[,guerre|,carte]` (à 10 m des guetteurs du secteur N ; `guerre` : la guerre lancée ; `carte` : la carte des territoires), `--arcade[=mouettes|racer]` (les bornes de l'Arcade Galaxia, une partie entamée), `--cabine[=<défi>]` (devant une cabine qui sonne ; avec un défi de `data/challenges` : lancé), `--near=cassette`, `--near=flamant`, `--cassettes=N` (les N premières cassettes trouvées), `--equipe=N[,voiture]` (N équipiers devant elle, caméra face à elle ; `voiture` : elle monte dans une berline, ils la rejoignent), `--atelier[=preparer]` (menu du garage ; `preparer` : page des pièces, de l'argent), `--job=taxi|livraison|ambulance|pompier` (service lancé), `--rallye[=véhicule]` (au départ du rallye, course lancée), `--course=tour[,bateau]|anneaux[,aéronef]` (au départ du tour de l'île ou du circuit des anneaux, dans l'axe, course lancée), `--tremplin=N[,vitesse]` (en jet-ski à 45 m du tremplin flottant N, lancé vers lui, gaz à fond 5 s), `--bench=<secondes>` (mesure jeu, physique,
   appels de dessin, puis quitte), `--quit-after-ready=N` (test de fumée),
   `--screenshot=chemin.png`, `--screenshot-delay=3` (compté après le chargement de l'île),
   `--touch` (commandes tactiles sur PC), `--retro=0|1|2` (rendu rétro Non, Hybride, PS1), `--titre` (écran titre), `--pause` (menu pause), `--carnet` (son carnet), `--cadran` (cadran d'une cabine),
@@ -577,7 +577,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (`Vehicle.explosions`), `StepMark` (cible au volant d'un `ResponderCar`, puis passant
   `Pedestrian.marked` via `TrafficCar.escaped`), `StepKeepWanted`, `StepGoTo.health_label`
   (jauge de la marchandise).
-  Collection (partie 3, étape 2) : passe `Collectibles` (sel 163, dernière du générateur,
+  Collection (partie 3, étape 2) : passe `Collectibles` (sel 179, dernière du générateur,
   `building_grid`, `spot_ok`) → `map.cassettes` ({"position", "where"}) et
   `map.fortuna_flamingos` ; nœud `Collection` (« Collection », `Collection.current`) :
   `collect(i)` (`flags["cassettes"]`), chansons `SONGS` (toutes les `PER_SONG`, rendues par
@@ -606,6 +606,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (`Combat.GOLF_LOFT`) ; lieux `golf:<n>`/`golf:club` (`MissionRun.golf_spot`) ;
   `StepGoTo.no_hit_text` ; `Debtor` + `StepConvince` ; `MissionRun.clear_vehicles` rend
   tout de suite les `WeaponLoan`.
+  Donneurs de l'étape 6 : `notaire` (centre-ville) et `pilar` (food truck) ; `Jogger` +
+  `StepJogger` (promenade `map.beach["promenade"]`), `PromoterHeli` + `StepHeliHit`
+  (hélicoptère animé sans physique, cible `is_airborne` ; aire réservée par
+  `AircraftSpots.held`), `StepGoTo.cool_time` (marchandise qui refroidit), arme `hachoir` ;
+  bornes de l'arcade : `InvadersGame`, `RacerGame` (logique pure), `ArcadePanel` (HUD, jeu en
+  pause, `flags["record_arcade_*"]`), branchées par `Businesses.ARCADE_HINT` (caisse vide),
+  tableau `Businesses.board`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
