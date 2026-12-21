@@ -8,6 +8,9 @@ extends Node3D
 ## - Grenade : lancée en cloche, rebondit sur le décor et les véhicules,
 ##   roule, explose au bout de sa mèche (`FUSE`) ; dans l'eau, elle coule
 ##   (plouf, pas d'explosion).
+## - Cocktail Molotov (Cabines 4/6) : lancé en cloche comme la grenade, se
+##   brise au premier contact (décor, véhicule, personne) et laisse une
+##   flaque de feu (FirePool) ; dans l'eau, il s'éteint.
 ## Avance à chaque image de physique par un rayon de l'ancienne position à la
 ## nouvelle (pas de corps physique). L'explosion (Explosion) est signée par
 ## l'héroïne : un mort compte comme un meurtre.
@@ -21,6 +24,7 @@ const SLIDE := 0.3
 const ROCKET_LIFE := 4.0
 const ROCKET_COLOR := Color(0.32, 0.36, 0.24)
 const GRENADE_COLOR := Color(0.25, 0.3, 0.18)
+const MOLOTOV_LIFE := 4.0
 
 var kind: StringName = &"roquette"
 var velocity := Vector3.ZERO
@@ -40,12 +44,12 @@ static var _meshes := {}
 ## Tire un projectile de l'arme `w` depuis `from`, à la vitesse `velocity`.
 static func launch(parent: Node, w: WeaponData, from: Vector3, start_velocity: Vector3, by: Node3D, exclude: Array[RID] = []) -> Projectile:
 	var p := Projectile.new()
-	p.name = "Roquette" if w.projectile == &"roquette" else "Grenade"
+	p.name = {&"roquette": "Roquette", &"molotov": "Molotov"}.get(w.projectile, "Grenade")
 	p.kind = w.projectile
 	p.velocity = start_velocity
 	p.blast_radius = w.blast_radius
 	p.offender = by
-	p.timer = FUSE if w.projectile == &"grenade" else ROCKET_LIFE
+	p.timer = {&"grenade": FUSE, &"molotov": MOLOTOV_LIFE}.get(w.projectile, ROCKET_LIFE)
 	p._ray.collision_mask = Combat.SHOT_MASK
 	p._ray.exclude = exclude
 	parent.add_child(p)
@@ -59,6 +63,17 @@ func _ready() -> void:
 	body.mesh = mesh(kind)
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(body)
+	if kind == &"molotov":
+		var wick := Incident.flames(8)
+		wick.name = "Meche"
+		wick.local_coords = false
+		wick.lifetime = 0.35
+		wick.scale_amount_min = 0.3
+		wick.scale_amount_max = 0.6
+		wick.emission_sphere_radius = 0.05
+		wick.position = Vector3(0, 0.12, 0)
+		add_child(wick)
+		wick.emitting = true
 	if kind == &"roquette":
 		var trail := VehicleModel.build_wheel_particles()
 		trail.name = "Fumee"
@@ -89,6 +104,10 @@ static func mesh(id: StringName) -> ArrayMesh:
 		for k in 4:
 			var fin := Basis(Vector3.BACK, TAU * k / 4.0)
 			kit.add_box(Vector3(0.01, 0.16, 0.12), Transform3D(fin, fin * Vector3(0, 0.07, 0) + Vector3(0, 0, 0.3)), ROCKET_COLOR.darkened(0.3))
+	elif id == &"molotov":
+		kit.add_cylinder(0.035, 0.035, 0.15, 8, Transform3D(Basis.IDENTITY, Vector3.ZERO), WeaponModel.BOTTLE)
+		kit.add_cylinder(0.014, 0.035, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0)), WeaponModel.BOTTLE)
+		kit.add_box(Vector3(0.03, 0.06, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), WeaponModel.RAG)
 	else:
 		kit.add_cylinder(0.045, 0.045, 0.1, 8, Transform3D(Basis.IDENTITY, Vector3.ZERO), GRENADE_COLOR)
 		kit.add_cylinder(0.028, 0.045, 0.03, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.065, 0)), GRENADE_COLOR)
@@ -105,13 +124,18 @@ func _physics_process(delta: float) -> void:
 	timer -= delta
 	_bounce_cd = maxf(_bounce_cd - delta, 0.0)
 	if timer <= 0.0:
-		explode(global_position)
+		if kind == &"molotov":
+			shatter(global_position)
+		else:
+			explode(global_position)
 		return
 	if _resting:
 		return
 	var from := global_position
-	if kind == &"grenade":
+	if kind == &"grenade" or kind == &"molotov":
 		velocity.y -= GRAVITY * delta
+		if kind == &"molotov":
+			rotate_x(-9.0 * delta)
 	var to := from + velocity * delta
 	_ray.from = from
 	_ray.to = to
@@ -125,6 +149,15 @@ func _physics_process(delta: float) -> void:
 		if not hit.is_empty():
 			explode(stop - velocity.normalized() * 0.2)
 			return
+	elif kind == &"molotov":
+		var stop: Vector3 = hit["position"] if not hit.is_empty() else to
+		var person := _person_on(from, stop)
+		if person >= 0.0:
+			shatter(from.lerp(stop, person))
+			return
+		if not hit.is_empty():
+			shatter(stop)
+			return
 	elif not hit.is_empty():
 		_bounce(hit)
 		return
@@ -134,6 +167,7 @@ func _physics_process(delta: float) -> void:
 		if kind == &"roquette":
 			explode(global_position)
 		else:
+			# Grenade qui coule, Molotov qui s'éteint.
 			Sea.splash(global_position, 0.6)
 			queue_free()
 
@@ -189,6 +223,32 @@ func _orient() -> void:
 	if kind == &"roquette" and velocity.length_squared() > 0.01:
 		var up := Vector3.UP if absf(velocity.normalized().y) < 0.95 else Vector3.RIGHT
 		global_basis = Basis.looking_at(velocity, up)
+
+
+## Le Molotov se brise : verre cassé et flaque de feu posée au sol sous le
+## point d'impact (sur ce qu'il y a dessous : trottoir, toit, capot).
+func shatter(at: Vector3) -> void:
+	if exploded:
+		return
+	exploded = true
+	var ground := at
+	if is_inside_tree():
+		_ray.from = at + Vector3.UP * 0.3
+		_ray.to = at + Vector3.DOWN * 4.0
+		var below := get_world_3d().direct_space_state.intersect_ray(_ray)
+		if not below.is_empty():
+			ground = below["position"]
+	var parent := get_parent()
+	FirePool.spawn(parent, ground, blast_radius, offender)
+	var p := AudioStreamPlayer3D.new()
+	p.stream = CombatSounds.get_sound(&"verre")
+	p.unit_size = 6.0
+	p.max_distance = 45.0
+	p.finished.connect(p.queue_free)
+	parent.add_child(p)
+	p.global_position = at
+	p.play()
+	queue_free()
 
 
 ## Boum : l'explosion (signée par l'héroïne), et le projectile disparaît.

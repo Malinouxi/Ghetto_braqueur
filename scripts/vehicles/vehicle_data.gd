@@ -147,7 +147,7 @@ const AIR_STYLES: Array[StringName] = [&"heli", &"avion"]
 ## Véhicules des services de la ville (jalon « Vie ») : camion poubelle,
 ## camion de pompiers, ambulance. Pas dans la circulation ordinaire ni à
 ## l'export ; ils ont leur propre tournée.
-const SERVICE_STYLES: Array[StringName] = [&"garbage", &"fire", &"ambulance"]
+const SERVICE_STYLES: Array[StringName] = [&"garbage", &"fire", &"ambulance", &"mixer"]
 
 
 func is_service() -> bool:

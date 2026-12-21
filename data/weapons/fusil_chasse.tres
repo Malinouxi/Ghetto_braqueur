@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"fusil_chasse"
+display_name = "Fusil de chasse de feu Gérard"
+short_name = "FUSIL"
+damage = 24.0
+reach = 26.0
+interval = 0.3
+clip_size = 2
+reload_time = 3.2
+pellets = 9
+spread_deg = 4.0
+pose = 16
+noise_radius = 90.0
+knockback = 9.0
+sound = &"pompe"
+price = 900
+ammo_pack = 16
+ammo_price = 30
+ammo_word = "cartouches"

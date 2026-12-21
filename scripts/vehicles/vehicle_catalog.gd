@@ -32,6 +32,8 @@ const SERVICE_PATHS: Array[String] = [
 	"res://data/vehicles/basurero.tres",
 	"res://data/vehicles/bomba_furiosa.tres",
 	"res://data/vehicles/ambulancia_milagro.tres",
+	# Cabines 4/6 : la bétonnière (« L'abri » du Prophète).
+	"res://data/vehicles/betonniere.tres",
 ]
 
 

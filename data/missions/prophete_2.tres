@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/betonniere.tres" id="4_mixer"]
+
+[sub_resource type="Resource" id="steal"]
+script = ExtResource("2_steal")
+model = ExtResource("4_mixer")
+place = "Port"
+distance = 40.0
+tag = &"toupie"
+text = "Vole une bétonnière au port (toupie pleine)"
+lines = PackedStringArray("prophete|Une bétonnière pleine, garée au port. Le béton tourne dans la toupie : tant qu'il tourne, il reste liquide. Comme la foi.")
+
+[sub_resource type="Resource" id="deliver"]
+script = ExtResource("3_goto")
+place = "giver:prophete"
+radius = 8.0
+vehicle = &"toupie"
+leave_vehicle = true
+time_limit = 210.0
+late_text = "Le béton a pris dans la toupie. Ça fait un très bel abri... pour la toupie."
+text = "Livre la bétonnière au Prophète avant que le béton prenne"
+lines = PackedStringArray("prophete|Vite, ma fille ! Le béton n'attend pas. Le Jugement dernier non plus.")
+checkpoint = true
+
+[resource]
+script = ExtResource("1_data")
+id = &"prophete_2"
+title = "L'abri"
+giver = &"prophete"
+act = 0
+pitch = "Les conserves, c'est fait. Il nous faut un abri antiatomique. J'ai creusé un trou sous le parking : il manque le béton. Une bétonnière pleine attend au port. Ramenez-la-moi avant que le béton ne prenne, et nous coulerons ensemble les fondations du monde d'après."
+intro = PackedStringArray("marisol|Un abri antiatomique sous un parking ?", "prophete|Le seul endroit de Puerto Ghetto où personne ne cherchera. Personne ne trouve jamais de place, ici.")
+outro = PackedStringArray("prophete|Gloire ! Le béton coule ! L'abri sera prêt pour l'Apocalypse... ou pour le loto du jeudi.")
+steps = [SubResource("steal"), SubResource("deliver")]
+reward = 1500
+requires = Array[StringName]([&"prophete_1"])

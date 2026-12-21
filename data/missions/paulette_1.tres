@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_smash.gd" id="2_smash"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+[ext_resource type="Resource" path="res://data/vehicles/birdie_royal.tres" id="5_cart"]
+
+[sub_resource type="Resource" id="smash"]
+script = ExtResource("2_smash")
+place = "giver:paulette"
+min_distance = 12.0
+cart_model = ExtResource("5_cart")
+cart_paint = Color(0.78, 0.66, 0.92, 1)
+text = "Rase la haie de Monsieur Gomez (en voiture, ou avec la voiturette de Mamie)"
+lines = PackedStringArray("paulette|La voiturette mauve, c'est la mienne. Feu Gérard disait qu'elle tondait mieux que la tondeuse. Il disait beaucoup de choses, Gérard.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:paulette"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir Mamie Paulette."
+lines = PackedStringArray("voisin|MA HAIE ! Trente ans de taille au cordeau ! Paulette, je sais que c'est vous !")
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"rouleau"
+text = "Écoute Mamie Paulette."
+lines = PackedStringArray("paulette|Tenez, mon rouleau à pâtisserie. Un petit coup sur la tête et les gens deviennent tout de suite plus polis. Ils dorment, surtout.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"paulette_1"
+title = "La haie"
+giver = &"paulette"
+act = 0
+pitch = "Gomez, d'en face, laisse pousser sa haie sur le trottoir depuis 1979. Je ne vois plus passer le facteur. Ni le livreur de lait. Ni rien. Ma voiturette a un pare-chocs en acier : vous voyez où je veux en venir, ma petite ?"
+intro = PackedStringArray("marisol|Vous voulez que je rase une haie... en voiture ?", "paulette|Je veux que vous l'aidiez à se rapprocher de la nature. Par terre.")
+outro = PackedStringArray("paulette|Ah ! Je revois le facteur ! Il a l'air terrifié. C'est très bien, un facteur doit avoir l'air terrifié.")
+steps = [SubResource("smash"), SubResource("back"), SubResource("give")]
+reward = 300
+requires = Array[StringName]([&"chatarra_1"])

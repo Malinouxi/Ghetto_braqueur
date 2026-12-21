@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Hormigonera Tremenda"
+wealth_tier = 3
+body_style = &"mixer"
+body_color = Color(0.95, 0.62, 0.1, 1)
+livery = true
+body_size = Vector3(2.4, 0.7, 6.8)
+ground_clearance = 0.55
+cabin_size = Vector3(2.3, 1.3, 1.8)
+cabin_offset_z = -2.4
+mass = 7500.0
+center_of_mass_height = 1.3
+power_kw = 170.0
+max_drive_force = 32000.0
+top_speed_kmh = 85.0
+reverse_speed_kmh = 20.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 600.0
+redline_rpm = 3600.0
+cylinders = 6
+engine_brake = 2800.0
+brake_force = 65000.0
+handbrake_force = 17000.0
+max_steer_deg = 35.0
+steer_rate = 2.3
+high_speed_steer = 0.45
+wheel_radius = 0.52
+wheel_width = 0.34
+wheelbase = 4.2
+track_width = 1.95
+suspension_rest = 0.3
+suspension_frequency = 1.4
+suspension_damping = 0.5
+anti_roll = 50000.0
+grip = 1.1
+lateral_response = 0.45
+handbrake_grip = 0.35
+stability = 0.78
+downforce = 0.2

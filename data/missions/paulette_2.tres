@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_catch.gd" id="2_catch"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+
+[sub_resource type="Resource" id="catch"]
+script = ExtResource("2_catch")
+place = "giver:paulette"
+distance = 30.0
+time_limit = 150.0
+text = "Attrape Général Moustache, le chat de Gomez (à pied)"
+lines = PackedStringArray("paulette|Il est roux, il est gros, il a mon dentier dans la gueule et il sourit avec. Il court vite, mais il se fatigue : c'est un chat de retraité.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:paulette"
+radius = 3.0
+text = "Rapporte le dentier à Mamie Paulette."
+
+[resource]
+script = ExtResource("1_data")
+id = &"paulette_2"
+title = "Le chat insolent"
+giver = &"paulette"
+act = 0
+pitch = "Ce matin, j'ai posé mon dentier sur le rebord de la fenêtre pour qu'il prenne l'air. Le chat de Gomez l'a pris. Ce chat me nargue. Il me SOURIT. Avec MES dents. Rattrapez-le avant qu'il ne l'enterre dans le bac à sable du square."
+intro = PackedStringArray("marisol|Je braque des banques, madame. Je ne cours pas après les chats.", "paulette|Vingt dollars et une part de flan.", "marisol|... Il est de quelle couleur, ce chat ?")
+outro = PackedStringArray("paulette|Mon dentier ! Un peu de poils de chat dessus, ça fera des fibres.", "paulette|Gomez va payer. Gomez va payer, et son club de bridge aussi.")
+steps = [SubResource("catch"), SubResource("back")]
+reward = 500
+requires = Array[StringName]([&"paulette_1"])

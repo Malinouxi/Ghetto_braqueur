@@ -560,17 +560,19 @@ func _build_flame() -> CPUParticles3D:
 	return f
 
 
-## Roquette (vers la cible, ou droit devant) ou grenade (en cloche, vers la
-## cible ou à `GRENADE_DEFAULT` m devant).
+## Roquette (vers la cible, ou droit devant), grenade ou Molotov (en cloche,
+## vers la cible ou à `GRENADE_DEFAULT` m devant).
 func _launch(w: WeaponData) -> void:
 	var muzzle := _muzzle_world()
 	var t := target()
 	var velocity: Vector3
-	if w.projectile == &"grenade":
+	if w.projectile == &"grenade" or w.projectile == &"molotov":
 		var spot: Vector3 = t.global_position if t else player.global_position + _view_forward() * GRENADE_DEFAULT
-		# Elle roule encore un peu : on vise un peu court.
-		var back := _flat(player.global_position - spot)
-		spot += back * minf(GRENADE_SHORT, spot.distance_to(player.global_position) * 0.2)
+		# La grenade roule encore un peu : on vise un peu court (le Molotov
+		# se brise où il tombe).
+		if w.projectile == &"grenade":
+			var back := _flat(player.global_position - spot)
+			spot += back * minf(GRENADE_SHORT, spot.distance_to(player.global_position) * 0.2)
 		velocity = throw_velocity(muzzle, spot, Projectile.GRAVITY)
 	else:
 		var aim: Vector3 = t.call(&"aim_point") if t else _chest() + _view_forward() * w.reach

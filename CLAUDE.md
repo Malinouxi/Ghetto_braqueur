@@ -545,6 +545,15 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `items`/`percent(info)`, `info_for(world)`), page « Carnet » de `PauseMenu` ; cadran
   `PhoneDial` (HUD, « Composer un numéro » devant une cabine) → `Cheats.dial` (« Triche »,
   `CODES`, `digits` du clavier, `flags["tricheuse"]`, `IslandWorld.spawn_vehicle`).
+  Donneurs du coin (étape 4) : `paulette` (Palmiers) et `prophete` (centre-ville), missions
+  `act` = 0 ; `StepSmash` (haie devant le muret d'un pavillon, `hedge_spots`, engin prêté
+  `cart_model`), `StepCatch` + `AlleyCat` (chat qui fuit par à-coups, rues et trottoirs
+  seulement), `StepDestroy.vehicle_model` (voitures précises à cabosser sous `dent_below`),
+  `StepRob.time_limit`/`shared_clock`, `StepIgnite` + `Pyre` (cible qui ne prend que le
+  feu, `catch_fire`) + `WeaponLoan` (arme prêtée, rendue à `_exit_tree`) ; armes
+  `rouleau` (`WeaponData.stun` → `Pedestrian.knock_out`), `fusil_chasse`, `molotov`
+  (`Projectile` kind `molotov` → `shatter` → `FirePool`) ; bétonnière `betonniere.tres`
+  (style `mixer`, `VehicleModel._mixer_drum` → `MixerDrum` qui tourne).
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

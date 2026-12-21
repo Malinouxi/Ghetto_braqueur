@@ -30,6 +30,9 @@ extends Resource
 @export var knockdown := 0.0
 ## Vitesse donnée au corps quand il tombe (m/s).
 @export var knockback := 2.0
+## Corps à corps qui assomme sans tuer (rouleau à pâtisserie, Cabines 4/6) :
+## le passant tombe, reste à terre tant de secondes, puis se relève.
+@export var stun := 0.0
 ## Son synthétisé (CombatSounds).
 @export var sound: StringName = &"pistolet"
 ## Prix chez le vendeur, munitions données avec l'arme, prix d'un paquet de munitions.
@@ -46,7 +49,8 @@ extends Resource
 @export var projectile: StringName = &""
 ## Vitesse de départ du projectile (m/s).
 @export var projectile_speed := 0.0
-## Rayon de l'explosion du projectile (m).
+## Rayon de l'explosion du projectile (m) ; cocktail Molotov (&"molotov",
+## lancé en cloche, se brise au premier contact) : rayon de la flaque de feu.
 @export var blast_radius := 7.0
 ## Lance-flammes : un jet de feu continu au lieu de balles (`damage` à chaque
 ## `interval` dans un cône de `spread_deg`, jusqu'à `reach`) qui met le feu.

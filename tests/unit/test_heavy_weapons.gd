@@ -148,7 +148,11 @@ func test_paco_sells_heavy_weapons_after_missions() -> void:
 		if item.unlock != "":
 			heavy += 1
 			assert_true(WeaponCatalog.find(item.weapon) != null, "%s existe" % item.weapon)
-			assert_true(WeaponCatalog.find(item.weapon).price >= 1000, "%s : très cher" % item.weapon)
+			var w := WeaponCatalog.find(item.weapon)
+			# Les armes lourdes sont très chères ; les récompenses des donneurs
+			# du coin (rouleau, fusil de chasse : Cabines 4/6) un peu moins.
+			if w.projectile != &"" or w.flame or w.spin_up > 0.0:
+				assert_true(w.price >= 1000, "%s : très cher" % item.weapon)
 			# Le pistolet plaqué or : la vengeance de Don Fortuna (Cabines 2/6).
 			assert_true(ids.has(StringName(item.unlock.trim_prefix("mission_"))) or item.unlock == Collection.FORTUNA_FLAG,
 					"%s : une vraie mission" % item.unlock)

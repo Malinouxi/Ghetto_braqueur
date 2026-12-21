@@ -36,6 +36,13 @@ const PATHS: Array[String] = [
 	"res://data/missions/probite_2.tres",
 	"res://data/missions/probite_3.tres",
 	"res://data/missions/probite_4.tres",
+	# Cabines 4/6 : les donneurs du coin (Mamie Paulette, le Prophète).
+	"res://data/missions/paulette_1.tres",
+	"res://data/missions/paulette_2.tres",
+	"res://data/missions/paulette_3.tres",
+	"res://data/missions/prophete_1.tres",
+	"res://data/missions/prophete_2.tres",
+	"res://data/missions/prophete_3.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -77,6 +84,16 @@ const GIVERS := {
 		"name": "Maire Probité", "place": "Mairie", "offset": Vector3(3.0, 0.0, -1.5),
 		"color": Color(0.95, 0.9, 0.55),
 	},
+	# Cabines 4/6 : la mamie des Palmiers et ses vendettas de voisinage.
+	&"paulette": {
+		"name": "Mamie Paulette", "place": "Quartier des Palmiers", "offset": Vector3(3.5, 0.0, 8.5),
+		"color": Color(0.85, 0.7, 1.0),
+	},
+	# Cabines 4/6 : frère Ezequiel, sur sa caisse du parking du centre-ville.
+	&"prophete": {
+		"name": "Le Prophète du parking", "place": "Centre-ville", "offset": Vector3(-8.5, 0.0, 9.5),
+		"color": Color(1.0, 0.95, 0.4),
+	},
 }
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
@@ -89,6 +106,9 @@ const SPEAKERS := {
 	&"bijoutier": {"name": "Señor Ortega", "color": Color(1.0, 0.85, 0.4)},
 	# Fin de l'acte 3 : le parrain de l'île, au téléphone.
 	&"fortuna": {"name": "Don Fortuna", "color": Color(1.0, 0.5, 0.75)},
+	# Cabines 4/6 : le voisin de Mamie Paulette, et la présidente du club rival.
+	&"voisin": {"name": "Monsieur Gomez", "color": Color(0.7, 0.85, 0.6)},
+	&"bridge": {"name": "Doña Remedios", "color": Color(0.95, 0.65, 0.8)},
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
 	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},
@@ -230,4 +250,30 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.TOP] = Color(0.95, 0.92, 0.82)
 			l.colors[S.BOTTOM] = Color(0.92, 0.9, 0.8)
 			l.colors[S.SHOES] = Color(0.5, 0.3, 0.15)
+		&"paulette":
+			# La mamie : permanente bleutée, gilet lilas, jupe plissée, lunettes.
+			l.body = &"femme"
+			l.top = &"chemise"
+			l.bottom = &"jupe"
+			l.hair = &"permanente"
+			l.glasses = true
+			l.earrings = true
+			l.height = 0.9
+			l.colors[S.SKIN] = Color(0.93, 0.76, 0.66)
+			l.colors[S.HAIR] = Color(0.72, 0.76, 0.9)
+			l.colors[S.TOP] = Color(0.75, 0.62, 0.9)
+			l.colors[S.BOTTOM] = Color(0.35, 0.3, 0.45)
+			l.colors[S.SHOES] = Color(0.3, 0.2, 0.15)
+		&"prophete":
+			# Frère Ezequiel : tunique blanche, barbe (la moustache), sandales.
+			l.top = &"chemise"
+			l.hair = &"long"
+			l.mustache = true
+			l.chain = true
+			l.height = 1.02
+			l.colors[S.SKIN] = Color(0.7, 0.5, 0.36)
+			l.colors[S.HAIR] = CharacterLook.GREY_HAIR
+			l.colors[S.TOP] = Color(0.95, 0.94, 0.88)
+			l.colors[S.BOTTOM] = Color(0.9, 0.88, 0.8)
+			l.colors[S.SHOES] = Color(0.55, 0.38, 0.2)
 	return l

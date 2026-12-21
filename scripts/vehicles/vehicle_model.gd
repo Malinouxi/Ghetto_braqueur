@@ -69,6 +69,9 @@ static func build(data: VehicleData, paint := Color(-1, 0, 0)) -> Node3D:
 	elif data.body_style == &"garbage":
 		instance.add_child(_garbage_hopper(data))
 		_service_lettering(instance, data)
+	elif data.body_style == &"mixer":
+		instance.add_child(_mixer_drum(data))
+		_service_lettering(instance, data)
 	return instance
 
 
@@ -236,6 +239,8 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 			_add_fire_body(kit, lights, data, paint)
 		&"ambulance":
 			_add_ambulance_body(kit, lights, data, paint)
+		&"mixer":
+			_add_mixer_body(kit, lights, data, paint)
 	var mesh := kit.commit(MeshKit.vehicle_material(0.55))
 	mesh = lights.commit(MeshKit.vehicle_material(0.4, true), mesh)
 	return glass.commit(glass_material(), mesh)
@@ -317,6 +322,94 @@ static func _add_garbage_body(kit: MeshKit, lights: MeshKit, data: VehicleData, 
 	var roof := top + cabin.y
 	kit.add_box(Vector3(0.4, 0.06, 0.3), _at(0, roof + 0.03, cz), DARK)
 	lights.add_box(Vector3(0.26, 0.16, 0.22), _at(0, roof + 0.14, cz), AMBER)
+
+
+## Bétonnière (Cabines 4/6) : longerons, berceaux de la toupie, réservoir
+## d'eau derrière la cabine, goulotte et échelle à l'arrière, gyrophare
+## orange. La toupie est un nœud à part qui tourne (`_mixer_drum`).
+static func _add_mixer_body(kit: MeshKit, lights: MeshKit, data: VehicleData, paint: Color) -> void:
+	var s := data.body_size
+	var cabin := data.cabin_size
+	var cz := data.cabin_offset_z
+	var top := data.ground_clearance + s.y
+	var front := cz + cabin.z * 0.5 + 0.1
+	var rear := s.z * 0.5
+	# Réservoir d'eau (cylindre couché en travers) derrière la cabine.
+	kit.add_cylinder(0.32, 0.32, s.x * 0.8, 10, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, top + 0.38, front + 0.25)), CHROME)
+	# Berceaux : un pylône à l'avant, deux montants à l'arrière.
+	var pivot := mixer_drum_pivot(data)
+	kit.add_box(Vector3(0.5, pivot.y - top - 0.6, 0.4), _at(0, (top + pivot.y - 0.6) * 0.5, front + 0.75), DARK)
+	for side: float in [-1.0, 1.0]:
+		# Sous la gueule de la toupie (qui monte vers l'arrière) : ils la portent.
+		_beam(kit, Vector3(side * 0.75, top, rear - 0.55), Vector3(side * 0.35, pivot.y - 0.2, rear - 0.75), 0.12, DARK)
+		# Longerons apparents sous la toupie.
+		kit.add_box(Vector3(0.14, 0.18, rear - front), _at(side * 0.55, top + 0.09, (front + rear) * 0.5), DARK)
+	# Goulotte de déversement, inclinée vers l'arrière.
+	_beam(kit, Vector3(0, pivot.y + 0.1, rear - 0.2), Vector3(0, top + 0.35, rear + 0.75), 0.28, paint.darkened(0.2))
+	kit.add_box(Vector3(0.55, 0.35, 0.3), _at(0, pivot.y + 0.35, rear - 0.25), paint.darkened(0.1))
+	# Échelle sur le côté droit de l'arrière.
+	for side: float in [-1.0, 1.0]:
+		_beam(kit, Vector3(s.x * 0.5 - 0.05 + side * 0.15, top, rear - 0.05), Vector3(s.x * 0.5 - 0.05 + side * 0.15, pivot.y + 0.9, rear - 0.45), 0.04, CHROME)
+	for k in 6:
+		var t := (k + 0.5) / 6.0
+		var y := lerpf(top, pivot.y + 0.9, t)
+		var z := lerpf(rear - 0.05, rear - 0.45, t)
+		kit.add_box(Vector3(0.3, 0.03, 0.03), _at(s.x * 0.5 - 0.05, y, z), CHROME)
+	# Garde-boue arrière et gyrophare orange.
+	for side: float in [-1.0, 1.0]:
+		kit.add_box(Vector3(0.5, 0.04, 0.9), _at(side * (s.x * 0.5 - 0.25), top + 0.02, data.wheelbase * 0.5), DARK)
+	var roof := top + cabin.y
+	kit.add_box(Vector3(0.4, 0.06, 0.3), _at(0, roof + 0.03, cz), DARK)
+	lights.add_box(Vector3(0.26, 0.16, 0.22), _at(0, roof + 0.14, cz), AMBER)
+
+
+## Toupie : rayon, longueur, inclinaison (l'arrière plus haut) et couleurs.
+const MIXER_RADIUS := 1.0
+const MIXER_LENGTH := 3.6
+const MIXER_TILT := 0.13
+const MIXER_DRUM_COLOR := Color(0.93, 0.92, 0.88)
+const MIXER_STRIPE := Color(0.9, 0.3, 0.08)
+
+
+## Centre de la toupie, repère du véhicule.
+static func mixer_drum_pivot(data: VehicleData) -> Vector3:
+	var top := data.ground_clearance + data.body_size.y
+	var front := data.cabin_offset_z + data.cabin_size.z * 0.5 + 0.1
+	return Vector3(0.0, top + MIXER_RADIUS + 0.25, front + 0.35 + MIXER_LENGTH * 0.5)
+
+
+## La toupie (nœud qui tourne sur son axe : MixerDrum), ogive vers l'avant,
+## gueule vers l'arrière, rayures en spirale qu'on voit tourner.
+static func _mixer_drum(data: VehicleData) -> MeshInstance3D:
+	var key := "toupie"
+	if not _meshes.has(key):
+		var kit := MeshKit.new()
+		var along := Basis(Vector3.RIGHT, PI * 0.5)
+		var r := MIXER_RADIUS
+		var half := MIXER_LENGTH * 0.5
+		var cone_front := 0.9
+		var cone_rear := 1.2
+		var mid := MIXER_LENGTH - cone_front - cone_rear
+		var mid_z := -half + cone_front + mid * 0.5
+		kit.add_cylinder(r, r, mid, 14, Transform3D(along, Vector3(0, 0, mid_z)), MIXER_DRUM_COLOR)
+		kit.add_cylinder(r * 0.45, r, cone_front, 14, Transform3D(along, Vector3(0, 0, -half + cone_front * 0.5)), MIXER_DRUM_COLOR)
+		kit.add_cylinder(r, r * 0.42, cone_rear, 14, Transform3D(along, Vector3(0, 0, half - cone_rear * 0.5)), MIXER_DRUM_COLOR.darkened(0.05))
+		kit.add_cylinder(r * 0.44, r * 0.44, 0.08, 12, Transform3D(along, Vector3(0, 0, half + 0.02)), DARK)
+		# Rayures en spirale sur le cylindre.
+		for k in 4:
+			var a := TAU * k / 4.0
+			# Le X de la bande vers l'extérieur, penchée autour de ce rayon.
+			var stripe := Basis(Vector3.BACK, a) * Basis(Vector3.RIGHT, 0.45)
+			kit.add_box(Vector3(0.05, 0.22, mid * 1.05), Transform3D(stripe, Vector3(cos(a), sin(a), 0.0) * (r + 0.01) + Vector3(0, 0, mid_z)), MIXER_STRIPE)
+		# Couronne d'entraînement à l'avant.
+		kit.add_cylinder(r * 0.5, r * 0.5, 0.1, 12, Transform3D(along, Vector3(0, 0, -half - 0.02)), DARK)
+		_meshes[key] = kit.commit(MeshKit.vehicle_material(0.5))
+	var drum := MixerDrum.new()
+	drum.name = "Toupie"
+	drum.mesh = _meshes[key]
+	drum.position = mixer_drum_pivot(data)
+	drum.rotation.x = MIXER_TILT
+	return drum
 
 
 ## Benne : hauteur de la caisse, profondeur de la trémie arrière.
@@ -442,6 +535,11 @@ static func _service_lettering(instance: Node3D, data: VehicleData) -> void:
 			color = Color(1.0, 0.85, 0.3)
 			y += 0.95
 			z = 0.95
+		&"mixer":
+			text = "HORMIGONES TREMENDOS\n« SÓLIDO COMO MI SUEGRA »"
+			color = Color(0.12, 0.1, 0.08)
+			y += 0.22
+			z = data.cabin_offset_z + data.cabin_size.z * 0.5 + 1.5
 		&"ambulance":
 			text = "AMBULANCIA\nHOSPITAL SAN JUDAS"
 			color = Color(0.85, 0.08, 0.08)

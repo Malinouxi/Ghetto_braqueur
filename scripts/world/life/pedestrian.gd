@@ -66,6 +66,8 @@ var _heading := 0.0
 var _speed := 0.0
 var _think := 0.0
 var _bounces := 0
+## Assommé (rouleau à pâtisserie) : temps à terre une fois tombé (s), 0 sinon.
+var _knock := 0.0
 var _hit_speed := 0.0
 ## Braqué depuis (s), portefeuille déjà donné, et par qui.
 var _threat_time := 0.0
@@ -108,6 +110,7 @@ func reset(look: CharacterLook, at: Vector3, heading: float) -> void:
 	point = -1
 	her_crew = false
 	marked = false
+	_knock = 0.0
 	road = -1
 	_offset = Vector3.ZERO
 	_velocity = Vector3.ZERO
@@ -173,6 +176,11 @@ func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponDa
 	var push := direction
 	push.y = 0.0
 	push = push.normalized() * (weapon.knockback if weapon else 2.0)
+	if weapon and weapon.stun > 0.0:
+		# Assommé, jamais tué : il lui reste toujours un point de vie.
+		health = maxf(health, 1.0)
+		knock_out(weapon.stun, push)
+		return false
 	if health <= 0.0:
 		alive = false
 		_fall(push * randf_range(0.8, 1.2) + Vector3.UP * 1.6, 3.0)
@@ -185,6 +193,24 @@ func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponDa
 	else:
 		_flee()
 	return false
+
+
+## Assommé (Cabines 4/6) : il tombe, reste à terre `seconds` s, puis se
+## relève et s'enfuit. Déjà à terre : il y reste plus longtemps.
+func knock_out(seconds: float, push := Vector3.ZERO) -> void:
+	if not alive:
+		return
+	_leave_point()
+	if state == State.DOWN:
+		timer = maxf(timer, seconds)
+		return
+	_knock = seconds
+	if state != State.FLYING:
+		_fall(push + Vector3.UP * 1.6, 2.5)
+
+
+func is_knocked_out() -> bool:
+	return alive and _knock > 0.0 and (state == State.FLYING or state == State.DOWN)
 
 
 ## Une arme est braquée sur lui (Combat l'appelle tant qu'on le vise) : il lève
@@ -478,6 +504,7 @@ func step(delta: float) -> void:
 		State.DOWN:
 			timer -= delta
 			if timer <= 0.0:
+				_knock = 0.0
 				visual.set_pose(CharacterVisual.Pose.NONE)
 				visual.blend_speed = 2.5
 				_set_body_enabled(true)
@@ -614,7 +641,7 @@ func _land(at: Vector3) -> void:
 	visual.blend_speed = 6.0
 	if alive:
 		state = State.DOWN
-		timer = randf_range(3.0, 6.0)
+		timer = _knock if _knock > 0.0 else randf_range(3.0, 6.0)
 	else:
 		state = State.DEAD
 		manager.spawn_blood(at, 1.5)

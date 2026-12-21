@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_ignite.gd" id="2_ignite"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+
+[sub_resource type="Resource" id="ignite"]
+script = ExtResource("2_ignite")
+place = "Grande Plage"
+points = PackedVector3Array(-30, 0, 114, 0, 0, 122, 30, 0, 114)
+weapon = &"lance_flammes"
+ammo = 160
+text = "Allume les trois bûchers sur la plage (lance-flammes prêté)"
+lines = PackedStringArray("prophete|Mon lance-flammes. Fait maison avec un aspirateur et un bidon d'essence. Ne le pointez pas vers vous, il aspire encore un peu.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:prophete"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir le Prophète (sans la police aux trousses)."
+lines = PackedStringArray("prophete|(à la radio) JE LE VOIS ! Trois feux sur la plage : le Signe ! Les pilotes de Miami vont en parler pendant des années !")
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"molotov"
+ammo = 10
+text = "Écoute le Prophète."
+lines = PackedStringArray("prophete|Je vous rends mon lance-flammes... non, je le garde, c'est un objet sacré. Prenez plutôt ces cocktails de l'Apocalypse : rhum blanc, chiffon, prière. Lancez, ça s'allume.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"prophete_3"
+title = "Le signe"
+giver = &"prophete"
+act = 0
+pitch = "Les élus doivent savoir où se réfugier. Il faut un signe, visible du ciel : trois bûchers sur la Grande Plage. Je vous prête mon lance-flammes. Les touristes, ils comprendront. Ou ils bronzeront plus vite."
+intro = PackedStringArray("marisol|Vous voulez que je mette le feu à la plage ?", "prophete|À trois tas de palettes. Avec un mannequin du Maire dessus. C'est symbolique.")
+outro = PackedStringArray("prophete|La fin du monde est prête. Il ne manque plus que la fin du monde.")
+steps = [SubResource("ignite"), SubResource("back"), SubResource("give")]
+reward = 1800
+requires = Array[StringName]([&"prophete_2"])

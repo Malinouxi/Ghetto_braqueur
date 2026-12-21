@@ -25,9 +25,9 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Vie (plan « Puerto Ghetto vivant ») | ✅ terminé (6 étapes, **version 1.3.0**), à tester sur le téléphone (liste plus bas) |
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
-| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 3 sur 6 faites) |
+| Cabines (plan « Fun ») | 🚧 en cours (étapes 1 à 4 sur 6 faites) |
 
-Dernier commit : « Cabines (3/6) : le carnet et les codes de triche ».
+Dernier commit : « Cabines (4/6) : Mamie Paulette et le Prophète ».
 
 **Prochain plan** : [`PLAN_FUN.md`](PLAN_FUN.md) (rédigé le 20 décembre) : Bitume (version
 1.4.0) et Les Affaires (version 1.5.0) faits ; ensuite Cabines (défis, collection, carnet,
@@ -103,6 +103,33 @@ décembre : défis, collection, carnet, donneurs annexes.
    étoile) ; faux numéro : « n'est pas attribué », 911 : musique d'attente. Une triche marque
    la partie : « Tricheuse » dans le carnet, rien n'est bloqué. Captures `--carnet`,
    `--cadran`. 14 tests (`test_notebook`), 732 en tout.
+4. ✅ **Mamie Paulette et le Prophète.** Deux donneurs annexes (missions « annexes », acte 0,
+   panneau « Mission annexe »). **Mamie Paulette** (permanente bleutée, devant son portillon
+   au Quartier des Palmiers, après « chatarra_1 ») : *La haie* (la haie de Monsieur Gomez,
+   d'en face, déborde sur le trottoir devant son muret : six bouts à raser en roulant à plus
+   de 3 m/s, en voiture ou avec la voiturette mauve de Mamie garée à côté ; `StepSmash`,
+   feuilles et « crac ») → **rouleau à pâtisserie** (`WeaponData.stun` : le passant tombe,
+   reste à terre 8 s et se relève, jamais tué : `Pedestrian.knock_out`) ; *Le chat
+   insolent* (Général Moustache, chat roux avec le dentier dans la gueule : `AlleyCat`,
+   attend sur un trottoir à 30 m, fuit par à-coups de 3,2 s à 7,2 m/s quand elle approche
+   à 14 m, puis s'arrête 1,6 s pour la narguer ; par les rues et les trottoirs seulement,
+   jamais dans un mur ni à l'eau, pas plus de 45 m de chez lui ; attrapé à pied à 1,3 m,
+   2 min 30 ; l'écraser fait rater ; `StepCatch`. Écart au plan : pas de toits ni de
+   murets, il reste au sol) ; *Le club de bridge* (quatre Grosso couleur dragée garées vers
+   les Palmiers, à cabosser sous 60 % d'état : `StepDestroy` avec `vehicle_model`) →
+   **fusil de chasse de feu Gérard** (deux coups, recharge 3,2 s, neuf plombs de 24).
+   **Le Prophète du parking** (frère Ezequiel, au coin du carrefour du centre-ville, après
+   « chucho_3 ») : *Les conserves* (trois supérettes Super 24 en 5 minutes, la plus proche
+   d'elle à chaque fois : `StepRob.time_limit` et `shared_clock`) ; *L'abri* (une
+   **bétonnière**, nouveau véhicule de service « Hormigonera Tremenda » à toupie qui tourne
+   (`MixerDrum`), à voler au port et livrer en 3 min 30 avant que le béton prenne) ; *Le
+   signe* (trois bûchers sur la Grande Plage, `Pyre` : cible qui ne prend que le feu ;
+   lance-flammes prêté par `WeaponLoan`, rendu à la fin de l'étape ou quoi qu'il arrive ;
+   `StepIgnite`) → **cocktails Molotov** (projectile en cloche qui se brise au premier
+   contact : `FirePool`, flaque de feu de 3 m pendant 7 s qui met le feu aux gens
+   (`Burning`), allume les bûchers et abîme les voitures ; six au plus). Les trois armes
+   sont ensuite revendues chez Paco (munitions après une arrestation). 19 tests
+   (`test_neighbours`).
 
 ## Les Affaires : avancement
 

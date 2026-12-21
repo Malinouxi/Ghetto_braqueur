@@ -13,6 +13,10 @@ const GRIP := Color(0.08, 0.06, 0.05)
 ## Le pistolet plaqué or de Don Fortuna (Cabines 2/6) : crosse de nacre.
 const GOLD := Color(1.0, 0.76, 0.22)
 const PEARL := Color(0.93, 0.9, 0.84)
+## Rouleau à pâtisserie de Mamie Paulette, bouteille et chiffon du Molotov.
+const DOUGH_WOOD := Color(0.88, 0.72, 0.5)
+const BOTTLE := Color(0.25, 0.45, 0.2)
+const RAG := Color(0.85, 0.75, 0.6)
 ## La batte penche vers l'avant (elle ne traîne pas par terre en marchant).
 const BAT_TILT := 0.5
 
@@ -31,6 +35,14 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_cylinder(0.016, 0.022, 0.42, 6, Transform3D(tilt, tilt * Vector3(0, 0.13, 0)), GRIP)
 			kit.add_cylinder(0.022, 0.036, 0.46, 7, Transform3D(tilt, tilt * Vector3(0, 0.57, 0)), BAT_WOOD)
 			kit.add_cylinder(0.026, 0.026, 0.03, 6, Transform3D(tilt, tilt * Vector3(0, -0.09, 0)), GRIP)
+		&"rouleau":
+			# Rouleau à pâtisserie : poignée dans le poing, rouleau, poignée au bout.
+			var tilt := Basis(Vector3.RIGHT, BAT_TILT) * Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.018, 0.018, 0.1, 6, Transform3D(tilt, tilt * Vector3(0, 0.0, 0)), DOUGH_WOOD.darkened(0.25))
+			kit.add_cylinder(0.034, 0.034, 0.3, 8, Transform3D(tilt, tilt * Vector3(0, 0.2, 0)), DOUGH_WOOD)
+			kit.add_cylinder(0.018, 0.018, 0.1, 6, Transform3D(tilt, tilt * Vector3(0, 0.4, 0)), DOUGH_WOOD.darkened(0.25))
+			# Un reste de farine.
+			kit.add_cylinder(0.035, 0.035, 0.06, 8, Transform3D(tilt, tilt * Vector3(0, 0.28, 0)), Color(0.95, 0.93, 0.88))
 		&"pistolet":
 			kit.add_box(Vector3(0.034, 0.11, 0.05), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.02, 0.01)), GRIP)
 			kit.add_box(Vector3(0.036, 0.045, 0.2), Transform3D(Basis.IDENTITY, Vector3(0, 0.045, -0.06)), CHROME)
@@ -49,6 +61,22 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_box(Vector3(0.046, 0.04, 0.17), Transform3D(Basis.IDENTITY, Vector3(0, 0.025, -0.38)), WOOD)
 			kit.add_box(Vector3(0.042, 0.1, 0.26), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.0, 0.17)), WOOD)
 			kit.add_box(Vector3(0.03, 0.1, 0.04), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, -0.02, 0.0)), GRIP)
+		&"fusil_chasse":
+			# Juxtaposé : deux canons côte à côte, crosse de noyer, bascule gravée.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			for side: float in [-1.0, 1.0]:
+				kit.add_cylinder(0.014, 0.014, 0.62, 6, Transform3D(along, Vector3(side * 0.015, 0.065, -0.4)), STEEL)
+			kit.add_box(Vector3(0.05, 0.06, 0.12), Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -0.04)), CHROME)
+			kit.add_box(Vector3(0.042, 0.035, 0.24), Transform3D(Basis.IDENTITY, Vector3(0, 0.035, -0.26)), WOOD)
+			kit.add_box(Vector3(0.042, 0.11, 0.3), Transform3D(Basis(Vector3.RIGHT, -0.15), Vector3(0, -0.005, 0.18)), WOOD.darkened(0.15))
+			kit.add_box(Vector3(0.03, 0.08, 0.035), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, -0.015, 0.02)), GRIP)
+		&"molotov":
+			# Bouteille de rhum, chiffon allumé dans le goulot.
+			kit.add_cylinder(0.035, 0.035, 0.15, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -0.02)), BOTTLE)
+			kit.add_cylinder(0.014, 0.035, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, -0.02)), BOTTLE)
+			kit.add_cylinder(0.014, 0.014, 0.05, 6, Transform3D(Basis.IDENTITY, Vector3(0, 0.2, -0.02)), BOTTLE)
+			kit.add_box(Vector3(0.03, 0.06, 0.02), Transform3D(Basis(Vector3.BACK, 0.3), Vector3(0.005, 0.24, -0.02)), RAG)
+			kit.add_box(Vector3(0.05, 0.05, 0.002), Transform3D(Basis.IDENTITY, Vector3(0, 0.06, -0.056)), Color(0.95, 0.85, 0.55))
 		&"grenade":
 			# L'ananas dans le poing.
 			var g := Projectile.GRENADE_COLOR
@@ -102,7 +130,9 @@ static func muzzle(id: StringName) -> Vector3:
 			return Vector3(0, 0.055, -0.27)
 		&"pompe":
 			return Vector3(0, 0.065, -0.71)
-		&"grenade":
+		&"fusil_chasse":
+			return Vector3(0, 0.065, -0.71)
+		&"grenade", &"molotov":
 			return Vector3(0, 0.05, -0.05)
 		&"lance_flammes":
 			return Vector3(0, 0.07, -0.66)

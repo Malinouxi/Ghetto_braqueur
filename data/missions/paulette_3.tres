@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_destroy.gd" id="2_destroy"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="3_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_give.gd" id="4_give"]
+[ext_resource type="Resource" path="res://data/vehicles/grosso_familia.tres" id="5_car"]
+
+[sub_resource type="Resource" id="dent"]
+script = ExtResource("2_destroy")
+count = 4
+vehicle_model = ExtResource("5_car")
+place = "Quartier des Palmiers"
+distance = 60.0
+paints = PackedColorArray(0.78, 0.7, 0.95, 1, 0.65, 0.92, 0.8, 1, 0.98, 0.78, 0.65, 1, 0.65, 0.8, 0.98, 1)
+dent_below = 0.6
+text = "Cabosse les voitures du club de bridge (%d)"
+lines = PackedStringArray("paulette|Quatre voitures couleur dragée, garées n'importe comment. Elles jouent le mardi. Elles trichent le mardi.", "bridge|(au loin) Paulette n'a jamais su compter les atouts !")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("3_goto")
+place = "giver:paulette"
+radius = 3.0
+no_wanted = true
+text = "Retourne voir Mamie Paulette (sans la police aux trousses)."
+
+[sub_resource type="Resource" id="give"]
+script = ExtResource("4_give")
+weapon = &"fusil_chasse"
+ammo = 16
+text = "Écoute Mamie Paulette."
+lines = PackedStringArray("paulette|Le fusil de chasse de Gérard. Il n'a jamais rien chassé avec : il disait qu'il le gardait « pour le facteur ». Deux coups, et après on recharge en prenant son temps. Comme Gérard.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"paulette_3"
+title = "Le club de bridge"
+giver = &"paulette"
+act = 0
+pitch = "Le club de bridge des Palmiers m'a exclue. Pour « tricherie ». Moi ! Doña Remedios cache des as dans son chignon depuis 1962. Leurs voitures sont garées devant le club. Elles adorent leurs voitures. Faites-leur peur, ma petite : de la tôle froissée, pas de blessés. Enfin, pas trop."
+intro = PackedStringArray("marisol|Cabosser des voitures de mamies ?", "paulette|Ce ne sont pas des mamies. Ce sont des requins en gilet.")
+outro = PackedStringArray("bridge|(au téléphone) Paulette, tu es réintégrée. Et tu arrêtes d'envoyer ta... nièce.", "paulette|Réintégrée ! J'ai gagné. Et j'ai un service à vous rendre en retour.")
+steps = [SubResource("dent"), SubResource("back"), SubResource("give")]
+reward = 900
+requires = Array[StringName]([&"paulette_2"])
