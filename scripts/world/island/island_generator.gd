@@ -85,19 +85,30 @@ var _key_nodes := {}
 var _chains: Array[Dictionary] = []
 var _clock := 0
 var _junction_points := PackedVector2Array()
-## Rayons et rognures d'avant les ronds-points, lus par les boutiques et les
-## services : leurs tirages suivent les places candidates le long des routes,
-## et un rond-point plus large en aurait retiré quelques-unes (tout le reste
-## de la liste aurait bougé : la Poste, la déchetterie, la bijouterie...).
+## Placement des boutiques et des services : sur le réseau d'avant les
+## ronds-points et les rues ajoutées. Leurs tirages suivent les places
+## candidates le long des routes ; un rond-point plus large ou un carrefour
+## de plus en aurait retiré quelques-unes, et tout le reste de la liste aurait
+## bougé (la Poste, la déchetterie, la bijouterie...).
 var _before_rings := false
-var _plain_radius := {}
-var _plain_trims := {}
+## Jalon « Rues » : les routes d'avant les rues ajoutées (`added`), coupées à
+## leurs seuls carrefours d'avant. Boutiques et services s'y placent (mêmes
+## places candidates, même tirage) ; ce qui tomberait sur une rue nouvelle
+## cherche plus loin. `_legacy_junctions` : [position, rayon sans les
+## ronds-points, rayon réel].
+var _legacy_roads: Array[IslandMap.Road] = []
+var _legacy_trims := {}
+var _legacy_junctions: Array = []
 ## Voie rapide : profil qu'elle aurait au sol (pour recalculer `lift` après le
 ## raccord aux carrefours).
 var _viaduct_ground := {}
 
 
 
+## Part des places de stationnement sur les rues ajoutées (jalon « Rues ») :
+## autant de voitures garées autour d'elle qu'avant, ou presque (chacune coûte
+## une dizaine d'appels de dessin).
+const ADDED_PARKING := 0.5
 ## Hauteur de la bordure de l'îlot d'un rond-point (m).
 const ROUNDABOUT_CURB := 0.3
 
@@ -529,28 +540,14 @@ func _build_chains() -> void:
 		if _key_nodes[node] < 2:
 			continue
 		var radius := 0.0
-		var plain_radius := 0.0
 		for c in _chains:
 			if c["from"] == node or c["to"] == node:
 				radius = maxf(radius, (c["road"] as IslandMap.Road).half_width)
-				if not (c["road"] as IslandMap.Road).elevated:
-					plain_radius = maxf(plain_radius, (c["road"] as IslandMap.Road).half_width)
 		var j := IslandMap.Junction.new()
 		j.node = node
 		var p: Vector2 = L.NODES[node]
 		j.position = Vector3(p.x, _node_height[node], p.y)
 		j.radius = radius + 1.5
-		var plain := plain_radius + 1.5
-		_plain_radius[j] = plain
-		for c in _chains:
-			var r: IslandMap.Road = c["road"]
-			var t := maxf(minf(plain - 1.0, sqrt(maxf(plain * plain - r.half_width * r.half_width, 0.0)) - 0.5), 0.5)
-			var cut: Array = _plain_trims.get(r, [0.0, 0.0])
-			if c["from"] == node:
-				cut[0] = maxf(cut[0], t)
-			if c["to"] == node:
-				cut[1] = maxf(cut[1], t)
-			_plain_trims[r] = cut
 		if L.ROUNDABOUTS.has(node):
 			j.radius = maxf(j.radius, float(L.ROUNDABOUTS[node]))
 			j.island = j.radius - L.RING_WIDTH
@@ -568,6 +565,7 @@ func _build_chains() -> void:
 				road.trim_end = maxf(road.trim_end, trim)
 	for j in map.junctions:
 		_ease_into_junction(j)
+	_build_legacy()
 	# Hauteur au-dessus du terrain naturel, sous l'axe et sous les deux bords :
 	# là où la chaussée passe dessous, on creuse comme pour une route ordinaire.
 	for road: IslandMap.Road in _viaduct_ground:
@@ -719,6 +717,86 @@ static func _distance_to_road_end(road: IslandMap.Road, from_start: bool, p: Vec
 	return best
 
 
+## Routes où se placent boutiques et services : celles d'avant le jalon
+## « Rues » pendant leur placement, les vraies ensuite.
+func _placement_roads() -> Array[IslandMap.Road]:
+	return _legacy_roads if _before_rings else map.roads
+
+
+## Le réseau d'avant le jalon « Rues » (sans les routes `added`), en plan
+## seulement : tronçons coupés aux carrefours d'avant (un nœud inséré dans une
+## rue droite pour la croiser n'y est qu'un point de passage), points lissés
+## et rééchantillonnés comme les vrais, rognures et rayons d'avant les
+## ronds-points (les routes de la voie rapide n'élargissent pas un carrefour).
+func _build_legacy() -> void:
+	var defs: Array = L.ROADS.filter(func(r: Dictionary) -> bool: return not r.get("added", false))
+	var degree := {}
+	var users := {}
+	for ri in defs.size():
+		var nodes: Array = defs[ri]["nodes"]
+		for idx in nodes.size():
+			var node: StringName = nodes[idx]
+			degree[node] = degree.get(node, 0) + (1 if idx == 0 or idx == nodes.size() - 1 else 2)
+			if not users.has(node):
+				users[node] = {}
+			users[node][ri] = true
+	var keys := {}
+	for node: StringName in degree:
+		if degree[node] != 2 or users[node].size() >= 2:
+			keys[node] = degree[node]
+	var chains: Array = []
+	for def: Dictionary in defs:
+		var nodes: Array = def["nodes"]
+		var chain: Array[StringName] = [nodes[0]]
+		for idx in range(1, nodes.size()):
+			chain.append(nodes[idx])
+			if keys.has(nodes[idx]):
+				var pts := PackedVector2Array()
+				for node in chain:
+					pts.append(L.NODES[node])
+				pts = _resample(_chaikin(pts, 3), SAMPLE_STEP)
+				var road := IslandMap.Road.new()
+				road.name = def["name"]
+				road.type = def["type"]
+				road.half_width = L.ROAD_TYPES[road.type]["half_width"]
+				road.bare = def.get("bare", false)
+				road.elevated = def.get("elevated", false)
+				road.from_node = chain[0]
+				road.to_node = chain[chain.size() - 1]
+				var dist := 0.0
+				for i in pts.size():
+					if i > 0:
+						dist += pts[i].distance_to(pts[i - 1])
+					road.distances.append(dist)
+					road.points.append(Vector3(pts[i].x, 0.0, pts[i].y))
+				_legacy_roads.append(road)
+				chains.append(road)
+				chain = [nodes[idx]]
+	for node: StringName in keys:
+		if keys[node] < 2:
+			continue
+		var radius := 0.0
+		var plain_radius := 0.0
+		for r: IslandMap.Road in chains:
+			if r.from_node == node or r.to_node == node:
+				radius = maxf(radius, r.half_width)
+				if not r.elevated:
+					plain_radius = maxf(plain_radius, r.half_width)
+		var plain := plain_radius + 1.5
+		var real := radius + 1.5
+		if L.ROUNDABOUTS.has(node):
+			real = maxf(real, float(L.ROUNDABOUTS[node]))
+		_legacy_junctions.append([L.NODES[node] as Vector2, plain, real])
+		for r: IslandMap.Road in chains:
+			var t := maxf(minf(plain - 1.0, sqrt(maxf(plain * plain - r.half_width * r.half_width, 0.0)) - 0.5), 0.5)
+			var cut: Array = _legacy_trims.get(r, [0.0, 0.0])
+			if r.from_node == node:
+				cut[0] = maxf(cut[0], t)
+			if r.to_node == node:
+				cut[1] = maxf(cut[1], t)
+			_legacy_trims[r] = cut
+
+
 func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	var type: StringName = road_def["type"]
 	var spec: Dictionary = L.ROAD_TYPES[type]
@@ -738,6 +816,7 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	road.to_node = nodes[nodes.size() - 1]
 	road.bare = road_def.get("bare", false)
 	road.elevated = road_def.get("elevated", false)
+	road.added = road_def.get("added", false)
 
 	# Profil en long : altitude du terrain lissée, extrémités calées sur les carrefours.
 	var n := pts.size()
@@ -1103,8 +1182,9 @@ func _place_shops() -> void:
 ## `street` : seulement le long de la rue de ce nom.
 func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types: Array = [], street := "") -> Array:
 	var candidates: Array = []
-	for ri in map.roads.size():
-		var road := map.roads[ri]
+	var roads := _placement_roads()
+	for ri in roads.size():
+		var road := roads[ri]
 		if road.bare or (not street.is_empty() and road.name != street):
 			continue
 		if types.is_empty():
@@ -1114,7 +1194,7 @@ func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types
 			continue
 		var trims: Array = [road.trim_start, road.trim_end]
 		if _before_rings:
-			trims = _plain_trims.get(road, trims)
+			trims = _legacy_trims.get(road, [0.0, 0.0])
 		var s_min: float = trims[0] + 8.0
 		var s_max: float = road.length() - trims[1] - 8.0
 		for idx in range(1, road.points.size() - 1):
@@ -1131,7 +1211,7 @@ func _spots_near(near: Vector2, wanted: float, rng: RandomNumberGenerator, types
 
 
 func _try_shop(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
-	var road := map.roads[road_index]
+	var road := _placement_roads()[road_index]
 	var kind: StringName = spec["kind"]
 	var p := Vector2(road.points[idx].x, road.points[idx].z)
 	var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
@@ -1236,7 +1316,7 @@ func _place_services() -> void:
 
 
 func _try_service(spec: Dictionary, road_index: int, idx: int, side: float) -> bool:
-	var road := map.roads[road_index]
+	var road := _placement_roads()[road_index]
 	var kind: StringName = spec["kind"]
 	var p := Vector2(road.points[idx].x, road.points[idx].z)
 	var t := (Vector2(road.points[idx + 1].x, road.points[idx + 1].z)
@@ -1542,7 +1622,7 @@ func _place_parking() -> void:
 				if zid == IslandMap.SEA:
 					continue
 				var zone := map.zones[zid - 1]
-				if _rng.randf() >= zone.parking_chance:
+				if _rng.randf() >= zone.parking_chance * (ADDED_PARKING if road.added else 1.0):
 					continue
 				var spot := IslandMap.ParkingSpot.new()
 				# Au ras du trottoir : la circulation passe à côté.
@@ -1826,10 +1906,18 @@ func _place_beach_spots() -> void:
 
 
 func _near_junction(p: Vector2, margin: float) -> bool:
+	if _before_rings:
+		# Carrefours d'avant (rayons d'avant les ronds-points), puis les
+		# nouveaux, seulement là où leur disque déborderait sur la place.
+		for lj: Array in _legacy_junctions:
+			if p.distance_to(lj[0]) < maxf(float(lj[1]) + SIDEWALK + margin, float(lj[2]) + SIDEWALK):
+				return true
+		for idx in _junction_points.size():
+			if p.distance_to(_junction_points[idx]) < map.junctions[idx].radius + SIDEWALK:
+				return true
+		return false
 	for idx in _junction_points.size():
-		var j := map.junctions[idx]
-		var radius: float = _plain_radius.get(j, j.radius) if _before_rings else j.radius
-		if p.distance_to(_junction_points[idx]) < maxf(radius + SIDEWALK + margin, j.radius + SIDEWALK):
+		if p.distance_to(_junction_points[idx]) < map.junctions[idx].radius + SIDEWALK + margin:
 			return true
 	return false
 

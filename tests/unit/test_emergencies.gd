@@ -80,6 +80,30 @@ func test_firefighters_put_out_a_bin_fire() -> void:
 	assert_true(fire.crew.is_empty(), "les pompiers sont remontés")
 
 
+## Garé puis poussé en arrière (une voiture le heurte) : il s'arrête au lieu
+## de repartir à reculons (le frein recule quand on roule en arrière).
+func test_parked_truck_pushed_back_stops() -> void:
+	var w := _setup()
+	var em: Emergencies = w["em"]
+	var fire := em.start(&"feu", null) as FireIncident
+	assert_true(fire != null and _send(em, fire), "le camion part")
+	if fire == null or fire.responder == null:
+		return
+	var truck := fire.responder
+	_ground(truck.vehicle.global_position)
+	await physics_frames(2)
+	truck.task = ResponderCar.Task.PARKED
+	var back := truck.vehicle.global_transform.basis.z
+	truck.vehicle.linear_velocity = back * 7.0
+	await physics_frames(2)
+	assert_true(truck.vehicle.speed < -1.0, "il recule (%.1f m/s)" % truck.vehicle.speed)
+	var start := truck.vehicle.global_position
+	for frame in int(4.0 / DT):
+		await physics_frames(1)
+	assert_true(absf(truck.vehicle.speed) < 0.5, "arrêté (%.1f m/s)" % truck.vehicle.speed)
+	assert_true(truck.vehicle.global_position.distance_to(start) < 12.0, "il n'est pas reparti (%.0f m)" % truck.vehicle.global_position.distance_to(start))
+
+
 ## L'ambulance charge la victime et repart sirène hurlante.
 func test_ambulance_picks_up_a_patient() -> void:
 	var w := _setup()

@@ -290,15 +290,26 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   « Architecture ») dessiné par `BuildingDetails`. `AlleyClutter` (sel 167) : bennes,
   palettes, rampes dans les ruelles. `Breakables.FURNITURE` : ce qui se renverse.
   Ronds-points : `L.ROUNDABOUTS`, `Junction.island`/`ring_lane()`, `Traffic.ring_curve`,
-  `RoadGraph.rings` ; boutiques et services placés avec les rayons d'avant
-  (`_before_rings`, `_plain_radius`, `_plain_trims`) : **tout changement de carrefour
-  qui touche leurs places candidates les déplace sinon**. Voie rapide : type `voie_rapide`,
+  `RoadGraph.rings` ; boutiques et services placés sur le réseau d'avant (voir « Rues »
+  plus bas) : **tout changement de carrefour qui touche leurs places candidates les
+  déplace sinon**. Voie rapide : type `voie_rapide`,
   route `elevated` (`Road.lift`, `raised(i)`, `_raise_viaduct`), tablier hors de
   `road_clearance_at` (on marche dessous), `IslandMap.deck_above`, `ViaductBuilder`
   (tablier, parapets, piles `pillars()`). Chantiers : `Roadworks` (sel 173, dernière passe,
   `map.roadworks` de `Roadworks.Site`, objets `cone`, `barriere`, `panneau_travaux`).
   Circulation : `TrafficCar.change_lane`, `Traffic.works_ahead`/`try_change_lane`
   (chantier, dépassement), `yield_time` (sirène derrière : `_check_sirens`).
+- Rues (v1.7) : rues qui coupent les grands pâtés du ghetto et des Palmiers, en fin de
+  `L.ROADS` avec `"added": true` (`Road.added`) ; leurs croisements sont des nœuds insérés
+  dans les rues d'avant (sur un tronçon droit). Boutiques et services se placent pendant
+  `_before_rings` sur `_legacy_roads` (`IslandGenerator._build_legacy` : le réseau sans
+  les routes `added`, coupé à ses seuls carrefours d'avant, rognures et rayons d'avant les
+  ronds-points ; `_placement_roads()`, `_legacy_junctions` dans `_near_junction`) : mêmes
+  places candidates, même tirage, ils ne bougent pas ; seul ce qui tomberait sur une rue
+  nouvelle cherche plus loin (`test_added_streets_move_nothing`). Pour ajouter une rue :
+  `added`, nœuds insérés, et vérifier ce test. On se gare deux fois moins sur une rue
+  ajoutée (`ADDED_PARKING`). Les places de stationnement, immeubles, cassettes et flamants
+  le long des rues, eux, changent.
 - Intérieurs (v1.5, `scripts/world/interiors/`) : construits au lancement sous leur
   bâtiment, à `Interiors.DEPTH` (Y = −500), mêmes x, z. `Interiors` (nœud de l'île) : portes
   (`portal_near`, « Entrer : ... »/« Sortir », fondu, `enter`/`leave`/`jump`), statiques

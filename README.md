@@ -20,7 +20,21 @@ noir, néons, et fuites par la route, la mer ou les airs.
 Chaque push sur le dépôt reconstruit l'APK automatiquement (onglet **Actions**) et met à jour
 la pré-version « dev » (onglet **Releases**).
 
-## Version 1.6 : « Cabines », et tout réuni
+## Version 1.7 : « Rues »
+
+- **Des rues en plus** : onze nouvelles rues coupent les grands pâtés du ghetto et du
+  Quartier des Palmiers. Les pâtés de 200 m de côté font maintenant une centaine de mètres :
+  plus de carrefours, de raccourcis pour semer la police, de façades sur rue. Les rues
+  s'appellent Calle de la Siesta, Calle del Tiburón, Calle del Gallo, Paseo de la Iglesia,
+  Calle del Sol, Calle del Loro, de la Piña, del Coco, de la Guayaba, Calle de los Mangos
+  et Pasaje de la Sardina.
+- **Rien n'a bougé** : planque, garage, boutiques, bâtiments publics, business et donneurs
+  de missions sont exactement où ils étaient. Les immeubles le long des nouvelles rues, les
+  voitures garées, 7 cassettes sur 30 et 12 flamants sur 40 changent de place (ceux déjà
+  ramassés restent comptés).
+- **Corrigé** : un camion de pompiers (ou toute voiture garée par la circulation) heurté par
+  l'arrière repartait à reculons sans fin.
+
 
 - **Tout réuni** : les jalons « Évolution du monde » et « Intérieurs » (tours en gradins,
   ruelles, ronds-points, voie rapide, mairie, musée, école, base militaire) avaient été faits
@@ -281,7 +295,7 @@ hélicoptères, avions, police en mer et dans les airs, courses), J6 « Toute l'
 « Missions et économie ». Après la v1.0 : les personnages refaits (voir
 [`docs/PLAN.md`](docs/PLAN.md)).
 
-## Ce qu'il y a dans la version actuelle (acte 3, version 1.6)
+## Ce qu'il y a dans la version actuelle (acte 3, version 1.7)
 
 Le jeu démarre sur **Puerto Ghetto**, devant la planque de Marisol, dans le ghetto, avec 60 $
 en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
@@ -543,7 +557,8 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **L'île entière** (environ 2,7 × 2,1 km plus un îlot), toujours la même : 12 quartiers
   (Ghetto, Centre-ville et ses tours, Quartier des Palmiers, Les Hauts, Grande Plage, Port,
   Marina, Golf, Aérodrome, Volcan et jungle, la Brousse, l'Îlot des Contrebandiers), environ
-  2 650 bâtiments (immeubles sur rue, rangées derrière, ruelles), 29 km de routes.
+  2 650 bâtiments (immeubles sur rue, rangées derrière, ruelles), 36 km de routes (des
+  pâtés d'une centaine de mètres au ghetto et aux Palmiers).
 - **Voitures garées selon la richesse du quartier** : épaves et breaks au ghetto, berlines au
   Quartier des Palmiers, sportives rouges dans Les Hauts, voiturettes au golf, quads dans la
   brousse. Toutes se volent.

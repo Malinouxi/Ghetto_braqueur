@@ -265,6 +265,36 @@ const NODES := {
 	# Voie rapide (jalon « Monde ») : à travers Les Hauts, du bout de la Calle
 	# de las Palmas à la Corniche du nord-est, par-dessus l'Avenida Central.
 	&"vr_1": Vector2(720, 90), &"vr_2": Vector2(860, -160), &"vr_3": Vector2(1040, -255),
+	# Rues du jalon « Rues » : elles coupent en deux les grands pâtés du ghetto
+	# et des Palmiers (de 200 m de côté à une centaine). Calle de la Siesta
+	# (z = −20) d'ouest en est.
+	&"s_0": Vector2(-750, -20), &"x_m": Vector2(-655, -20), &"s_2": Vector2(-560, -20),
+	&"s_3": Vector2(-380, -20), &"p1_m": Vector2(-290, -20), &"s_5": Vector2(-200, -20),
+	&"p2_m": Vector2(-125, -20), &"s_7": Vector2(-50, -20), &"p3_m": Vector2(25, -20),
+	&"s_9": Vector2(100, -20), &"p4_m": Vector2(225, -20), &"s_11": Vector2(350, -20),
+	# Calle del Tiburón (x = −655), du nord au sud du ghetto.
+	&"x_d": Vector2(-655, -300), &"x_a": Vector2(-655, -150), &"x_c": Vector2(-655, 50),
+	&"x_h": Vector2(-655, 165), &"x_s": Vector2(-655, 280), &"x_e": Vector2(-655, 365),
+	&"x_t": Vector2(-655, 450),
+	# Pasaje de la Sardina (z = 165) et Calle de los Mangos (z = 365).
+	&"h_0": Vector2(-750, 165), &"t_0": Vector2(-750, 365), &"t_2": Vector2(-560, 365),
+	# Rues des Palmiers, de la Rue des Docks à la Calle de las Palmas (la
+	# Calle de la Guayaba jusqu'au Paseo de la Iglesia).
+	&"p1_n": Vector2(-290, -300), &"p1_a": Vector2(-290, -150), &"p1_c": Vector2(-290, 50),
+	&"p2_n": Vector2(-125, -300), &"p2_a": Vector2(-125, -150), &"p2_c": Vector2(-125, 50),
+	&"p3_n": Vector2(25, -300), &"p3_a": Vector2(25, -150), &"p3_c": Vector2(25, 50),
+	&"p4_n": Vector2(225, -300), &"p4_a": Vector2(225, -150), &"p4_c": Vector2(225, 50),
+	# Calle del Gallo (x = −470), de la Rue des Docks à la Rue de la Laverie
+	# (c_3 sur sa ligne droite de g_t2 à d_01) : le pâté de la planque coupé
+	# en deux, à l'écart de sa porte et du garage de Fredo.
+	&"c_n": Vector2(-470, -300), &"c_a": Vector2(-470, -150), &"c_m": Vector2(-470, -20),
+	&"c_0": Vector2(-470, 50), &"c_1": Vector2(-470, 165), &"c_2": Vector2(-470, 280),
+	&"c_3": Vector2(-470, 450.0 - 30.0 * 90.0 / 210.0),
+	# Paseo de la Iglesia (z = 165), entre les Palmiers et le centre-ville.
+	&"b_0": Vector2(-365, 165), &"b_2": Vector2(-200, 165), &"b_3": Vector2(-50, 165),
+	&"b_4": Vector2(100, 165), &"p4_b": Vector2(225, 165), &"b_5": Vector2(300, 165),
+	# Calle del Sol (z ≈ 575), du bas du ghetto à la Rue de la Banque.
+	&"f_0": Vector2(-765, 575), &"f_1": Vector2(-560, 575),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -278,24 +308,24 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Piste d'envol", "type": &"piste_avion", "nodes": [&"rw_w", &"rw_m", &"rw_e"]},
 	{"name": "Chemin de l'Aérodrome", "type": &"rue", "nodes": [&"aero_s", &"rw_m"]},
 	{"name": "Avenida Central", "type": &"avenue", "nodes": [
-		&"port_m", &"g_a1", &"g_a2", &"m_a0", &"m_a1", &"m_a2", &"m_a3", &"m_a4", &"r_a1", &"r_a2", &"riche_e"]},
+		&"port_m", &"g_a1", &"x_a", &"g_a2", &"c_a", &"m_a0", &"p1_a", &"m_a1", &"p2_a", &"m_a2", &"p3_a", &"m_a3", &"p4_a", &"m_a4", &"r_a1", &"r_a2", &"riche_e"]},
 	{"name": "Rue des Docks", "type": &"rue", "nodes": [
-		&"port_c", &"g_n1", &"g_n2", &"m_n0", &"m_n1", &"m_n2", &"m_n3", &"m_n4"]},
+		&"port_c", &"g_n1", &"x_d", &"g_n2", &"c_n", &"m_n0", &"p1_n", &"m_n1", &"p2_n", &"m_n2", &"p3_n", &"m_n3", &"p4_n", &"m_n4"]},
 	{"name": "Calle de las Palmas", "type": &"rue", "nodes": [
-		&"port_50", &"g_c1", &"g_c2", &"m_c0", &"m_c1", &"m_c2", &"m_c3", &"m_c4", &"r_c1"]},
+		&"port_50", &"g_c1", &"x_c", &"g_c2", &"c_0", &"m_c0", &"p1_c", &"m_c1", &"p2_c", &"m_c2", &"p3_c", &"m_c3", &"p4_c", &"m_c4", &"r_c1"]},
 	{"name": "Avenue du Flamant Rose", "type": &"avenue", "nodes": [
-		&"port_s", &"g_s1", &"g_s2", &"d_00", &"d_10", &"d_20", &"d_30", &"d_40", &"golf_w", &"golf_c"]},
+		&"port_s", &"g_s1", &"x_s", &"g_s2", &"c_2", &"d_00", &"d_10", &"d_20", &"d_30", &"d_40", &"golf_w", &"golf_c"]},
 	{"name": "Rue de la Laverie", "type": &"rue", "nodes": [
-		&"ghetto_sw", &"g_t1", &"g_t2", &"d_01", &"d_11", &"d_21", &"d_31", &"d_41"]},
+		&"ghetto_sw", &"g_t1", &"x_t", &"g_t2", &"c_3", &"d_01", &"d_11", &"d_21", &"d_31", &"d_41"]},
 	{"name": "Rue de la Banque", "type": &"rue", "nodes": [&"d_02", &"d_12", &"d_22", &"d_32", &"d_42"]},
-	{"name": "Rue du Garage", "type": &"rue", "nodes": [&"g_n1", &"g_a1", &"g_c1", &"g_s1", &"g_t1", &"plage_w"]},
-	{"name": "Rue de la Mamie", "type": &"rue", "nodes": [&"g_n2", &"g_a2", &"g_c2", &"g_s2", &"g_t2", &"plage_g"]},
-	{"name": "Rue du Marché", "type": &"rue", "nodes": [&"m_n0", &"m_a0", &"m_c0", &"d_00", &"d_01", &"d_02", &"plage_1"]},
-	{"name": "Rue de l'Arcade", "type": &"rue", "nodes": [&"m_n1", &"m_a1", &"m_c1", &"d_10", &"d_11", &"d_12"]},
+	{"name": "Rue du Garage", "type": &"rue", "nodes": [&"g_n1", &"g_a1", &"s_0", &"g_c1", &"h_0", &"g_s1", &"t_0", &"g_t1", &"f_0", &"plage_w"]},
+	{"name": "Rue de la Mamie", "type": &"rue", "nodes": [&"g_n2", &"g_a2", &"s_2", &"g_c2", &"g_s2", &"t_2", &"g_t2", &"f_1", &"plage_g"]},
+	{"name": "Rue du Marché", "type": &"rue", "nodes": [&"m_n0", &"m_a0", &"s_3", &"m_c0", &"b_0", &"d_00", &"d_01", &"d_02", &"plage_1"]},
+	{"name": "Rue de l'Arcade", "type": &"rue", "nodes": [&"m_n1", &"m_a1", &"s_5", &"m_c1", &"b_2", &"d_10", &"d_11", &"d_12"]},
 	{"name": "Boulevard du Volcan", "type": &"avenue", "nodes": [
-		&"m_n2", &"m_a2", &"m_c2", &"d_20", &"d_21", &"d_22", &"plage_2"]},
-	{"name": "Rue du Vidéo-Club", "type": &"rue", "nodes": [&"m_n3", &"m_a3", &"m_c3", &"d_30", &"d_31", &"d_32"]},
-	{"name": "Rue de la Mairie", "type": &"rue", "nodes": [&"m_n4", &"m_a4", &"m_c4", &"d_40", &"d_41", &"d_42", &"plage_3"]},
+		&"m_n2", &"m_a2", &"s_7", &"m_c2", &"b_3", &"d_20", &"d_21", &"d_22", &"plage_2"]},
+	{"name": "Rue du Vidéo-Club", "type": &"rue", "nodes": [&"m_n3", &"m_a3", &"s_9", &"m_c3", &"b_4", &"d_30", &"d_31", &"d_32"]},
+	{"name": "Rue de la Mairie", "type": &"rue", "nodes": [&"m_n4", &"m_a4", &"s_11", &"m_c4", &"b_5", &"d_40", &"d_41", &"d_42", &"plage_3"]},
 	{"name": "Chemin des Villas", "type": &"rue", "nodes": [&"r_a1", &"r_n1", &"r_n2", &"riche_ne"]},
 	{"name": "Allée des Millionnaires", "type": &"rue", "nodes": [&"r_a2", &"r_s1", &"riche_se"]},
 	{"name": "Allée du Golf", "type": &"rue", "nodes": [&"r_a1", &"r_c1", &"golf_c", &"marina_n"]},
@@ -315,6 +345,23 @@ const ROADS: Array[Dictionary] = [
 	# sur un viaduc. Ajoutée en dernier : les autres routes gardent leur numéro.
 	{"name": "Autopista del Sol", "type": &"voie_rapide", "nodes": [&"r_c1", &"vr_1", &"vr_2", &"vr_3", &"riche_ne"],
 			"bare": true, "elevated": true},
+	# Jalon « Rues » : les rues qui coupent les grands pâtés, ajoutées à la
+	# suite (les croisements sont des nœuds insérés dans les rues d'avant).
+	# `added` : boutiques et services se placent comme si elles n'étaient pas
+	# là (IslandGenerator._build_legacy), ils ne bougent pas.
+	{"name": "Calle de la Siesta", "type": &"rue", "added": true, "nodes": [
+		&"s_0", &"x_m", &"s_2", &"c_m", &"s_3", &"p1_m", &"s_5", &"p2_m", &"s_7", &"p3_m", &"s_9", &"p4_m", &"s_11"]},
+	{"name": "Calle del Tiburón", "type": &"rue", "added": true, "nodes": [
+		&"x_d", &"x_a", &"x_m", &"x_c", &"x_h", &"x_s", &"x_e", &"x_t"]},
+	{"name": "Pasaje de la Sardina", "type": &"rue", "added": true, "nodes": [&"h_0", &"x_h"]},
+	{"name": "Calle de los Mangos", "type": &"rue", "added": true, "nodes": [&"t_0", &"x_e", &"t_2"]},
+	{"name": "Calle del Loro", "type": &"rue", "added": true, "nodes": [&"p1_n", &"p1_a", &"p1_m", &"p1_c"]},
+	{"name": "Calle de la Piña", "type": &"rue", "added": true, "nodes": [&"p2_n", &"p2_a", &"p2_m", &"p2_c"]},
+	{"name": "Calle del Coco", "type": &"rue", "added": true, "nodes": [&"p3_n", &"p3_a", &"p3_m", &"p3_c"]},
+	{"name": "Calle de la Guayaba", "type": &"rue", "added": true, "nodes": [&"p4_n", &"p4_a", &"p4_m", &"p4_c", &"p4_b"]},
+	{"name": "Calle del Gallo", "type": &"rue", "added": true, "nodes": [&"c_n", &"c_a", &"c_m", &"c_0", &"c_1", &"c_2", &"c_3"]},
+	{"name": "Paseo de la Iglesia", "type": &"rue", "added": true, "nodes": [&"c_1", &"b_0", &"b_2", &"b_3", &"b_4", &"p4_b", &"b_5"]},
+	{"name": "Calle del Sol", "type": &"rue", "added": true, "nodes": [&"f_0", &"f_1", &"d_02"]},
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).

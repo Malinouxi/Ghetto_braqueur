@@ -410,7 +410,7 @@ func test_repaint_at_the_workshop() -> void:
 	var car := missions.run.vehicle(&"voiture")
 	car.freeze = true
 	var garage: Vector3 = _world.map.landmark("Garage de Tío Fredo")["position"]
-	assert_between(car.global_position.distance_to(garage), 60.0, 260.0, "chez le Grand Kévin, pas devant le garage")
+	assert_between(car.global_position.distance_to(garage), 60.0, 300.0, "chez le Grand Kévin, pas devant le garage")
 	_world.player.enter_vehicle(car)
 	await physics_frames(2)
 	assert_eq(missions.run.step, 1, "volée")

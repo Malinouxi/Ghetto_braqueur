@@ -557,12 +557,17 @@ func step_physics(delta: float) -> void:
 ## Arrêté (ou freinant) sans repartir en marche arrière : frein à main à l'arrêt.
 func _stop() -> void:
 	vehicle.input_throttle = 0.0
+	vehicle.input_brake = 0.0
 	vehicle.input_steer = 0.0
-	if absf(vehicle.speed) > 1.0:
+	vehicle.input_handbrake = false
+	if vehicle.speed > 1.0:
 		vehicle.input_brake = 1.0
-		vehicle.input_handbrake = false
+	elif vehicle.speed < -1.0:
+		# Poussé en arrière (un choc) : en marche arrière, c'est l'accélérateur
+		# qui freine ; le frein, lui, recule (le camion des pompiers garé
+		# repartait à reculons sans fin).
+		vehicle.input_throttle = 1.0
 	else:
-		vehicle.input_brake = 0.0
 		vehicle.input_handbrake = true
 
 

@@ -181,6 +181,9 @@ class Road:
 	## hauteur de la chaussée au-dessus du profil qu'elle aurait au sol, par point.
 	var elevated := false
 	var lift := PackedFloat32Array()
+	## Rue ajoutée au jalon « Rues » (`added` du plan) : on s'y gare deux fois
+	## moins que sur les grandes rues.
+	var added := false
 
 	## Le point `i` est sur le viaduc (le terrain n'est pas aplani dessous).
 	func raised(i: int) -> bool:

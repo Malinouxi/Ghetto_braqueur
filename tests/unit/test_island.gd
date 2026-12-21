@@ -676,3 +676,115 @@ func test_walk_height_follows_sidewalk() -> void:
 		if checked > 60:
 			break
 	assert_true(checked > 30, "assez de trottoirs vérifiés (%d)" % checked)
+
+
+# --- Jalon « Rues » -------------------------------------------------------------------
+
+## Plus grand pâté (m²) du ghetto et des Palmiers : la surface d'un seul
+## tenant, à terre, sans asphalte, dans le rectangle des deux quartiers.
+static func largest_block(map: IslandMap, rect: Rect2, step: float) -> float:
+	var cols := int(rect.size.x / step)
+	var rows := int(rect.size.y / step)
+	var free := PackedByteArray()
+	free.resize(cols * rows)
+	for j in rows:
+		for i in cols:
+			var x := rect.position.x + (i + 0.5) * step
+			var z := rect.position.y + (j + 0.5) * step
+			free[j * cols + i] = 1 if map.is_land(x, z) and map.road_clearance_at(x, z).x > 0.0 else 0
+	var best := 0
+	var best_at := Vector2.ZERO
+	var seen := PackedByteArray()
+	seen.resize(cols * rows)
+	for start in cols * rows:
+		if free[start] == 0 or seen[start] == 1:
+			continue
+		var stack: Array[int] = [start]
+		seen[start] = 1
+		var count := 0
+		while not stack.is_empty():
+			var k: int = stack.pop_back()
+			count += 1
+			var i := k % cols
+			var j := k / cols
+			for n: int in [k - 1 if i > 0 else -1, k + 1 if i < cols - 1 else -1, k - cols if j > 0 else -1, k + cols if j < rows - 1 else -1]:
+				if n >= 0 and free[n] == 1 and seen[n] == 0:
+					seen[n] = 1
+					stack.append(n)
+		if count > best:
+			best = count
+			best_at = rect.position + Vector2(start % cols, start / cols) * step
+	print("      plus grand pâté : %.0f m², autour de (%.0f, %.0f)" % [best * step * step, best_at.x, best_at.y])
+	return best * step * step
+
+
+func test_streets_cut_the_big_blocks() -> void:
+	var map := _map()
+	# Du ghetto (Rue du Garage) au bout des Palmiers (Rue de la Mairie), de la
+	# Rue des Docks à la Rue de la Laverie.
+	var rect := Rect2(-750, -300, 1100, 750)
+	var biggest := largest_block(map, rect, 5.0)
+	# Avant le jalon « Rues » : 200 m sur 230 (plus de 40 000 m²).
+	assert_true(biggest < 20000.0, "plus de pâté de 200 m de côté (%.0f m²)" % biggest)
+	var added := 0
+	for road: Dictionary in IslandLayoutScript.ROADS:
+		if road.get("added", false):
+			added += 1
+			assert_eq(road["type"], &"rue", "%s : une rue" % road["name"])
+	assert_eq(added, 11, "onze rues ajoutées")
+
+
+func test_added_streets_are_lined_with_buildings() -> void:
+	var map := _map()
+	var names := {}
+	for road: Dictionary in IslandLayoutScript.ROADS:
+		if road.get("added", false):
+			names[road["name"]] = 0
+	for b in map.buildings:
+		if b.row != 0:
+			continue
+		for road in map.roads:
+			if not names.has(road.name):
+				continue
+			var near := false
+			for p in road.points:
+				if Vector2(p.x, p.z).distance_to(Vector2(b.position.x, b.position.z)) < road.half_width + 14.0:
+					near = true
+					break
+			if near:
+				names[road.name] += 1
+				break
+	for n: String in names:
+		print("      %s : %d immeubles sur rue" % [n, names[n]])
+		assert_true(names[n] >= 4 or n == "Pasaje de la Sardina", "%s bordée d'immeubles" % n)
+
+
+## Boutiques et services se placent sur le réseau d'avant les rues ajoutées :
+## ils sont restés où le joueur les connaît (positions de la version 1.6.0).
+func test_added_streets_move_nothing() -> void:
+	var map := _map()
+	var before := {
+		"Planque (Ghetto)": Vector2(-568, 150), "Hôpital": Vector2(112, 500), "Mairie": Vector2(-76, 569),
+		"Caserne des pompiers": Vector2(259, 448), "École": Vector2(144, -139),
+		"Casse du Ferrailleur": Vector2(-741, -62), "Garage de Tío Fredo": Vector2(-551, 90),
+		"Bijouterie Oro Puro": Vector2(91, 221), "VHS Paradiso": Vector2(91, 540),
+		"Église San Judas": Vector2(-61, -209), "Plaza Las Palmeras": Vector2(-61, -245),
+	}
+	for l in map.landmarks:
+		if before.has(l["name"]):
+			var p: Vector3 = l["position"]
+			assert_true(Vector2(p.x, p.z).distance_to(before[l["name"]]) < 1.5, "%s n'a pas bougé (%.0f, %.0f)" % [l["name"], p.x, p.z])
+	var shops: Array = [[&"super24", Vector2(-572, 205)], [&"tacos_loco", Vector2(-568, 181)],
+			[&"super24", Vector2(-36, -50)], [&"paco", Vector2(-552, 252)],
+			[&"flamingo", Vector2(76, -182)], [&"flamingo", Vector2(-695, 26)]]
+	for want: Array in shops:
+		var found := false
+		for s in map.shops:
+			if s.id == want[0] and Vector2(s.position.x, s.position.z).distance_to(want[1]) < 1.5:
+				found = true
+		assert_true(found, "boutique %s à sa place %s" % want)
+	# Et rien ne tombe sur la chaussée d'une rue nouvelle.
+	for svc in map.services:
+		assert_true(map.road_clearance_at(svc.position.x, svc.position.z).x > 0.0, "%s hors de la chaussée" % svc.name)
+	for s in map.shops:
+		assert_true(map.road_clearance_at(s.position.x, s.position.z).x > 0.0, "%s hors de la chaussée" % s.id)

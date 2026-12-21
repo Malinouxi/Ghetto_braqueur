@@ -28,8 +28,67 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Bitume (plan « Fun », [`PLAN_FUN.md`](PLAN_FUN.md)) | ✅ terminé (6 étapes, **version 1.4.0**), à tester sur le téléphone (liste plus bas) |
 | Les Affaires (plan « Fun ») | ✅ terminé (6 étapes, **version 1.5.0**), à tester sur le téléphone (liste plus bas) |
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
+| Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 
-Dernier commit : « Corrigé : viser les témoins qui appellent la police ». 830 tests, 0 échec.
+Dernier commit : « Rues : onze rues de plus au ghetto et aux Palmiers, version 1.7.0 ».
+834 tests, 0 échec.
+
+## Jalon « Rues » (version 1.7.0)
+
+Demande du joueur : « il faut ajouter de la densité de réseau routier. Un travail avait déjà
+commencé mais je trouve que ce n'est pas visible. » Le jalon Monde (choix « routes ajoutées
+sans rien déplacer ») n'avait ajouté que trois ronds-points et un viaduc : aucune rue. Les
+pâtés du ghetto et des Palmiers faisaient 150 à 250 m de côté (jusqu'à 200 × 230 m).
+
+- **Onze rues** (`"added": true` en fin de `L.ROADS`, nœuds insérés dans les rues d'avant
+  là où elles les croisent, toutes du type `rue`) : Calle de la Siesta (z = −20, de la Rue du
+  Garage à la Rue de la Mairie), Calle del Tiburón (x = −655, de la Rue des Docks à la Rue
+  de la Laverie), Calle del Gallo (x = −470, de la Rue des Docks à la Rue de la Laverie,
+  elle coupe le pâté de la planque à l'écart de sa porte), Pasaje de la Sardina et Calle de
+  los Mangos (ghetto), Calle del Loro, de la Piña, del Coco et de la Guayaba (Palmiers, de la
+  Rue des Docks à la Calle de las Palmas), Paseo de la Iglesia (z = 165, entre les Palmiers
+  et le centre-ville), Calle del Sol (z ≈ 575, du bas du ghetto à la Rue de la Banque).
+  Routes : 30,3 → 35,8 km ; plus grand pâté du
+  rectangle ghetto-Palmiers-centre : plus de 40 000 → 18 700 m² (celui de la planque, côté
+  ouest, gardé exprès). Bâtiments 2 752 → 2 656 (des cœurs d'îlots deviennent des rues ;
+  bien plus d'immeubles sur rue).
+- **Rien ne bouge** : boutiques et services se placent sur le réseau d'avant
+  (`IslandGenerator._build_legacy`, `_legacy_roads`, `_legacy_junctions`) : mêmes places
+  candidates, même tirage. Sans ça, l'hôpital partait à 360 m, la caserne à 580 m, l'école
+  à 400 m. La Calle de la Siesta, d'abord à z = −50, passait sur la casse du ferrailleur et la
+  supérette des Palmiers : remontée à z = −20. Test `test_added_streets_move_nothing`
+  (positions de la 1.6.0). Changent : immeubles et places de stationnement le long des
+  nouvelles rues (les modèles des voitures garées, tirés au numéro de place), 7 cassettes
+  sur 30 et 12 flamants sur 40 (déjà ramassés : comptés par numéro).
+- **Coût** : chaque voiture garée coûte une dizaine d'appels de dessin ; on se gare deux fois
+  moins dans les rues ajoutées (`ADDED_PARKING`). Mesures `--bench=10 --new-game` sous
+  Xvfb (avant → après) : planque 522 → 564 appels de dessin, Quartier des Palmiers 383 →
+  539 (comme le centre-ville : 18 voitures garées au lieu de 12, plus de façades et de
+  circulation en vue), centre-ville 571 → 554.
+- **Corrigé en chemin** : une voiture garée par la circulation (`TrafficCar._stop`) et
+  poussée en arrière repartait à reculons sans fin : au-delà de 1 m/s en arrière, le frein
+  fait reculer (`Vehicle._apply_tire_forces`) ; c'est maintenant l'accélérateur qui freine.
+  Le camion des pompiers du test `test_firefighters_put_out_a_bin_fire`, heurté une fois
+  sur huit, sortait du sol du test. Test `test_parked_truck_pushed_back_stops`. Et un
+  gradin d'immeuble (`BuildingMassing.add_tier`) ne déborde plus dans le quartier voisin.
+
+### À tester sur le téléphone (Rues, version 1.7.0)
+
+1. Carte : au ghetto et aux Palmiers, les pâtés sont deux fois plus petits (nouvelles rues
+   grises entre les anciennes).
+2. Planque, garage de Fredo, Paco, supérettes, hôpital, mairie, école, casse, business :
+   tous à leur place habituelle.
+3. Rouler dans les nouvelles rues (Calle de la Siesta, Calle del Gallo, Paseo de la
+   Iglesia...) : chaussée, trottoirs, lampadaires, immeubles des deux côtés, rien qui
+   dépasse sur la route, pas de marche aux carrefours.
+4. Circulation et GPS : les voitures tournent dans les nouvelles rues ; le GPS les prend
+   quand c'est plus court.
+5. Une poursuite au ghetto à trois étoiles : on peut semer la police par les petites rues.
+6. Fluidité aux Palmiers (le quartier le plus changé) et à la planque, de jour et de nuit :
+   toujours 60 images par seconde ?
+7. Courses de rue (Carrera del Ghetto, del Puerto) et territoires : rien de cassé.
+8. Pompiers ou ambulance garés, heurtés par une voiture : ils ne repartent plus à reculons.
+
 
 **Correctif après la 1.6.0** (signalé par le joueur) : on ne pouvait pas viser un témoin au
 téléphone. Il se met au fond de la cabine, dont la collision est une boîte pleine

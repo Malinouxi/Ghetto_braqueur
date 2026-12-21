@@ -142,6 +142,9 @@ func add_tier(index: int, rng: RandomNumberGenerator) -> IslandMap.Building:
 	var basis := Basis(Vector3.UP, under.yaw)
 	var tier := IslandMap.Building.new()
 	tier.position = Vector3(under.position.x, base_y, under.position.z) + basis * Vector3(shift_x, 0.0, shift_z)
+	# Au bord d'un quartier, le gradin reste du même côté que son socle.
+	if map.zone_index_at(tier.position.x, tier.position.z) != under.zone_index:
+		return null
 	tier.size = Vector3(w, top_y - base_y, d)
 	tier.yaw = under.yaw
 	tier.color = under.color.lerp(Color.WHITE, 0.08)
