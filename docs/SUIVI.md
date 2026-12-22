@@ -31,11 +31,39 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Retours d'après la 1.9 (police, magasins, appareils de fuite, intérieurs) | ✅ terminé (4 étapes, dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
+| Conduite revue (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 3 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Acte 4 (3/6) : partie de golf avec le Don ».
-937 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
+Dernier commit : « Conduite revue : volant dosé, dérapages tenus, sauts à plat ».
+944 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
+
+## Conduite revue (22 décembre 2026)
+
+Demande du joueur : une conduite « plus agréable ». Mesuré avant de toucher (11 véhicules) :
+à 100 km/h, 25 % ou 100 % de joystick donnaient le même virage ; au frein à main, l'angle
+allait de 3° à 134° selon le véhicule et la moitié de la vitesse partait ; une bosse gaz tenus
+faisait piquer du nez de 40° (tour complet pour le quad et la moto).
+
+Maintenant, pour l'héroïne seulement (`Vehicle.assisted`, réglage « Aide à la conduite ») :
+volant dosé sur l'adhérence (sol et pluie compris), adhérence +20 %, contre-braquage
+automatique, dérapage entretenu (frein à main en virage puis gaz ; le joystick règle l'angle ;
+14° à 48° pour une propulsion, environ 22° pour un camion), freinage qui laisse tourner, nez
+tenu en l'air (relâcher puis rappuyer sur les gaz pour piloter l'assiette), camions qui ne se
+couchent plus, caméra qui regarde dans le virage et recule avec la vitesse. Police et
+circulation : inchangées. Mesuré sur sol plat en simulation : le ressenti au doigt reste à juger.
+
+À tester sur le téléphone :
+
+1. Avenue à 100 km/h : un petit coup de joystick change de file sans embardée ?
+2. Un carrefour en ville à 50 : l'angle droit passe-t-il bien, joystick à fond ?
+3. Frein à main une demi-seconde en virage, puis gaz : elle dérape tant qu'on braque ?
+   Se redresse-t-elle bien joystick lâché ? Trop facile, trop long ?
+4. Freiner fort en tournant : elle tourne encore ?
+5. Tremplin ou bosse, gaz à fond : elle retombe sur ses roues ? En quad et à moto aussi ?
+6. Caméra : agréable en virage et en dérapage, ou elle donne le tournis ?
+7. Semer la police : devenu trop facile ?
+8. Réglages, « Aide à la conduite : non » : la conduite d'avant, pour comparer.
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
 

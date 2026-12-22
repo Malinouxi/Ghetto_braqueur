@@ -252,6 +252,8 @@ func _demo_drive(style: StringName, on_sand: bool) -> void:
 	Input.action_press(&"steer_left", 0.8)
 	if style != &"moto":
 		Input.action_press(&"handbrake")
+		await get_tree().create_timer(0.6).timeout
+		Input.action_release(&"handbrake")
 
 
 ## « -- --demo-profiles » : les véhicules garés de profil, côte à côte, vus

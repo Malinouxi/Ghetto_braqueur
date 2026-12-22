@@ -38,6 +38,8 @@ const HELI_FAR := 6000.0
 const INDOOR_FAR := 150.0
 ## Caméra plus près d'elle dans un intérieur (m).
 const INDOOR_DISTANCE := 3.4
+## Recul de la caméra à pleine vitesse, en conduite assistée (m).
+const FAST_DISTANCE := 1.4
 @export var base_fov := 70.0
 ## FOV ajouté à pleine vitesse (sensation de vitesse).
 @export var speed_fov := 14.0
@@ -276,11 +278,19 @@ func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
 		moving = moving or absf(vehicle.angular_velocity.y) > 0.15
 	if _idle_time > recenter_delay and moving:
 		var forward := -vehicle.global_basis.z
-		var heading := atan2(-forward.x, -forward.z)
-		var t := 1.0 - exp(-3.0 * delta)
+		var heading := atan2(-forward.x, -forward.z) + vehicle.look_lead()
+		var sharpness := 3.0
+		if vehicle.assisted:
+			# Plus vive en roulant vite : on voit la sortie du virage.
+			sharpness = lerpf(3.0, 5.0, clampf(absf(vehicle.speed) / 25.0, 0.0, 1.0))
+		var t := 1.0 - exp(-sharpness * delta)
 		yaw = lerp_angle(yaw, heading, t)
 		pitch = lerpf(pitch, deg_to_rad(_air_pitch if _heli_mode else vehicle_pitch_deg), t)
 	if _heli_mode and look_down and _idle_time > 0.4:
 		pitch = lerpf(pitch, deg_to_rad(WINCH_PITCH), 1.0 - exp(-4.5 * delta))
 	var speed_ratio := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
+	if vehicle.assisted:
+		# La voiture s'éloigne un peu avec la vitesse.
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, vehicle_distance + FAST_DISTANCE * speed_ratio,
+				1.0 - exp(-2.0 * delta))
 	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio + kick, 1.0 - exp((-5.0 if kick > 0.0 else -2.0) * delta))

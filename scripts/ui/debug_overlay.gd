@@ -207,6 +207,8 @@ func _build_menu() -> void:
 		func() -> void:
 			Settings.drive_scheme = (Settings.drive_scheme + 1) % Settings.DRIVE_SCHEMES.size()
 			InputRouter.calibrate_tilt())
+	_add_item(grid, func() -> String: return "Aide à la conduite : %s" % _on_off(Settings.drive_assist),
+		func() -> void: Settings.drive_assist = not Settings.drive_assist)
 	_add_item(grid, func() -> String: return "Inclinaison inversée : %s" % _on_off(Settings.tilt_invert),
 		func() -> void: Settings.tilt_invert = not Settings.tilt_invert)
 	_add_item(grid, func() -> String: return "Vol : %s" % Settings.FLY_SCHEMES[Settings.fly_scheme],

@@ -45,6 +45,8 @@ func _ready() -> void:
 		func() -> void: Settings.camera_sensitivity = Settings.next_in([0.5, 0.75, 1.0, 1.5, 2.0], Settings.camera_sensitivity))
 	_add(grid, func() -> String: return "Conduite : %s" % Settings.DRIVE_SCHEMES[Settings.drive_scheme],
 		func() -> void: Settings.drive_scheme = (Settings.drive_scheme + 1) % Settings.DRIVE_SCHEMES.size())
+	_add(grid, func() -> String: return "Aide à la conduite : %s" % _on_off(Settings.drive_assist),
+		func() -> void: Settings.drive_assist = not Settings.drive_assist)
 	_add(grid, func() -> String: return "Inclinaison inversée : %s" % _on_off(Settings.tilt_invert),
 		func() -> void: Settings.tilt_invert = not Settings.tilt_invert)
 	_add(grid, func() -> String: return "Vol : %s" % Settings.FLY_SCHEMES[Settings.fly_scheme],

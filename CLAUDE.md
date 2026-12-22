@@ -567,6 +567,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - Personnages : un seul maillage low-poly animé **par shader** (pas de squelette),
   `CharacterVisual` + poses (`CharacterVisual.Pose`), look par quartier (`character_look.gd`).
 - Véhicules : physique à rayons maison (`vehicles/vehicle.gd`), surfaces dans `surfaces.gd`.
+  Conduite assistée (`Vehicle.assisted`, posé par `Player._drive` selon `Settings.drive_assist` ;
+  jamais la police ni la circulation, dont les pilotes sont réglés sans) : `_steer_assisted`
+  (joystick à fond = limite des pneus, contre-braquage), `_update_drift`/`drift_angle`
+  (dérapage entretenu : frein à main puis gaz), `_assist_yaw`, `_assist_air` (gaz tenus au
+  décollage ignorés), `look_lead` (caméra). Tests `test_drive_assist.gd`.
   Les voitures de la circulation roulent **sur rails** (cinématique, presque gratuit) et
   repassent en physique au choc (`life/traffic_car.gd`). Deux-roues (`VehicleData.two_wheels()`) :
   la physique reste droite, seul `Vehicle.seat_parent()` (modèle, roues, pilote) penche ; un

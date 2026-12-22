@@ -387,6 +387,7 @@ func _drive() -> void:
 	elif vehicle is Helicopter:
 		_fly(vehicle as Helicopter)
 	else:
+		vehicle.assisted = Settings.drive_assist and not vehicle is Boat
 		vehicle.input_throttle = InputRouter.get_throttle()
 		vehicle.input_brake = InputRouter.get_brake()
 		vehicle.input_steer = InputRouter.get_steer()

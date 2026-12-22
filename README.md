@@ -654,6 +654,8 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   **Braquer** près d'une voiture avec quelqu'un dedans, **Acheter** au comptoir d'une boutique
   et **Crier** pendant un braquage. **Frapper** (ou **Tirer** avec une arme à feu) et **Viser** ;
   toucher le panneau de l'arme pour en changer.
+- **Aide à la conduite** (Réglages, « oui » par défaut) : volant dosé, dérapage tenu (frein à main en
+  virage, puis gaz), voiture à plat dans les sauts. « Non » : l'ancienne conduite.
 - **En voiture** : Gaz, Frein (marche arrière à l'arrêt), Frein à main, Sortir ; dans une
   dépanneuse, **Remorquer** / **Lâcher**.
   Trois façons de diriger, au choix dans le menu **Debug** → « Conduite » :

@@ -54,6 +54,9 @@ var camera_sensitivity: float = 1.0
 var force_touch_controls: bool = false
 ## Commandes tactiles de conduite (voir DriveScheme).
 var drive_scheme: int = DriveScheme.JOYSTICK
+## Conduite assistée (voir Vehicle.assisted) : direction dosée, dérapages
+## entretenus, nez tenu dans les sauts. Non : la conduite d'avant.
+var drive_assist: bool = true
 ## Inverse le sens de l'inclinaison (selon l'orientation du téléphone).
 var tilt_invert: bool = false
 ## Commandes de vol (voir FlyScheme).
@@ -191,7 +194,7 @@ func _keys() -> PackedStringArray:
 	return PackedStringArray([
 		"render_scale", "max_fps", "shadows", "msaa", "show_stats",
 		"blood", "camera_sensitivity", "force_touch_controls",
-		"drive_scheme", "tilt_invert", "vehicle_volume", "fly_scheme",
+		"drive_scheme", "drive_assist", "tilt_invert", "vehicle_volume", "fly_scheme",
 		"master_volume", "quality", "debug_tools", "music_volume", "ambience_volume", "glow", "tips", "retro", "radio",
 	])
 

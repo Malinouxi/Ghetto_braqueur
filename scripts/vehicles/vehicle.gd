@@ -57,6 +57,10 @@ var input_brake := 0.0
 ## Direction, -1 (gauche) à 1 (droite).
 var input_steer := 0.0
 var input_handbrake := false
+## Conduite assistée (l'héroïne, `Settings.drive_assist`) : direction dosée sur
+## ce que les pneus tiennent, dérapages entretenus, freinage qui laisse
+## tourner, nez tenu en l'air. La police et la circulation ne l'ont pas.
+var assisted := false
 
 var driver: Node = null
 ## Pièces montées chez Fredo (Bitume 3/6), ou null : `data` est alors une copie
@@ -87,6 +91,52 @@ var skid_amount := 0.0
 var wheels: Array[Wheel] = []
 
 var _steer_angle := 0.0
+# --- Conduite assistée ---
+## Joystick → volant : plus doux autour du centre.
+const STEER_CURVE := 1.2
+## Volant par seconde (1 = de droit à fond) : à l'arrêt, à vive allure, et en
+## revenant vers le centre.
+const STEER_IN_SLOW := 9.0
+const STEER_IN_FAST := 5.0
+const STEER_BACK := 10.0
+## Adhérence en plus pour l'héroïne.
+const ASSIST_GRIP := 1.2
+## Centre de gravité (m) au-dessus duquel on retient le roulis.
+const TALL_FROM := 0.5
+## Contre-braquage automatique : part de l'angle de glisse, au-delà de ce seuil.
+const COUNTER_STEER := 0.8
+const SLIDE_FROM := deg_to_rad(5.0)
+## Dérapage entretenu : lancé au frein à main en tournant, au-dessus de
+## DRIFT_START (m/s) ; il tient tant qu'on accélère en braquant. Le joystick
+## règle son angle (contre-braquer le referme, braquer l'ouvre).
+const DRIFT_START := 9.0
+const DRIFT_STOP := 6.0
+const DRIFT_MIN_ANGLE := deg_to_rad(14.0)
+const DRIFT_MAX_ANGLE := deg_to_rad(42.0)
+const DRIFT_MOTO_ANGLE := deg_to_rad(26.0)
+## Une propulsion s'ouvre plus qu'une traction ; un camion, bien moins.
+const DRIFT_RWD_ANGLE := deg_to_rad(6.0)
+const DRIFT_LIGHT := 1300.0
+const DRIFT_HEAVY := 7000.0
+## Adhérence de l'arrière en dérapage, et part de la vitesse mangée par la
+## glisse que les gaz rendent.
+const DRIFT_REAR_GRIP := 0.65
+const DRIFT_KEEP := 0.75
+## Allure (m/s) en dessous de laquelle les gaz soutiennent le dérapage.
+const DRIFT_CRUISE := 12.5
+## La caméra regarde un peu dans le virage (rad, volant à fond).
+const LOOK_INTO_TURN := deg_to_rad(8.0)
+## Sens du dérapage en cours : 1 à droite, -1 à gauche, 0 aucun.
+var drift_side := 0.0
+## Volant lissé (-1 à 1) et braquage voulu sans le contre-braquage (rad).
+var _steer_smooth := 0.0
+var _steer_wanted := 0.0
+## Vitesse à laquelle la trajectoire tourne (rad/s) et sa direction d'avant.
+var _path_yaw := 0.0
+var _last_flat := Vector3.ZERO
+## Commandes tenues au décollage : ignorées en l'air jusqu'au relâchement.
+var _hold_air_pitch := false
+var _hold_air_yaw := false
 ## Volant à fond pour 0,45 rad de braquage des roues.
 const DRIVER_STEER := 2.2
 var _flip_timer := 0.0
@@ -315,6 +365,11 @@ func hop() -> bool:
 
 func set_driver(new_driver: Node) -> void:
 	driver = new_driver
+	assisted = false
+	_steer_smooth = 0.0
+	drift_side = 0.0
+	_path_yaw = 0.0
+	_last_flat = Vector3.ZERO
 	input_throttle = 0.0
 	input_brake = 0.0
 	input_steer = 0.0
@@ -466,7 +521,12 @@ func _physics_process(delta: float) -> void:
 	_check_impact(delta)
 	if data.two_wheels() and driver != null:
 		_check_tilt(delta, up)
-	_update_steering(delta)
+	if assisted:
+		_update_drift(delta, up)
+		_steer_assisted(delta)
+	else:
+		drift_side = 0.0
+		_update_steering(delta)
 	_update_suspension(delta, xform, up)
 	_apply_anti_roll(up, xform)
 	_apply_tire_forces(delta, xform, com)
@@ -788,6 +848,158 @@ func _update_steering(delta: float) -> void:
 	_steer_angle = move_toward(_steer_angle, target, data.steer_rate * delta)
 
 
+## Angle de glisse (rad) : de l'avant du véhicule à sa trajectoire, à plat.
+## Positif : il file à gauche de son nez (il dérape vers la droite). Zéro
+## presque à l'arrêt et en marche arrière.
+func slip_angle() -> float:
+	var up := global_basis.y
+	var forward := -global_basis.z
+	var flat := linear_velocity - up * linear_velocity.dot(up)
+	if flat.length_squared() < 9.0 or flat.dot(forward) <= 0.0:
+		return 0.0
+	return forward.signed_angle_to(flat, up)
+
+
+## Vraie glisse : sans l'angle qu'un virage serré à petite allure donne de
+## toute façon (le milieu de la voiture ne suit pas son nez).
+func _slide() -> float:
+	return slip_angle() - atan(0.5 * tan(_steer_wanted))
+
+
+## Où la caméra regarde, en plus du nez (rad, positif : à gauche) : vers la
+## trajectoire en glisse, un peu dans le virage sinon. Zéro sans l'aide.
+func look_lead() -> float:
+	if not assisted:
+		return 0.0
+	var fast := clampf(absf(speed) / 20.0, 0.0, 1.0)
+	return clampf(slip_angle() * 0.6, -0.5, 0.5) - _steer_smooth * LOOK_INTO_TURN * fast * (1.0 if speed > 0.0 else 0.0)
+
+
+## Accélération latérale (m/s²) que les pneus tiennent sur ce sol.
+func _lateral_grip() -> float:
+	var mu := 0.0
+	var count := 0
+	for w in wheels:
+		if w.grounded:
+			mu += Surfaces.grip(w.surface, data.tire, maxf(wetness, Weather.wet))
+			count += 1
+	return (mu / count if count > 0 else 1.0) * data.grip * ASSIST_GRIP * 9.8
+
+
+## Direction assistée : joystick à fond = le virage le plus serré que les
+## pneus tiennent à cette vitesse, à mi-course la moitié. En glisse, les roues
+## avant se tournent d'elles-mêmes vers la trajectoire.
+func _steer_assisted(delta: float) -> void:
+	var asked := clampf(input_steer, -1.0, 1.0)
+	asked = signf(asked) * pow(absf(asked), STEER_CURVE)
+	var rate := lerpf(STEER_IN_SLOW, STEER_IN_FAST, clampf(absf(speed) / 35.0, 0.0, 1.0))
+	if asked * _steer_smooth < 0.0 or absf(asked) < absf(_steer_smooth):
+		rate = STEER_BACK
+	_steer_smooth = move_toward(_steer_smooth, asked, rate * delta)
+	var full := deg_to_rad(data.max_steer_deg)
+	var share := 0.85 if data.two_wheels() else 1.0
+	var limit := minf(full, VehicleMath.grip_steer_limit(speed, data.wheelbase, _lateral_grip() * share))
+	_steer_wanted = -_steer_smooth * limit
+	var target := _steer_wanted
+	var slip := _slide()
+	if absf(slip) > SLIDE_FROM:
+		target += (slip - signf(slip) * SLIDE_FROM) * COUNTER_STEER
+	_steer_angle = move_toward(_steer_angle, clampf(target, -full, full), data.steer_rate * delta)
+
+
+## Lance, tient ou finit le dérapage entretenu.
+func _update_drift(delta: float, up: Vector3) -> void:
+	var flat := linear_velocity - up * linear_velocity.dot(up)
+	var turned := 0.0
+	if flat.length_squared() > 9.0 and _last_flat.length_squared() > 9.0:
+		turned = _last_flat.signed_angle_to(flat, up) / delta
+	_last_flat = flat
+	_path_yaw = lerpf(_path_yaw, clampf(turned, -3.0, 3.0), 0.25)
+	if flat.length() < DRIFT_STOP or speed < 0.0 or grounded_wheels < 2:
+		drift_side = 0.0
+	elif drift_side == 0.0:
+		if input_handbrake and speed > DRIFT_START and absf(input_steer) > 0.25:
+			drift_side = signf(input_steer)
+	elif not input_handbrake:
+		# Gaz lâchés, freins, volant droit ou franchement de l'autre côté :
+		# elle se redresse.
+		if input_throttle < 0.2 or input_brake > 0.1 or absf(input_steer) < 0.12 \
+				or input_steer * drift_side < -0.85:
+			drift_side = 0.0
+
+
+## Angle de dérapage le plus ouvert de ce véhicule (rad).
+func widest_drift() -> float:
+	if data.two_wheels():
+		return DRIFT_MOTO_ANGLE
+	var widest := DRIFT_MAX_ANGLE
+	if data.drivetrain == VehicleData.Drivetrain.RWD:
+		widest += DRIFT_RWD_ANGLE
+	elif data.drivetrain == VehicleData.Drivetrain.FWD:
+		widest -= DRIFT_RWD_ANGLE
+	return widest * lerpf(1.0, 0.45, clampf(inverse_lerp(DRIFT_LIGHT, DRIFT_HEAVY, data.mass), 0.0, 1.0))
+
+
+## Angle de glisse visé par le dérapage, selon le joystick.
+func drift_angle() -> float:
+	return drift_side * lerpf(DRIFT_MIN_ANGLE, widest_drift(), clampf((input_steer * drift_side + 0.4) / 1.4, 0.0, 1.0))
+
+
+## Lacet au sol en conduite assistée : l'angle du dérapage, ou le virage
+## demandé en ramenant le nez dans la trajectoire.
+func _assist_yaw(up: Vector3) -> void:
+	var slip := slip_angle()
+	var desired := 0.0
+	var gain := 0.0
+	if drift_side != 0.0:
+		desired = _path_yaw - clampf((drift_angle() - slip) * 4.0, -1.8, 1.8)
+		gain = 12.0
+		if input_throttle > 0.2 and not input_handbrake:
+			# Les gaz rendent une part de la vitesse que la glisse mange.
+			var lost := _lateral_grip() * 0.8 * sin(absf(slip)) * DRIFT_KEEP
+			var flat := linear_velocity - up * linear_velocity.dot(up)
+			var fade := clampf((data.top_speed_kmh / 3.6 * 0.7 - speed) / 5.0, 0.0, 1.0)
+			# En ville : de quoi tenir DRIFT_CRUISE.
+			lost += clampf((DRIFT_CRUISE - flat.length()) * 3.0, 0.0, 5.0)
+			apply_central_force(flat.normalized() * mass * lost * input_throttle * fade * engine_factor())
+	else:
+		desired = VehicleMath.desired_yaw_rate(speed, _steer_wanted, data.wheelbase)
+		slip = _slide()
+		if absf(slip) > SLIDE_FROM:
+			desired += clampf((slip - signf(slip) * SLIDE_FROM) * 4.0, -2.0, 2.0)
+			gain = 8.0
+		else:
+			gain = maxf(data.stability, 0.5) * 6.0
+	var yaw_rate := angular_velocity.dot(up)
+	apply_torque(-up * (yaw_rate - desired) * gain * _yaw_inertia)
+
+
+## En l'air, conduite assistée : ce qu'on tenait au décollage (les gaz !) ne
+## fait rien jusqu'au relâchement, et le nez suit la trajectoire. Relâcher
+## puis rappuyer : on pilote l'assiette comme avant.
+func _assist_air(xform: Transform3D, up: Vector3) -> void:
+	var pitch := input_throttle - input_brake
+	_hold_air_pitch = _hold_air_pitch and absf(pitch) > 0.1
+	_hold_air_yaw = _hold_air_yaw and absf(input_steer) > 0.1
+	var torque := -angular_velocity * _yaw_inertia * 0.8
+	if not _hold_air_yaw:
+		torque += up * (-input_steer) * _yaw_inertia * data.air_control * 2.0
+	if not _hold_air_pitch and absf(pitch) > 0.1:
+		torque += xform.basis.x * (-pitch) * _pitch_inertia * data.air_control * 2.0
+	elif up.y > 0.4 and absf(angular_velocity.dot(xform.basis.z)) < 2.5:
+		# Pas pendant un tonneau : il est voulu.
+		var forward := -xform.basis.z
+		var flat := Vector2(linear_velocity.x, linear_velocity.z).length()
+		var goal := clampf(atan2(linear_velocity.y, maxf(flat, 5.0)) * 0.5, -0.35, 0.25)
+		var nose := asin(clampf(forward.y, -1.0, 1.0))
+		var right := xform.basis.x
+		torque += right * ((goal - nose) * 14.0 - angular_velocity.dot(right) * 5.0) * _pitch_inertia
+		var s := data.body_size
+		var roll_inertia := data.mass * (s.x * s.x + s.y * s.y) / 12.0
+		torque += forward * (right.y * 8.0 - angular_velocity.dot(forward) * 3.0) * roll_inertia
+	apply_torque(torque)
+
+
 func _update_suspension(delta: float, xform: Transform3D, up: Vector3) -> void:
 	var space := get_world_3d().direct_space_state
 	var ray_length := data.suspension_rest + data.wheel_radius
@@ -850,6 +1062,10 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 	# glissade), sauf en remorque (roues libres).
 	var hold := input_throttle == 0.0 and input_brake == 0.0 and absf(speed) < 2.0 and towed_by == null
 
+	# Assistée : un camion haut sur pattes penche comme une voiture au lieu de
+	# se coucher (forces des pneus remontées vers son centre de gravité).
+	var lift := maxf(_force_lift, data.center_of_mass_height - TALL_FROM) if assisted else _force_lift
+
 	var mass_share := mass / 4.0
 	var slip_total := 0.0
 	var grounded := 0
@@ -885,6 +1101,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 		var rolling: float = Surfaces.ROLLING_RESISTANCE[w.surface] * w.load
 		f_long -= signf(v_long) * minf(rolling, stop_force)
 
+		var drifting := drift_side != 0.0 and not w.front
 		var lateral := data.lateral_response
 		if input_handbrake and not w.front:
 			lateral *= data.handbrake_grip
@@ -894,6 +1111,15 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 		var max_force := mu * w.load
 		if input_handbrake and not w.front:
 			max_force *= data.handbrake_grip + 0.4
+		elif drifting:
+			max_force *= DRIFT_REAR_GRIP
+		if assisted:
+			max_force *= ASSIST_GRIP
+			if not drifting and not input_handbrake:
+				# Freiner ou accélérer laisse aux pneus de quoi tourner.
+				var side := minf(absf(f_lat), max_force * 0.85)
+				var room := sqrt(maxf(max_force * max_force - side * side, 0.0))
+				f_long = clampf(f_long, -room, room)
 		var clamped := VehicleMath.friction_circle(f_long, f_lat, max_force)
 		w.slip = clamped.z
 		# Roue qui patine : elle « tourne » plus vite que le sol (fumée, son).
@@ -901,7 +1127,7 @@ func _apply_tire_forces(delta: float, xform: Transform3D, com: Vector3) -> void:
 			w.slip = maxf(w.slip, 0.6)
 		w.spin_speed = v_long / data.wheel_radius
 		slip_total += w.slip
-		apply_force(fwd * clamped.x + right * clamped.y, w.contact + n * _force_lift - xform.origin)
+		apply_force(fwd * clamped.x + right * clamped.y, w.contact + n * lift - xform.origin)
 	skid_amount = slip_total / grounded if grounded > 0 else 0.0
 
 
@@ -913,7 +1139,9 @@ func _apply_aero(up: Vector3) -> void:
 
 
 func _apply_assists(delta: float, xform: Transform3D, up: Vector3) -> void:
-	if grounded_wheels >= 3 and not input_handbrake and absf(speed) > 2.0:
+	if assisted and grounded_wheels >= 2 and absf(speed) > 2.0 and (drift_side != 0.0 or not input_handbrake):
+		_assist_yaw(up)
+	elif grounded_wheels >= 3 and not input_handbrake and absf(speed) > 2.0:
 		# Stabilité : on ramène la vitesse de lacet vers celle que demande le volant,
 		# sans dépasser ce que l'adhérence permet (a = v·ω ≤ μ·g).
 		var desired := VehicleMath.desired_yaw_rate(speed, _steer_angle, data.wheelbase)
@@ -921,11 +1149,17 @@ func _apply_assists(delta: float, xform: Transform3D, up: Vector3) -> void:
 		desired = clampf(desired, -max_yaw, max_yaw)
 		var yaw_rate := angular_velocity.dot(up)
 		apply_torque(-up * (yaw_rate - desired) * data.stability * _yaw_inertia * 4.0)
+	elif assisted and grounded_wheels == 0:
+		_assist_air(xform, up)
 	elif grounded_wheels == 0:
 		# En l'air : accélérer pique du nez, freiner le relève, la direction fait pivoter.
 		var pitch := input_throttle - input_brake
 		var torque := xform.basis.x * (-pitch) * _pitch_inertia + up * (-input_steer) * _yaw_inertia
 		apply_torque(torque * data.air_control * 2.0 - angular_velocity * _yaw_inertia * 0.8)
+
+	if grounded_wheels > 0:
+		_hold_air_pitch = true
+		_hold_air_yaw = true
 
 	# Deux-roues piloté : tenu debout (aide arcade, au sol comme en l'air).
 	if data.two_wheels() and driver != null:
