@@ -12,6 +12,9 @@
 shader_type spatial;
 render_mode cull_back;
 #include "res://shaders/include/retro.gdshaderinc"
+#include "res://shaders/include/detail.gdshaderinc"
+
+global uniform float night;
 
 uniform sampler2D palette : source_color, filter_nearest;
 // x : phase du pas (radians), y : allure (0 arrêt, 1 marche, 2 course),
@@ -456,6 +459,12 @@ void vertex() {
 void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 0.85;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	AO = d_sky(up);
+	// Liseré du ciel sur les contours : on se détache du décor, surtout la nuit.
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION = (tint * 0.6 + 0.08) * rim * mix(vec3(0.16, 0.15, 0.14), vec3(0.55, 0.45, 0.9), night)
+			+ tint * 0.09 * night;
 }
 
 #include "res://shaders/include/lighting.gdshaderinc"

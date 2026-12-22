@@ -547,6 +547,7 @@ func _geyser(piece: Piece) -> Node3D:
 	var jet := CPUParticles3D.new()
 	jet.name = "Geyser"
 	jet.amount = 70
+	ParticleBuffer.blank(jet)
 	jet.lifetime = 1.7
 	jet.local_coords = false
 	jet.position = Vector3(0, 0.25, 0)
@@ -606,6 +607,7 @@ func _burst(at: Vector3, direction: Vector3, amount: int) -> void:
 	var p := _shards[_shard_next]
 	_shard_next = (_shard_next + 1) % SHARDS
 	p.amount = amount
+	ParticleBuffer.blank(p)
 	p.global_position = at
 	var d := Vector3(direction.x, 0.0, direction.z)
 	p.direction = (d.normalized() + Vector3.UP * 0.6).normalized() if d.length_squared() > 0.01 else Vector3.UP
@@ -629,6 +631,7 @@ func _shard_particles() -> CPUParticles3D:
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = 30
+	ParticleBuffer.blank(p)
 	p.lifetime = 0.9
 	p.local_coords = false
 	p.spread = 55.0

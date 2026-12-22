@@ -32,8 +32,8 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Acte 4 (2/6) : vols de contrebande, largage et treuil ».
-873 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
+Dernier commit : « Refonte Matières : sols, façades, ciel et nuits ».
+878 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -60,6 +60,16 @@ Dernier commit : « Acte 4 (2/6) : vols de contrebande, largage et treuil ».
    à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
    doigt et le danger de la vedette restent à juger sur le téléphone. Tests
    `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
+
+## Refonte « Matières » (graphismes, dans la version 1.9.0)
+
+Demande du joueur : améliorer les graphismes. Tout est dans les shaders : ni texture, ni objet,
+ni appel de dessin en plus. Sols (herbe, sable, béton, strates), chaussée (gravier, fissures,
+rapiéçages, peinture usée, dalles du trottoir), façades (encadrements, corniches, rideaux,
+fenêtres allumées de plusieurs couleurs), nuages et lune, nuits plus claires, néons reflétés
+sur la route mouillée, image moins délavée le jour. Bug corrigé au passage : les émetteurs de
+particules jamais utilisés pouvaient couvrir le ciel d'un triangle noir (`ParticleBuffer`).
+Pas de surcoût visible en rendu logiciel (mesure bruitée) : **FPS à vérifier sur le téléphone**.
 
 ## Jalon « Retours » (version 1.8.0)
 

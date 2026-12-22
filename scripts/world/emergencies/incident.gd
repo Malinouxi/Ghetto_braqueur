@@ -171,6 +171,7 @@ static func flames(amount := 24) -> CPUParticles3D:
 	var f := VehicleModel.build_wheel_particles()
 	f.name = "Flammes"
 	f.amount = amount
+	ParticleBuffer.blank(f)
 	f.lifetime = 0.75
 	f.gravity = Vector3(0, 4.5, 0)
 	f.spread = 22.0
@@ -189,6 +190,7 @@ static func smoke(steam := false) -> CPUParticles3D:
 	var f := VehicleModel.build_wheel_particles()
 	f.name = "Fumee"
 	f.amount = 14
+	ParticleBuffer.blank(f)
 	f.lifetime = 2.6
 	f.gravity = Vector3(0.4, 1.6, 0)
 	f.spread = 12.0

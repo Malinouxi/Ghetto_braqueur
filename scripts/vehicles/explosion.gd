@@ -95,6 +95,7 @@ func _particles(amount: int, lifetime: float, speed: float, colors: Array, size:
 	p.one_shot = true
 	p.explosiveness = 0.9
 	p.amount = amount
+	ParticleBuffer.blank(p)
 	p.lifetime = lifetime
 	p.spread = 180.0
 	p.initial_velocity_min = speed * 0.4

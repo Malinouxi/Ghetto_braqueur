@@ -16,6 +16,19 @@ uniform float sun_visible = 1.0;
 // 0 = soleil haut (petit disque blanc), 1 = soleil couchant (grand, rayé).
 uniform float sunset = 0.0;
 uniform float stars = 0.0;
+// Nuages (refonte « Matières ») : part du ciel couverte, dérive (DayNight,
+// pas TIME : le ciel serait recalculé pour rien), couleurs au soleil et à l'ombre.
+uniform float cloud_cover = 0.4;
+uniform vec2 cloud_shift = vec2(0.0);
+uniform vec3 cloud_light : source_color = vec3(1.0);
+uniform vec3 cloud_shade : source_color = vec3(0.7, 0.72, 0.85);
+uniform vec3 moon_dir = vec3(0.4, 0.5, -0.7);
+
+#include "res://shaders/include/detail.gdshaderinc"
+
+float cloud_at(vec2 p) {
+	return d_noise(p) * 0.55 + d_noise(p * 2.3 + 7.0) * 0.28 + d_noise(p * 5.1 + 19.0) * 0.17;
+}
 
 float star_hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -56,6 +69,27 @@ void sky() {
 			float h = star_hash(cell);
 			float twinkle = step(0.9975, h) * smoothstep(0.02, 0.25, d.y);
 			col += vec3(0.9, 0.85, 1.0) * twinkle * stars * (0.5 + 0.5 * fract(h * 97.0));
+			// Pleine lune, ses mers et son halo.
+			vec3 m = normalize(moon_dir);
+			float away = acos(clamp(dot(d, m), -1.0, 1.0));
+			vec2 face = vec2(dot(d, normalize(cross(m, vec3(0.0, 1.0, 0.0)))), d.y - m.y);
+			float seas = 0.78 + 0.22 * step(0.45, d_noise(face * 45.0 + 3.0));
+			col += vec3(0.35, 0.32, 0.6) * exp(-away * 9.0) * 0.45 * stars;
+			col = mix(col, vec3(0.95, 0.93, 0.86) * seas, step(away, 0.05) * stars);
+		}
+		// Cumulus plats en trois tons, étirés vers l'horizon.
+		if (cloud_cover > 0.0 && d.y > 0.015) {
+			vec2 q = d.xz / (d.y + 0.16) * vec2(1.15, 1.7) + cloud_shift;
+			float edge = 1.0 - cloud_cover * 0.75;
+			float c = cloud_at(q);
+			float body = smoothstep(edge, edge + 0.035, c);
+			// Le même nuage un peu plus près du soleil : éclairé de ce côté.
+			float lit_side = clamp((c - cloud_at(q + normalize(s.xz + 0.001) * 0.16)) * 5.0 + 0.55, 0.0, 1.0);
+			lit_side = floor(lit_side * 3.0 + 0.5) / 3.0;
+			vec3 cloud = mix(cloud_shade, cloud_light, lit_side);
+			// Pas devant le grand soleil rayé du couchant ; fondus à l'horizon.
+			float clear = mix(1.0, smoothstep(radius * 1.1, radius * 2.2, angle), sunset * sun_visible);
+			col = mix(col, cloud, body * 0.88 * clear * smoothstep(0.015, 0.13, d.y));
 		}
 	}
 	COLOR = col;

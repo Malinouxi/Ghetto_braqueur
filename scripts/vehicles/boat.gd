@@ -131,6 +131,7 @@ func _foam(node_name: String, amount: int, life: float) -> CPUParticles3D:
 	var p := VehicleModel.build_wheel_particles()
 	p.name = node_name
 	p.amount = amount
+	ParticleBuffer.blank(p)
 	p.lifetime = life
 	p.color = Color(0.95, 0.97, 1.0)
 	p.gravity = Vector3(0, -2.0, 0)

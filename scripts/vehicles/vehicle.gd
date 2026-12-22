@@ -684,6 +684,7 @@ func _update_smoke() -> void:
 		_smoke.name = "FumeeMoteur"
 		_smoke.local_coords = false
 		_smoke.amount = 14
+		ParticleBuffer.blank(_smoke)
 		_smoke.lifetime = 1.6
 		_smoke.gravity = Vector3(0, 1.2, 0)
 		_smoke.spread = 25.0
@@ -693,6 +694,7 @@ func _update_smoke() -> void:
 	var dark := health < WEAK_BELOW
 	_smoke.color = Color(0.12, 0.12, 0.12) if dark else Color(0.85, 0.85, 0.85)
 	_smoke.amount = 22 if dark else 12
+	ParticleBuffer.blank(_smoke)
 
 
 ## À l'eau (J7) : poussée et traînée à chaque coin du bas de caisse (l'avant,
@@ -1162,6 +1164,7 @@ func catch_fire() -> void:
 		_fire = VehicleModel.build_wheel_particles()
 		_fire.name = "Feu"
 		_fire.amount = 18
+		ParticleBuffer.blank(_fire)
 		_fire.lifetime = 0.7
 		_fire.gravity = Vector3(0, 4.0, 0)
 		_fire.spread = 20.0

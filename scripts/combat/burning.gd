@@ -40,6 +40,7 @@ func _ready() -> void:
 	_fire = VehicleModel.build_wheel_particles()
 	_fire.name = "Flammes"
 	_fire.amount = 16
+	ParticleBuffer.blank(_fire)
 	_fire.lifetime = 0.6
 	_fire.local_coords = false
 	_fire.gravity = Vector3(0, 4.5, 0)

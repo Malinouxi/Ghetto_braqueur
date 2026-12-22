@@ -262,6 +262,7 @@ func _strike_fx(at: Vector3) -> void:
 	p.name = "Eclats"
 	p.one_shot = true
 	p.amount = 12
+	ParticleBuffer.blank(p)
 	p.lifetime = 0.8
 	p.explosiveness = 0.9
 	p.local_coords = false

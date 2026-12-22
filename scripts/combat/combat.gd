@@ -548,6 +548,7 @@ func _build_flame() -> CPUParticles3D:
 	f.name = "Jet"
 	f.top_level = true
 	f.amount = 70
+	ParticleBuffer.blank(f)
 	f.lifetime = 0.55
 	f.local_coords = false
 	f.spread = 7.0

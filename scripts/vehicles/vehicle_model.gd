@@ -1300,6 +1300,7 @@ static func build_wheel_particles() -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.amount = 20
+	ParticleBuffer.blank(p)
 	p.lifetime = 0.9
 	p.local_coords = false
 	p.direction = Vector3(0, 1, 0)

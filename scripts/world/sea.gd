@@ -291,6 +291,7 @@ func _ready() -> void:
 	_splash.one_shot = true
 	_splash.explosiveness = 0.9
 	_splash.amount = 24
+	ParticleBuffer.blank(_splash)
 	_splash.lifetime = 1.1
 	_splash.spread = 28.0
 	_splash.gravity = Vector3(0, -9.0, 0)
@@ -339,6 +340,7 @@ static func splash(at: Vector3, strength := 1.0) -> void:
 		return
 	sea._splash.global_position = Vector3(at.x, height_at(at.x, at.z), at.z)
 	sea._splash.amount = clampi(roundi(16.0 * strength), 8, 48)
+	ParticleBuffer.blank(sea._splash)
 	sea._splash.initial_velocity_max = 4.0 + 2.5 * strength
 	sea._splash.restart()
 	sea._splash_noise.global_position = sea._splash.global_position

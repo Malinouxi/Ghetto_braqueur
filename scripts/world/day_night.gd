@@ -42,6 +42,20 @@ const INDOOR_LIGHT := Color(1.0, 0.94, 0.82)
 const INDOOR_ENERGY := 0.55
 const INDOOR_AMBIENT := Color(0.9, 0.85, 0.78)
 const INDOOR_AMBIENT_ENERGY := 0.38
+## Vers la lune (dessinée par le ciel, et d'où vient sa lumière).
+const MOON_DIR := Vector3(0.45, 0.5, -0.74)
+const MOON_ENERGY := 0.42
+## Lumière du ciel ajoutée la nuit : on doit voir où on marche.
+const NIGHT_FILL := 0.3
+## Blanc de l'image : au-delà de 1, les surfaces claires au soleil gardent
+## leur couleur au lieu de virer au blanc.
+const WHITE := 1.7
+const EXPOSURE := 1.16
+## Nuages : part du ciel par beau temps, en plus par temps couvert ; dérive
+## par heure de jeu.
+const CLOUDS_CLEAR := 0.62
+const CLOUDS_GREY := 0.35
+const CLOUD_DRIFT := Vector2(0.55, 0.2)
 static var night := 0.0
 ## Heure courante (0 à 24), lisible partout (boutiques, passants) ; midi sans cycle.
 static var clock := 12.0
@@ -74,6 +88,8 @@ func _ready() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_white = WHITE
+	_env.tonemap_exposure = EXPOSURE
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_depth_begin = FOG_CLEAR.x
@@ -108,7 +124,7 @@ func _ready() -> void:
 	_moon = DirectionalLight3D.new()
 	_moon.name = "Lune"
 	_moon.light_color = Color(0.55, 0.65, 1.0)
-	_moon.light_energy = 0.25
+	_moon.light_energy = MOON_ENERGY
 	_moon.shadow_enabled = false
 	add_child(_moon)
 	_apply()
@@ -178,6 +194,7 @@ func _apply() -> void:
 	_env.ambient_light_energy = k[5] * (1.0 - 0.12 * Weather.rain)
 	var to_sun := sun_direction(hour)
 	night = 1.0 - smoothstep(-0.12, 0.1, to_sun.y)
+	_env.ambient_light_energy += NIGHT_FILL * night
 	_env.glow_intensity = glow_for(night)
 	var energy: float = k[4] * (1.0 - 0.75 * Weather.rain) * (1.0 - 0.55 * Weather.fog)
 	_sun.visible = energy > 0.01 and to_sun.y > -0.05
@@ -187,11 +204,19 @@ func _apply() -> void:
 		_sun.basis = Basis.looking_at(-to_sun, Vector3.UP)
 	_moon.visible = night > 0.3
 	if _moon.visible:
-		_moon.basis = Basis.looking_at(Vector3(-0.3, -0.8, 0.5).normalized(), Vector3.UP)
+		_moon.basis = Basis.looking_at(-MOON_DIR.normalized(), Vector3.UP)
 	_sky.set_shader_parameter(&"sun_dir", to_sun)
 	_sky.set_shader_parameter(&"sun_color", k[3])
 	_sky.set_shader_parameter(&"sun_visible", clampf(1.0 - grey * 1.1, 0.0, 1.0))
 	_sky.set_shader_parameter(&"sunset", sunset_amount(to_sun.y))
+	# Nuages : crème au soleil, teintés par lui quand il est bas ; l'ombre prend
+	# la couleur du ciel. La nuit, à peine plus clairs que lui.
+	var sunlit := Color(1.0, 0.99, 0.97).lerp(k[3], 0.25 + 0.55 * sunset_amount(to_sun.y))
+	_sky.set_shader_parameter(&"cloud_light", overcast(sunlit.lerp(horizon.lerp(band, 0.4), night), grey))
+	_sky.set_shader_parameter(&"cloud_shade", band.lerp(top, 0.3).lerp(Color(0.8, 0.78, 0.88), 0.35 * (1.0 - night)))
+	_sky.set_shader_parameter(&"cloud_cover", CLOUDS_CLEAR + CLOUDS_GREY * grey)
+	_sky.set_shader_parameter(&"cloud_shift", CLOUD_DRIFT * (float(GameState.day) * 24.0 + hour))
+	_sky.set_shader_parameter(&"moon_dir", MOON_DIR.normalized())
 	_sky.set_shader_parameter(&"stars", smoothstep(0.55, 1.0, night) * (1.0 - grey))
 	if Interiors.inside:
 		_apply_indoors()

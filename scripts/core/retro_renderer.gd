@@ -82,6 +82,7 @@ func apply_settings() -> void:
 		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), true)
 		copy_camera()
 	(_screen.material as ShaderMaterial).set_shader_parameter(&"levels", COLOR_LEVELS if active else 0.0)
+	(_screen.material as ShaderMaterial).set_shader_parameter(&"grade", 0.0 if Settings.glow else 1.0)
 	RenderingServer.global_shader_parameter_set(&"retro_snap", snap_grid(size, SNAP_PIXELS[mode]) if active else Vector2.ZERO)
 	# Ombres en disques sous les gens et les véhicules (étape 4).
 	BlobShadow.set_enabled(get_tree(), active)

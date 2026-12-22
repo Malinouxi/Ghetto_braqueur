@@ -144,6 +144,7 @@ static func jet_particles() -> CPUParticles3D:
 	var j := VehicleModel.build_wheel_particles()
 	j.name = "Lance"
 	j.amount = 36
+	ParticleBuffer.blank(j)
 	j.lifetime = 0.7
 	j.spread = 4.0
 	j.initial_velocity_min = 8.0
@@ -165,6 +166,7 @@ func _put_out() -> void:
 	_smoke.emitting = false
 	var steam := Incident.smoke(true)
 	steam.amount = 10
+	ParticleBuffer.blank(steam)
 	steam.position = Vector3(0, 1.2, 0)
 	add_child(steam)
 	steam.emitting = true

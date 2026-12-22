@@ -126,6 +126,7 @@ func _particles(color: Color, amount: int, speed: float) -> CPUParticles3D:
 	p.one_shot = true
 	p.explosiveness = 0.95
 	p.amount = amount
+	ParticleBuffer.blank(p)
 	p.lifetime = 0.5
 	p.local_coords = false
 	p.spread = 35.0

@@ -40,6 +40,7 @@ func _ready() -> void:
 		p.one_shot = true
 		p.explosiveness = 0.95
 		p.amount = 16
+		ParticleBuffer.blank(p)
 		p.lifetime = 0.45
 		p.local_coords = false
 		p.mesh = streak
@@ -62,6 +63,7 @@ func emit(at: Vector3, toward: Vector3, amount: int) -> void:
 	var p := _emitters[_next]
 	_next = (_next + 1) % _emitters.size()
 	p.amount = clampi(amount, 4, 32)
+	ParticleBuffer.blank(p)
 	p.global_position = at
 	var dir := toward.normalized() if toward.length_squared() > 0.0001 else Vector3.UP
 	p.direction = dir + Vector3.UP * 0.4

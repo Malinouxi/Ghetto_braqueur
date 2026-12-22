@@ -138,6 +138,7 @@ func smash(run: MissionRun, seg: Node3D) -> void:
 	var leaves := VehicleModel.build_wheel_particles()
 	leaves.name = "Feuilles"
 	leaves.amount = 26
+	ParticleBuffer.blank(leaves)
 	leaves.lifetime = 1.4
 	leaves.one_shot = true
 	leaves.explosiveness = 0.9

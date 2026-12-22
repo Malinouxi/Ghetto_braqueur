@@ -91,6 +91,7 @@ func _ready() -> void:
 		var trail := VehicleModel.build_wheel_particles()
 		trail.name = "Fumee"
 		trail.amount = 30
+		ParticleBuffer.blank(trail)
 		trail.lifetime = 0.9
 		trail.local_coords = false
 		trail.spread = 8.0

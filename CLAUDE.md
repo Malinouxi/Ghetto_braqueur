@@ -400,6 +400,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   ombre portée en rétro), `CarLights` (halos et traînées des feux, caché éteint),
   `Explosion.fireball` (`fireball.gdshader`), reflets peints (`glass`, `building`) ; tout
   shader d'effet qui n'existe pas au chargement va dans `ShaderWarmup`.
+- Matières (refonte graphique, v1.9) : `shaders/include/detail.gdshaderinc` (`d_grain` carrés
+  nets du monde, `d_noise`, `d_near` fondu au loin, `d_sky` occlusion selon la normale, à
+  mettre dans `AO`) ; `terrain.gdshader` devine la matière à la couleur du sommet (vert =
+  herbe, chaud = sable, gris = béton). Nuages et lune dans `sky.gdshader` (dérive `cloud_shift`
+  donnée par `DayNight`, jamais `TIME`), `DayNight.MOON_DIR`, `NIGHT_FILL`, `WHITE`.
+  Étalonnage (saturation, contraste, vignette) dans `retro_screen.gdshader` (`grade` = 0 avec
+  la lueur, déjà faite par l'environnement).
 - Services (jalon « Vie ») : véhicules à part (`VehicleCatalog.SERVICE_PATHS`,
   `VehicleData.is_service()`/`is_emergency()`, modèles en boîtes `garbage`, `fire`,
   `ambulance` dans `VehicleModel`). Camion poubelle : `GarbageRound` (« Eboueurs ») crée un
@@ -729,6 +736,9 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (J6), et même partagé et jamais libéré, le fil audio du téléphone plantait en le lisant
   (en conduisant, v1.0.4). Le son des moteurs est en boucles enregistrées (`EngineLoops`),
   jouées plus ou moins aiguës par `VehicleAudio`.
+- `CPUParticles3D` : après chaque `amount = ...`, appeler `ParticleBuffer.blank(p)` (mémoire
+  graphique non initialisée, dessinée telle quelle : triangle noir sur le ciel ; vérifié par
+  `test_graphics.gd`).
 - Une boucle `AudioStreamWAV` est lue jusqu'à `loop_end` **compris**, sans marge après les
   données : régler une boucle avec `SoundKit.loop(wav, fin)` (marge recopiée du début),
   jamais `loop_end` à la main (lecture hors du tampon : plantage sur le téléphone, v1.0.6).

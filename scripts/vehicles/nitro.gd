@@ -86,6 +86,7 @@ func _build_flames() -> void:
 		var p := VehicleModel.build_wheel_particles()
 		p.name = "Flamme"
 		p.amount = 20
+		ParticleBuffer.blank(p)
 		p.lifetime = 0.14
 		# Attachées à la voiture : un jet, pas une traînée de bouffées.
 		p.local_coords = true
