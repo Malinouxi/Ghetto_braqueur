@@ -17,12 +17,12 @@ const DARK := Color(0.08, 0.08, 0.1)
 const POLICE_BLUE := Color(0.15, 0.3, 0.75)
 const TRIM := Color(0.25, 0.25, 0.27)
 const GLASS := Color(0.12, 0.16, 0.22)
-const CHROME := Color(0.8, 0.8, 0.82)
+const CHROME := Color(0.8, 0.8, 0.82, BlenderModel.CHROME)
 const WOOD := Color(0.45, 0.27, 0.12)
 const HEADLIGHT := Color(1.0, 0.95, 0.75)
 const TAILLIGHT := Color(0.9, 0.08, 0.05)
 const TIRE := Color(0.07, 0.07, 0.08)
-const RIM := Color(0.7, 0.7, 0.72)
+const RIM := Color(0.7, 0.7, 0.72, BlenderModel.CHROME)
 const AMBER := Color(1.0, 0.55, 0.05)
 ## Potence de la dépanneuse.
 const BOOM := Color(0.16, 0.16, 0.17)
@@ -80,7 +80,8 @@ static func body_mesh(data: VehicleData, paint := Color(-1, 0, 0)) -> ArrayMesh:
 	var color := data.body_color if paint.r < 0.0 else paint
 	var key := "%s/%s" % [data.resource_path if data.resource_path else str(data.get_instance_id()), color.to_html()]
 	if not _meshes.has(key):
-		_meshes[key] = _build_body_mesh(data, color)
+		# L'alpha dit la matière : la peinture est laquée (BlenderModel.finish_of).
+		_meshes[key] = _build_body_mesh(data, Color(color, BlenderModel.LACQUER))
 	return _meshes[key]
 
 
@@ -99,7 +100,7 @@ static func preload_models() -> int:
 		var model := model_path(data)
 		if model.is_empty():
 			continue
-		BlenderModel.surfaces_of(model)
+		BlenderModel.prepare(model)
 		count += 1
 	return count
 
@@ -1274,7 +1275,7 @@ static func _wheel_kit(data: VehicleData, left: bool) -> MeshKit:
 		1:
 			# Enjoliveur bombé à fentes.
 			kit.add_cylinder(r * 0.66, r * 0.66, bead + 0.01, 14, hub, RIM)
-			kit.add_cylinder(r * 0.5, r * 0.5, bead + 0.026, 14, hub, Color(0.86, 0.86, 0.88))
+			kit.add_cylinder(r * 0.5, r * 0.5, bead + 0.026, 14, hub, Color(0.86, 0.86, 0.88, BlenderModel.CHROME))
 			for i in 8:
 				var a := TAU * i / 8.0
 				kit.add_box(Vector3(0.01, r * 0.08, r * 0.16), spin.call(a, Vector3(0.008, cos(a) * r * 0.58, sin(a) * r * 0.58)), DARK)

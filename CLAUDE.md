@@ -407,6 +407,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   donnée par `DayNight`, jamais `TIME`), `DayNight.MOON_DIR`, `NIGHT_FILL`, `WHITE`.
   Étalonnage (saturation, contraste, vignette) dans `retro_screen.gdshader` (`grade` = 0 avec
   la lueur, déjà faite par l'environnement).
+  Personnages : `CharacterModel._loft` (volumes à huit pans posés sur des anneaux, normales
+  lisses ; rester sous 3 000 sommets, `test_life.gd`) ; alpha du sommet = matière
+  (`CharacterModel.Kind`, mêmes numéros que les constantes de `character.gdshader`), peinte
+  dans `fragment()` d'après la position au repos (`rest_pos`) : visage, mèches, coutures,
+  boutons ; yeux à `EYE_MAN`/`EYE_WOMAN`. Motif du haut `CharacterLook.motif` (`Motif`),
+  rangé dans l'alpha de la couleur `EXTRA` de la palette, choisi sans tirage (`_motif_for`).
+  Véhicules : alpha = `BlenderModel.MATTE`/`LACQUER`/`CHROME` (`finish_of`, d'après le nom du
+  matériau Blender ; la peinture est laquée), normales lissées des surfaces brillantes
+  (`smoothed`, préparées par `preload_models`), reflet peint `painted_world`
+  (`include/reflection.gdshaderinc`, aussi dans `glass.gdshader`), couleurs du ciel en
+  globales `sky_high`/`sky_low` données par `DayNight._share_sky`.
 - Services (jalon « Vie ») : véhicules à part (`VehicleCatalog.SERVICE_PATHS`,
   `VehicleData.is_service()`/`is_emergency()`, modèles en boîtes `garbage`, `fire`,
   `ambulance` dans `VehicleModel`). Camion poubelle : `GarbageRound` (« Eboueurs ») crée un

@@ -11,6 +11,12 @@ extends RefCounted
 enum Slot { SKIN, HAIR, TOP, BOTTOM, SHOES, HAT, DARK, EXTRA, GOLD, WHITE }
 const SLOT_COUNT := 10
 
+## Motif du haut, peint par shaders/character.gdshader avec la seconde couleur
+## (Slot.EXTRA) : rayures marines, bande sur la poitrine, imprimé coucher de
+## soleil, éclair, bicolore, carreaux, cravate, insigne, bandes réfléchissantes.
+enum Motif { NONE, STRIPES, BAND, SUNSET, BOLT, SPLIT, CHECKS, TIE, BADGE, REFLECTIVE }
+var motif := Motif.NONE
+
 ## homme, femme, costaud.
 var body := &"homme"
 ## nu, debardeur, tshirt, hawai, chemise, veste, crop.
@@ -259,7 +265,38 @@ static func random(style: StringName, rng: RandomNumberGenerator) -> CharacterLo
 				l.colors[Slot.HAT] = _pick(rng, NEON + PLAIN)
 	if l.top == &"nu":
 		l.colors[Slot.TOP] = l.colors[Slot.SKIN]
+	l.motif = _motif_for(style, l)
 	return l
+
+
+## Motif du haut selon le quartier et la tenue. Tiré de la taille du personnage,
+## pas de `rng` : les autres tirages de l'île ne bougent pas.
+static func _motif_for(style: StringName, l: CharacterLook) -> int:
+	var pick := absi(hash(l.height)) % 100
+	match style:
+		&"policier":
+			return Motif.BADGE
+		&"eboueur", &"pompier":
+			l.colors[Slot.EXTRA] = Color(0.92, 0.95, 0.75)
+			return Motif.REFLECTIVE
+		&"ambulancier", &"sauveteur", &"docker":
+			return Motif.NONE
+		&"marin":
+			l.colors[Slot.EXTRA] = Color(0.1, 0.15, 0.35) if l.colors[Slot.TOP].v > 0.6 else Color(0.95, 0.95, 0.93)
+			return Motif.STRIPES
+		&"affaires":
+			if l.top == &"chemise" and l.body != &"femme":
+				l.colors[Slot.EXTRA] = [Color(0.55, 0.08, 0.1), Color(0.1, 0.14, 0.35), Color(0.75, 0.15, 0.45), Color(0.12, 0.35, 0.3)][pick % 4]
+				return Motif.TIE
+			return Motif.NONE
+	match l.top:
+		&"tshirt":
+			return [Motif.STRIPES, Motif.BAND, Motif.SUNSET, Motif.BOLT, Motif.SPLIT, Motif.NONE][pick % 6]
+		&"chemise":
+			return Motif.CHECKS if pick < 40 else (Motif.STRIPES if pick < 55 else Motif.NONE)
+		&"debardeur":
+			return [Motif.STRIPES, Motif.BAND, Motif.NONE][pick % 3]
+	return Motif.NONE
 
 
 static func _pick(rng: RandomNumberGenerator, list: Array) -> Color:

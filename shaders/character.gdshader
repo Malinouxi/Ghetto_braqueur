@@ -7,7 +7,10 @@
 // une foule sur téléphone.
 //
 // Couleur des sommets : r = case de la palette (peau, cheveux, haut...),
-// g = os (voir les constantes), b = nuance (0.5 = normale, moins = plus sombre).
+// g = os (voir les constantes), b = nuance (0.5 = normale, moins = plus sombre),
+// a = matière (1 − CharacterModel.Kind / 255) : visage, mèches, tissu... peints
+// dans fragment() d'après la position au repos `rest_pos`, qui suit le corps
+// quand il bouge.
 // Chaque personnage a sa ligne de couleurs dans la texture `palette`.
 shader_type spatial;
 render_mode cull_back;
@@ -27,6 +30,37 @@ instance uniform float look = 0.0;
 instance uniform vec4 body = vec4(0.0);
 
 varying vec3 tint;
+varying vec3 rest_pos;
+varying vec3 rest_normal;
+varying flat ivec4 part; // matière, os, ligne de palette, motif du haut
+varying flat float grain; // graine du personnage (0 à 1)
+
+// CharacterModel.Kind.
+const int FACE_MAN = 1;
+const int FACE_WOMAN = 2;
+const int HAIR = 3;
+const int SKIN = 4;
+const int PANTS = 5;
+const int TSHIRT = 6;
+const int HAWAI = 7;
+const int SHIRT = 8;
+const int JACKET = 9;
+const int TANK = 10;
+const int SKIRT = 11;
+const int SHOE = 12;
+const int CROP = 13;
+const int BELTED = 14;
+
+// CharacterLook.Motif.
+const int STRIPES = 1;
+const int BAND = 2;
+const int SUNSET = 3;
+const int BOLT = 4;
+const int SPLIT = 5;
+const int CHECKS = 6;
+const int TIE = 7;
+const int BADGE = 8;
+const int REFLECTIVE = 9;
 
 const int PELVIS = 0;
 const int TORSO = 1;
@@ -399,7 +433,12 @@ void vertex() {
 	int slot = int(COLOR.r * 255.0 + 0.5);
 	int bone = int(COLOR.g * 255.0 + 0.5);
 	float seed = fract(look);
-	tint = texelFetch(palette, ivec2(slot, int(look)), 0).rgb * (COLOR.b * 2.0);
+	int row = int(look);
+	tint = texelFetch(palette, ivec2(slot, row), 0).rgb * (COLOR.b * 2.0);
+	rest_pos = VERTEX;
+	rest_normal = NORMAL;
+	grain = seed;
+	part = ivec4(int((1.0 - COLOR.a) * 255.0 + 0.5), bone, row, int((1.0 - texelFetch(palette, ivec2(7, row), 0).a) * 255.0 + 0.5));
 
 	Pose p = locomotion(anim.x, anim.y, TIME, seed);
 	if (anim.w > 0.001) {
@@ -456,15 +495,264 @@ void vertex() {
 	RETRO_VERTEX
 }
 
+// 1 dans la bande de demi-largeur `w` autour de 0.
+float line(float d, float w) {
+	return step(abs(d), w);
+}
+
+// Visage : p = (écart au milieu, hauteur par rapport aux yeux).
+vec3 painted_face(vec3 skin, vec3 hair, bool woman) {
+	vec2 p = vec2(rest_pos.x, rest_pos.y - (woman ? 1.645 : 1.655));
+	vec2 s = vec2(abs(p.x), p.y);
+	vec3 c = skin;
+	// Joues roses, creux des yeux, ombre de la mâchoire.
+	c *= mix(vec3(1.0), vec3(1.12, 0.82, 0.8), (1.0 - smoothstep(0.0, 0.034, length(s - vec2(0.058, -0.045)))) * (woman ? 0.9 : 0.45));
+	c *= 1.0 - 0.2 * (1.0 - smoothstep(0.012, 0.032, length((s - vec2(0.044, 0.004)) * vec2(0.8, 1.0))));
+	c *= mix(0.78, 1.0, smoothstep(-0.145, -0.1, p.y));
+	// Barbe de trois jours pour un homme sur deux.
+	if (!woman && grain > 0.5) {
+		float beard = (1.0 - smoothstep(-0.062, -0.04, p.y + 0.12 * max(0.03 - s.x, 0.0) - s.x * 0.25));
+		c = mix(c, hair, 0.28 * beard * (1.0 - smoothstep(-0.03, 0.02, rest_pos.z)));
+	}
+	if (rest_pos.z > -0.045) {
+		return c;
+	}
+	// Yeux : blanc, iris, paupière. Ils clignent, et regardent parfois de côté.
+	float clock = TIME * 0.27 + grain * 7.0;
+	float open = step(0.035, fract(clock));
+	float aside = (d_hash(vec2(floor(clock * 0.7), grain * 31.0)) - 0.5) * 0.013;
+	vec2 e = s - vec2(0.044, 0.0);
+	float h = woman ? 0.0125 : 0.0105;
+	float eye = step(length(e / vec2(0.0215, h)), 1.0) * open;
+	float iris = step(length((p - vec2(sign(p.x) * 0.044 + aside, 0.0)) / vec2(0.0092, 0.0115)), 1.0);
+	vec3 iris_color = mix(vec3(0.05, 0.025, 0.015), vec3(0.05, 0.13, 0.2), step(0.8, grain));
+	c = mix(c, mix(vec3(0.88, 0.87, 0.84), iris_color, iris), eye);
+	c = mix(c, vec3(1.0), eye * step(length(p - vec2(sign(p.x) * 0.044 + aside + 0.003, 0.004)), 0.0028));
+	float lid = line(e.x, 0.024) * line(e.y - (h + 0.001) * open * (1.0 - 900.0 * e.x * e.x), woman ? 0.0042 : 0.0028);
+	c = mix(c, vec3(0.03, 0.02, 0.02), lid * 0.9);
+	if (woman) {
+		// Fard à paupières, bien visible : on est en 1986.
+		vec3 shadow = mix(vec3(0.15, 0.45, 0.65), vec3(0.6, 0.2, 0.5), step(0.5, fract(grain * 5.0)));
+		c = mix(c, shadow, 0.45 * line(e.x, 0.022) * step(h, e.y) * step(e.y, 0.024));
+	}
+	// Sourcils.
+	float brow_y = (woman ? 0.034 : 0.029) + 0.25 * (s.x - 0.044) * (s.x < 0.052 ? 1.0 : -1.2);
+	c = mix(c, hair * 0.8, 0.9 * line(s.x - 0.046, 0.024) * line(p.y - brow_y, woman ? 0.003 : 0.0058));
+	// Bouche.
+	float m = p.y + 0.092;
+	float mouth = 1.0 - s.x / (woman ? 0.027 : 0.03);
+	if (mouth > 0.0) {
+		vec3 lips = woman ? mix(skin * 0.6, vec3(0.62, 0.03, 0.09), 0.7) : skin * vec3(0.78, 0.6, 0.58);
+		c = mix(c, lips, step(abs(m + 0.001), 0.0125 * sqrt(mouth)));
+		c = mix(c, skin * 0.25, line(m - 0.05 * s.x, 0.0022));
+	}
+	return c;
+}
+
+// Le tissu du haut et son motif. `u` fait le tour du corps (m), `y` la hauteur.
+vec3 painted_top(vec3 base, vec3 extra, int kind, int motif, float u, float y, float front) {
+	bool torso = part.y == TORSO;
+	vec3 c = base;
+	if (kind == HAWAI) {
+		// Fleurs, feuilles : une par case, un peu de travers.
+		vec2 q = vec2(u, y) / 0.075;
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 id = floor(q);
+		vec2 f = fract(q) - 0.5 - 0.18 * (vec2(d_hash(id), d_hash(id + 9.0)) - 0.5);
+		float a = atan(f.y, f.x) + 6.28 * d_hash(id + 3.0);
+		float r = length(f);
+		c = mix(c, vec3(0.05, 0.3, 0.16), step(r, 0.42 * abs(sin(a))) * step(0.72, abs(sin(a))));
+		c = mix(c, extra, step(r, 0.24 + 0.1 * cos(5.0 * a)));
+		c = mix(c, vec3(0.95, 0.65, 0.1), step(r, 0.07));
+	} else if (motif == STRIPES) {
+		c = kind == SHIRT ? mix(c, extra, 0.6 * step(0.8, fract(u / 0.028))) : mix(c, extra, step(0.55, fract(y / 0.056)));
+	} else if (motif == BAND && torso) {
+		c = mix(c, extra, line(y - 1.27, 0.034));
+		c = mix(c, vec3(0.95), line(abs(y - 1.27) - 0.043, 0.005));
+	} else if (motif == SPLIT) {
+		c = torso ? mix(c, extra, step(1.27 + 0.35 * u * front, y)) : extra;
+	} else if (motif == CHECKS) {
+		c = mix(c, extra, 0.45 * step(0.5, fract(u / 0.058)));
+		c = mix(c, extra * 0.7, 0.45 * step(0.5, fract(y / 0.058)));
+	} else if (motif == REFLECTIVE) {
+		float bands = torso ? min(abs(y - 1.09), abs(y - 1.25)) : abs(y - 1.1);
+		c = mix(c, vec3(1.0, 0.85, 0.1), step(bands, 0.03));
+		c = mix(c, extra, step(bands, 0.018));
+	}
+	if (torso && front > 0.0) {
+		vec2 p = vec2(rest_pos.x, y - 1.275);
+		if (motif == SUNSET && kind == TSHIRT) {
+			// Imprimé : un coucher de soleil rayé derrière un palmier.
+			float r = length(p);
+			if (r < 0.072) {
+				vec3 sun = mix(vec3(1.0, 0.12, 0.45), vec3(1.0, 0.78, 0.15), smoothstep(-0.06, 0.06, p.y));
+				float slit = step(p.y, 0.005) * step(0.62, fract(p.y / 0.017));
+				c = mix(sun, c, slit);
+				float trunk = line(p.x - 0.018 - 3.0 * p.y * p.y, 0.0045) * step(p.y, 0.022);
+				vec2 leaf = p - vec2(0.02, 0.024);
+				float la = atan(leaf.y, leaf.x);
+				float palm = step(length(leaf), 0.034 * abs(cos(la * 2.5)));
+				c = mix(c, vec3(0.03, 0.02, 0.05), max(trunk, palm));
+			}
+		} else if (motif == BOLT && kind == TSHIRT) {
+			float shift = p.y > 0.0 ? 0.014 : -0.014;
+			float bolt = line(p.x - 0.42 * p.y + shift, 0.019) * step(abs(p.y), 0.07);
+			c = mix(c, extra, bolt);
+		} else if (motif == TIE) {
+			float w = y > 1.405 ? 0.017 : mix(0.028, 0.012, smoothstep(1.08, 1.4, y));
+			float tie = line(p.x, w) * step(1.05, y);
+			c = mix(c, extra * (0.8 + 0.35 * step(0.6, fract((y + p.x) / 0.05))), tie);
+		} else if (motif == BADGE) {
+			c = mix(c, vec3(0.05, 0.07, 0.16), line(p.x, 0.018) * step(1.06, y));
+			vec2 b = p - vec2(-0.082, 0.045);
+			c = mix(c, vec3(1.0, 0.72, 0.15), step(length(b), 0.017 + 0.005 * cos(atan(b.y, b.x) * 6.0)));
+			c = mix(c, vec3(0.75, 0.78, 0.82), line(p.x - 0.082, 0.026) * line(p.y - 0.04, 0.006));
+		}
+		if (kind == SHIRT || kind == HAWAI) {
+			// Patte de boutonnage et poche.
+			if (motif != TIE && motif != BADGE) {
+				c *= 1.0 - 0.22 * line(abs(p.x) - 0.017, 0.002);
+				c = mix(c, vec3(0.92), step(length(vec2(p.x, mod(y, 0.066) - 0.033)), 0.0058));
+			}
+			vec2 k = abs(p - vec2(0.088, 0.025));
+			c *= 1.0 - 0.2 * step(max(k.x - 0.034, k.y - 0.034), 0.0) * step(-0.003, max(k.x - 0.034, k.y - 0.034));
+		} else if (kind == JACKET) {
+			c *= 1.0 - 0.35 * line(p.x - 0.008, 0.002) * step(y, 1.17);
+			c = mix(c, vec3(0.08, 0.06, 0.05), step(length(vec2(p.x - 0.02, mod(y, 0.075) - 0.03)), 0.009) * step(y, 1.17));
+			c = mix(c, extra, line(rest_pos.x - 0.115, 0.024) * line(y - 1.325, 0.008));
+			c *= 1.0 - 0.25 * line(abs(rest_pos.x) - 0.095, 0.036) * line(y - 1.085, 0.003);
+		}
+	}
+	return c;
+}
+
 void fragment() {
-	ALBEDO = tint;
-	ROUGHNESS = 0.85;
+	int kind = part.x;
+	int bone = part.y;
+	float y = rest_pos.y;
+	float front = -rest_normal.z;
+	float near = d_near(length(VERTEX), 26.0);
+	vec3 c = tint;
+	float soft = 0.0; // brillance
+	// Axe de la pièce : `u` fait le tour du torse ou du membre.
+	float axis = bone >= ARM_L && bone <= FOREARM_R ? sign(rest_pos.x) * 0.222 : (bone >= THIGH_L ? sign(rest_pos.x) * 0.093 : 0.0);
+	float u = atan(rest_pos.x - axis, -rest_pos.z) * (axis == 0.0 ? 0.15 : 0.055);
+	bool leg = bone >= THIGH_L;
+
+	if (kind == FACE_MAN || kind == FACE_WOMAN) {
+		c = painted_face(tint, texelFetch(palette, ivec2(1, part.z), 0).rgb, kind == FACE_WOMAN);
+	} else if (kind == HAIR) {
+		// Mèches, racines sombres et reflet en couronne.
+		float lock = d_noise(vec2(atan(rest_pos.x, rest_pos.z) * 11.0, y * 7.0));
+		float fine = d_hash(vec2(floor(atan(rest_pos.x, rest_pos.z) * 34.0), 3.0));
+		c *= mix(1.0, 0.62 + 0.55 * lock + 0.3 * fine, max(near, 0.4));
+		float shine = 1.0 - smoothstep(0.0, 0.022, abs(y - 1.735 + 0.02 * lock));
+		c += (c * 1.2 + 0.035) * shine * 0.7;
+		soft = 0.25;
+	} else if (kind == SKIN) {
+		if (bone == TORSO && front > 0.2) {
+			// Pectoraux, abdominaux, nombril (peau nue).
+			float ax = abs(rest_pos.x);
+			c *= 1.0 - 0.16 * line(ax, 0.004) * step(1.07, y) * step(y, 1.38);
+			c *= 1.0 - 0.18 * line(y - 1.262 - 0.5 * ax * ax, 0.005) * step(ax, 0.13);
+			c *= 1.0 - 0.5 * step(length(vec2(ax, (y - 1.055) * 0.7)), 0.0075);
+		} else if (leg) {
+			c *= 1.0 - 0.14 * step(0.0, front) * (1.0 - smoothstep(0.01, 0.045, abs(y - 0.5)));
+		}
+		soft = 0.12;
+	} else if (kind == PANTS || kind == BELTED) {
+		bool denim = tint.b > tint.r * 1.35 && tint.b > 0.03;
+		if (leg) {
+			// Coutures sur les côtés, plis derrière et devant le genou, ourlet.
+			float seam = line(rest_pos.z, 0.0035) * step(0.0, (rest_pos.x - axis) * sign(rest_pos.x));
+			c = mix(c, denim ? vec3(0.75, 0.42, 0.12) : c * 0.6, seam * 0.7 * near);
+			float knee = 1.0 - smoothstep(0.03, 0.13, abs(y - 0.5));
+			float crease = d_noise(vec2(u * 22.0, y * 44.0 + u * 30.0));
+			c *= 1.0 + (crease - 0.5) * (0.12 + 0.4 * knee + 0.35 * smoothstep(0.78, 0.92, y) + 0.3 * (1.0 - smoothstep(0.08, 0.2, y)));
+			if (denim) {
+				// Délavé devant.
+				c = mix(c, c * 1.35 + 0.035, step(0.0, front) * front * (1.0 - smoothstep(0.05, 0.3, abs(y - 0.66))));
+			} else {
+				c *= 1.0 + 0.1 * line(u, 0.004) * step(0.3, front);
+			}
+			c *= 1.0 - 0.3 * line(y - (y > 0.54 ? 0.59 : 0.085), 0.0025) * near;
+		} else {
+			// Braguette, poches.
+			c *= 1.0 - 0.3 * line(rest_pos.x - 0.004, 0.0028) * step(0.0, front);
+			float pocket = abs(rest_pos.x) - 0.1 - 0.4 * (0.98 - y);
+			c *= 1.0 - 0.3 * line(pocket, 0.003) * step(0.9, y) * step(0.2, front);
+			vec2 k = abs(vec2(abs(rest_pos.x) - 0.075, y - 0.915)) - vec2(0.045, 0.04);
+			c *= 1.0 - 0.28 * step(max(k.x, k.y), 0.0) * step(-0.004, max(k.x, k.y)) * step(front, -0.2);
+			if (kind == BELTED && y > 0.982) {
+				// Ceinture (la couleur des chaussures) et boucle dorée.
+				c = texelFetch(palette, ivec2(4, part.z), 0).rgb * 0.7;
+				vec2 b = vec2(abs(rest_pos.x), abs(y - 1.0));
+				float buckle = step(b.x, 0.026) * step(b.y, 0.016) * step(0.0, front);
+				c = mix(c, vec3(0.9, 0.62, 0.15), buckle * (1.0 - step(b.x, 0.017) * step(b.y, 0.008)));
+			}
+		}
+	} else if (kind == SKIRT) {
+		c *= 0.86 + 0.24 * smoothstep(0.2, 0.8, 0.5 + 0.5 * sin(u * 150.0));
+		c *= 1.0 - 0.3 * line(y - 0.985, 0.003);
+	} else if (kind == SHOE) {
+		// Lacets, bout, liseré.
+		float toe = step(rest_pos.z, -0.115);
+		c *= 1.0 - 0.16 * toe;
+		float laces = line(rest_pos.x - axis, 0.022) * step(-0.112, rest_pos.z) * step(rest_pos.z, -0.045) * step(0.5, fract(rest_pos.z / 0.016));
+		c = mix(c, dot(tint, vec3(0.333)) > 0.4 ? c * 0.55 : vec3(0.6), laces * near * step(0.05, y));
+		// Semelle.
+		c = mix(tint * 0.45 + 0.02, c, step(0.024, y));
+		soft = 0.35;
+	} else if (kind >= TSHIRT) {
+		c = painted_top(tint, texelFetch(palette, ivec2(7, part.z), 0).rgb, kind, part.w, u, y, front);
+		if (bone == TORSO && (kind == TANK || kind == CROP)) {
+			// Bras nus, encolure ronde, bretelles ; ventre à l'air sous le crop top.
+			float ax = abs(rest_pos.x);
+			float neckline = kind == CROP ? 1.335 : 1.35;
+			float strap = line(ax - 0.092, 0.021);
+			float cut = neckline - 0.02 * (1.0 - smoothstep(0.0, 0.08, ax));
+			float cloth = max(step(y, cut), strap) * (kind == CROP ? step(1.135, y) : 1.0);
+			vec3 skin = texelFetch(palette, ivec2(0, part.z), 0).rgb;
+			skin *= 1.0 - 0.25 * line(y - cut, 0.004) - 0.5 * step(length(vec2(ax, (y - 1.055) * 0.7)), 0.0075) * step(0.2, front);
+			skin *= 1.0 - 0.22 * step(1.115, y) * step(y, 1.135);
+			c *= 1.0 - 0.2 * line(y - cut + 0.008, 0.0025) * (1.0 - strap);
+			c = mix(skin, c, cloth);
+		}
+		// Plis : à la taille, sous les bras, au coude.
+		float fold = d_noise(vec2(u * 24.0 + y * 9.0, y * 30.0 - abs(u) * 26.0));
+		float where = kind == CROP ? 0.06 : bone == TORSO ? 0.12 + 0.3 * (1.0 - smoothstep(1.0, 1.16, y)) + 0.25 * smoothstep(0.1, 0.18, abs(rest_pos.x)) * step(y, 1.36)
+				: 0.14 + 0.35 * (1.0 - smoothstep(0.02, 0.09, abs(y - 1.17)));
+		c *= 1.0 + (fold - 0.5) * where;
+		// Ourlets et poignets.
+		float hem = bone == TORSO ? y - 1.022 : (bone >= ARM_L && y < 1.1 ? y - 0.965 : y - 1.282);
+		c *= 1.0 - (kind == CROP ? 0.0 : 0.22) * line(hem, 0.0025) * near;
+		c *= 1.0 - 0.25 * line(length(vec2(rest_pos.x, y - 1.475)) - 0.07, 0.004) * step(0.0, front) * (kind == TSHIRT ? 1.0 : 0.0);
+	}
+
+	// Ombres douces des creux : entre les jambes, sous les bras, au sol.
+	float hollow = 1.0;
+	if (leg) {
+		hollow = mix(0.68, 1.0, smoothstep(-0.02, 0.05, (rest_pos.x - axis) * sign(rest_pos.x) + 0.045)) * mix(0.8, 1.0, smoothstep(0.0, 0.25, y));
+	} else if (bone == PELVIS) {
+		hollow = mix(0.6, 1.0, smoothstep(0.79, 0.9, y));
+	} else if (bone == TORSO) {
+		hollow = mix(1.0, 0.76, smoothstep(0.5, 0.95, abs(rest_normal.x)) * step(y, 1.38));
+	} else if (bone >= ARM_L) {
+		hollow = mix(0.74, 1.0, smoothstep(-0.8, 0.1, rest_normal.x * sign(rest_pos.x)));
+	}
+
+	ALBEDO = c * mix(1.0, hollow, 0.8);
+	ROUGHNESS = 0.85 - soft;
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
-	AO = d_sky(up);
+	AO = d_sky(up) * hollow;
 	// Liseré du ciel sur les contours : on se détache du décor, surtout la nuit.
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = (tint * 0.6 + 0.08) * rim * mix(vec3(0.16, 0.15, 0.14), vec3(0.55, 0.45, 0.9), night)
-			+ tint * 0.09 * night;
+	EMISSION = (c * 0.6 + 0.08) * rim * mix(vec3(0.16, 0.15, 0.14), vec3(0.55, 0.45, 0.9), night)
+			+ c * 0.09 * night;
+	if (part.w == REFLECTIVE && kind >= TSHIRT && kind <= SHIRT) {
+		// Les bandes accrochent la lumière la nuit.
+		EMISSION += c * step(0.55, min(c.r, c.g)) * 0.35 * night;
+	}
 }
 
 #include "res://shaders/include/lighting.gdshaderinc"

@@ -221,10 +221,20 @@ func _apply() -> void:
 	if Interiors.inside:
 		_apply_indoors()
 	RenderingServer.global_shader_parameter_set(&"night", night)
+	_share_sky(top, horizon)
 	var lights := night > 0.3
 	if lights != _street_lights and is_inside_tree():
 		_street_lights = lights
 		get_tree().call_group(IslandBuilder.STREET_LIGHTS, &"set_instance_shader_parameter", &"lights_on", 1.0 if lights else 0.0)
+
+
+## Le ciel que reflètent les carrosseries, les chromes et les vitres
+## (shaders/include/reflection.gdshaderinc) ; dedans, celui des plafonniers.
+func _share_sky(top: Color, horizon: Color) -> void:
+	var high := (INDOOR_AMBIENT * 0.55 if Interiors.inside else top).srgb_to_linear()
+	var low := (INDOOR_LIGHT * 0.7 if Interiors.inside else horizon).srgb_to_linear()
+	RenderingServer.global_shader_parameter_set(&"sky_high", Vector3(high.r, high.g, high.b))
+	RenderingServer.global_shader_parameter_set(&"sky_low", Vector3(low.r, low.g, low.b))
 
 
 ## Dans un intérieur (Interiors) : la lumière des plafonniers, la même de

@@ -58,6 +58,8 @@ static func write_row(row: int, look: CharacterLook) -> void:
 	material()
 	for slot in look.colors.size():
 		_palette_image.set_pixel(slot, row, look.colors[slot])
+	# Le motif du haut voyage dans l'alpha de la seconde couleur.
+	_palette_image.set_pixel(EXTRA, row, Color(look.colors[EXTRA], 1.0 - look.motif / 255.0))
 	_palette_texture.update(_palette_image)
 
 
@@ -78,12 +80,97 @@ static func mesh_for(look: CharacterLook) -> ArrayMesh:
 	return _meshes[key]
 
 
-static func _c(slot: int, bone: int, shade := 0.5) -> Color:
-	return Color(slot / 255.0, bone / 255.0, shade, 1.0)
+## Matière d'une pièce (alpha de la couleur du sommet : 1 − numéro / 255) : le
+## shader y peint visage, mèches, coutures, boutons ou motif du tissu.
+enum Kind { PLAIN, FACE_MAN, FACE_WOMAN, HAIR, SKIN, PANTS, TSHIRT, HAWAI, SHIRT, JACKET, TANK, SKIRT, SHOE, CROP, BELTED }
+
+
+static func _c(slot: int, bone: int, shade := 0.5, kind := Kind.PLAIN) -> Color:
+	return Color(slot / 255.0, bone / 255.0, shade, 1.0 - kind / 255.0)
 
 
 static func _at(x: float, y: float, z: float, basis := Basis.IDENTITY) -> Transform3D:
 	return Transform3D(basis, Vector3(x, y, z))
+
+
+## Volume arrondi à huit pans posé sur des anneaux [y, largeur, profondeur, x, z]
+## (du bas vers le haut), éclairé comme une surface lisse. `square` : 0,41 = rond,
+## plus = plus carré. `caps` : 1 = fermé en bas, 2 = en haut, 3 = les deux.
+static func _loft(kit: MeshKit, rings: Array, color: Color, caps := 3, square := 0.52) -> void:
+	var corners: Array[Vector2] = [Vector2(square, -1), Vector2(1, -square), Vector2(1, square), Vector2(square, 1),
+			Vector2(-square, 1), Vector2(-1, square), Vector2(-1, -square), Vector2(-square, -1)]
+	var count := rings.size()
+	var points: Array[PackedVector3Array] = []
+	var normals: Array[PackedVector3Array] = []
+	for r in count:
+		var ring: Array = rings[r]
+		# Pente du volume autour de cet anneau (pour incliner la normale).
+		var below: Array = rings[maxi(r - 1, 0)]
+		var above: Array = rings[mini(r + 1, count - 1)]
+		var rise := maxf(above[0] - below[0], 0.001)
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		for c in corners:
+			p.append(Vector3(ring[3] + c.x * ring[1] * 0.5, ring[0], ring[4] + c.y * ring[2] * 0.5))
+			var out := Vector2(c.x / maxf(ring[1], 0.01), c.y / maxf(ring[2], 0.01)).normalized()
+			var low := Vector2(below[3] + c.x * below[1] * 0.5, below[4] + c.y * below[2] * 0.5)
+			var high := Vector2(above[3] + c.x * above[1] * 0.5, above[4] + c.y * above[2] * 0.5)
+			n.append(Vector3(out.x, clampf(-(high - low).dot(out) / rise, -2.0, 2.0), out.y).normalized())
+		points.append(p)
+		normals.append(n)
+	for r in count - 1:
+		for k in 8:
+			var m := (k + 1) % 8
+			_tri(kit, points[r][k], points[r + 1][m], points[r + 1][k], normals[r][k], normals[r + 1][m], normals[r + 1][k], color)
+			_tri(kit, points[r][k], points[r][m], points[r + 1][m], normals[r][k], normals[r][m], normals[r + 1][m], color)
+	for end: int in [0, 1]:
+		if caps & (end + 1) == 0:
+			continue
+		var p := points[0 if end == 0 else count - 1]
+		var up := Vector3.DOWN if end == 0 else Vector3.UP
+		for k in range(1, 7):
+			_tri(kit, p[0], p[k], p[k + 1], up, up, up, color)
+
+
+## Un triangle avec ses normales, tourné du bon côté (sens horaire vu de dehors).
+static func _tri(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, color: Color) -> void:
+	var face := (c - a).cross(b - a)
+	if face.length_squared() < 1e-14:
+		return
+	if face.dot(na + nb + nc) < 0.0:
+		kit.vertices.append_array([a, c, b])
+		kit.normals.append_array([na, nc, nb])
+	else:
+		kit.vertices.append_array([a, b, c])
+		kit.normals.append_array([na, nb, nc])
+	kit.colors.append_array([color, color, color])
+
+
+## Bord avant (z) du volume à la hauteur `y` : pour poser un bijou, un revers.
+static func _front(rings: Array, y: float) -> float:
+	for r in rings.size() - 1:
+		if y <= rings[r + 1][0]:
+			var t := clampf((y - rings[r][0]) / (rings[r + 1][0] - rings[r][0]), 0.0, 1.0)
+			return lerpf(rings[r][4] - rings[r][2] * 0.5, rings[r + 1][4] - rings[r + 1][2] * 0.5, t)
+	var last: Array = rings[-1]
+	return last[4] - last[2] * 0.5
+
+
+static func _top_kind(top: StringName) -> int:
+	match top:
+		&"nu":
+			return Kind.SKIN
+		&"hawai":
+			return Kind.HAWAI
+		&"chemise":
+			return Kind.SHIRT
+		&"veste":
+			return Kind.JACKET
+		&"debardeur":
+			return Kind.TANK
+		&"crop":
+			return Kind.CROP
+	return Kind.TSHIRT
 
 
 static func build_mesh(look: CharacterLook) -> ArrayMesh:
@@ -95,121 +182,130 @@ static func build_mesh(look: CharacterLook) -> ArrayMesh:
 	var bare_top := look.top == &"nu"
 	var skirt := look.bottom == &"jupe"
 	var shorts := look.bottom == &"short"
+	var cloth := _top_kind(look.top)
 
 	# --- Jambes ---
 	for side: float in [-1.0, 1.0]:
 		var thigh := Bone.THIGH_L if side < 0.0 else Bone.THIGH_R
 		var shin := Bone.SHIN_L if side < 0.0 else Bone.SHIN_R
-		var thigh_slot := SKIN if skirt else BOTTOM
-		var shin_slot := BOTTOM if look.bottom == &"pantalon" else SKIN
-		var leg_w := 0.135 if female else 0.15
-		kit.add_frustum(Vector2(0.12, 0.13), Vector2(leg_w, 0.16), 0.5, 0.93, _c(thigh_slot, thigh), side * 0.09)
-		if shorts:
-			# Bas du short un peu plus large.
-			kit.add_frustum(Vector2(0.135, 0.145), Vector2(0.14, 0.15), 0.56, 0.62, _c(BOTTOM, thigh, 0.42), side * 0.09)
-		kit.add_frustum(Vector2(0.09, 0.1), Vector2(0.115, 0.12), 0.08, 0.51, _c(shin_slot, shin), side * 0.095)
-		kit.add_box(Vector3(0.11, 0.085, 0.25), _at(side * 0.095, 0.0425, -0.045), _c(SHOES, shin))
-		kit.add_box(Vector3(0.115, 0.022, 0.255), _at(side * 0.095, 0.011, -0.045), _c(SHOES, shin, 0.3))
+		var leg_w := 0.15 if female else (0.18 if heavy else 0.16)
+		var x := side * 0.09
+		var s := side * 0.095
+		if skirt:
+			_loft(kit, [[0.49, 0.105, 0.115, s, 0.0], [0.7, 0.13, 0.14, x, 0.0]], _c(SKIN, thigh, 0.5, Kind.SKIN), 1)
+		elif shorts:
+			_loft(kit, [[0.49, 0.105, 0.115, s, 0.0], [0.6, 0.12, 0.13, x, 0.0]], _c(SKIN, thigh, 0.5, Kind.SKIN), 1)
+			_loft(kit, [[0.57, 0.155, 0.17, x, 0.0], [0.93, leg_w, 0.185, x, 0.0]], _c(BOTTOM, thigh, 0.5, Kind.PANTS), 1)
+		else:
+			_loft(kit, [[0.48, 0.125, 0.135, s, 0.0], [0.72, 0.145, 0.16, x, 0.0], [0.93, leg_w, 0.185, x, 0.0]],
+					_c(BOTTOM, thigh, 0.5, Kind.PANTS), 1)
+		if look.bottom == &"pantalon":
+			# Un peu évasé en bas : années 80, pattes comprises.
+			_loft(kit, [[0.055, 0.128, 0.15, s, 0.005], [0.3, 0.118, 0.13, s, 0.004], [0.52, 0.124, 0.133, s, 0.0]],
+					_c(BOTTOM, shin, 0.5, Kind.PANTS), 2)
+		else:
+			# Mollet rebondi, cheville fine.
+			_loft(kit, [[0.07, 0.07, 0.08, s, 0.008], [0.33, 0.105, 0.125, s, 0.014], [0.51, 0.1, 0.11, s, 0.0]],
+					_c(SKIN, shin, 0.5, Kind.SKIN), 2)
+		_loft(kit, [[0.0, 0.112, 0.268, s, -0.045], [0.062, 0.1, 0.225, s, -0.032], [0.1, 0.085, 0.11, s, 0.018]],
+				_c(SHOES, shin, 0.5, Kind.SHOE))
 
 	# --- Bassin ---
-	var hip_w := 0.33 if female else (0.38 if heavy else 0.31)
-	kit.add_box(Vector3(hip_w, 0.2, 0.21), _at(0, 0.93, 0), _c(BOTTOM, Bone.PELVIS))
+	var hip_w := 0.335 if female else (0.4 if heavy else 0.325)
+	var hip_d := 0.2 if female else (0.27 if heavy else 0.195)
+	var waist := Vector2(0.255, 0.17) if female else (Vector2(0.4, 0.3) if heavy else Vector2(0.3, 0.19))
 	if skirt:
-		kit.add_frustum(Vector2(0.42, 0.32), Vector2(hip_w + 0.01, 0.22), 0.52, 1.0, _c(BOTTOM, Bone.PELVIS))
-	elif not female:
-		kit.add_box(Vector3(hip_w + 0.01, 0.035, 0.22), _at(0, 1.0, 0), _c(SHOES, Bone.PELVIS, 0.4))
+		_loft(kit, [[0.52, 0.43, 0.33, 0.0, 0.0], [0.84, hip_w + 0.02, hip_d + 0.02, 0.0, 0.0], [1.02, waist.x + 0.015, waist.y + 0.015, 0.0, 0.0]],
+				_c(BOTTOM, Bone.PELVIS, 0.5, Kind.SKIRT))
+	else:
+		_loft(kit, [[0.835, hip_w * 0.45, hip_d * 0.6, 0.0, 0.0], [0.925, hip_w, hip_d, 0.0, 0.0], [1.02, waist.x + 0.012, waist.y + 0.012, 0.0, 0.0]],
+				_c(BOTTOM, Bone.PELVIS, 0.5, Kind.PANTS if female or bare_top else Kind.BELTED), 2)
 
 	# --- Torse ---
-	var torso_slot := SKIN if bare_top else TOP
-	var waist := Vector2(0.3, 0.19)
-	var chest := Vector2(0.38, 0.21)
-	var shoulders := 0.44
+	var rings: Array
 	if female:
-		waist = Vector2(0.26, 0.17)
-		chest = Vector2(0.32, 0.19)
-		shoulders = 0.38
+		rings = [[1.0, 0.255, 0.17, 0.0, 0.0], [1.13, 0.245, 0.165, 0.0, 0.0], [1.285, 0.315, 0.245, 0.0, -0.028], [1.4, 0.355, 0.175, 0.0, 0.0], [1.455, 0.24, 0.13, 0.0, 0.005]]
 	elif heavy:
-		waist = Vector2(0.4, 0.3)
-		chest = Vector2(0.43, 0.25)
-		shoulders = 0.48
-	if look.top == &"crop":
-		# Ventre à l'air.
-		kit.add_frustum(waist, waist.lerp(chest, 0.3), 1.0, 1.13, _c(SKIN, Bone.TORSO))
-		kit.add_frustum(waist.lerp(chest, 0.3) + Vector2(0.01, 0.01), chest, 1.13, 1.44, _c(TOP, Bone.TORSO))
+		rings = [[1.0, 0.4, 0.3, 0.0, 0.0], [1.12, 0.43, 0.38, 0.0, -0.035], [1.28, 0.44, 0.31, 0.0, -0.015], [1.4, 0.46, 0.24, 0.0, 0.0], [1.46, 0.3, 0.16, 0.0, 0.005]]
 	else:
-		kit.add_frustum(waist, chest, 1.0, 1.44, _c(torso_slot, Bone.TORSO))
-	var shoulder_slot := SKIN if (bare_top or look.top == &"debardeur" or look.top == &"crop") else TOP
-	kit.add_box(Vector3(shoulders, 0.08, chest.y - 0.01), _at(0, 1.405, 0), _c(shoulder_slot, Bone.TORSO))
-	if look.top == &"debardeur" or look.top == &"crop":
-		# Bretelles.
-		for side: float in [-1.0, 1.0]:
-			kit.add_box(Vector3(0.05, 0.085, chest.y + 0.004), _at(side * 0.09, 1.41, 0), _c(TOP, Bone.TORSO))
-	if female:
-		kit.add_box(Vector3(0.27, 0.11, 0.07), _at(0, 1.3, -chest.y * 0.5 - 0.01), _c(torso_slot if look.top != &"nu" else TOP, Bone.TORSO))
-	if heavy:
-		kit.add_box(Vector3(0.32, 0.22, 0.1), _at(0, 1.13, -waist.y * 0.5 - 0.02), _c(torso_slot, Bone.TORSO))
-	var front := func(y: float) -> float:
-		return -lerpf(waist.y, chest.y, clampf((y - 1.0) / 0.44, 0.0, 1.0)) * 0.5
+		rings = [[1.0, 0.3, 0.19, 0.0, 0.0], [1.12, 0.315, 0.195, 0.0, 0.0], [1.3, 0.385, 0.235, 0.0, -0.006], [1.4, 0.41, 0.195, 0.0, 0.0], [1.46, 0.27, 0.14, 0.0, 0.005]]
+	if bare_top:
+		_loft(kit, rings, _c(SKIN, Bone.TORSO, 0.5, Kind.SKIN))
+	else:
+		# Débardeur et crop top : le shader y peint la peau (épaules, ventre).
+		_loft(kit, rings, _c(TOP, Bone.TORSO, 0.5, cloth), 2)
 	if look.top == &"veste":
 		# Échancrure de la veste sur le tee-shirt (style Miami Vice).
-		kit.add_frustum(Vector2(0.03, 0.02), Vector2(0.13, 0.02), 1.16, 1.43, _c(EXTRA, Bone.TORSO), 0.0, front.call(1.3) - 0.003)
+		var tilt := atan2(_front(rings, 1.18) - _front(rings, 1.4), 0.22)
+		kit.add_frustum(Vector2(0.03, 0.02), Vector2(0.12, 0.02), -0.13, 0.13, _c(EXTRA, Bone.TORSO), 0.0, 0.0,
+				_at(0, 1.29, (_front(rings, 1.18) + _front(rings, 1.4)) * 0.5 - 0.006, Basis(Vector3.RIGHT, tilt)))
 		for side: float in [-1.0, 1.0]:
-			kit.add_box(Vector3(0.05, 0.22, 0.02), _at(side * 0.085, 1.3, front.call(1.3) - 0.008, Basis(Vector3.BACK, side * 0.25)), _c(TOP, Bone.TORSO, 0.42))
-	if look.top == &"hawai":
-		# Fleurs sur la chemise.
-		var spots := [Vector2(-0.1, 1.08), Vector2(0.08, 1.15), Vector2(-0.04, 1.27), Vector2(0.11, 1.33), Vector2(-0.12, 1.38), Vector2(0.02, 1.05)]
-		for spot: Vector2 in spots:
-			kit.add_box(Vector3(0.05, 0.05, 0.012), _at(spot.x, spot.y, front.call(spot.y) - 0.004), _c(EXTRA, Bone.TORSO))
-			kit.add_box(Vector3(0.05, 0.05, 0.012), _at(-spot.x, spot.y + 0.03, -front.call(spot.y) + 0.004), _c(EXTRA, Bone.TORSO))
-	if look.top == &"chemise":
-		kit.add_box(Vector3(0.12, 0.03, 0.02), _at(0, 1.43, front.call(1.43) - 0.005), _c(TOP, Bone.TORSO, 0.4))
-	kit.add_box(Vector3(0.1, 0.1, 0.1), _at(0, 1.48, 0), _c(SKIN, Bone.TORSO))
+			kit.add_box(Vector3(0.045, 0.24, 0.02), _at(side * 0.072, 1.3, (_front(rings, 1.18) + _front(rings, 1.4)) * 0.5 - 0.01,
+					Basis(Vector3.RIGHT, tilt) * Basis(Vector3.BACK, side * 0.25)), _c(TOP, Bone.TORSO, 0.4))
+	if look.top == &"chemise" or look.top == &"hawai":
+		# Col à pointes.
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.075, 0.045, 0.02), _at(side * 0.043, 1.448, -0.068, Basis(Vector3.BACK, side * 0.45) * Basis(Vector3.RIGHT, -0.35)), _c(TOP, Bone.TORSO, 0.56))
+	_loft(kit, [[1.42, 0.115, 0.12, 0.0, 0.008], [1.55, 0.095, 0.105, 0.0, 0.004]], _c(SKIN, Bone.TORSO, 0.43), 0)
 	if look.chain:
-		kit.add_box(Vector3(0.15, 0.02, 0.02), _at(0, 1.44, front.call(1.44) - 0.002), _c(GOLD, Bone.TORSO))
-		kit.add_box(Vector3(0.035, 0.045, 0.015), _at(0, 1.39, front.call(1.39) - 0.008), _c(GOLD, Bone.TORSO))
+		for side: float in [-1.0, 1.0]:
+			kit.add_box(Vector3(0.085, 0.013, 0.014), _at(side * 0.035, 1.425, _front(rings, 1.425) - 0.001, Basis(Vector3.BACK, side * 0.7)), _c(GOLD, Bone.TORSO))
+		kit.add_box(Vector3(0.035, 0.045, 0.015), _at(0, 1.375, _front(rings, 1.375) - 0.012), _c(GOLD, Bone.TORSO))
 
 	# --- Bras ---
-	var arm_x := 0.25 if heavy else (0.215 if female else 0.225)
+	var arm_x := 0.25 if heavy else (0.205 if female else 0.225)
+	var thick := 0.08 if female else (0.115 if heavy else 0.1)
 	for side: float in [-1.0, 1.0]:
 		var upper := Bone.ARM_L if side < 0.0 else Bone.ARM_R
 		var lower := Bone.FOREARM_L if side < 0.0 else Bone.FOREARM_R
 		var x := side * arm_x
-		var thick := 0.085 if female else 0.1
 		if long_sleeves:
-			kit.add_frustum(Vector2(thick - 0.01, thick - 0.01), Vector2(thick, thick), 1.16, 1.44, _c(TOP, upper), x)
-			kit.add_frustum(Vector2(thick - 0.02, thick - 0.015), Vector2(thick - 0.01, thick - 0.01), 0.94, 1.17, _c(TOP, lower), x)
+			_loft(kit, [[1.14, thick, thick, x, 0.0], [1.34, thick + 0.018, thick + 0.022, x, 0.0], [1.425, thick - 0.005, thick, x - side * 0.012, 0.0], [1.45, thick * 0.5, thick * 0.6, x - side * 0.03, 0.0]],
+					_c(TOP, upper, 0.5, cloth), 1)
+			_loft(kit, [[0.935, thick - 0.012, thick - 0.008, x, 0.0], [1.18, thick, thick, x, 0.0]], _c(TOP, lower, 0.5, cloth))
 		else:
-			var sleeve := TOP if short_sleeves else SKIN
-			kit.add_frustum(Vector2(thick - 0.015, thick - 0.015), Vector2(thick - 0.008, thick - 0.008), 1.16, 1.3, _c(SKIN, upper), x)
-			kit.add_frustum(Vector2(thick + 0.005, thick + 0.005), Vector2(thick + 0.01, thick + 0.01), 1.29, 1.44, _c(sleeve, upper), x)
-			kit.add_frustum(Vector2(thick - 0.025, thick - 0.02), Vector2(thick - 0.015, thick - 0.015), 0.94, 1.17, _c(SKIN, lower), x)
-		kit.add_box(Vector3(0.065, 0.1, 0.085), _at(x, 0.885, -0.005), _c(SKIN, lower))
+			# Sous une manche courte, le haut du bras est caché.
+			var arm := [[1.14, thick - 0.018, thick - 0.018, x, 0.0], [1.3, thick, thick + 0.004, x, 0.0], [1.4, thick, thick + 0.002, x - side * 0.008, 0.0], [1.44, thick * 0.45, thick * 0.6, x - side * 0.03, 0.0]]
+			_loft(kit, arm.slice(0, 2) if short_sleeves else arm, _c(SKIN, upper, 0.5, Kind.SKIN), 1)
+			if short_sleeves:
+				_loft(kit, [[1.265, thick + 0.03, thick + 0.034, x, 0.0], [1.4, thick + 0.016, thick + 0.022, x, 0.0], [1.455, thick * 0.55, thick * 0.7, x - side * 0.03, 0.0]],
+						_c(TOP, upper, 0.5, cloth))
+			_loft(kit, [[0.93, thick - 0.034, thick - 0.03, x, 0.0], [1.1, thick - 0.012, thick - 0.01, x, 0.0], [1.18, thick - 0.018, thick - 0.018, x, 0.0]],
+					_c(SKIN, lower, 0.5, Kind.SKIN), 2)
+		# Main : paume, doigts repliés, pouce vers l'avant.
+		_loft(kit, [[0.835, 0.04, 0.062, x, -0.012], [0.895, 0.05, 0.085, x, -0.005], [0.945, 0.045, 0.055, x, 0.0]], _c(SKIN, lower, 0.5, Kind.SKIN), 1)
+		kit.add_box(Vector3(0.024, 0.055, 0.024), _at(x - side * 0.012, 0.888, -0.052, Basis(Vector3.RIGHT, 0.35)), _c(SKIN, lower, 0.47))
 
 	# --- Tête ---
 	var y0 := 1.51
 	var y1 := 1.74 if female else 1.76
-	var head0 := Vector2(0.16, 0.18) if female else Vector2(0.17, 0.19)
-	var head1 := Vector2(0.19, 0.21) if female else Vector2(0.2, 0.22)
-	kit.add_frustum(head0, head1, y0, y1, _c(SKIN, Bone.HEAD))
-	var face := func(y: float) -> float:
-		return -lerpf(head0.y, head1.y, clampf((y - y0) / (y1 - y0), 0.0, 1.0)) * 0.5
-	var half_w := head1.x * 0.5
-	var eye_y := y0 + (y1 - y0) * 0.6
-	for side: float in [-1.0, 1.0]:
-		kit.add_box(Vector3(0.034, 0.03, 0.02), _at(side * 0.047, eye_y, face.call(eye_y) - 0.002), _c(DARK, Bone.HEAD))
-		kit.add_box(Vector3(0.05, 0.013, 0.016), _at(side * 0.048, eye_y + 0.035, face.call(eye_y + 0.035) - 0.002), _c(HAIR, Bone.HEAD))
-	kit.add_box(Vector3(0.03, 0.05, 0.03), _at(0, eye_y - 0.035, face.call(eye_y - 0.035) - 0.01), _c(SKIN, Bone.HEAD, 0.44))
-	kit.add_box(Vector3(0.06, 0.012, 0.012), _at(0, y0 + 0.055, face.call(y0 + 0.055) - 0.001), _c(SKIN, Bone.HEAD, 0.28))
+	var width := 0.19 if female else 0.2
+	var depth := 0.215 if female else 0.225
+	var jaw := 0.09 if female else 0.125
+	var skull := [[y0, jaw, 0.12, 0.0, -0.038], [y0 + 0.045, width - (0.045 if female else 0.025), depth - 0.03, 0.0, -0.01],
+			[y0 + 0.12, width, depth, 0.0, 0.0], [y1 - 0.04, width, depth, 0.0, 0.0], [y1 + 0.005, width * 0.82, depth * 0.82, 0.0, 0.0]]
+	_loft(kit, skull, _c(SKIN, Bone.HEAD, 0.5, Kind.FACE_WOMAN if female else Kind.FACE_MAN), 3, 0.56)
+	var half_w := width * 0.5
+	var eye_y := EYE_WOMAN if female else EYE_MAN
+	# Nez : arête et ailes. Yeux, sourcils et bouche sont peints par le shader.
+	var nose := 0.026 if female else 0.034
+	kit.add_frustum(Vector2(nose, 0.036), Vector2(nose * 0.55, 0.012), eye_y - 0.055, eye_y + 0.012, _c(SKIN, Bone.HEAD, 0.485), 0.0, -depth * 0.5 - 0.004)
+	var ears := not look.hair in [&"long", &"permanente", &"afro"]
+	for side: float in ([-1.0, 1.0] if ears else []):
+		kit.add_box(Vector3(0.018, 0.05, 0.034), _at(side * (half_w + 0.003), eye_y - 0.015, 0.012), _c(SKIN, Bone.HEAD, 0.46))
 	if look.mustache:
-		kit.add_box(Vector3(0.085, 0.024, 0.016), _at(0, y0 + 0.077, face.call(y0 + 0.077) - 0.005), _c(HAIR, Bone.HEAD))
-	if look.glasses:
-		kit.add_box(Vector3(0.18, 0.045, 0.02), _at(0, eye_y, face.call(eye_y) - 0.01), _c(DARK, Bone.HEAD, 0.6))
 		for side: float in [-1.0, 1.0]:
-			kit.add_box(Vector3(0.01, 0.014, 0.19), _at(side * (half_w + 0.004), eye_y + 0.01, 0.0), _c(DARK, Bone.HEAD, 0.6))
+			kit.add_box(Vector3(0.05, 0.022, 0.018), _at(side * 0.022, eye_y - 0.068, -depth * 0.5 - 0.002, Basis(Vector3.BACK, -side * 0.22)), _c(HAIR, Bone.HEAD, 0.5, Kind.HAIR))
+	if look.glasses:
+		# Deux verres, un pont, des branches.
+		for side: float in [-1.0, 1.0]:
+			kit.add_frustum(Vector2(0.058, 0.014), Vector2(0.078, 0.014), eye_y - 0.028, eye_y + 0.022, _c(DARK, Bone.HEAD, 0.62), side * 0.045, -depth * 0.5 - 0.009)
+			kit.add_box(Vector3(0.008, 0.012, depth * 0.55), _at(side * (half_w + 0.004), eye_y + 0.012, -depth * 0.25), _c(DARK, Bone.HEAD, 0.6))
+		kit.add_box(Vector3(0.17, 0.01, 0.016), _at(0, eye_y + 0.018, -depth * 0.5 - 0.011), _c(GOLD, Bone.HEAD))
 	if look.earrings:
 		for side: float in [-1.0, 1.0]:
-			kit.add_box(Vector3(0.018, 0.045, 0.018), _at(side * (half_w + 0.006), y0 + 0.07, 0.0), _c(GOLD, Bone.HEAD))
-	_add_hair(kit, look.hair, y1, half_w, head1.y)
+			kit.add_box(Vector3(0.012, 0.05, 0.03), _at(side * (half_w + 0.012), eye_y - 0.066, 0.008), _c(GOLD, Bone.HEAD))
+	_add_hair(kit, look.hair, y1, half_w, depth, look.hat != &"")
 	_add_hat(kit, look.hat, y1)
 
 	var mesh := kit.commit(material())
@@ -218,55 +314,57 @@ static func build_mesh(look: CharacterLook) -> ArrayMesh:
 	return mesh
 
 
-static func _add_hair(kit: MeshKit, style: StringName, y1: float, half_w: float, depth: float) -> void:
-	var hair := _c(HAIR, Bone.HEAD)
+## Hauteur des yeux (les mêmes dans shaders/character.gdshader).
+const EYE_WOMAN := 1.645
+const EYE_MAN := 1.655
+
+
+static func _add_hair(kit: MeshKit, style: StringName, y1: float, half_w: float, depth: float, under_hat: bool) -> void:
+	var hair := _c(HAIR, Bone.HEAD, 0.5, Kind.HAIR)
 	var back_z := depth * 0.5
-	var cap := func() -> void:
-		kit.add_box(Vector3(half_w * 2.0 + 0.015, 0.055, depth + 0.015), _at(0, y1 + 0.017, 0.0), hair)
-		kit.add_box(Vector3(half_w * 2.0 + 0.01, 0.14, 0.04), _at(0, y1 - 0.08, back_z), hair)
-		for side: float in [-1.0, 1.0]:
-			kit.add_box(Vector3(0.02, 0.07, depth * 0.75), _at(side * (half_w + 0.004), y1 - 0.045, depth * 0.1), hair)
+	var w := half_w * 2.0
+	# Calotte : bas sur la nuque, haut sur le front ; aplatie sous un chapeau.
+	var cap := func(volume: float) -> void:
+		var top := 0.008 if under_hat else volume
+		_loft(kit, [[y1 - 0.055, w + 0.018, depth * 0.96, 0.0, 0.012], [y1 - 0.005, w + 0.024, depth + 0.02, 0.0, 0.004], [y1 + top, w * 0.72, depth * 0.72, 0.0, 0.012]], hair)
+		_loft(kit, [[y1 - 0.17, w * 0.8, depth * 0.35, 0.0, back_z * 0.68], [y1 - 0.04, w + 0.016, depth * 0.62, 0.0, back_z * 0.42]], hair, 1)
 	match style:
 		&"court":
-			cap.call()
+			cap.call(0.045)
+			for side: float in [-1.0, 1.0]:
+				# Pattes.
+				kit.add_box(Vector3(0.012, 0.075, 0.035), _at(side * (half_w + 0.002), y1 - 0.08, -0.018), hair)
 		&"mulet":
-			cap.call()
-			kit.add_box(Vector3(half_w * 1.9, 0.25, 0.045), _at(0, y1 - 0.17, back_z + 0.012), hair)
+			cap.call(0.055)
+			_loft(kit, [[y1 - 0.32, w * 0.7, 0.05, 0.0, back_z + 0.012], [y1 - 0.2, w * 0.98, 0.075, 0.0, back_z], [y1 - 0.05, w, 0.09, 0.0, back_z - 0.02]], hair, 1)
 		&"long":
-			cap.call()
-			kit.add_box(Vector3(half_w * 2.0 + 0.02, 0.36, 0.05), _at(0, y1 - 0.18, back_z + 0.005), hair)
+			cap.call(0.05)
+			_loft(kit, [[y1 - 0.38, w * 0.9, 0.05, 0.0, back_z + 0.018], [y1 - 0.2, w + 0.045, 0.09, 0.0, back_z], [y1 - 0.03, w + 0.02, 0.1, 0.0, back_z - 0.02]], hair, 1)
 			for side: float in [-1.0, 1.0]:
-				kit.add_box(Vector3(0.03, 0.25, depth * 0.7), _at(side * (half_w + 0.012), y1 - 0.12, depth * 0.12), hair)
-			kit.add_box(Vector3(half_w * 2.0, 0.04, 0.03), _at(0, y1 - 0.02, -depth * 0.5 - 0.005), hair)
+				_loft(kit, [[y1 - 0.3, 0.03, depth * 0.35, side * (half_w + 0.01), 0.045], [y1 - 0.12, 0.036, depth * 0.55, side * (half_w + 0.012), 0.02], [y1 - 0.02, 0.02, depth * 0.6, side * (half_w + 0.004), 0.01]], hair, 1)
 		&"queue":
-			cap.call()
-			var tilt := Basis(Vector3.RIGHT, -0.35)
-			var top := Vector3(0, y1 - 0.04, back_z + 0.02)
-			kit.add_box(Vector3(0.065, 0.26, 0.065), Transform3D(tilt, top + tilt * Vector3(0, -0.13, 0)), hair)
-			kit.add_box(Vector3(0.08, 0.035, 0.08), _at(0, y1 - 0.045, back_z + 0.03), _c(HAT, Bone.HEAD))
-			kit.add_box(Vector3(half_w * 2.0, 0.035, 0.03), _at(0, y1 - 0.015, -depth * 0.5 - 0.005), hair)
+			cap.call(0.035)
+			_loft(kit, [[y1 - 0.34, 0.03, 0.035, 0.0, back_z + 0.075], [y1 - 0.22, 0.085, 0.085, 0.0, back_z + 0.09], [y1 - 0.08, 0.075, 0.08, 0.0, back_z + 0.065], [y1 - 0.02, 0.05, 0.06, 0.0, back_z + 0.02]], hair)
+			_loft(kit, [[y1 - 0.055, 0.078, 0.07, 0.0, back_z + 0.028], [y1 - 0.015, 0.07, 0.07, 0.0, back_z + 0.02]], _c(HAT, Bone.HEAD))
 		&"afro":
-			kit.add_frustum(Vector2(0.29, 0.3), Vector2(0.26, 0.27), y1 - 0.1, y1 + 0.12, hair, 0.0, 0.025)
-			kit.add_box(Vector3(0.25, 0.12, 0.06), _at(0, y1 - 0.13, back_z + 0.01), hair)
+			_loft(kit, [[y1 - 0.13, w + 0.03, depth * 0.62, 0.0, 0.06], [y1 - 0.055, 0.31, 0.285, 0.0, 0.032], [y1 + 0.05, 0.325, 0.32, 0.0, 0.012], [y1 + (0.06 if under_hat else 0.14), 0.19, 0.19, 0.0, 0.015]], hair)
 		&"chignon":
-			cap.call()
-			kit.add_box(Vector3(0.1, 0.09, 0.1), _at(0, y1 + 0.02, back_z - 0.01), hair)
+			cap.call(0.035)
+			_loft(kit, [[y1 - 0.02, 0.06, 0.06, 0.0, back_z + 0.005], [y1 + 0.03, 0.115, 0.115, 0.0, back_z + 0.01], [y1 + 0.075, 0.06, 0.06, 0.0, back_z + 0.005]], hair)
 		&"permanente":
-			kit.add_frustum(Vector2(0.3, depth + 0.06), Vector2(0.25, depth + 0.03), y1 - 0.22, y1 + 0.07, hair, 0.0, 0.04)
-			kit.add_box(Vector3(half_w * 2.0, 0.05, 0.04), _at(0, y1 - 0.015, -depth * 0.5 - 0.005), hair)
+			# Permanente : du volume partout, frange bouffante.
+			_loft(kit, [[y1 - 0.27, 0.25, 0.13, 0.0, 0.075], [y1 - 0.17, 0.33, 0.19, 0.0, 0.055], [y1 - 0.055, 0.315, 0.225, 0.0, 0.038], [y1 + 0.02, 0.285, 0.275, 0.0, 0.008], [y1 + (0.02 if under_hat else 0.085), 0.17, 0.18, 0.0, 0.012]], hair)
 		&"chauve":
-			for side: float in [-1.0, 1.0]:
-				kit.add_box(Vector3(0.025, 0.05, depth * 0.6), _at(side * (half_w + 0.004), y1 - 0.08, depth * 0.15), hair)
-			kit.add_box(Vector3(half_w * 2.0, 0.05, 0.03), _at(0, y1 - 0.08, back_z + 0.005), hair)
+			_loft(kit, [[y1 - 0.15, w * 0.85, depth * 0.4, 0.0, back_z * 0.62], [y1 - 0.06, w + 0.014, depth * 0.6, 0.0, back_z * 0.44]], hair)
 
 
 static func _add_hat(kit: MeshKit, hat: StringName, y1: float) -> void:
 	var color := _c(HAT, Bone.HEAD)
 	match hat:
 		&"casquette":
-			kit.add_box(Vector3(0.23, 0.07, 0.245), _at(0, y1 + 0.025, 0.0), color)
-			kit.add_box(Vector3(0.18, 0.016, 0.11), _at(0, y1 + 0.0, -0.165), color)
+			_loft(kit, [[y1 - 0.025, 0.225, 0.245, 0.0, 0.0], [y1 + 0.03, 0.23, 0.25, 0.0, 0.0], [y1 + 0.075, 0.13, 0.15, 0.0, 0.005]], color)
+			_loft(kit, [[y1 - 0.027, 0.17, 0.16, 0.0, -0.145], [y1 - 0.008, 0.17, 0.15, 0.0, -0.135]], _c(HAT, Bone.HEAD, 0.42))
 		&"panama":
-			kit.add_box(Vector3(0.36, 0.016, 0.36), _at(0, y1 + 0.005, 0.0), color)
-			kit.add_frustum(Vector2(0.22, 0.22), Vector2(0.19, 0.19), y1, y1 + 0.11, color)
-			kit.add_box(Vector3(0.225, 0.025, 0.225), _at(0, y1 + 0.025, 0.0), _c(DARK, Bone.HEAD))
+			_loft(kit, [[y1 - 0.02, 0.37, 0.39, 0.0, 0.0], [y1 - 0.004, 0.35, 0.37, 0.0, 0.0]], color)
+			_loft(kit, [[y1 - 0.005, 0.225, 0.245, 0.0, 0.0], [y1 + 0.025, 0.222, 0.242, 0.0, 0.0]], _c(DARK, Bone.HEAD), 0)
+			_loft(kit, [[y1 + 0.02, 0.215, 0.235, 0.0, 0.0], [y1 + 0.1, 0.185, 0.2, 0.0, 0.0], [y1 + 0.115, 0.13, 0.15, 0.0, 0.0]], color, 2)

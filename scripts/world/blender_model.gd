@@ -15,6 +15,13 @@ const LIGHTS := &"lights"
 const GLASS := &"glass"
 
 ## Chemin → Array de surfaces {part, color, verts: PackedVector3Array (3 par triangle)}.
+## Matières (alpha de la couleur des sommets).
+const MATTE := 1.0
+const LACQUER := 0.5
+const CHROME := 0.0
+## Cosinus de l'angle au-delà duquel une arête reste vive (38°).
+const SMOOTH_COS := 0.79
+
 static var _cache := {}
 ## Chemin → partie → Array de blocs {verts, normals, colors, paint} (ombrage plat,
 ## triangles dégénérés retirés, comme MeshKit.add_triangle).
@@ -89,6 +96,8 @@ static func _prepared(path: String) -> Dictionary:
 			n = n.normalized()
 			verts.append_array([a, b, c])
 			normals.append_array([n, n, n])
+		if (s["color"] as Color).a < MATTE or s["part"] == GLASS:
+			normals = smoothed(verts, normals)
 		var colors := PackedColorArray()
 		colors.resize(verts.size())
 		colors.fill(s["color"])
@@ -97,6 +106,42 @@ static func _prepared(path: String) -> Dictionary:
 		parts[s["part"]].append({"verts": verts, "normals": normals, "colors": colors, "paint": s["paint"]})
 	_ready[path] = parts
 	return parts
+
+
+## Prépare le modèle d'avance (sous l'écran de chargement).
+static func prepare(path: String) -> void:
+	_prepared(path)
+
+
+## Normales lissées d'une facette à l'autre tant que l'angle reste doux (moins
+## de SMOOTH_COS) : les reflets glissent sur la tôle, les arêtes restent vives.
+## Les grandes facettes pèsent plus : un capot plat le reste.
+static func smoothed(verts: PackedVector3Array, flat: PackedVector3Array) -> PackedVector3Array:
+	var around := {}
+	var weights := PackedFloat32Array()
+	weights.resize(verts.size())
+	for i in range(0, verts.size(), 3):
+		var area := (verts[i + 1] - verts[i]).cross(verts[i + 2] - verts[i]).length()
+		for k in range(i, i + 3):
+			weights[k] = area
+			var key := Vector3i(verts[k] * 500.0)
+			if around.has(key):
+				(around[key] as Array).append(k)
+			else:
+				around[key] = [k]
+	var out := flat.duplicate()
+	for shared: Array in around.values():
+		if shared.size() < 2:
+			continue
+		for i: int in shared:
+			var n := flat[i]
+			var sum := Vector3.ZERO
+			for j: int in shared:
+				if n.dot(flat[j]) > SMOOTH_COS:
+					sum += flat[j] * weights[j]
+			if sum.length_squared() > 1e-14:
+				out[i] = sum.normalized()
+	return out
 
 
 static func exists(path: String) -> bool:
@@ -133,6 +178,19 @@ static func part_of(material_name: String) -> StringName:
 	return MAIN
 
 
+## Matière d'après le nom du matériau, rangée dans l'alpha de la couleur (lue par
+## shaders/vehicle.gdshader, ignorée par les autres).
+static func finish_of(material_name: String) -> float:
+	var label := material_name.to_lower()
+	for prefix: String in ["chrome", "inox", "alu", "jante"]:
+		if label.begins_with(prefix):
+			return CHROME
+	for prefix: String in ["peinture", "bleu_police", "blanc", "bande", "marine", "creme"]:
+		if label.begins_with(prefix):
+			return LACQUER
+	return MATTE
+
+
 static func _collect(node: Node, xform: Transform3D, out: Array) -> void:
 	var here := xform
 	if node is Node3D:
@@ -156,6 +214,7 @@ static func _collect(node: Node, xform: Transform3D, out: Array) -> void:
 			for i in tris.size():
 				tris[i] = here * verts[indices[i]]
 			var label := mat.resource_name if mat else ""
+			color.a = finish_of(label)
 			out.append({"part": part_of(label), "color": color, "verts": tris,
 					"paint": label.to_lower().begins_with("peinture")})
 	for child in node.get_children():

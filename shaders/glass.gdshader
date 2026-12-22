@@ -7,10 +7,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back;
 #include "res://shaders/include/retro.gdshaderinc"
 
 uniform float opacity = 0.45;
+global uniform float night;
 instance uniform vec4 shatter = vec4(0.0, 0.0, 0.0, -1.0);
 
 // Les vitres des voitures suivent les creux de la carrosserie (J9).
 #include "res://shaders/include/vehicle_damage.gdshaderinc"
+#include "res://shaders/include/reflection.gdshaderinc"
 
 varying vec3 v_local;
 
@@ -28,11 +30,16 @@ vec3 hash3(vec3 p) {
 void fragment() {
 	ALBEDO = scorched(COLOR.rgb, v_local);
 	ALPHA = mix(opacity, 0.95, scorch);
-	// Reflet peint (refonte « Rétro ») : deux bandes claires en biais.
-	float band = fract(v_local.x * 0.55 + v_local.y * 0.9 + v_local.z * 0.35);
-	float streak = step(band, 0.1) + 0.6 * step(0.16, band) * step(band, 0.2);
-	ALBEDO = mix(ALBEDO, vec3(1.0, 0.93, 0.97), 0.6 * streak * (1.0 - scorch));
-	ALPHA = mix(ALPHA, 0.8, 0.7 * streak * (1.0 - scorch));
+	// Reflet peint : le ciel et la ville, plus forts en rasant, et une bande
+	// claire en biais (refonte « Rétro »).
+	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float part = mirror(dot(NORMAL, VIEW), 0.2) * (1.0 - scorch);
+	float band = fract(v_local.x * 0.4 + v_local.y * 0.65 + v_local.z * 0.25);
+	float streak = (step(band, 0.1) + 0.5 * step(0.13, band) * step(band, 0.16)) * (1.0 - scorch);
+	vec3 glow = painted_world(r, at) * (part + 0.22 * streak);
+	ALPHA = min(ALPHA + (1.0 - ALPHA) * (part * 0.8 + 0.12 * streak), 1.0);
+	EMISSION = glow;
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.6;
 	if (shatter.w > 0.0) {
@@ -64,6 +71,7 @@ void fragment() {
 				discard;
 			}
 			if (second - best < 0.09) {
+				EMISSION *= 0.3;
 				ALBEDO = vec3(0.9, 0.93, 0.95);
 				ALPHA = 0.9;
 			} else {

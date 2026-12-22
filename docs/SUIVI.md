@@ -32,8 +32,8 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Refonte Matières : sols, façades, ciel et nuits ».
-878 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
+Dernier commit : « Refonte Matières : personnages et voitures ».
+882 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -70,6 +70,16 @@ fenêtres allumées de plusieurs couleurs), nuages et lune, nuits plus claires, 
 sur la route mouillée, image moins délavée le jour. Bug corrigé au passage : les émetteurs de
 particules jamais utilisés pouvaient couvrir le ciel d'un triangle noir (`ParticleBuffer`).
 Pas de surcoût visible en rendu logiciel (mesure bruitée) : **FPS à vérifier sur le téléphone**.
+
+Suite : **personnages et voitures**. Corps arrondis à huit pans au lieu de boîtes (moins de
+3 000 sommets, un seul appel de dessin comme avant), visages peints (yeux qui clignent,
+maquillage, barbes, bouches), cheveux en mèches, jeans délavés à coutures, plis, ceintures,
+lacets, chemises à fleurs ou à carreaux, tee-shirts imprimés, cravates, insignes et cravates
+des policiers, bandes réfléchissantes des pompiers et des éboueurs. Voitures : laque et
+chromes qui reflètent le ciel du moment, une ligne d'immeubles et, la nuit, des néons ;
+galbe lissé, poussière au bas de caisse (lavée par la pluie), phares striés ; vitres et
+vitrines pareil. En studio logiciel, les gros plans de personnages coûtent plus cher au
+rendu (mesure bruitée) : **FPS dans une rue pleine de monde à vérifier sur le téléphone**.
 
 ## Jalon « Retours » (version 1.8.0)
 
