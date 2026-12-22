@@ -103,7 +103,7 @@ func test_hospital_roof_gear_leaves_the_pad_clear() -> void:
 func test_hospital_ladder_climbs_from_the_courtyard_to_the_roof() -> void:
 	var map := _map()
 	var ladders := map.ladders.filter(func(l: Dictionary) -> bool: return l.get("site") == &"toit")
-	assert_eq(ladders.size(), 1, "une échelle de toit")
+	assert_eq(ladders.size(), 1 + Helipads.ROOF_SPOTS.size(), "une échelle de toit, puis celles des appareils de fuite")
 	var ladder: Dictionary = ladders[0]
 	var pad := _pad(map, &"hopital")
 	var top: Vector3 = ladder["position"]

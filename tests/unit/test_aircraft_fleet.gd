@@ -205,6 +205,8 @@ func test_spots_are_clear_and_every_craft_is_on_the_island() -> void:
 			for boat: Dictionary in map.marina["boats"]:
 				assert_true((boat["position"] as Vector3).distance_to(at) > 9.0, "%s : loin des bateaux amarrés" % name)
 			continue
+		if spot.get("where") == &"toit":
+			continue  # sur un immeuble (test_aircraft_life)
 		var reach := (data.wingspan * 0.5 if data.is_plane() else data.rotor_radius) + 0.5
 		assert_true(map.road_clearance_at(at.x, at.z).x > 4.0, "%s : pas sur une route" % name)
 		for step in 16:

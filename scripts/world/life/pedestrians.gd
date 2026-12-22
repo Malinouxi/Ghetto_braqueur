@@ -89,6 +89,7 @@ var _pool: Array[Pedestrian] = []
 var _active: Array[Pedestrian] = []
 var _kind := {}
 var _frame := 0
+var _aircraft := AircraftWatch.new(self)
 var _timer := 0.0
 var _player: Node3D
 var _player_pos := Vector3.ZERO
@@ -171,6 +172,8 @@ func _physics_process(delta: float) -> void:
 		else:
 			ped.set_meta(&"dt", acc)
 	_check_vehicles()
+	if _frame % AircraftWatch.EVERY == 0:
+		_aircraft.update()
 	cost_ms = lerpf(cost_ms, (Time.get_ticks_usec() - started) / 1000.0, 0.05)
 
 

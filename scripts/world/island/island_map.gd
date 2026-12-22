@@ -258,6 +258,8 @@ class Building:
 	## Emprise locale (centre x, z et taille) de ce qui est posé sur le toit
 	## (un gradin) : rien d'autre n'y est mis. Taille nulle : rien.
 	var upper := Rect2()
+	## Toit gardé vide : un hélicoptère y attend (Helipads).
+	var kept_clear := false
 
 	## Altitude d'où partent les étages (grille des fenêtres du shader).
 	func window_floor() -> float:

@@ -29,9 +29,15 @@ func _run(builder: IslandBuilder) -> void:
 	for pad: Dictionary in map.helipads:
 		if pad["painted"]:
 			_build_pad(pad)
+	for spot: Dictionary in map.aircraft_spots:
+		if spot.get("pad", false):
+			_build_pad(spot)
 	for ladder: Dictionary in map.ladders:
 		if ladder.get("site") == &"toit":
-			DocksBuilder.ladder_mesh(_kit(ladder["position"], "small"), ladder, STEEL)
+			var escape: bool = ladder.get("escape", false)
+			DocksBuilder.ladder_mesh(_kit(ladder["position"], "small"), ladder, MARK if escape else STEEL)
+			if escape:
+				_ladder_sign(ladder)
 	_finish()
 
 
@@ -55,3 +61,17 @@ func _build_pad(pad: Dictionary) -> void:
 		var a := TAU * i / BEACONS
 		var p := at + Vector3(cos(a), 0.0, sin(a)) * (r + 0.15)
 		glow.add_box(Vector3(0.18, 0.12, 0.18), Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.06), BEACON)
+
+
+## Au pied d'une échelle qui mène à un hélicoptère : un panneau « H » jaune
+## à hauteur d'yeux, lisible depuis la rue.
+func _ladder_sign(ladder: Dictionary) -> void:
+	var top: Vector3 = ladder["position"]
+	var out: Vector3 = ladder["out"]
+	var basis := Basis(Vector3.UP, atan2(out.x, out.z))
+	var at := Vector3(top.x, float(ladder["ground"]) + 3.1, top.z) + out * 0.62
+	var kit := _kit(at, "small")
+	kit.add_box(Vector3(1.0, 1.0, 0.06), Transform3D(basis, at), MARK)
+	for bar: Array in [[Vector3(0.14, 0.66, 0.04), Vector3(-0.2, 0.0, 0.05)], [Vector3(0.14, 0.66, 0.04), Vector3(0.2, 0.0, 0.05)],
+			[Vector3(0.3, 0.14, 0.04), Vector3(0.0, 0.0, 0.05)]]:
+		kit.add_box(bar[0], Transform3D(basis, at + basis * (bar[1] as Vector3)), PAD)

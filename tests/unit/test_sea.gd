@@ -151,7 +151,7 @@ func test_ladders_lead_from_deep_water_to_the_quays() -> void:
 	for ladder: Dictionary in map.ladders:
 		sites[ladder["site"]] = int(sites.get(ladder["site"], 0)) + 1
 		if ladder["site"] == &"toit":
-			continue  # l'échelle de façade de l'hôpital (test_helipads)
+			continue  # une échelle de façade (test_helipads, test_aircraft_life)
 		var top: Vector3 = ladder["position"]
 		var out: Vector3 = ladder["out"]
 		assert_almost(out.length(), 1.0, 0.001, "vers l'eau, à plat")
@@ -169,7 +169,7 @@ func test_ladders_lead_from_deep_water_to_the_quays() -> void:
 	assert_eq(sites.get(&"port", 0), Docks.LADDERS.size(), "échelles du port")
 	assert_eq(sites.get(&"marina", 0), Seaside.LADDERS_Z.size(), "échelles de la marina")
 	assert_eq(sites.get(&"mafia", 0), 1, "une à la poupe du yacht")
-	assert_eq(sites.get(&"toit", 0), 1, "et une sur terre, au toit de l'hôpital")
+	assert_eq(sites.get(&"toit", 0), 1 + Helipads.ROOF_SPOTS.size(), "et sur terre : l'hôpital et les toits à hélicoptère")
 	# Aucune contre le cargo (il touche presque le quai).
 	var ship: Dictionary = map.port["ship"]
 	var ship_z: float = (ship["position"] as Vector3).z

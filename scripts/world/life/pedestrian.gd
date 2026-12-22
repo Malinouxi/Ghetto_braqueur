@@ -14,13 +14,21 @@ extends Node3D
 ## travers. C'est le gestionnaire (Pedestrians) qui appelle `step()` : pas de
 ## traitement par passant dans l'arbre de scène.
 
-enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT, SURRENDER, CALL_RUN, CALL }
+enum State { WALK, CROSS, GO_TO, USE, LEAVE, IDLE, WANDER, SWIM, FLEE, COWER, DODGE, FLYING, DOWN, DEAD, EXIT, SURRENDER, CALL_RUN, CALL, BACK_OFF, WATCH }
 
 const GRAVITY := 9.8
 const RUN_SPEED := 4.6
 ## Coque du témoin dans sa cabine (voir aim_hull) : la cabine fait 0,5 m de rayon.
 const BOOTH_HULL := 1.0
 const DODGE_SPEED := 4.2
+## Il recule devant le souffle d'un hélicoptère à cette allure (m/s).
+const BACK_OFF_SPEED := 3.4
+## Occupations qu'un appareil peut interrompre.
+const CALM: Array[State] = [State.WALK, State.CROSS, State.GO_TO, State.USE, State.LEAVE, State.IDLE, State.WANDER,
+		State.BACK_OFF, State.WATCH]
+## Ce que font les curieux en regardant.
+const WATCH_POSES: Array[CharacterVisual.Pose] = [CharacterVisual.Pose.NONE, CharacterVisual.Pose.NONE,
+		CharacterVisual.Pose.IDLE_HIPS, CharacterVisual.Pose.TALK, CharacterVisual.Pose.WAVE]
 const LAYER := 1 << 3
 ## Le décalage hors trottoir (esquive, bousculade) revient à zéro à ce rythme.
 const OFFSET_RETURN := 0.8
@@ -67,6 +75,7 @@ var _spin := Vector3.ZERO
 var _heading := 0.0
 var _speed := 0.0
 var _think := 0.0
+var _haste := 1.5
 var _bounces := 0
 ## Assommé (rouleau à pâtisserie) : temps à terre une fois tombé (s), 0 sinon.
 var _knock := 0.0
@@ -81,6 +90,8 @@ var call_id := 0
 var call_made := false
 ## Cabine visée (index dans map.scenario_points) et durée de l'appel (s).
 var _booth := -1
+## Curieux : une fois écarté, il s'arrête et regarde (AircraftWatch).
+var curious := false
 var _call_time := 6.0
 
 
@@ -111,6 +122,7 @@ func reset(look: CharacterLook, at: Vector3, heading: float) -> void:
 	alive = true
 	point = -1
 	her_crew = false
+	curious = false
 	marked = false
 	_knock = 0.0
 	road = -1
@@ -398,6 +410,65 @@ func alarm(origin: Vector3) -> void:
 		_flee()
 
 
+## Un appareil le dérange ou l'attire (AircraftWatch) : dehors, tranquille.
+func can_notice_aircraft() -> bool:
+	if not alive or not visible or state not in CALM:
+		return false
+	return point < 0 or not manager.map.scenario_points[point].indoor
+
+
+## Va jusqu'à `to` (en courant si le souffle le pousse, à pied s'il vient
+## voir), puis regarde l'appareil en `craft` s'il est curieux.
+func make_room(to: Vector3, craft: Vector3, stays: bool, hurried: bool) -> void:
+	_leave_point()
+	visual.set_pose(CharacterVisual.Pose.NONE)
+	visual.panic = false
+	danger = craft
+	target = to
+	curious = stays
+	walk_speed = clampf(walk_speed, 1.1, 1.55)
+	_haste = BACK_OFF_SPEED if hurried else walk_speed * 1.25
+	state = State.BACK_OFF
+
+
+## Encore là : il continue de regarder, tourné vers l'appareil.
+func keep_watching(craft: Vector3, seconds: float) -> void:
+	danger = craft
+	timer = maxf(timer, seconds)
+
+
+func _start_watching() -> void:
+	state = State.WATCH
+	timer = randf_range(4.0, 9.0)
+	_think = randf_range(1.5, 4.0)
+	visual.set_pose(WATCH_POSES[randi() % WATCH_POSES.size()])
+
+
+func _step_watch(delta: float) -> void:
+	var to := danger - global_position
+	if to.x * to.x + to.z * to.z > 0.5:
+		_heading = lerp_angle(_heading, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * delta))
+		rotation.y = _heading
+	_think -= delta
+	if _think <= 0.0:
+		_think = randf_range(2.5, 6.0)
+		visual.set_pose(WATCH_POSES[randi() % WATCH_POSES.size()])
+	timer -= delta
+	if timer <= 0.0:
+		_go_back()
+
+
+## Fini de regarder : il revient à pied sur son trottoir (ou sur le sable).
+func _go_back() -> void:
+	curious = false
+	if road >= 0:
+		visual.set_pose(CharacterVisual.Pose.NONE)
+		state = State.LEAVE
+		target = manager.sidewalk_position(road, side, s, _lane_offset())
+	else:
+		_resume_walk()
+
+
 ## Une voiture fonce droit sur lui : saut de côté (s'il la voit à temps).
 func dodge(away: Vector3) -> void:
 	if state == State.DODGE or not is_hittable() or state == State.DOWN or state == State.SWIM:
@@ -488,6 +559,14 @@ func step(delta: float) -> void:
 				target = manager.swim_target_near(global_position)
 		State.FLEE:
 			_step_flee(delta)
+		State.BACK_OFF:
+			if _move_toward(target, _haste, delta):
+				if curious:
+					_start_watching()
+				else:
+					_go_back()
+		State.WATCH:
+			_step_watch(delta)
 		State.COWER:
 			timer -= delta
 			if timer <= 0.0:
@@ -537,7 +616,7 @@ func step(delta: float) -> void:
 	var moved := global_position - before
 	moved.y = 0.0
 	_speed = lerpf(_speed, moved.length() / maxf(delta, 0.0001), 1.0 - exp(-10.0 * delta))
-	if state in [State.FLYING, State.DOWN, State.DEAD, State.USE, State.SURRENDER, State.CALL]:
+	if state in [State.FLYING, State.DOWN, State.DEAD, State.USE, State.SURRENDER, State.CALL, State.WATCH]:
 		_speed = 0.0
 	visual.animate(delta, _speed)
 

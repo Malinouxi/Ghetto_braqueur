@@ -233,6 +233,11 @@ Ce que le joueur a demandé après la 1.7.
 - **Gilets pare-balles** (trait bleu au-dessus de la vie).
 - **Quatre boutiques de vêtements** et treize tenues : se changer hors de la vue des flics la
   fait passer **incognito** ; l'ancienne tenue est « grillée » jusqu'au lendemain.
+- **Dix-sept appareils de plus pour s'enfuir** : hélicoptères sur quatre toits (échelle jaune
+  et panneau « H » dans la rue), sur la plage, au port, au golf, dans Les Hauts, aux Palmiers, à
+  la carrière ; ULM ; hydravions sur les quatre côtes. Tous sont sur la carte.
+- **Les passants réagissent aux appareils** : le souffle d'un hélicoptère les écarte, des
+  curieux s'approchent et regardent, un passage au ras des têtes fait fuir tout le monde.
 
 ## Version 1.1 : armes lourdes
 

@@ -291,6 +291,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   aussi). Places en plus : `Helipads._more_spots` → `map.aircraft_spots`, lues par
   `AircraftSpots`. Une coque découpée passe par `AirKit.oriented` (sinon le recalcul des
   normales y fait des trous).
+- Appareils de fuite (retours d'après la 1.9) : `Helipads._escape_spots` (toits
+  `ROOF_SPOTS` : immeuble `kept_clear`, échelle jaune `escape` ; coins dégagés
+  `GROUND_SPOTS` cherchés en spirale ; hydravions `WATER_SPOTS`) ajoutés à
+  `map.aircraft_spots` avec `lazy` (créés sous 420 m, `AircraftSpots._refresh_lazy`),
+  dessinés sur la carte (`Radar.draw_aircraft_icon`). Passants : `AircraftWatch` (tenu par
+  `Pedestrians`) → `Pedestrian.make_room` (états `BACK_OFF`, `WATCH` : le souffle écarte,
+  les curieux regardent, un passage rapide au ras des têtes fait fuir) ;
+  `Helicopter.downwash()` (poussière).
 - Quartiers simplifiés vus de loin (J7) : `FarDistricts` (`IslandBuilder.far`, nœud
   « Lointain ») : par carré de 2 × 2 morceaux, un sol à mailles de 16 m (rubans des routes
   posés dessus, jupes sur les bords) et une copie de ses immeubles (même boîte, même

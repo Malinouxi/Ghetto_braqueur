@@ -54,6 +54,9 @@ const TAIL_SPIN := 90.0
 ## Disque translucide à partir de cette part du régime.
 const DISC_FROM := 0.6
 
+## Hauteur sous laquelle le souffle lève la poussière (m).
+const DOWNWASH_GAP := 11.0
+var _dust: CPUParticles3D
 ## Régime du rotor (0 : arrêté, 1 : lancé).
 var rotor := 0.0
 ## Personnes fauchées par les pales (tests, statistiques).
@@ -169,8 +172,60 @@ func _physics_process(delta: float) -> void:
 		if _frame % 2 == 0:
 			_check_blades(xform)
 	_update_headlights()
+	_update_downwash()
 	rpm = data.redline_rpm * rotor
 	input_throttle = clampf(maxf(input_climb, input_move.length()), 0.0, 1.0)
+
+
+## Le souffle : poussière (ou embruns) chassée en rond quand il est bas.
+func _update_downwash() -> void:
+	var strength := downwash()
+	if strength <= 0.0:
+		if _dust and _dust.emitting:
+			_dust.emitting = false
+		return
+	if _frame % 6 != 0:
+		return
+	if _dust == null:
+		_dust = VehicleModel.build_wheel_particles()
+		_dust.name = "Souffle"
+		_dust.top_level = true
+		_dust.amount = 36
+		ParticleBuffer.blank(_dust)
+		_dust.lifetime = 1.3
+		_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		_dust.emission_ring_axis = Vector3.UP
+		_dust.emission_ring_height = 0.2
+		_dust.emission_ring_radius = data.rotor_radius * 0.9
+		_dust.emission_ring_inner_radius = data.rotor_radius * 0.4
+		_dust.direction = Vector3.UP
+		_dust.spread = 90.0
+		_dust.radial_accel_min = 9.0
+		_dust.radial_accel_max = 16.0
+		_dust.scale_amount_min = 1.8
+		_dust.scale_amount_max = 3.6
+		add_child(_dust)
+	var at := global_position
+	_dust.global_position = Vector3(at.x, at.y - ground_gap + 0.25, at.z)
+	_dust.color = _dust_color(at, strength)
+	_dust.emitting = true
+
+
+## Force du souffle au sol (0 à 1) : rotor lancé, à moins de DOWNWASH_GAP m.
+func downwash() -> float:
+	return clampf((rotor - 0.4) / 0.6, 0.0, 1.0) * clampf(1.0 - ground_gap / DOWNWASH_GAP, 0.0, 1.0)
+
+
+func _dust_color(at: Vector3, strength: float) -> Color:
+	var color := Color(0.75, 0.72, 0.66)
+	var world := IslandWorld.current
+	if world and world.map:
+		if world.map.coast_distance_at(at.x, at.z) < 0.0:
+			color = Color(0.92, 0.97, 1.0)
+		elif world.map.surface_at(at.x, at.z) == Surfaces.Type.SAND:
+			color = Color(0.74, 0.6, 0.4)
+	color.a = 0.25 + 0.55 * strength
+	return color
 
 
 ## Le rotor se lance avec un pilote (et un moteur), ralentit sans.

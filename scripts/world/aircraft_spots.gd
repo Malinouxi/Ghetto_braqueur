@@ -11,6 +11,10 @@ extends Node3D
 const RETURN_FAR := 350.0
 ## Plus loin que ça de sa place, il en est parti.
 const AWAY := 25.0
+## Les appareils de fuite (« lazy ») existent quand elle est à moins de ça de
+## leur place, et disparaissent au-delà de LAZY_FAR s'ils n'ont pas bougé.
+const LAZY_NEAR := 420.0
+const LAZY_FAR := 560.0
 ## On vérifie une fois toutes ces images de physique.
 const CHECK_EVERY := 90
 
@@ -41,7 +45,7 @@ static func spots_of(island: IslandMap) -> Array[Dictionary]:
 						"transform": rest_transform(VehicleCatalog.aircraft(plane["plane"]), at, float(plane["yaw"]))})
 	for spot: Dictionary in island.aircraft_spots:
 		out.append({"position": spot["position"], "file": spot["file"], "afloat": spot.get("afloat", false),
-				"transform": rest_transform(VehicleCatalog.aircraft(spot["file"]), spot["position"], float(spot["yaw"]))})
+				"lazy": spot.get("lazy", false), "transform": rest_transform(VehicleCatalog.aircraft(spot["file"]), spot["position"], float(spot["yaw"]))})
 	return out
 
 
@@ -59,7 +63,8 @@ func _ready() -> void:
 	for i in spots.size():
 		crafts.append(null)
 		_ids.append(0)
-		_spawn(i)
+		if not spots[i].get("lazy", false):
+			_spawn(i)
 
 
 ## L'appareil de la place `index`, posé dessus.
@@ -97,6 +102,8 @@ func refresh(index: int, her: Vector3) -> void:
 			return
 		held.erase(index)
 	var at: Vector3 = spots[index]["position"]
+	if spots[index].get("lazy", false) and _refresh_lazy(index, her.distance_to(at)):
+		return
 	if her.distance_to(at) < RETURN_FAR:
 		return
 	var craft: Aircraft = null
@@ -112,3 +119,22 @@ func refresh(index: int, her: Vector3) -> void:
 			return
 		craft.queue_free()
 	_spawn(index)
+
+
+## Un appareil « lazy » : créé quand elle approche, retiré quand elle s'en va
+## s'il n'a pas servi. Vrai si c'est réglé pour cette fois.
+func _refresh_lazy(index: int, distance: float) -> bool:
+	var alive := is_instance_valid(instance_from_id(_ids[index]))
+	if not alive:
+		if distance < LAZY_NEAR and distance > 60.0:
+			_spawn(index)
+		return true
+	if distance < LAZY_FAR:
+		return false
+	var craft := crafts[index]
+	if craft != null and craft.driver == null and craft.global_position.distance_to(spots[index]["position"]) < AWAY:
+		crafts[index] = null
+		_ids[index] = 0
+		craft.queue_free()
+		return true
+	return false

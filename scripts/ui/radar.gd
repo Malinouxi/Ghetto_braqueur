@@ -161,6 +161,10 @@ func _draw_overlay() -> void:
 		var vp := to_radar(Vector2(svc.position.x, svc.position.z))
 		if vp.length() < r - 8.0:
 			draw_service(_overlay, c + vp, svc.kind, 0.85)
+	for spot in world.map.aircraft_spots:
+		var ap := to_radar(Vector2(spot["position"].x, spot["position"].z))
+		if ap.length() < r - 8.0:
+			draw_aircraft_icon(_overlay, c + ap, 0.85)
 	_draw_police(c, r)
 	# Témoins qui courent appeler la police (clignotent).
 	if world.police and int(Time.get_ticks_msec() / 250) % 2 == 0:
@@ -392,6 +396,14 @@ static func draw_shirt_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
 
 
 ## Icône de boutique : sac de courses (supérette) ou hamburger (stand).
+## Un appareil qui attend : un petit avion vu de dessus.
+static func draw_aircraft_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	ci.draw_circle(at, 10.0 * scale, OUTLINE)
+	ci.draw_circle(at, 8.5 * scale, Color(0.35, 0.75, 1.0))
+	for bar: Rect2 in [Rect2(-1.2, -6.0, 2.4, 12.0), Rect2(-6.0, -2.4, 12.0, 2.6), Rect2(-3.0, 3.6, 6.0, 1.8)]:
+		ci.draw_rect(Rect2(at + bar.position * scale, bar.size * scale), Color.WHITE)
+
+
 static func draw_shop_icon(ci: CanvasItem, at: Vector2, superette: bool, scale := 1.0) -> void:
 	var r := 9.0 * scale
 	ci.draw_circle(at, r + 2.0, OUTLINE)

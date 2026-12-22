@@ -27,6 +27,7 @@ const ENTRIES := [
 	[&"superette", "Supérette"],
 	[&"stand", "Stand de bouffe"],
 	[&"station", "Station-service"],
+	[&"appareil", "Hélico ou avion"],
 	[&"a_elle", "Business à elle"],
 	[&"a_vendre", "Business à vendre"],
 	[&"donneur", "Mission à prendre"],
@@ -116,6 +117,8 @@ static func draw_icon(ci: CanvasItem, at: Vector2, key: StringName) -> bool:
 			Radar.draw_gun_icon(ci, at)
 		&"vetements":
 			Radar.draw_shirt_icon(ci, at)
+		&"appareil":
+			Radar.draw_aircraft_icon(ci, at)
 		&"superette", &"stand":
 			Radar.draw_shop_icon(ci, at, key == &"superette")
 		&"station":

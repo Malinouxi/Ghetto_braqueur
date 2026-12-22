@@ -352,6 +352,8 @@ func _draw_map() -> void:
 		_canvas.draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_COLOR)
 	for shop in world.map.shops:
 		Radar.draw_shop(_canvas, to_screen(Vector2(shop.position.x, shop.position.z)), shop, 1.1)
+	for spot in world.map.helipads + world.map.aircraft_spots:
+		Radar.draw_aircraft_icon(_canvas, to_screen(Vector2(spot["position"].x, spot["position"].z)), 1.0)
 	_draw_businesses(font)
 	_draw_garage(font)
 	# Donneurs déjà vus : vifs s'ils ont une mission, pâles sinon.

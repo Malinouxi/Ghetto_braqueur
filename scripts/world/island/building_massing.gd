@@ -41,7 +41,7 @@ func place(gen: IslandGenerator) -> void:
 	var count := map.buildings.size()
 	for i in count:
 		var b := map.buildings[i]
-		if b.base >= 0:
+		if b.base >= 0 or b.kept_clear:
 			continue
 		var zone := map.zones[b.zone_index - 1]
 		var rng := RandomNumberGenerator.new()
