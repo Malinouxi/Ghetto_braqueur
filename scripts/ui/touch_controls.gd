@@ -66,6 +66,12 @@ const FLY_BUTTONS: Array[Dictionary] = [
 ## En vol à deux joysticks : seulement « Sortir », tout en haut.
 const FLY_EXIT_BUTTON: Dictionary = {"action": &"interact", "label": "Sortir", "offset": Vector2(-1.1, -7.0), "scale": 0.8}
 
+## Passagère (Acte 4, 4/6) : elle tire, le reste de l'écran tourne la caméra.
+const RIDE_BUTTONS: Array[Dictionary] = [
+	{"action": &"attack", "label": "Tirer", "offset": Vector2(-1.7, -1.7), "scale": 1.45},
+	{"action": &"interact", "label": "Sortir", "offset": Vector2(-1.1, -7.0), "scale": 0.8},
+]
+
 const STEER_BUTTONS: Array[Dictionary] = [
 	{"action": &"steer_left", "icon": &"left", "offset": Vector2(1.6, -1.5), "scale": 1.3, "left": true},
 	{"action": &"steer_right", "icon": &"right", "offset": Vector2(4.6, -1.5), "scale": 1.3, "left": true},
@@ -73,6 +79,8 @@ const STEER_BUTTONS: Array[Dictionary] = [
 
 ## Vrai en voiture.
 var driving := false
+## Vrai quand quelqu'un conduit pour elle.
+var riding := false
 ## Vrai avec une arme à feu en main (bouton « Viser », « Tirer » au lieu de « Frapper »).
 var armed := false
 ## Vrai au volant d'une dépanneuse, et quand elle remorque.
@@ -115,6 +123,10 @@ static func compute_stick(offset: Vector2, radius: float, deadzone: float) -> Ve
 	return v / length * scaled
 
 
+static func ride_layout() -> Dictionary:
+	return {"buttons": RIDE_BUTTONS.duplicate(), "joystick": false}
+
+
 ## Boutons et joysticks pour un mode et un schéma de conduite (ou de vol) donnés.
 static func layout_for(is_driving: bool, scheme: int, is_armed := false, can_tow := false,
 		is_flying := false, fly_scheme := 0) -> Dictionary:
@@ -151,6 +163,7 @@ func _ready() -> void:
 	EventBus.vehicle_entered.connect(_on_vehicle_entered)
 	EventBus.vehicle_exited.connect(_on_vehicle_exited)
 	EventBus.tow_changed.connect(_on_tow_changed)
+	EventBus.seat_changed.connect(_on_seat_changed)
 	EventBus.interaction_hint_changed.connect(_on_hint)
 	EventBus.player_swimming.connect(_on_swimming)
 	GameState.arsenal.changed.connect(_on_arsenal_changed)
@@ -179,7 +192,13 @@ func _on_vehicle_entered(vehicle: Node3D) -> void:
 	_set_driving(true)
 
 
+func _on_seat_changed(passenger: bool) -> void:
+	riding = passenger
+	_refresh()
+
+
 func _on_vehicle_exited(_vehicle: Node3D) -> void:
+	riding = false
 	tow_truck = false
 	towing = false
 	flying = false
@@ -230,7 +249,7 @@ func _refresh() -> void:
 
 
 func _apply_layout() -> void:
-	var layout := layout_for(driving, Settings.drive_scheme, armed, tow_truck, flying, Settings.fly_scheme)
+	var layout := ride_layout() if riding else layout_for(driving, Settings.drive_scheme, armed, tow_truck, flying, Settings.fly_scheme)
 	_buttons.assign(layout["buttons"])
 	_joystick_enabled = layout["joystick"]
 	_right_stick_enabled = layout.get("right_stick", false)

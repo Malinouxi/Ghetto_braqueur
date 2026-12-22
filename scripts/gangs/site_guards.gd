@@ -43,6 +43,10 @@ var unseen := 0.0
 var strict := false
 var zone := Transform3D.IDENTITY
 var zone_half := Vector2.ZERO
+## Code vestimentaire (Acte 4, 4/6) : dans une de ces tenues, elle passe,
+## tant que `disguise` tient. Vide : ils ne regardent pas ses habits.
+var dress_code: Array[StringName] = []
+var disguise := Disguise.new()
 var _near := false
 
 
@@ -62,6 +66,10 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 		guards.kill_text = "Abattue par l'armée. Le rapport parlera d'un « exercice »."
 		guards.strict = true
 		guards.pace = 0.8
+	elif kind == &"smoking":
+		guards.kill_text = "Abattue par des hommes en smoking. Au moins, c'était habillé."
+		guards.dress_code = [&"serveuse"]
+		guards.pace = 0.5
 	elif kind == &"securite":
 		guards.kill_text = "Abattue par la sécurité privée des Hauts. Ici, même les balles ont un code d'accès."
 		guards.pace = 0.4
@@ -82,7 +90,7 @@ static func create_site(world: IslandWorld, site_name: String, points: Array, ya
 ## marine. Sécurité privée : chemise sable, pantalon noir, lunettes noires.
 ## Contrebandiers (Islet) : débardeur ou chemise à fleurs, short.
 ## Tenues de guard_look (les autres sont des styles de CharacterLook.random).
-const UNIFORMS: Array[StringName] = [&"vigile", &"securite", &"contrebandier", &"soldat"]
+const UNIFORMS: Array[StringName] = [&"vigile", &"securite", &"contrebandier", &"soldat", &"smoking"]
 ## Treillis des soldats de la base militaire.
 const OLIVE := Color(0.33, 0.38, 0.24)
 
@@ -105,6 +113,18 @@ static func guard_look(rng: RandomNumberGenerator, kind := &"vigile") -> Charact
 		l.colors[S.TOP] = Color(0.12, 0.12, 0.13) if l.top == &"debardeur" else Color(0.85, 0.3, 0.15)
 		l.colors[S.BOTTOM] = Color(0.35, 0.3, 0.22)
 		l.colors[S.HAT] = Color(0.2, 0.25, 0.15)
+		return l
+	if kind == &"smoking":
+		# Les gorilles de Don Fortuna un soir de fête : smoking noir, plastron
+		# blanc, lunettes noires.
+		l.body = &"costaud"
+		l.top = &"veste"
+		l.glasses = true
+		if l.hair in [&"long", &"permanente", &"afro", &"mulet"]:
+			l.hair = &"court"
+		l.colors[S.TOP] = Color(0.07, 0.07, 0.09)
+		l.colors[S.BOTTOM] = BLACK
+		l.colors[S.EXTRA] = Color(0.96, 0.96, 0.95)
 		return l
 	if kind == &"soldat":
 		# Soldats de la base Punta Pólvora : treillis olive, casquette, moustache.
@@ -162,6 +182,8 @@ func _physics_process(delta: float) -> void:
 		_replace_dead(p)
 		return
 	super._physics_process(delta)
+	if not dress_code.is_empty():
+		_watch_disguise(delta)
 	if hostile:
 		unseen = 0.0 if _any_sees() else unseen + delta
 		var gone := _player == null or _player.is_dead() or _player.is_arrested()
@@ -192,7 +214,40 @@ func _update_sight() -> void:
 	aggro_range = ARMED_RANGE if _armed() else 0.0
 	if strict and in_zone(_heroine):
 		aggro_range = STRICT_RANGE
+	if is_fooled():
+		aggro_range = 0.0
 	super._update_sight()
+
+
+## Ils la prennent pour une employée.
+func is_fooled() -> bool:
+	return not dress_code.is_empty() and not disguise.blown and not hostile and Disguise.fits(dress_code)
+
+
+## Leurs soupçons, tant qu'elle est déguisée à portée de vue.
+func _watch_disguise(delta: float) -> void:
+	if _player == null or not is_fooled():
+		return
+	var her := _player.global_position
+	var seen := false
+	var close := INF
+	for g in members:
+		if not is_instance_valid(g) or not g.alive or not g.sees:
+			continue
+		var to := her - g.global_position
+		var d := Vector2(to.x, to.z).length()
+		if d > Disguise.NOTICE:
+			continue
+		var forward := -g.global_basis.z
+		if d > 1.5 and Vector3(forward.x, 0, forward.z).normalized().dot(Vector3(to.x, 0, to.z) / d) < Disguise.CONE:
+			continue
+		seen = true
+		close = minf(close, d)
+	var v := _player.velocity
+	var in_air := _player.vehicle == null and not _player.is_swimming() and not _player.is_climbing() and not _player.is_on_floor()
+	if disguise.step(delta, seen, close, Vector2(v.x, v.z).length(), in_air, _armed()):
+		EventBus.toast_requested.emit("Démasquée ! « C'est la Chispa ! »")
+		provoke()
 
 
 ## `p` est dans la zone interdite (partout si elle n'a pas de taille).
@@ -225,6 +280,7 @@ func _armed() -> bool:
 
 func calm() -> void:
 	hostile = false
+	disguise.reset()
 	unseen = 0.0
 	for g in members:
 		if is_instance_valid(g):

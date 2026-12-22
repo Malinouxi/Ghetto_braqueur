@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_meet.gd" id="s_meet"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_cover.gd" id="s_cover"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="s_lose"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_meet")
+role = &"tireur"
+place = "Commissariat"
+offset = Vector3(-6, 0, -5)
+pose = 0
+text = "Trouve El Mudo devant le commissariat"
+talk = PackedStringArray("marisol|El Mudo ? Lebœuf dit que tu es le meilleur.", "mudo|...", "marisol|Le quai du port. Des Barracudas. Tu te mets en hauteur, je les réveille.", "mudo|...", "marisol|J'ai l'impression qu'on se comprend.")
+lines = PackedStringArray("leboeuf|Il est devant, contre le mur. Si, il y a quelqu'un. Regarde mieux.")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_cover")
+place = "Quai du cargo"
+count = 8
+crew = &"barracudas"
+style = &"barracudas"
+open_ground = true
+checkpoint = true
+text = "Élimine les Barracudas du quai"
+lines = PackedStringArray("mudo|(au bipeur) ...", "marisol|Je prends ça pour un « prêt ».")
+provoke_lines = PackedStringArray("barracuda|(à la radio) D'où ça tire ?! D'OÙ ÇA TIRE ?!")
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("s_lose")
+text = "Sème la police si elle arrive"
+
+[resource]
+script = ExtResource("1_data")
+id = &"leboeuf_4"
+title = "Le tireur"
+giver = &"leboeuf"
+act = 4
+pitch = "Un tireur ? J'ai eu le meilleur de la brigade. El Mudo. Quarante missions, quarante réussites, zéro rapport écrit. Zéro mot, d'ailleurs. Je l'ai viré pour paresse administrative. Il y a des Barracudas sur le quai qui m'agacent : emmène-le, tu verras."
+intro = PackedStringArray("marisol|Il ne parle pas du tout ?", "leboeuf|Une fois, en 1979. Il a dit « attention ». Personne n'a compris.")
+outro = PackedStringArray("marisol|Je n'ai même pas vu d'où tu tirais.", "mudo|...", "marisol|Tu viens à une fête chez Don Fortuna ?", "mudo|... .", "leboeuf|Il a hoché la tête ? Il t'adore. Il t'attendra à la planque. Ne cherche pas à discuter.")
+steps = [SubResource("e0"), SubResource("e1"), SubResource("e2")]
+reward = 5500
+requires = Array[StringName]([&"enzo_4"])

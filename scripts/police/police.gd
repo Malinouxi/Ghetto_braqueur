@@ -181,6 +181,9 @@ func _chance(ped: Pedestrian, kind: StringName) -> float:
 
 
 func _start_call(ped: Pedestrian, crime: Array, seen_at: Vector3) -> bool:
+	# Luz est dans le coin : plus une cabine ne marche.
+	if Squad.jams(ped.global_position):
+		return false
 	var booth := find_booth(ped.global_position)
 	if booth < 0:
 		return false

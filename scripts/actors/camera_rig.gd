@@ -271,6 +271,17 @@ func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
 			# Elle revient derrière le véhicule en douceur.
 			_idle_time = recenter_delay + 0.01
 		return
+	# Passagère (Acte 4, 4/6) : sans geste, elle regarde ce qui la menace.
+	var rider := get_parent() as Player
+	if rider and rider.is_passenger() and _idle_time > recenter_delay:
+		var foe := rider.combat.target()
+		if foe and bool(foe.call(&"is_threat")):
+			var to := foe.global_position - vehicle.global_position
+			var k := 1.0 - exp(-4.0 * delta)
+			yaw = lerp_angle(yaw, atan2(-to.x, -to.z), k)
+			pitch = lerpf(pitch, deg_to_rad(vehicle_pitch_deg), k)
+			camera.fov = lerpf(camera.fov, base_fov, 1.0 - exp(-2.0 * delta))
+			return
 	# Sans geste du joueur, la caméra revient derrière le véhicule (derrière
 	# l'hélicoptère dès qu'il tourne : il se tourne là où on pousse).
 	var moving := absf(vehicle.speed) > 2.0

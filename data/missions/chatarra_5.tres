@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_meet.gd" id="s_meet"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_interior.gd" id="s_in"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_meet")
+role = &"pirate"
+place = "Arcade Galaxia"
+offset = Vector3(0, 0, 3)
+text = "Trouve Luz devant l'Arcade Galaxia"
+talk = PackedStringArray("luz|Tu bouches mon signal.", "marisol|C'est toi, Luz ? La pirate ?", "luz|C'était. Les flics ont saisi Rosita. Mon Minitel. Elle est aux scellés, toute seule, à côté d'une chaussure.", "marisol|Je vais te la chercher.", "luz|Si elle clignote, ne réponds pas. Elle boude.")
+lines = PackedStringArray("chatarra|Elle vit à l'arcade. Cherche les cheveux verts.")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_in")
+building = &"commissariat"
+spot = "scelles"
+work_time = 6.0
+alarm_stars = 2
+checkpoint = true
+text = "Reprends le Minitel aux scellés du commissariat"
+enter_text = "Entre au commissariat."
+work_text = "Aux scellés : trouve Rosita, le Minitel"
+out_text = "Ressors du commissariat avec Rosita."
+done_toast = "Un Minitel beige, un autocollant « 3615 LUZ ». Et l'alarme."
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("s_meet")
+role = &"pirate"
+place = "Arcade Galaxia"
+offset = Vector3(0, 0, 3)
+checkpoint = true
+clears_wanted = true
+clear_toast = "Luz a piraté le standard : la police cherche désormais un camion de glaces."
+text = "Rapporte Rosita à Luz, flics aux fesses ou pas"
+talk = PackedStringArray("luz|Rosita ! ... Attends. Trois secondes. Tu avais la police derrière ?", "marisol|Un peu.", "luz|Plus maintenant.")
+lines = PackedStringArray("luz|(au bipeur) N'essaie pas de les semer. Viens. Je m'en occupe.")
+
+[resource]
+script = ExtResource("1_data")
+id = &"chatarra_5"
+title = "La pirate"
+giver = &"chatarra"
+act = 4
+pitch = "Des caméras chez Fortuna, il y en a plus que de meubles. Moi, je sais les démonter. Elle, elle sait leur parler. Luz. Elle a piraté la météo l'an dernier : il a neigé dans le journal. La police lui a pris son Minitel. Sans lui, elle est triste et légale."
+intro = PackedStringArray("marisol|Une gamine avec un téléphone à clavier.", "chatarra|Elle a coupé le courant du casino depuis une cabine, Chispa. Pour gagner un pari avec elle-même.")
+outro = PackedStringArray("luz|Tu m'as ramené Rosita. Je t'aime bien. Ton dossier de police, il est maintenant au nom de Julio Iglesias.", "marisol|Je prépare une fête chez Don Fortuna.", "luz|Je sais. Je lis ses télécopies. Il commande beaucoup de crevettes.", "chatarra|Elle t'attendra près de la planque. Il y a une prise.")
+steps = [SubResource("e0"), SubResource("e1"), SubResource("e2")]
+reward = 5000
+requires = Array[StringName]([&"enzo_4"])

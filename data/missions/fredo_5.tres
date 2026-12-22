@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_meet.gd" id="s_meet"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_ride.gd" id="s_ride"]
+[ext_resource type="Resource" path="res://data/vehicles/vendetta_turbo.tres" id="m_car"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_meet")
+role = &"chauffeuse"
+place = "Centre-ville"
+offset = Vector3(-14, 0, 14)
+pose = 0
+text = "Trouve Concha au centre-ville"
+talk = PackedStringArray("concha|Tu es en retard. Moi, jamais.", "marisol|Concha ? Il paraît que tu conduis vite.", "concha|Je conduis à l'heure. C'est l'horaire qui est lent.", "marisol|Il y a deux berlines noires au bout de la rue. Elles sont pour moi.", "concha|Monte à droite. Prends la mitraillette dans la boîte à gants. Et tiens la barre.")
+lines = PackedStringArray("fredo|Elle traîne au centre-ville, près de son ancien arrêt. Elle le regarde comme on regarde un ex.")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_ride")
+model = ExtResource("m_car")
+paint = Color(0.95, 0.72, 0.15, 1)
+place = "Port"
+waves = 4
+at_once = 2
+checkpoint = true
+text = "Concha conduit jusqu'au port : tire !"
+lines = PackedStringArray("concha|Prochain arrêt : le port. Les passagers sont priés de tirer par la fenêtre.", "marisol|Ils nous collent !", "concha|Alors décolle-les. Moi, j'ai un horaire.")
+arrive_toast = "Terminus : le port. Concha a composté ton ticket."
+
+[resource]
+script = ExtResource("1_data")
+id = &"fredo_5"
+title = "La chauffeuse"
+giver = &"fredo"
+act = 4
+pitch = "Pour ta fête chez Fortuna, il te faut quelqu'un au volant. J'ai mieux qu'un pilote : Concha « la Flèche », conductrice d'autobus. Virée pour excès de vitesse. Avec les passagers. Elle avait douze minutes d'avance sur l'horaire du lendemain."
+intro = PackedStringArray("marisol|Une chauffeuse de bus. Pour fuir la mafia.", "fredo|Elle n'a jamais manqué un arrêt, sobrina. C'est les arrêts qui l'ont manquée.")
+outro = PackedStringArray("concha|Ligne 4, Casino, Port, correspondance avec l'enfer. Trois minutes d'avance.", "marisol|Tu es engagée.", "concha|Je sais. J'ai déjà réglé le siège.", "fredo|Elle t'attendra à la planque, sobrina. Elle est garée en double file. Par principe.")
+steps = [SubResource("e0"), SubResource("e1")]
+reward = 5000
+requires = Array[StringName]([&"enzo_4"])

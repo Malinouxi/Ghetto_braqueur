@@ -28,7 +28,13 @@ const CATALOG := {
 	&"miami": ["Costume Miami blanc", 1200, "« Les manches se retroussent, ma chère. Se retroussent ! »"],
 	&"diva": ["Diva de telenovela", 1500, "« Une perruque platine. Pleurez sur commande et tout est pardonné. »"],
 	&"golf": ["Golfeuse du dimanche", 650, "« Ce pantalon devrait être un délit. Il est en promotion. »"],
+	# Pas en vente : donnée par « La serveuse » (Acte 4, 4/6).
+	&"serveuse": ["Serveuse « La Gamba Feliz »", 0, "« Le sourire est en supplément. »"],
 }
+
+
+## Données par une mission, jamais en vente.
+const GIFTS: Array[StringName] = [&"serveuse"]
 
 
 static func current() -> StringName:
@@ -77,6 +83,22 @@ static func buy_and_wear(id: StringName) -> String:
 		GameState.flags[OWNED_FLAG] = list
 	var said := wear(id)
 	return said if not said.is_empty() else (CATALOG[id][2] as String)
+
+
+## La police oublie cette tenue (uniforme propre, sorti du pressing).
+static func clean(id: StringName) -> void:
+	var burned: Dictionary = (GameState.flags.get(BURNED_FLAG, {}) as Dictionary).duplicate()
+	burned.erase(String(id))
+	GameState.flags[BURNED_FLAG] = burned
+
+
+## Une tenue offerte : à elle (sans la porter).
+static func give(id: StringName) -> void:
+	if not CATALOG.has(id) or has(id):
+		return
+	var list: Array = (GameState.flags.get(OWNED_FLAG, []) as Array).duplicate()
+	list.append(String(id))
+	GameState.flags[OWNED_FLAG] = list
 
 
 ## Enfile une tenue à elle. Renvoie ce qu'il se passe avec la police, ou "".
@@ -167,6 +189,12 @@ static func look(id: StringName) -> CharacterLook:
 			_cap(l, &"casquette", Color(0.97, 0.97, 0.95))
 			l.motif = M.STRIPES
 			l.colors[S.EXTRA] = Color(0.95, 0.95, 0.93)
+		&"serveuse":
+			# Chemisier blanc, gilet et jupe noirs, chignon, nœud papillon.
+			_dress(l, &"veste", &"jupe", Color(0.1, 0.09, 0.11), Color(0.1, 0.09, 0.11), Color(0.06, 0.05, 0.06))
+			l.hair = &"chignon"
+			l.earrings = false
+			l.colors[S.EXTRA] = Color(0.97, 0.97, 0.96)
 	return l
 
 

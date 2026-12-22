@@ -30,6 +30,8 @@ const MATE_ACCURACY := Vector2(0.6, 0.2)
 ## Une balle de Requin sur deux vise un équipier plus proche qu'elle.
 const DECOY_CHANCE := 0.5
 const DECOY_DAMAGE := 9.0
+## Luz brouille caméras et cabines à moins de ça (m).
+const JAM_RANGE := 60.0
 ## Un corps d'équipier reste tant de secondes.
 const BODY_TIME := 30.0
 
@@ -87,6 +89,10 @@ static func door_position(v: Vehicle, place: int) -> Vector3:
 ## Sa place à lui dans cette voiture, ou −1 (pleine).
 func free_seat(v: Vehicle, mate: Follower) -> int:
 	var total := seats(v.data)
+	if mate.role == Specialists.CHAUFFEUSE and total > 0:
+		return 0
+	if specialist(Specialists.CHAUFFEUSE) and not specialist(Specialists.CHAUFFEUSE).waiting:
+		return 1 if total > 1 else -1
 	if mate.slot < total:
 		return mate.slot
 	var used := {}
@@ -129,6 +135,38 @@ func followers() -> Array[Follower]:
 		if is_instance_valid(g) and g.alive:
 			out.append(g as Follower)
 	return out
+
+
+## La recrue spéciale de ce rôle, si elle est de la partie (ou null).
+func specialist(role: StringName) -> Follower:
+	for f in followers():
+		if f.role == role:
+			return f
+	return null
+
+
+func add_specialist(role: StringName, at: Vector3, heading := 0.0) -> Follower:
+	var f := add_mate(Specialists.look(role), at, heading)
+	f.set_role(role)
+	return f
+
+
+## Concha, assise à côté d'elle dans `v` (elle peut prendre le volant), ou null.
+func driver_aboard(v: Vehicle) -> Follower:
+	var f := specialist(Specialists.CHAUFFEUSE)
+	return f if f and f.car == v and f.seat == 0 and not v is Aircraft and not v.data.straddled() else null
+
+
+func is_chauffeur(f: Follower) -> bool:
+	return _player != null and _player.chauffeur != null and _player.chauffeur.visual == f.visual
+
+
+## Luz est assez près de `at` : caméras aveugles, cabines muettes.
+static func jams(at: Vector3) -> bool:
+	if current == null or not is_instance_valid(current):
+		return false
+	var luz := current.specialist(Specialists.PIRATE)
+	return luz != null and luz.global_position.distance_to(at) < JAM_RANGE
 
 
 func size() -> int:
@@ -237,6 +275,10 @@ func _lose(f: Follower) -> void:
 	members.erase(f)
 	_down.append(f)
 	_down_time.append(BODY_TIME)
+	if f.role != &"":
+		Specialists.hurt(f.role)
+		EventBus.toast_requested.emit(Specialists.ROLES[f.role]["hurt"])
+		return
 	EventBus.toast_requested.emit(DEATH_LINES[_rng.randi() % DEATH_LINES.size()] % f.mate_name)
 
 
@@ -284,7 +326,7 @@ func _pick_targets() -> void:
 			enemies.append(node as Node3D)
 	for f in mates:
 		f.target = null
-		var best := Follower.FIRE_RANGE
+		var best := f.fire_range()
 		var eye := f.global_position + Vector3.UP * 1.5
 		for e in enemies:
 			var d := e.global_position.distance_to(f.global_position)
@@ -298,6 +340,9 @@ func shoot(f: Follower, target: Node3D) -> void:
 	var muzzle := f.muzzle()
 	var aim: Vector3 = target.call(&"aim_point") if target.has_method(&"aim_point") else target.global_position + Vector3.UP * 1.2
 	var d := muzzle.distance_to(aim)
+	if f.role == Specialists.TIREUR:
+		Marksman.snipe(_fx, self, muzzle, target, Marksman.AIM, _rng)
+		return
 	var chance := lerpf(MATE_ACCURACY.x, MATE_ACCURACY.y, clampf(d / Follower.FIRE_RANGE, 0.0, 1.0))
 	var weapon := WeaponCatalog.find(Gangster.GUN)
 	var dir := (aim - muzzle).normalized()

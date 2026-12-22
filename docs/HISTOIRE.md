@@ -106,6 +106,9 @@ Marisol travaille pour Fortuna : casino, golf, villas, vols de contrebande depui
 Enzo lui fait une cour désastreuse ; elle en profite pour entrer dans le cercle du Don.
 **Twist** : Fortuna, qui la trouve trop ambitieuse, tente de la faire abattre pendant une
 partie de golf (par hélicoptère).
+**L'équipe** : Concha, chauffeuse de bus trop rapide ; Luz, pirate au Minitel (« Rosita ») ; El
+Mudo, tireur qui ne dit jamais rien. Avec Chucho, elle vole les invitations du traiteur et
+repère le yacht, déguisée en serveuse.
 **Finale** : la fête sur *La Dolce Mafia*. Marisol élimine le Don et devient **la Marraine**.
 Elle rachète la villa sur la falaise… et le panneau publicitaire.
 

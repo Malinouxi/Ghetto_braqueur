@@ -34,6 +34,8 @@ var target: Node3D
 ## La voiture où il est assis, et sa place (−1 : à pied).
 var car: Vehicle
 var seat := -1
+## Son talent (Specialists : chauffeuse, pirate, tireur) ; vide : un gars du coin.
+var role: StringName
 var _car_id := 0
 var _spot_cd := 0.0
 var _spot_choice := 0
@@ -48,12 +50,38 @@ func setup_mate(new_squad: Squad, look: CharacterLook, at: Vector3, heading: flo
 	visual.name = new_name
 
 
+## Fusil à lunette (El Mudo) : plus loin, plus lent, plus fort ; à l'affût
+## (« Reste ici »), encore plus loin.
+const SNIPER_RANGE := 48.0
+const SNIPER_WAITING := 75.0
+const SNIPER_EVERY := Vector2(2.2, 3.0)
+
+
+func set_role(new_role: StringName) -> void:
+	role = new_role
+	mate_name = Specialists.title(role)
+	name = "Recrue_%s" % role
+	if role == Specialists.TIREUR:
+		gun.mesh = WeaponModel.mesh(Marksman.RIFLE)
+
+
+func fire_range() -> float:
+	if role != Specialists.TIREUR:
+		return FIRE_RANGE
+	return SNIPER_WAITING if waiting else SNIPER_RANGE
+
+
 func squad() -> Squad:
 	return crew as Squad
 
 
 func seated() -> bool:
 	return seat >= 0
+
+
+## Au volant pour elle (Concha).
+func driving() -> bool:
+	return car != null and squad().is_chauffeur(self)
 
 
 # --- Cible -------------------------------------------------------------------------
@@ -155,10 +183,10 @@ func _spot_options(facing: Vector3, side: Vector3) -> Array[Vector3]:
 ## Il tire s'il a une cible, sinon il va à `spot` (et regarde `look_at`).
 func _shoot_or_move(spot: Vector3, speed: float, delta: float, may_shoot: bool, stop: float,
 		look_at := Vector3.INF, avoid := true) -> void:
-	if is_instance_valid(target) and _flat_distance(target.global_position) < FIRE_RANGE:
+	if is_instance_valid(target) and _flat_distance(target.global_position) < fire_range():
 		state = State.ATTACK
 		_face(target.global_position)
-		visual.set_pose(CharacterVisual.Pose.AIM_ONE)
+		visual.set_pose(CharacterVisual.Pose.AIM_TWO if role == Specialists.TIREUR else CharacterVisual.Pose.AIM_ONE)
 		_fire(may_shoot)
 		# Trop loin d'elle : il la suit quand même, en visant.
 		if _flat_distance(spot) > RUN_FROM * 2.0 and speed > 0.0:
@@ -178,6 +206,10 @@ func _fire(may_shoot: bool) -> void:
 	shots += 1
 	visual.recoil()
 	squad().shoot(self, target)
+	if role == Specialists.TIREUR:
+		shots = 0
+		shot_cd = randf_range(SNIPER_EVERY.x, SNIPER_EVERY.y)
+		return
 	if shots >= BURST:
 		shots = 0
 		shot_cd = randf_range(0.9, 1.5)
@@ -227,7 +259,7 @@ func _step_seated(delta: float) -> void:
 	shot_cd -= delta
 	visual.animate(delta, 0.0)
 	# Par la fenêtre : il tire sur ce qui les attaque.
-	if is_instance_valid(target) and target.global_position.distance_to(global_position) < FIRE_RANGE:
+	if is_instance_valid(target) and target.global_position.distance_to(global_position) < fire_range() and not driving():
 		_fire(true)
 
 

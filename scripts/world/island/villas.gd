@@ -211,20 +211,22 @@ static func _cells(frame: Transform3D, center: Vector3, size: Vector2) -> Array[
 ## Postes des vigiles de la sécurité privée (pour SiteGuards).
 ## La villa du cambriolage (J8) : celle à piscine la plus proche du lieu
 ## « Les Hauts » (toujours la même) ; -1 s'il n'y en a pas.
-static func heist_villa(island: IslandMap) -> int:
+## `rank` : 0 = la villa du juge, 1 = la suivante (les invitations du Don).
+static func heist_villa(island: IslandMap, rank := 0) -> int:
 	var l := island.landmark("Les Hauts")
 	var near: Vector3 = l["position"] if not l.is_empty() else Vector3.ZERO
-	var best := -1
-	var best_d := INF
+	var options: Array = []
 	for i in island.villas.size():
 		var villa: Dictionary = island.villas[i]
-		if not villa.has("pool"):
-			continue
-		var d := (villa["gate"] as Transform3D).origin.distance_to(near)
-		if d < best_d:
-			best_d = d
-			best = i
-	return best
+		if villa.has("pool"):
+			options.append([(villa["gate"] as Transform3D).origin.distance_to(near), i])
+	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return options[rank][1] if rank < options.size() else -1
+
+
+## Rang d'une villa de mission : « villa:juge », « villa:traiteur ».
+static func rank_of(owner: String) -> int:
+	return 1 if owner == "traiteur" else 0
 
 
 ## Où tout se passe dans la villa du cambriolage : "gate" (dehors, devant le
@@ -261,6 +263,10 @@ static func heist_spots(island: IslandMap, index: int) -> Dictionary:
 		"posts": posts,
 		"yaws": yaws,
 		"center": at.call(0.0, hz + garden.depth * 0.5),
+		"cameras": [
+			Transform3D(frame.basis * Basis(Vector3.UP, PI + side * 0.45), at.call(side * 2.2, hz + 0.25) + Vector3.UP * 2.9),
+			Transform3D(frame.basis * Basis(Vector3.UP, PI), at.call(side * minf(2.6, garden.half_width - 0.8), hz + garden.depth + 0.35) + Vector3.UP * 2.7),
+		],
 	}
 
 

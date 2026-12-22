@@ -144,7 +144,8 @@ func _physics_process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player") as Player
 	var v: Vehicle = player.vehicle if player else null
 	camera = player.camera_rig if player else null
-	if v and not watches(v):
+	# Passagère, les cascades sont à Concha.
+	if v and (not watches(v) or player.is_passenger()):
 		v = null
 	if v != _vehicle:
 		if _vehicle != null and multiplier > 0:

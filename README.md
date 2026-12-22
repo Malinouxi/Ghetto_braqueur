@@ -99,6 +99,14 @@ Ce que le joueur a demandé après la 1.7.
 - **Son équipe** : « Recruter » un de ses gars en rose (deux au plus). Ils la suivent, montent
   dans sa voiture, tirent sur ce qui l'attaque, prennent des balles à sa place. « Reste ici /
   Suis-moi ». Tué : perdu.
+- **L'équipe de braquage** (acte 4, après la partie de golf) : trois recrues, une mission
+  chacune, puis elles attendent près de la planque. **Concha** prend le volant (bouton
+  « CONCHA, AU VOLANT ! ») : elle tire par la fenêtre, à 360°. **Luz** coupe les caméras et les
+  cabines autour d'elles. **El Mudo** touche de très loin, surtout avec « Reste ici ».
+  Abattues, elles reviennent le lendemain.
+- **Préparer la fête** (Chucho, la nuit) : « Les invitations », dans la villa du traiteur,
+  entre deux caméras ; « La serveuse », à bord de *La Dolce Mafia*, déguisée : marcher,
+  sourire, ne pas courir, ne pas sortir d'arme.
 - **L'élection du Maire Probité** (acte 3, après la bijouterie, devant la mairie) :
   « Affiches », « Le caniche », « Bourrage d'urnes », « Le débat ». Élu : amendes et hôpital
   à moitié prix, la police cherche moins large.

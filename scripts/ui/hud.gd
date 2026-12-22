@@ -69,6 +69,7 @@ var _weapon_text := ""
 var _job: Button
 ## Hydrauliques (Bitume 3/6) : la caisse saute.
 var _hop: Button
+var _swap: Button
 ## Autoradio (Cabines 2/6) : change de chanson.
 var _radio: Button
 ## Bouton du nitro (Bitume 4/6) : charges qui restent.
@@ -366,6 +367,20 @@ func _build_weapon() -> void:
 	_radio.pressed.connect(_on_radio_pressed)
 	_radio.add_to_group(TouchControls.BLOCKER_GROUP)
 	add_child(_radio)
+	# L'équipe (Acte 4, 4/6) : Concha prend le volant, ou le rend.
+	_swap = _hop.duplicate(0) as Button
+	_swap.name = "Volant"
+	_swap.offset_top = 400
+	_swap.offset_bottom = 456
+	_swap.offset_left = -470
+	_swap.offset_right = -190
+	_swap.add_theme_font_size_override("font_size", 20)
+	_swap.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3))
+	_swap.add_theme_color_override("font_hover_color", Color(1.0, 0.8, 0.3))
+	_swap.visible = false
+	_swap.pressed.connect(_on_swap_pressed)
+	_swap.add_to_group(TouchControls.BLOCKER_GROUP)
+	add_child(_swap)
 	_marker = Control.new()
 	_marker.name = "Cible"
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -405,12 +420,18 @@ func _update_job() -> void:
 		var race := Race.button_for(_vehicle)
 		if race:
 			text = race.button_text(_vehicle)
-	if _vehicle == null:
-		# À pied, l'arme est à cette place.
+	var p := _player() if _vehicle else null
+	var rider := p != null and p.is_passenger()
+	if _vehicle == null or rider:
+		# À pied (ou passagère), l'arme est à cette place.
 		text = ""
 	_job.text = text
 	_job.visible = not text.is_empty()
-	_hop.visible = _vehicle != null and _vehicle.tuning != null and _vehicle.tuning.hydraulics
+	_swap.visible = p != null and (not p.chauffeur.locked if rider \
+			else Squad.current != null and Squad.current.driver_aboard(_vehicle) != null)
+	if _swap.visible:
+		_swap.text = "JE REPRENDS LE VOLANT" if rider else "CONCHA, AU VOLANT !"
+	_hop.visible = _vehicle != null and not rider and _vehicle.tuning != null and _vehicle.tuning.hydraulics
 	_radio.visible = MusicDirector.radio_in(_vehicle) and not Collection.songs_unlocked().is_empty()
 	if _radio.visible:
 		_radio.text = Collection.radio_text()
@@ -428,6 +449,13 @@ func _on_radio_pressed() -> void:
 	show_toast("Radio : %s" % ("la musique de l'île" if next == &"" else Collection.song_title(next)))
 
 
+func _on_swap_pressed() -> void:
+	var p := _player()
+	if p:
+		p.swap_seats()
+	_update_job()
+
+
 func _on_hop_pressed() -> void:
 	if _vehicle:
 		_vehicle.hop()
@@ -435,7 +463,7 @@ func _on_hop_pressed() -> void:
 
 func _on_weapon_pressed() -> void:
 	var p := _player()
-	if p and p.combat and p.vehicle == null and not p.is_down():
+	if p and p.combat and (p.vehicle == null or p.is_passenger()) and not p.is_down():
 		p.combat.cycle_weapon()
 
 
@@ -455,7 +483,7 @@ static func weapon_text(arsenal: Arsenal, reloading: bool) -> String:
 func _update_combat() -> void:
 	var p := _player()
 	var combat := p.combat if p else null
-	_weapon.visible = combat != null and p.vehicle == null
+	_weapon.visible = combat != null and (p.vehicle == null or p.is_passenger())
 	if combat:
 		var text := weapon_text(GameState.arsenal, combat.reloading > 0.0)
 		if text != _weapon_text:

@@ -63,6 +63,12 @@ const PATHS: Array[String] = [
 	"res://data/missions/enzo_2.tres",
 	"res://data/missions/enzo_3.tres",
 	"res://data/missions/enzo_4.tres",
+	# Acte 4 (4/6) : l'équipe de braquage, et la fête à préparer.
+	"res://data/missions/fredo_5.tres",
+	"res://data/missions/chatarra_5.tres",
+	"res://data/missions/leboeuf_4.tres",
+	"res://data/missions/chucho_8.tres",
+	"res://data/missions/chucho_9.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -162,6 +168,12 @@ const SPEAKERS := {
 	&"paparazzi": {"name": "Un paparazzi", "color": Color(0.95, 0.9, 0.7)},
 	&"serveur": {"name": "Le serveur", "color": Color(0.85, 0.85, 0.9)},
 	&"critique": {"name": "Gaston Fourchette", "color": Color(0.9, 0.9, 0.9)},
+	# Acte 4 (4/6) : l'équipe de braquage, et les gens du yacht.
+	&"concha": {"name": "Concha", "color": Color(1.0, 0.78, 0.3)},
+	&"luz": {"name": "Luz", "color": Color(0.35, 1.0, 0.75)},
+	&"mudo": {"name": "El Mudo", "color": Color(0.8, 0.78, 0.6)},
+	&"garde": {"name": "Un garde du yacht", "color": Color(0.8, 0.8, 0.85)},
+	&"cuistot": {"name": "Le cuistot", "color": Color(1.0, 0.85, 0.7)},
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
 	&"requin": {"name": "Un Requin", "color": Color(0.3, 0.7, 1.0)},

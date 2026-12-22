@@ -16,6 +16,8 @@ static var _mesh: ArrayMesh
 
 var armed := false
 var broken := false
+## Coupée à distance (Luz, « Les invitations »).
+var jammed := false
 var _head: MeshInstance3D
 
 
@@ -32,7 +34,7 @@ func _ready() -> void:
 
 ## Elle est dans le champ, et rien entre l'objectif et elle.
 func sees(at: Vector3) -> bool:
-	if broken:
+	if broken or jammed or Squad.jams(global_position):
 		return false
 	var to := at + Vector3.UP * 1.2 - global_position
 	var d := to.length()

@@ -154,7 +154,7 @@ func test_every_outfit_is_sold_and_different() -> void:
 	for id: StringName in Outfits.CATALOG:
 		var l := Outfits.look(id)
 		looks["%s%s%s" % [l.mesh_key(), l.colors[CharacterLook.Slot.TOP], l.colors[CharacterLook.Slot.BOTTOM]]] = true
-		if id != Outfits.DEFAULT:
+		if id != Outfits.DEFAULT and not Outfits.GIFTS.has(id):
 			assert_true(sold.has(id), "en vente : %s" % id)
 	assert_eq(looks.size(), Outfits.CATALOG.size(), "toutes différentes")
 

@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="s_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_villa.gd" id="s_villa"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="s_lose"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_goto")
+place = "villa:traiteur"
+radius = 3.0
+no_wanted = true
+wanted_text = "Sème les flics : le traiteur est très à cheval sur les entrées."
+text = "Va à la villa du traiteur, dans Les Hauts."
+lines = PackedStringArray("chucho|Deux caméras : une sur la façade, une au portail. Elles tournent la tête. Passe quand elles regardent ailleurs.")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_villa")
+owner = "traiteur"
+cameras = true
+checkpoint = true
+loot = 0
+drill_time = 7.0
+text = "Vole les invitations"
+safe_text = "Perce le coffre de la terrasse, sans vigile ni caméra sur le dos"
+alarm_text = "Perce le coffre, vite : tout le quartier est réveillé !"
+out_text = "File avec les invitations !"
+kill_text = "Abattue pour des petits fours. Il en restait."
+open_toast = "Douze invitations gaufrées et la recette des crevettes. Tu gardes la recette."
+lost_text = "La villa a disparu. Le traiteur aussi a de bons avocats."
+lines = PackedStringArray("marisol|Le coffre est sur la terrasse. Ils font tous ça ?", "chucho|C'est la mode des Hauts. Le coffre, c'est le nouveau nain de jardin.")
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("s_lose")
+text = "Sème la police avec les invitations"
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("s_goto")
+place = "Planque (Ghetto)"
+radius = 5.0
+checkpoint = true
+no_wanted = true
+wanted_text = "Sème les flics avant de rentrer à la planque."
+text = "Rapporte les invitations à la planque."
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_8"
+title = "Les invitations"
+giver = &"chucho"
+act = 4
+pitch = "J'ai trouvé, cousine ! La fête, c'est samedi, sur le yacht. « Fiesta Blanca ». Et les invitations sont dans le coffre du traiteur du Don, dans sa villa des Hauts. Il a des vigiles et des caméras. Pour protéger des petits fours ! De nuit, sans te faire voir, et on y va. Enfin, tu y vas."
+intro = PackedStringArray("marisol|Des caméras pour un traiteur.", "chucho|Sa recette de crevettes vaut une fortune, Marisol. LITTÉRALEMENT.")
+outro = PackedStringArray("chucho|« Don Salvatore Fortuna a le plaisir de convier... » Il y a une crevette en relief. En RELIEF, cousine.", "marisol|Regarde la liste. Les invités sont fouillés, photographiés, présentés au Don.", "chucho|Ah. Et il te croit... morte d'un golf.", "marisol|Il y a une ligne en bas. « Extras : une serveuse, vingt heures. » Personne ne regarde les serveuses.")
+steps = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3")]
+reward = 6000
+requires = Array[StringName]([&"enzo_4"])
+hours = Vector2(21, 5)

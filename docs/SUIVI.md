@@ -34,10 +34,10 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Conduite revue (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Relief (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Rues vivantes (palmiers, mobilier, casse ; demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
-| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 3 sur 6 faites (version 1.9.0 à la fin) |
+| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 4 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Rues vivantes : palmiers, mobilier et casse ».
-968 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
+Dernier commit : « Acte 4 (4/6) : l'équipe de braquage ».
+985 tests, 0 échec. **Prochaine étape : Acte 4 (5/6)**, la fête sur *La Dolce Mafia*
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Rues vivantes (22 décembre 2026)
@@ -179,6 +179,29 @@ circulation : inchangées. Mesuré sur sol plat en simulation : le ressenti au d
    3. L'embuscade : le temps de réagir, la fuite en voiture, par la mer ou en hélicoptère.
    4. Abattre l'hélicoptère au lance-roquettes (avec le sac du Caddie).
    5. Plus de bouffées noires derrière les roues.
+4. ✅ **L'équipe de braquage, préparer la fête** : cinq missions après `enzo_4`. Trois
+   recrues, au choix et dans n'importe quel ordre : `fredo_5` (5 000 $, Concha conduit jusqu'au
+   port pendant qu'elle tire sur les berlines), `chatarra_5` (5 000 $, le Minitel de Luz aux
+   scellés du commissariat), `leboeuf_4` (5 500 $, El Mudo couvre du haut des conteneurs).
+   Elles attendent ensuite près de la planque et se recrutent comme ses gars (deux places en
+   tout) ; abattues, elles sont blessées jusqu'au lendemain. `chucho_8` « Les invitations »
+   (6 000 $, la nuit, villa du traiteur, deux caméras que Luz coupe) puis `chucho_9` « La
+   serveuse » (6 000 $, repérage du yacht, quatre arrêts sous l'œil des gardes en smoking).
+   Vérifié dans l'île complète, sans rendu : le trajet de Concha en entier (95 à 105 s, tueurs
+   à 20 à 60 m), les trois recrues accessibles, la navette et les gardes en place, la reprise
+   après « démasquée ». Le reste des trajets a été sauté, pas joué. Tests
+   `test_heist_crew.gd`. Captures : `--recrues[=tir]`, `--mission=fredo_5,1`,
+   `leboeuf_4,1`, `chucho_8,1`, `chucho_9,4`.
+
+   À tester sur le téléphone :
+   1. « La chauffeuse » : viser par la fenêtre avec « Tirer », caméra, difficulté des berlines.
+   2. Concha recrutée, dans n'importe quelle voiture : bouton « CONCHA, AU VOLANT ! », puis
+      reprendre le volant ; avec un repère GPS, elle y va.
+   3. Luz : braquer avec elle, les témoins ne téléphonent plus et les caméras sont noires.
+   4. El Mudo : « Le tireur », puis « Reste ici » pour qu'il couvre de loin.
+   5. « Les invitations » : passer entre les deux caméras, sans Luz puis avec.
+   6. « La serveuse » : l'échelle de la poupe, les soupçons (courir les fait monter), trop dur
+      ou trop facile ?
 
 ## Retours d'après la 1.9 (dans la version 1.9.0)
 

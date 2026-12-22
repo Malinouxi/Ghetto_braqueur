@@ -54,13 +54,16 @@ func resolve(place: String) -> Vector3:
 	if place.is_empty():
 		return actor_position()
 	if place.begins_with("villa:") and missions.world:
-		var vi := Villas.heist_villa(missions.world.map)
+		var vi := Villas.heist_villa(missions.world.map, Villas.rank_of(place.trim_prefix("villa:")))
 		if vi >= 0:
 			return Villas.heist_spots(missions.world.map, vi)["gate"]
 	if place.begins_with("affaire:") and Businesses.current:
 		var at: Vector3 = Businesses.current.counters.get(StringName(place.trim_prefix("affaire:")), Vector3.INF)
 		if at != Vector3.INF:
 			return at
+	if place.begins_with("yacht:") and missions.world and missions.world.map.marina.has("mafia"):
+		# « yacht:poupe » : sur l'eau, derrière l'échelle.
+		return StepServe.stern(missions.world.map)
 	if place.begins_with("casino:") and Casino.current and Casino.current.service:
 		return Casino.current.spot(place.trim_prefix("casino:"))
 	if place.begins_with("turf:") and Turf.current:

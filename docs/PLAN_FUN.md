@@ -569,7 +569,7 @@ Donneurs : **Enzo Fortuna** (décapotable rose, devant le casino), **Don Salvato
   libre, sans chemin imposé : terre, mer ou air) ou l'abattre au lance-roquettes (prime).
   Le Caddie (jalon 3) l'aide s'il est fini : il lui lance le Fer 7.
 
-### Acte 4 (4/6) : préparer la fête, l'équipe de braquage
+### Acte 4 (4/6) : préparer la fête, l'équipe de braquage ✅
 
 - **Recrues spéciales** (pour le jalon 2 : `Follower` avec un rôle) : un **chauffeur**
   (conduit sa voiture pendant qu'elle tire par la fenêtre : nouveau mode passager, elle vise

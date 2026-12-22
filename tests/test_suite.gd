@@ -27,6 +27,8 @@ func physics_frames(count: int) -> void:
 func cleanup() -> void:
 	# (Un test de nuit laissait la nuit aux suivants.)
 	DayNight.night = 0.0
+	# (Ni son heure : une boutique fermée au test d'après.)
+	DayNight.clock = 12.0
 	SlowMotion.reset()
 	for node in _nodes:
 		if is_instance_valid(node):

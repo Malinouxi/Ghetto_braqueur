@@ -31,6 +31,8 @@ signal vehicle_entered(vehicle: Node3D)
 signal vehicle_exited(vehicle: Node3D)
 ## Un véhicule saute (son épave brûle : les pompiers viennent, Emergencies).
 signal vehicle_exploded(vehicle: Node3D)
+## Passagère (quelqu'un conduit pour elle) ou de nouveau au volant.
+signal seat_changed(passenger: bool)
 ## Une dépanneuse accroche (vrai) ou lâche (faux) une voiture.
 signal tow_changed(truck: Node3D, towing: bool)
 

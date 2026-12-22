@@ -72,6 +72,8 @@ func test_catalog_is_consistent() -> void:
 					var place: String = s.get(prop)
 					if place.begins_with("villa:"):
 						assert_true(Villas.heist_villa(map) >= 0, "%s : une villa à cambrioler" % data.id)
+					elif place.begins_with("yacht:"):
+						assert_true(map.marina.has("mafia"), "%s : le yacht" % data.id)
 					elif place.begins_with("golf:"):
 						assert_false(map.golf.is_empty(), "%s : un golf" % data.id)
 					elif not place.begins_with("giver:") and not place.is_empty():
@@ -814,7 +816,8 @@ func test_sea_missions_meet_on_water() -> void:
 			var go := s as StepGoTo
 			if go == null or not by_boat.has(go.vehicle):
 				continue
-			var goal: Vector3 = map.landmark(go.place)["position"] + go.offset
+			var goal: Vector3 = go.offset
+			goal += StepServe.stern(map) if go.place.begins_with("yacht:") else map.landmark(go.place)["position"] as Vector3
 			var deep := 0.0
 			for k in 8:
 				var p := goal + Vector3(go.radius * 0.6, 0, 0).rotated(Vector3.UP, k * TAU / 8.0)

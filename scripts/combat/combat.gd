@@ -130,6 +130,19 @@ func weapon() -> WeaponData:
 	return arsenal.weapon()
 
 
+## Elle conduit : pas d'arme (passagère, si).
+func _at_the_wheel() -> bool:
+	return player.vehicle != null and player.chauffeur == null
+
+
+## Passagère de `v` (null : non) : la carrosserie ne gêne plus ses balles.
+func ride(v: Vehicle) -> void:
+	var skip: Array[RID] = [player.get_rid()]
+	if v:
+		skip.append(v.get_rid())
+	_ray.exclude = skip
+
+
 ## La cible actuelle, ou null.
 func target() -> Node3D:
 	if _target_id == 0:
@@ -143,7 +156,7 @@ func target() -> Node3D:
 
 ## Cible à montrer à l'écran (seulement avec une arme à feu en main).
 func shown_target() -> Node3D:
-	if player.vehicle or player.is_down() or not weapon().is_gun():
+	if _at_the_wheel() or player.is_down() or not weapon().is_gun():
 		return null
 	return target()
 
@@ -290,7 +303,7 @@ func next_target() -> void:
 
 ## Toucher l'écran sur quelqu'un : il devient la cible.
 func _on_tap(pos: Vector2) -> void:
-	if player == null or player.vehicle or player.is_down() or not weapon().is_gun():
+	if player == null or _at_the_wheel() or player.is_down() or not weapon().is_gun():
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -315,7 +328,7 @@ func _on_tap(pos: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or player.vehicle or player.is_down():
+	if player == null or _at_the_wheel() or player.is_down():
 		return
 	if event.is_action_pressed(&"next_weapon"):
 		cycle_weapon()
@@ -327,7 +340,7 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	var v := player.visual
-	var shown := _gun.mesh != null and player.vehicle == null and v.get_parent() == player.model \
+	var shown := _gun.mesh != null and (player.leaning if player.vehicle else v.get_parent() == player.model) \
 			and v.hand_known()
 	_gun.visible = shown
 	if shown:
@@ -372,6 +385,10 @@ func _best_target(w: WeaponData, current: Node3D) -> Node3D:
 		var p: Vector3 = t.call(&"aim_point")
 		var air := not w.melee and is_airborne(t)
 		var score := target_score(eye, forward, p, range_m * (AIR_REACH if air else 1.0), air)
+		# Passagère : ce qui la menace se vise tout autour de la voiture.
+		if is_inf(score) and not w.melee and player.is_passenger() and bool(t.call(&"is_threat")):
+			var d := eye.distance_to(p)
+			score = 0.4 + d / range_m if d < range_m else INF
 		if is_inf(score):
 			continue
 		if t == current:

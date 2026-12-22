@@ -144,6 +144,16 @@ static func kit_of(id: StringName) -> MeshKit:
 			kit.add_box(Vector3(0.042, 0.035, 0.24), Transform3D(Basis.IDENTITY, Vector3(0, 0.035, -0.26)), WOOD)
 			kit.add_box(Vector3(0.042, 0.11, 0.3), Transform3D(Basis(Vector3.RIGHT, -0.15), Vector3(0, -0.005, 0.18)), WOOD.darkened(0.15))
 			kit.add_box(Vector3(0.03, 0.08, 0.035), Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, -0.015, 0.02)), GRIP)
+		&"precision":
+			# Fusil à lunette d'El Mudo : long canon, crosse de noyer, lunette.
+			var along := Basis(Vector3.RIGHT, -PI * 0.5)
+			kit.add_cylinder(0.012, 0.015, 0.8, 6, Transform3D(along, Vector3(0, 0.065, -0.58)), STEEL)
+			kit.add_box(Vector3(0.045, 0.06, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -0.08)), WOOD.darkened(0.1))
+			kit.add_box(Vector3(0.035, 0.035, 0.26), Transform3D(Basis.IDENTITY, Vector3(0, 0.035, -0.34)), WOOD.darkened(0.1))
+			kit.add_box(Vector3(0.042, 0.11, 0.3), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.0, 0.19)), WOOD.darkened(0.1))
+			kit.add_cylinder(0.02, 0.02, 0.26, 7, Transform3D(along, Vector3(0, 0.125, -0.1)), GRIP)
+			kit.add_cylinder(0.028, 0.02, 0.06, 7, Transform3D(along, Vector3(0, 0.125, -0.25)), GRIP)
+			kit.add_box(Vector3(0.02, 0.03, 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.095, -0.08)), STEEL)
 		&"molotov":
 			# Bouteille de rhum, chiffon allumé dans le goulot.
 			kit.add_cylinder(0.035, 0.035, 0.15, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.05, -0.02)), BOTTLE)
@@ -209,6 +219,8 @@ static func _bare_muzzle(id: StringName) -> Vector3:
 			return Vector3(0, 0.065, -0.71)
 		&"grenade", &"molotov":
 			return Vector3(0, 0.05, -0.05)
+		&"precision":
+			return Vector3(0, 0.065, -0.98)
 		&"harpon":
 			return Vector3(0, 0.072, -0.76)
 		&"balles_golf":

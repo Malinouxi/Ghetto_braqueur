@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="s_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="s_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_serve.gd" id="s_serve"]
+[ext_resource type="Resource" path="res://data/vehicles/furgon.tres" id="m_van"]
+[ext_resource type="Resource" path="res://data/boats/pescadora.tres" id="m_boat"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_steal")
+model = ExtResource("m_van")
+place = "Grande Plage"
+distance = 40.0
+paint = Color(1.0, 0.55, 0.45, 1)
+tag = &"camionnette"
+text = "Prends la camionnette du traiteur, près de la Grande Plage"
+lines = PackedStringArray("chucho|Une camionnette rose crevette. Tu ne peux pas la rater. Personne ne peut.")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_goto")
+place = "Pontons"
+radius = 6.0
+vehicle = &"camionnette"
+leave_vehicle = true
+no_wanted = true
+wanted_text = "Sème les flics : une serveuse arrive discrètement."
+text = "Livre la camionnette aux pontons de la marina."
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("s_steal")
+model = ExtResource("m_boat")
+place = "Pontons"
+paint = Color(1.0, 0.55, 0.45, 1)
+tag = &"navette"
+checkpoint = true
+text = "Prends la navette du traiteur"
+lines = PackedStringArray("marisol|Chemisier, gilet, chignon. Et ce plateau qui penche.", "chucho|(au téléphone) SOURIS ! Je l'entends quand tu ne souris pas !")
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("s_goto")
+place = "yacht:poupe"
+radius = 14.0
+vehicle = &"navette"
+direct = true
+text = "Rejoins « La Dolce Mafia », au large, côté poupe."
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("s_serve")
+checkpoint = true
+text = "Sers les invités"
+spot_texts = PackedStringArray("Sers à la poupe, près de l'hélico", "Sers le long du bastingage", "Sers à la proue", "Sers de l'autre côté")
+gossip = PackedStringArray("garde|Des crevettes ? Laisse le plateau. Non ? Bon. L'hélico du Don part à minuit une, si ça chauffe.", "cuistot|(par le hublot) Tu es la nouvelle ? Ne touche pas à la vedette du Don. Elle est toujours prête à partir.", "marisol|Le tableau électrique. Dehors. Avec un cadenas en plastique.", "garde|Quatre gardes ce soir, le double samedi. Et souris, le Don aime qu'on sourie.")
+lines = PackedStringArray("marisol|Marcher. Sourire. Ne tuer personne.", "chucho|(au téléphone) Tu peux le faire, cousine. En fait, je ne sais pas.")
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("s_goto")
+place = "Pontons"
+radius = 14.0
+direct = true
+checkpoint = true
+text = "Quitte le yacht, l'air de rien, et rentre aux pontons."
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_9"
+title = "La serveuse"
+giver = &"chucho"
+act = 4
+pitch = "« La Gamba Feliz », cousine, le traiteur du Don ! Leur camionnette livre le yacht. Prends-la, prends l'uniforme, et va repérer le bateau avant samedi. Tu marches, tu souris, tu sers. Tu ne cours pas, tu ne sautes pas, tu ne tires pas. Je sais, c'est beaucoup demander."
+intro = PackedStringArray("marisol|Et s'ils me reconnaissent ?", "chucho|Avec un plateau ? Personne n'a jamais reconnu quelqu'un avec un plateau.")
+outro = PackedStringArray("chucho|Alors ? Alors ? C'est comment ?", "marisol|Quatre gorilles sur le pont, un hélico à la poupe, le tableau électrique à la proue. Et le Don arrive à minuit.", "chucho|Et les crevettes ?", "marisol|... Fraîches.", "chucho|Samedi, alors. Prends qui tu veux avec toi. Pas moi. Moi, j'ai aquagym.")
+steps = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5")]
+reward = 6000
+requires = Array[StringName]([&"chucho_8"])
+hours = Vector2(17, 4)

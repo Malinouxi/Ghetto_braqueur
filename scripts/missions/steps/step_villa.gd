@@ -22,6 +22,18 @@ const PACE := 1.5
 @export var alarm_text := "Perce le coffre, vite : les vigiles t'ont vue !"
 @export var out_text := "File avec le butin !"
 @export var seen_toast := "Un vigile t'a vue : l'alarme de la villa hurle !"
+## Quelle villa (« villa:<owner> », Villas.rank_of), et ses textes.
+@export var owner := "juge"
+@export var kill_text := "Abattue par la sécurité de la villa. Le juge dormait : il n'a rien entendu, comme toujours."
+@export var open_toast := "Le coffre s'ouvre : bijoux, liasses et un dossier « Corruption ». $%d de butin !"
+@export var lost_text := "La villa a disparu. Le juge a de bons avocats."
+## Caméras qui balaient la façade et le portail (Acte 4, 4/6) ; Luz, si elle
+## est de l'équipe, les coupe. Filmée CAMERA_TIME s : l'alarme.
+@export var cameras := false
+@export var camera_toast := "La caméra t'a filmée : l'alarme de la villa hurle !"
+const CAMERA_TIME := 1.1
+const SWEEP := 0.45
+const SWEEP_SPEED := 0.7
 
 
 func _key(run: MissionRun) -> String:
@@ -42,13 +54,13 @@ func begin(run: MissionRun) -> void:
 	var world := run.world()
 	if world == null or safe(run):
 		return
-	var vi := Villas.heist_villa(world.map)
+	var vi := Villas.heist_villa(world.map, Villas.rank_of(owner))
 	if vi < 0:
 		push_warning("Cambriolage : pas de villa à piscine")
 		return
 	var spots := Villas.heist_spots(world.map, vi)
 	var guards := SiteGuards.create_site(world, "VigilesVilla", spots["posts"], spots["yaws"], &"securite")
-	guards.kill_text = "Abattue par la sécurité de la villa. Le juge dormait : il n'a rien entendu, comme toujours."
+	guards.kill_text = kill_text
 	# La nuit, ils font les cent pas (et regardent où ils vont).
 	guards.pace = PACE
 	run.missions.add_child(guards)
@@ -63,6 +75,9 @@ func begin(run: MissionRun) -> void:
 	run.vars[_key(run) + "_coffre"] = box
 	run.vars[_key(run) + "_vigiles"] = guards
 	run.vars["alarme"] = false
+	run.vars[_key(run) + "_film"] = 0.0
+	if cameras:
+		_hang_cameras(run, spots["cameras"])
 	if not run.vars.has("butin"):
 		run.vars["butin"] = 0
 
@@ -70,10 +85,56 @@ func begin(run: MissionRun) -> void:
 func objective(run: MissionRun) -> String:
 	var box := safe(run)
 	if box and box.opened:
-		return "%s (butin : $%d)" % [out_text, int(run.vars.get("butin", 0))]
+		return "%s (butin : $%d)" % [out_text, int(run.vars.get("butin", 0))] if loot > 0 else out_text
 	var pct := roundi(box.progress * 100.0) if box else 0
+	if filmed(run) > 0.0 and not bool(run.vars.get("alarme", false)):
+		return "La caméra te filme : sors du champ !"
 	return "%s (%d %%)" % [alarm_text if bool(run.vars.get("alarme", false)) else safe_text, pct]
 
+
+## Les caméras de la villa (en état ou pas).
+func eyes(run: MissionRun) -> Array:
+	return run.vars.get(_key(run) + "_cameras", [])
+
+
+## Depuis combien de temps une caméra la filme (s).
+func filmed(run: MissionRun) -> float:
+	return float(run.vars.get(_key(run) + "_film", 0.0))
+
+
+func _hang_cameras(run: MissionRun, places: Array) -> void:
+	var hung := []
+	var cut := Specialists.has(Specialists.PIRATE)
+	for xf: Transform3D in places:
+		var c := SecurityCamera.new()
+		c.name = "CameraVilla"
+		run.missions.add_child(c)
+		c.global_transform = xf
+		c.armed = true
+		c.jammed = cut
+		c.set_meta(&"cap", xf.basis.get_euler().y)
+		run.add_prop(c)
+		hung.append(c)
+	run.vars[_key(run) + "_cameras"] = hung
+	if cut:
+		EventBus.toast_requested.emit("Luz : « Caméras coupées. À la place, le gardien regarde un match de 1978. »")
+
+
+## Elles balaient de gauche à droite ; vrai si elle vient d'être filmée trop
+## longtemps.
+func _film(run: MissionRun, at: Vector3, delta: float) -> bool:
+	var seen := false
+	for i in eyes(run).size():
+		var c: Variant = eyes(run)[i]
+		if not is_instance_valid(c):
+			continue
+		var cam := c as SecurityCamera
+		if not cam.broken and not cam.jammed:
+			cam.rotation.y = float(cam.get_meta(&"cap")) + sin(run.elapsed * SWEEP_SPEED + i * PI) * SWEEP
+			seen = seen or cam.sees(at)
+	var now := filmed(run) + delta if seen else maxf(filmed(run) - delta * 0.7, 0.0)
+	run.vars[_key(run) + "_film"] = now
+	return now >= CAMERA_TIME
 
 func target(run: MissionRun) -> Vector3:
 	var box := safe(run)
@@ -111,22 +172,24 @@ func spotted(run: MissionRun, at: Vector3) -> bool:
 func tick(run: MissionRun, delta: float) -> Result:
 	var box := safe(run)
 	if box == null:
-		run.fail_reason = "La villa a disparu. Le juge a de bons avocats."
+		run.fail_reason = lost_text
 		return Result.FAILED
 	var at := run.actor_position()
 	var p := run.player()
 	var guards := crew(run)
 	if not bool(run.vars.get("alarme", false)) and (spotted(run, at) or (guards and guards.hostile)):
 		ring_alarm(run, at)
+	if cameras and not bool(run.vars.get("alarme", false)) and _film(run, at, delta):
+		ring_alarm(run, at, camera_toast)
 	if box.step(delta, at, p != null and p.vehicle == null):
 		run.vars["butin"] = int(run.vars.get("butin", 0)) + loot
-		EventBus.toast_requested.emit("Le coffre s'ouvre : bijoux, liasses et un dossier « Corruption ». $%d de butin !" % loot)
+		EventBus.toast_requested.emit(open_toast % loot if open_toast.contains("%d") else open_toast)
 	if box.opened and box.global_position.distance_to(at) > LEAVE:
 		return Result.DONE
 	return Result.RUNNING
 
 
-func ring_alarm(run: MissionRun, at: Vector3) -> void:
+func ring_alarm(run: MissionRun, at: Vector3, why := "") -> void:
 	if bool(run.vars.get("alarme", false)):
 		return
 	run.vars["alarme"] = true
@@ -135,4 +198,4 @@ func ring_alarm(run: MissionRun, at: Vector3) -> void:
 		guards.provoke()
 	for i in alarm_stars - GameState.wanted.stars:
 		GameState.wanted.add_star(at)
-	EventBus.toast_requested.emit(seen_toast)
+	EventBus.toast_requested.emit(why if not why.is_empty() else seen_toast)

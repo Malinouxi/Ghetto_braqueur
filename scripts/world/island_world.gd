@@ -297,6 +297,10 @@ func _ready() -> void:
 	squad.map = map
 	squad.pedestrians = pedestrians
 	add_child(squad)
+	var recruits := Specialists.new()
+	recruits.name = "Recrues"
+	recruits.setup(map)
+	add_child(recruits)
 	payphones = PayphoneCalls.new()
 	payphones.name = "Cabines"
 	payphones.world = self
@@ -603,6 +607,10 @@ func _apply_command_line() -> void:
 			# Captures : devant une cabine qui sonne (`--cabine`) ; avec un défi
 			# (`--cabine=carnage_batte`) : décroché, accepté, lancé.
 			get_tree().create_timer(1.0).timeout.connect(_debug_payphone.bind(arg.trim_prefix("--cabine").trim_prefix("=")))
+		elif arg.begins_with("--recrues"):
+			# Captures : l'équipe de braquage devant la planque (`--recrues=tir` :
+			# en voiture, Concha au volant, elle penchée à la fenêtre).
+			get_tree().create_timer(1.0).timeout.connect(_debug_specialists.bind(arg.ends_with("=tir")))
 		elif arg.begins_with("--equipe"):
 			# Captures : N équipiers (1 ou 2) derrière elle (`--equipe=2,voiture` :
 			# une berline à côté, ils montent avec elle).
@@ -1006,6 +1014,24 @@ func _debug_payphone(id: String) -> void:
 		return
 	payphones.offered = c
 	missions.start(data)
+
+
+func _debug_specialists(riding: bool) -> void:
+	for role: StringName in Specialists.ROLES:
+		GameState.flags["mission_%s" % Specialists.ROLES[role]["mission"]] = true
+	Specialists.current.refresh()
+	var mid: Transform3D = Specialists.current.spots[Specialists.PIRATE]
+	if not riding:
+		player.respawn_at(Transform3D(mid.basis, mid * Vector3(-1.6, 0.4, -4.0)))
+		player.camera_rig.yaw = mid.basis.get_euler().y + PI
+		return
+	var v := spawn_vehicle(load("res://data/vehicles/sedanita.tres"))
+	player.enter_vehicle(v)
+	var concha := Squad.current.add_specialist(Specialists.CHAUFFEUSE, player.global_position)
+	concha.board(v, Squad.current.free_seat(v, concha))
+	player.swap_seats()
+	GameState.arsenal.lend(&"pm", 500)
+	get_tree().create_timer(1.5).timeout.connect(Input.action_press.bind(&"attack"))
 
 
 func _debug_squad(args: PackedStringArray) -> void:

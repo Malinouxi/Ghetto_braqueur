@@ -113,7 +113,10 @@ var spawn_transform: Transform3D
 var hospital_transform := Transform3D(Basis(), Vector3.INF)
 var station_transform := Transform3D(Basis(), Vector3.INF)
 ## Véhicule conduit, ou null à pied.
-var vehicle: Vehicle = null
+var vehicle: Vehicle
+## Quelqu'un conduit pour elle (Acte 4, 4/6), et elle a le buste dehors.
+var chauffeur: Chauffeur
+var leaning := false
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _coyote := 0.0
@@ -156,6 +159,8 @@ var _climb_done := 0.0
 var loot_bags := 0
 const BAG_SLOW := 0.12
 var _bag_nodes: Array[MeshInstance3D] = []
+var _tray: MeshInstance3D
+static var _tray_mesh: ArrayMesh
 static var _bag_mesh: ArrayMesh
 ## Bruits de pas et de portières (J9).
 var foley: AudioStreamPlayer3D
@@ -200,10 +205,13 @@ func _dress(id: StringName) -> void:
 
 func _physics_process(delta: float) -> void:
 	if vehicle:
-		combat.idle()
 		idle.reset()
 		visual.set_body(0.0, 0.0)
-		_drive()
+		if chauffeur:
+			_ride(delta)
+		else:
+			combat.idle()
+			_drive()
 		return
 	_hit_cooldown = maxf(_hit_cooldown - delta, 0.0)
 	_left_time = maxf(_left_time - delta, 0.0)
@@ -357,6 +365,7 @@ func enter_vehicle(target: Vehicle) -> void:
 
 
 func exit_vehicle() -> void:
+	set_chauffeur(null)
 	var target := vehicle
 	vehicle = null
 	_left_vehicle = target
@@ -384,7 +393,90 @@ func exit_vehicle() -> void:
 	_door_sound(target, &"portiere_ouvre")
 
 
+# --- Passagère (Acte 4, 4/6) ---------------------------------------------------------
+
+## Quelqu'un conduit à sa place (`Chauffeur`), ou null : elle reprend le
+## volant. Passagère, elle vise à 360° par la fenêtre (Combat, `leaning`).
+func set_chauffeur(who: Chauffeur) -> void:
+	if who == null and chauffeur == null:
+		return
+	if chauffeur:
+		chauffeur.leave()
+	chauffeur = who
+	leaning = false
+	combat.idle()
+	if vehicle:
+		combat.ride(vehicle if who else null)
+		_sit()
+	EventBus.seat_changed.emit(who != null)
+
+
+func is_passenger() -> bool:
+	return vehicle != null and chauffeur != null
+
+
+## Assise à sa place : au volant, ou à droite.
+func _sit() -> void:
+	visual.position = Squad.seat_position(vehicle.data, 0, visual.look.height) if chauffeur \
+			else TrafficCar.seat_position(vehicle.data, visual.look.height)
+	visual.rotation = Vector3.ZERO
+	visual.set_pose(TrafficCar.seated_pose(vehicle.data), true)
+
+
+## Une image de passagère : la voiture roule, elle tire. Quand elle vise,
+## elle sort le buste par la fenêtre, face à sa cible.
+func _ride(delta: float) -> void:
+	chauffeur.step(delta)
+	if vehicle == null:
+		return
+	global_position = vehicle.global_position
+	combat.step(delta)
+	var yaw := combat.facing_yaw()
+	var out := not is_nan(yaw) and not combat.weapon().melee
+	if out != leaning:
+		leaning = out
+		if out:
+			visual.position = window_position(vehicle.data)
+		else:
+			_sit()
+	if leaning:
+		visual.set_pose(combat.upper_pose())
+		visual.global_basis = Basis(Vector3.UP, lerp_angle(visual.global_rotation.y, yaw, 1.0 - exp(-14.0 * delta))).scaled(
+				Vector3.ONE * visual.look.height)
+	visual.animate(delta, 0.0)
+	if Input.is_action_just_pressed(&"interact"):
+		if chauffeur.locked:
+			EventBus.toast_requested.emit("Les portières sont verrouillées. « On descend au terminus. »")
+		else:
+			exit_vehicle()
+	elif Input.is_action_just_pressed(&"tow") and vehicle.tow == null:
+		swap_seats()
+
+
+## Le buste dehors, fenêtre de droite (les jambes restent dans la portière).
+static func window_position(data: VehicleData) -> Vector3:
+	var sill := data.ground_clearance + data.body_size.y
+	return Vector3(data.body_size.x * 0.5 - 0.06, sill - 0.82, data.cabin_offset_z - data.cabin_size.z * 0.5 + 0.85)
+
+
+## « Concha conduit » / « Je conduis » (sa chauffeuse est à bord).
+func swap_seats() -> void:
+	if vehicle == null or (chauffeur and chauffeur.locked):
+		return
+	if chauffeur:
+		set_chauffeur(null)
+		return
+	var squad := Squad.current
+	var mate := squad.driver_aboard(vehicle) if squad else null
+	if mate:
+		set_chauffeur(Chauffeur.new(vehicle, mate.visual, squad.map))
+
+
 func _drive() -> void:
+	if Input.is_action_just_pressed(&"tow") and vehicle.tow == null:
+		swap_seats()
+		if chauffeur:
+			return
 	if vehicle is Airplane:
 		_pilot(vehicle as Airplane)
 	elif vehicle is Helicopter:
@@ -684,6 +776,14 @@ func _update_interaction() -> void:
 			_set_hint(squad.toggle_hint())
 			if Input.is_action_just_pressed(&"interact"):
 				EventBus.toast_requested.emit(squad.toggle())
+			return
+		var crew := Specialists.current
+		var role := crew.near(global_position) if crew else &""
+		if role != &"":
+			_nearby_vehicle = null
+			_set_hint("Recruter %s (%d / %d)" % [Specialists.title(role), mini(squad.size() + 1, Squad.MAX), Squad.MAX])
+			if Input.is_action_just_pressed(&"interact"):
+				crew.hire(role)
 			return
 		var recruit := squad.recruit_candidate(global_position)
 		if recruit:
@@ -1389,6 +1489,37 @@ static func bag_mesh() -> ArrayMesh:
 	kit.add_box(Vector3(0.12, 0.14, 0.01), Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0.135)), Color(0.95, 0.85, 0.3))
 	_bag_mesh = kit.commit(MeshKit.vertex_color_material())
 	return _bag_mesh
+
+
+## Le plateau de la serveuse, dans la main gauche levée (Acte 4, 4/6).
+func set_tray(on: bool) -> void:
+	if on and _tray == null:
+		_tray = MeshInstance3D.new()
+		_tray.name = "Plateau"
+		_tray.mesh = tray_mesh()
+		_tray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_tray.position = Vector3(-0.42, 1.12, -0.36)
+		model.add_child(_tray)
+	if _tray:
+		_tray.visible = on
+
+
+## Plateau d'argent, quatre coupes et une crevette.
+static func tray_mesh() -> ArrayMesh:
+	if _tray_mesh:
+		return _tray_mesh
+	var kit := MeshKit.new()
+	var silver := Color(0.82, 0.84, 0.88)
+	kit.add_cylinder(0.2, 0.17, 0.02, 14, Transform3D(Basis.IDENTITY, Vector3.ZERO), silver)
+	for i in 4:
+		var a := TAU * i / 4.0 + 0.4
+		var at := Vector3(cos(a) * 0.1, 0.0, sin(a) * 0.1)
+		kit.add_cylinder(0.022, 0.022, 0.008, 6, Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.015), silver.lightened(0.3))
+		kit.add_cylinder(0.005, 0.005, 0.07, 4, Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.05), silver.lightened(0.3))
+		kit.add_cylinder(0.024, 0.01, 0.07, 6, Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.12), Color(0.98, 0.85, 0.45))
+	kit.add_box(Vector3(0.05, 0.025, 0.025), Transform3D(Basis(Vector3.UP, 0.6), Vector3(0, 0.022, 0)), Color(1.0, 0.5, 0.4))
+	_tray_mesh = kit.commit(MeshKit.vertex_color_material())
+	return _tray_mesh
 
 
 # --- Bruits de pas et portières (J9) --------------------------------------------------
