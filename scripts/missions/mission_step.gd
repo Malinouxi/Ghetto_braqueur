@@ -53,7 +53,8 @@ func flies_there(_run: MissionRun) -> bool:
 	return false
 
 
-## Bouton de l'étape, à bord d'un véhicule (« LARGUER ») ; vide : pas de bouton.
+## Bouton de l'étape : à bord, celui du HUD (« LARGUER ») ; à pied, le bouton
+## Action (« Frapper la balle »). Vide : pas de bouton.
 func action_text(_run: MissionRun) -> String:
 	return ""
 

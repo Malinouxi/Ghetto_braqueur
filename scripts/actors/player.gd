@@ -591,6 +591,14 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			missions.offer(giver)
 		return
+	# Le geste d'une étape de mission, à pied (le putt chez le Don).
+	var deed_text := missions.action_text() if missions else ""
+	if not deed_text.is_empty():
+		_nearby_vehicle = null
+		_set_hint(deed_text)
+		if Input.is_action_just_pressed(&"interact"):
+			missions.act()
+		return
 	var hideout := Hideout.current
 	if hideout and hideout.is_near(global_position):
 		_nearby_vehicle = null

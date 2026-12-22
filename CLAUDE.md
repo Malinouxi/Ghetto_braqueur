@@ -721,7 +721,13 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   Contrebande (2/6) : `StepAircraft` (appareil prêté sur sa place d'`AircraftSpots`, ou
   `place`), `StepDrop` (cibles, bouton de l'étape, viseur `Airdrop.predict` = même calcul que
   la chute `Airdrop`), `StepWinch` (barge, treuil, `CameraRig.look_down`, vedette rappelée).
-  Bouton d'une étape à bord : `MissionStep.action_text`/`act` (HUD, avant jobs et courses).
+  Bouton d'une étape : `MissionStep.action_text`/`act` (à bord : HUD, avant jobs et courses ;
+  à pied : bouton Action, `Player._update_interaction`).
+  Golf (3/6) : `GolfRound` (nœud avancé par `StepGolf` : voiturette du Don sur rails,
+  `route`/`parking`, états `State`, putt `sweet_spot`/`is_holed`, `GolfDon` = le toucher fait
+  rater), jauge `PuttHud`, `StepAmbush` (fuite `escape` ou prime), `HitHeli` (hérite de
+  `PoliceHeli` : méthodes `_her_position`, `_ground_height`, `_crew_look`, `_fire`..., appareil
+  `data`), `HitCart` (voiturette de tueurs), tir commun `HitHeli.shot`.
   `stage(run)` d'une étape = sa mise en scène pour `--mission=<id>,<n>`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
@@ -801,6 +807,10 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
 - `CPUParticles3D` : après chaque `amount = ...`, appeler `ParticleBuffer.blank(p)` (mémoire
   graphique non initialisée, dessinée telle quelle : triangle noir sur le ciel ; vérifié par
   `test_graphics.gd`).
+- `BILLBOARD_PARTICLES` : toujours `billboard_keep_scale = true`, sinon les particules pas
+  encore nées (échelle zéro) sont dessinées en grand et en noir pendant le premier cycle.
+- Un corps posé (`global_transform`, `rail_move`) entre deux images de physique peut revenir
+  où il était : garder sa position à soi (`GolfRound._at`) plutôt que relire le corps.
 - Une boucle `AudioStreamWAV` est lue jusqu'à `loop_end` **compris**, sans marge après les
   données : régler une boucle avec `SoundKit.loop(wav, fin)` (marge recopiée du début),
   jamais `loop_end` à la main (lecture hors du tampon : plantage sur le téléphone, v1.0.6).

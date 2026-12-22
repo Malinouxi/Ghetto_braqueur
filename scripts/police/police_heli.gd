@@ -50,6 +50,8 @@ static var _beam_mesh: ArrayMesh
 static var _beam_material: ShaderMaterial
 
 var units: PoliceUnits
+## L'appareil (un autre pour HitHeli).
+var data: VehicleData = DATA
 var heli: Helicopter
 ## Il la voit (PoliceUnits._update_sight).
 var sees := false
@@ -100,26 +102,31 @@ static func beam_mesh() -> ArrayMesh:
 func setup(new_units: PoliceUnits, xform: Transform3D, speed := 0.0) -> void:
 	units = new_units
 	name = "HelicoPolice"
+	_install(units, xform, speed)
+
+
+## La cellule, l'équipage, le projecteur et le bruit, sous `parent`.
+func _install(parent: Node, xform: Transform3D, speed := 0.0) -> void:
 	_rng.randomize()
 	_orbit = _rng.randf() * TAU
 	_ray.collision_mask = 1
-	heli = Helicopter.create_heli(DATA)
+	heli = Helicopter.create_heli(data)
 	heli.name = "HelicoDePolice"
 	heli.transform = xform
 	if speed > 0.0:
 		heli.linear_velocity = -xform.basis.z * speed
-	units.add_child(heli)
+	parent.add_child(heli)
 	heli.forget_impacts()
 	_ray.exclude = [heli.get_rid()]
-	position = Vector3(0.0, DATA.ground_clearance + DATA.body_size.y * 0.45, 0.0)
+	position = Vector3(0.0, data.ground_clearance + data.body_size.y * 0.45, 0.0)
 	heli.add_child(self)
 	heli.set_driver(self)
 	heli.rotor = 1.0
 	add_to_group(Combat.TARGET_GROUP)
-	var look := units.cop_look()
-	var seat := TrafficCar.seat_position(DATA, look.height)
+	var look := _crew_look()
+	var seat := TrafficCar.seat_position(data, look.height)
 	pilot = _crew(look, seat)
-	var look2 := units.cop_look()
+	var look2 := _crew_look()
 	gunner = _crew(look2, Vector3(-seat.x, seat.y, seat.z))
 	light = SpotLight3D.new()
 	light.name = "Projecteur"
@@ -148,7 +155,7 @@ func setup(new_units: PoliceUnits, xform: Transform3D, speed := 0.0) -> void:
 	noise.unit_size = 22.0
 	noise.max_distance = 300.0
 	noise.volume_db = -2.0
-	noise.position = HeliModel.hub(DATA)
+	noise.position = HeliModel.hub(data)
 	heli.add_child(noise)
 	noise.play(_rng.randf())
 
@@ -164,13 +171,36 @@ func _crew(look: CharacterLook, at: Vector3) -> CharacterVisual:
 	return visual
 
 
+# --- Ce qui change d'un équipage à l'autre (HitHeli) -----------------------------------
+
+func _her_position() -> Vector3:
+	return units.heroine_position()
+
+
+func _her_velocity() -> Vector3:
+	return units.heroine_velocity()
+
+
+func _ground_height(p: Vector3) -> float:
+	return units.ground_height(p)
+
+
+func _crew_look() -> CharacterLook:
+	return units.cop_look()
+
+
+## Une balle depuis la porte, partie de `at`.
+func _fire(at: Vector3) -> void:
+	units.fire_at(at, units.heroine_chest(), self, SHOOT_RANGE, ACCURACY, heli)
+
+
 ## En état de voler et de la poursuivre.
 func is_active() -> bool:
 	return is_instance_valid(heli) and not heli.is_wrecked() and not leaving
 
 
 func _physics_process(delta: float) -> void:
-	if units == null or not is_instance_valid(heli):
+	if not is_instance_valid(heli):
 		return
 	if heli.is_wrecked():
 		sees = false
@@ -180,7 +210,7 @@ func _physics_process(delta: float) -> void:
 			noise.stop()
 		noise.pitch_scale = maxf(heli.rotor, 0.3)
 		return
-	var her := units.heroine_position()
+	var her := _her_position()
 	_fly(her, delta)
 	_searchlight(her)
 	_shoot(her, delta)
@@ -190,7 +220,7 @@ func _physics_process(delta: float) -> void:
 ## sa vitesse à elle) ; monte d'abord devant un obstacle.
 func _fly(her: Vector3, delta: float) -> void:
 	var pos := heli.global_position
-	var top := DATA.top_speed_kmh / 3.6
+	var top := data.top_speed_kmh / 3.6
 	var want := Vector3.ZERO
 	var target_alt: float
 	if leaving:
@@ -198,17 +228,17 @@ func _fly(her: Vector3, delta: float) -> void:
 		if away.length_squared() < 1.0:
 			away = -heli.global_basis.z
 		want = away.normalized() * top * 0.7
-		target_alt = maxf(pos.y, units.ground_height(pos) + HOVER * 2.0)
+		target_alt = maxf(pos.y, _ground_height(pos) + HOVER * 2.0)
 	else:
 		_orbit = wrapf(_orbit + ORBIT_SPEED * delta, 0.0, TAU)
 		var goal := her + Vector3(sin(_orbit), 0.0, cos(_orbit)) * ORBIT
 		var tangent := Vector3(cos(_orbit), 0.0, -sin(_orbit)) * ORBIT * ORBIT_SPEED
-		var her_v := units.heroine_velocity()
+		var her_v := _her_velocity()
 		var to := Vector3(goal.x - pos.x, 0.0, goal.z - pos.z)
 		var dist := to.length()
-		var approach := minf(sqrt(2.0 * DATA.max_accel * BRAKE * dist), dist * FOLLOW_GAIN)
+		var approach := minf(sqrt(2.0 * data.max_accel * BRAKE * dist), dist * FOLLOW_GAIN)
 		want = to / maxf(dist, 0.01) * approach + Vector3(her_v.x, 0.0, her_v.z) + tangent
-		var ground := units.ground_height(her)
+		var ground := _ground_height(her)
 		target_alt = (her.y + HOVER_FLYING) if her.y - ground > 15.0 else maxf(her.y, ground) + HOVER
 	# Devant lui (là où il va), quelque chose dépasse : il monte d'abord.
 	var vel := heli.linear_velocity
@@ -260,7 +290,7 @@ func _shoot(her: Vector3, delta: float) -> void:
 		_burst_left = BURST
 	_burst_left -= 1
 	_shoot_cd = BURST_GAP if _burst_left > 0 else _rng.randf_range(BURST_EVERY.x, BURST_EVERY.y)
-	units.fire_at(at, units.heroine_chest(), self, SHOOT_RANGE, ACCURACY, heli)
+	_fire(at)
 
 
 ## Le canon, à la porte du tireur (dehors).

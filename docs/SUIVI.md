@@ -31,10 +31,10 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Retours d'après la 1.9 (police, magasins, appareils de fuite, intérieurs) | ✅ terminé (4 étapes, dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
-| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
+| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 3 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Intérieurs refaits, cinq nouveaux bâtiments à visiter ».
-927 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
+Dernier commit : « Acte 4 (3/6) : partie de golf avec le Don ».
+937 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -61,6 +61,25 @@ Dernier commit : « Intérieurs refaits, cinq nouveaux bâtiments à visiter ».
    à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
    doigt et le danger de la vedette restent à juger sur le téléphone. Tests
    `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
+3. ✅ **Partie de golf avec le Don** : `enzo_4` (8 000 $, plus 250 $ par balle rentrée). On
+   suit la voiturette rose de Fortuna sur cinq trous ; à chaque green il joue, puis elle
+   (jauge de force, bouton Action). Au cinquième il téléphone et s'en va : hélicoptère noir
+   et deux voiturettes de tueurs. Mettre 600 m, ou abattre l'hélicoptère (3 000 $) ; la
+   décapotable d'Enzo attend au club-house ; le Caddie, si ses missions sont finies, donne
+   le Fer 7 et prête un lance-roquettes. Reprise à l'embuscade si elle meurt. Vérifié dans
+   l'île complète sans rendu : les cinq trous en moins de 4 min, aucun obstacle sur le chemin
+   du Don ; à pied au milieu du green sans riposter, elle tient environ 40 s (dégâts des
+   voiturettes baissés depuis). La fuite au doigt et la difficulté restent à juger sur le
+   téléphone. Tests `test_golf_round.gd`. Captures : `--mission=enzo_4,1` (sur le green),
+   `--mission=enzo_4,2` (embuscade).
+   Corrigé en passant : des bouffées noires au premier dérapage de chaque voiture.
+
+   À tester sur le téléphone :
+   1. Suivre le Don en voiturette : allure, attente, répliques lisibles en roulant.
+   2. Le putt : jauge lisible, zone verte ni trop facile ni trop dure.
+   3. L'embuscade : le temps de réagir, la fuite en voiture, par la mer ou en hélicoptère.
+   4. Abattre l'hélicoptère au lance-roquettes (avec le sac du Caddie).
+   5. Plus de bouffées noires derrière les roues.
 
 ## Retours d'après la 1.9 (dans la version 1.9.0)
 

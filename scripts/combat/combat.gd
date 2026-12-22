@@ -717,6 +717,13 @@ func _muzzle_world() -> Vector3:
 
 # --- Corps à corps ----------------------------------------------------------------
 
+## Un coup de l'arme de corps à corps en main, sans attendre le bouton (le
+## putt de la partie de golf avec le Don).
+func swing() -> void:
+	if weapon().melee:
+		_start_swing(weapon())
+
+
 func _start_swing(w: WeaponData) -> void:
 	_cooldown = w.interval
 	_swing = SWING_TIME

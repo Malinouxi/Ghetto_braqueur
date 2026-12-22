@@ -62,6 +62,7 @@ const PATHS: Array[String] = [
 	"res://data/missions/enzo_1.tres",
 	"res://data/missions/enzo_2.tres",
 	"res://data/missions/enzo_3.tres",
+	"res://data/missions/enzo_4.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -150,6 +151,7 @@ const SPEAKERS := {
 	&"bijoutier": {"name": "Señor Ortega", "color": Color(1.0, 0.85, 0.4)},
 	# Fin de l'acte 3 : le parrain de l'île, au téléphone.
 	&"fortuna": {"name": "Don Fortuna", "color": Color(1.0, 0.5, 0.75)},
+	&"gorille": {"name": "Le garde du corps", "color": Color(0.75, 0.75, 0.8)},
 	# Cabines 4/6 : le voisin de Mamie Paulette, et la présidente du club rival.
 	&"voisin": {"name": "Monsieur Gomez", "color": Color(0.7, 0.85, 0.6)},
 	&"bridge": {"name": "Doña Remedios", "color": Color(0.95, 0.65, 0.8)},
@@ -379,6 +381,22 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.TOP] = Color(0.97, 0.97, 0.95)
 			l.colors[S.BOTTOM] = Color(0.85, 0.2, 0.15)
 			l.colors[S.SHOES] = Color(0.3, 0.2, 0.15)
+		&"fortuna":
+			# Don Salvatore Fortuna : costume blanc cassé, chemise rose flamant,
+			# panama, moustache blanche, ventre d'opéra.
+			l.body = &"costaud"
+			l.top = &"veste"
+			l.hair = &"court"
+			l.hat = &"panama"
+			l.mustache = true
+			l.chain = true
+			l.height = 0.96
+			l.colors[S.SKIN] = Color(0.86, 0.64, 0.5)
+			l.colors[S.HAIR] = Color(0.9, 0.9, 0.88)
+			l.colors[S.TOP] = Color(1.0, 0.56, 0.7)
+			l.colors[S.BOTTOM] = Color(0.95, 0.93, 0.86)
+			l.colors[S.SHOES] = Color(0.97, 0.97, 0.95)
+			l.colors[S.HAT] = Color(0.97, 0.95, 0.88)
 		&"enzo":
 			# Enzo Fortuna : costume blanc, chemise rose, brushing, lunettes de
 			# soleil (même la nuit), chaîne en or.

@@ -1324,6 +1324,9 @@ static func build_wheel_particles() -> CPUParticles3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Sans elle, une particule pas encore née (échelle zéro) est dessinée en
+	# grand et en noir (premier dérapage de chaque voiture).
+	mat.billboard_keep_scale = true
 	mat.albedo_color = Color(1, 1, 1, 0.5)
 	mat.albedo_texture = _puff_texture()
 	quad.material = mat

@@ -148,6 +148,7 @@ func _ready() -> void:
 	_build_weapon()
 	add_child(WantedHud.new())
 	add_child(HoldupHud.new())
+	add_child(PuttHud.new())
 	# Score de cascades (Bitume), au-dessus du compteur.
 	add_child(StuntHud.new())
 	# Bipeur (Les Affaires) : raids sur ses business.

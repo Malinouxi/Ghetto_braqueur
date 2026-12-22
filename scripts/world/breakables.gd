@@ -749,6 +749,9 @@ static func _water_material() -> StandardMaterial3D:
 		_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_water.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_water.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		# Sans elle, une particule pas encore née (échelle zéro) est dessinée en
+		# grand et en noir (premier dérapage de chaque voiture).
+		_water.billboard_keep_scale = true
 		_water.vertex_color_use_as_albedo = true
 		_water.albedo_color = Color(0.82, 0.9, 1.0, 0.55)
 		_water.albedo_texture = VehicleModel._puff_texture()

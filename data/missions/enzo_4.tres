@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="2_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_golf.gd" id="3_golf"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_ambush.gd" id="4_ambush"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="5_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/birdie_royal.tres" id="6_cart"]
+[ext_resource type="Resource" path="res://data/vehicles/fantasia_rosa.tres" id="7_rosa"]
+
+[sub_resource type="Resource" id="cart"]
+script = ExtResource("2_steal")
+model = ExtResource("6_cart")
+place = "golf:club"
+distance = 10.0
+paint = Color(0.97, 0.9, 0.55, 1)
+tag = &"voiturette"
+text = "Prends la voiturette jaune, au club-house du golf"
+lines = PackedStringArray("enzo|La jaune est pour toi ! Papa a la rose. Personne d'autre n'a le droit au rose. Même les flamants demandent.")
+
+[sub_resource type="Resource" id="golf"]
+script = ExtResource("3_golf")
+checkpoint = true
+text = "Joue au golf avec le Don"
+ride_lines = [PackedStringArray("fortuna|Signorina Vega. Suivez-moi. On parle en roulant : les arbres ont des oreilles, mais ils courent mal.", "fortuna|Vous aimez l'opéra ? Tout le monde meurt à la fin. C'est reposant."), PackedStringArray("fortuna|J'ai planté mille flamants sur cette île. En plastique. Les vrais s'en allaient. Le plastique, c'est fidèle.", "marisol|On m'a dit que quelqu'un en cassait.", "fortuna|Quelqu'un, oui."), PackedStringArray("fortuna|Mon fils veut vous épouser. Il a déjà choisi les serviettes.", "marisol|Et vous, vous en pensez quoi ?", "fortuna|Que le blanc tache."), PackedStringArray("fortuna|Au dernier acte de la Tosca, elle croit que les fusils sont chargés à blanc.", "marisol|Et ils le sont ?", "fortuna|C'est tout le charme de l'opéra."), PackedStringArray("fortuna|Le cinq. Mon préféré. La vue est superbe, et personne n'entend rien depuis l'avenue.", "marisol|Vous avez une drôle de façon de vendre un trou de golf.")]
+turn_lines = PackedStringArray("gorille|Trou en un, patron.", "marisol|Elle est à un mètre du trou.", "gorille|Trou. En. Un.", "fortuna|À vous, signorina. La balle rose. Doucement : c'est comme un interrogatoire.")
+good_lines = [PackedStringArray("fortuna|Dedans ! La main sûre, l'œil froid. J'avais une femme de ménage comme ça. Elle a fini ministre."), PackedStringArray("fortuna|Encore ! Vous avez déjà joué ?", "marisol|Au minigolf. Derrière la prison."), PackedStringArray("fortuna|Bravo. J'applaudis rarement. Demandez au ténor."), PackedStringArray("fortuna|Quel gâchis. Tant de talent.", "marisol|Quel gâchis ?", "fortuna|Je parlais du gazon.")]
+bad_lines = [PackedStringArray("fortuna|À côté. Le dernier qui a raté devant moi arrose ce green. Par en dessous."), PackedStringArray("fortuna|Raté. Ne vous excusez pas : le trou, lui, ne vous en veut pas."), PackedStringArray("gorille|Presque trou en un, madame.", "fortuna|Tais-toi, Guido."), PackedStringArray("fortuna|À côté. Ça n'a plus d'importance.", "marisol|Plus d'importance ?", "fortuna|Le score. Je parle du score.")]
+call_lines = PackedStringArray("fortuna|(au téléphone) Pronto. Oui. Elle est au cinq. Oui, debout. Pour l'instant.", "marisol|Un problème ?", "fortuna|Un rôti. Au four. Vous comprenez, le rôti n'attend pas.", "fortuna|Vous êtes très douée, signorina. Trop. À mon âge, on n'engage pas la relève : on l'enterre. Finissez le trou sans moi.")
+
+[sub_resource type="Resource" id="ambush"]
+script = ExtResource("4_ambush")
+checkpoint = true
+text = "Fuis le golf, par où tu veux"
+lines = PackedStringArray("enzo|(à la radio) Marisol ! Papa a commandé une couronne à ton nom ! Avec DEUX fautes ! Cours !", "enzo|(à la radio) J'ai laissé ma décapotable au club-house, les clés dessus ! Et le siège est réglé pour toi ! Depuis toujours !")
+escape_model = ExtResource("7_rosa")
+friend_lines = PackedStringArray("caddie|(il court avec un sac plus gros que lui) Señorita ! Votre sac ! Le Fer 7, et le gros club ! Pour les trous... en hauteur !")
+down_lines = PackedStringArray("marisol|Trou en un.", "enzo|(à la radio) C'était l'hélicoptère de papa ?! Il avait fait faire les sièges à Milan !")
+fled_lines = PackedStringArray("marisol|(à la radio) Ils font demi-tour. Trop de témoins.", "enzo|(à la radio) Ou plus d'essence. Papa ne fait jamais le plein : il dit que c'est un aveu de faiblesse.")
+
+[sub_resource type="Resource" id="home"]
+script = ExtResource("5_goto")
+checkpoint = true
+place = "Planque (Ghetto)"
+radius = 5.0
+no_wanted = true
+wanted_text = "Sème les flics avant de rentrer à la planque."
+text = "Rentre à la planque, au Ghetto"
+
+[resource]
+script = ExtResource("1_data")
+id = &"enzo_4"
+title = "Partie de golf avec le Don"
+giver = &"enzo"
+act = 4
+pitch = "C'est le grand jour ! Papa t'attend au golf, cinq trous, rien que vous deux. Et Guido. Et le chauffeur de Guido. Il a mis son costume du dimanche et on est mardi, c'est TRÈS bon signe. Laisse-le gagner. Ou pas. Enfin, si. Ne le touche surtout pas."
+intro = PackedStringArray("marisol|Il fait ça souvent, jouer au golf avec ses employés ?", "enzo|Une fois chacun !")
+outro = PackedStringArray("chucho|Cousine ! À la radio, ils disent que tu es morte d'un accident de golf ! J'ai commandé des sandwichs !", "marisol|Fortuna voulait m'enterrer sous le cinq.", "fortuna|(au téléphone) Signorina. Vous êtes vivante. C'est très mal élevé.", "marisol|Je vous dois une partie, Don Salvatore. Je viendrai la finir chez vous.", "fortuna|(au téléphone) Chez moi, on n'entre que sur invitation.", "marisol|Chucho. Trouve-moi quand il donne sa prochaine fête.")
+steps = [SubResource("cart"), SubResource("golf"), SubResource("ambush"), SubResource("home")]
+reward = 8000
+requires = Array[StringName]([&"enzo_3"])
