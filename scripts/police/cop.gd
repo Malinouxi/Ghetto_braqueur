@@ -18,8 +18,9 @@ extends Node3D
 enum State { PATROL, CROSS, CHASE, SHOOT, GUARD, RETURN, FLYING, DOWN, DEAD }
 
 const WALK_SPEED := 1.35
-## Un peu plus vite que sa course (5,5 m/s), moins que son sprint (8,5 m/s).
-const RUN_SPEED := 6.2
+## Un peu moins vite que sa course (5,5 m/s) : en courant droit, elle le tient à
+## distance ; en sprint (8,5 m/s), elle le sème. Adouci après la 1.9 (6,2 avant).
+const RUN_SPEED := 5.3
 const HEALTH := 90.0
 ## Il tire jusqu'à cette distance, s'il la voit.
 const SHOOT_RANGE := 34.0

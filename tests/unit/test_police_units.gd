@@ -599,3 +599,17 @@ func _crime_kinds() -> Array:
 func _on_stimulus(kind: StringName, _at: Vector3, _radius: float, source: Node) -> void:
 	if kind == &"coup_de_feu" and source is Cop:
 		_shots += 1
+
+
+## Police adoucie : pas de tamponnage à une étoile, un répit après chaque coup,
+## et un agent à pied ne la rattrape pas si elle court.
+func test_police_is_a_bit_gentler() -> void:
+	assert_true(PoliceCar.ram_speed(20.0, 1, 0.0) < 20.0, "une étoile : on la suit sans taper")
+	var hit := PoliceCar.ram_speed(20.0, 3, 0.0)
+	assert_between(hit, 21.0, 25.0, "un coup de pare-chocs modéré")
+	assert_true(PoliceCar.ram_speed(20.0, 5, 1.0) < 20.0, "puis un répit, même à cinq étoiles")
+	var player := (load("res://scenes/actors/player.tscn") as PackedScene).instantiate() as Player
+	assert_true(Cop.RUN_SPEED < player.run_speed, "en courant, elle garde ses distances")
+	player.free()
+	assert_true(PoliceUnits.ARREST_TIME >= 2.5, "le temps de se dégager des menottes")
+	assert_true(PoliceUnits.PULL_TIME > PoliceUnits.ARREST_TIME, "encore plus long en voiture")

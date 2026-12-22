@@ -12,7 +12,7 @@ extends TrafficCar
 enum Task { PATROL, PURSUIT, PARKED, BLOCK }
 
 ## Vitesse de poursuite selon les étoiles (m/s).
-const PURSUIT_SPEED := [16.0, 25.0, 28.0, 31.0, 34.0, 37.0]
+const PURSUIT_SPEED := [15.0, 22.0, 25.0, 28.5, 32.0, 35.0]
 ## De plus près (et en vue), elle fonce droit sur l'héroïne.
 const DIRECT_RANGE := 45.0
 const ROUTE_EVERY := 1.5
@@ -25,6 +25,12 @@ const BRAKE_DECEL := 6.0
 ## En voiture, on ne la tamponne que si elle roule (m/s) : arrêtée, on se gare
 ## à côté d'elle comme quand elle est à pied.
 const RAM_MIN_SPEED := 3.0
+## Tamponnage (adouci après la 1.9) : à partir de tant d'étoiles, tant de m/s de
+## plus qu'elle ; ensuite, la voiture lui laisse RAM_REST secondes de répit.
+const RAM_STARS := 2
+const RAM_EXTRA := 3.5
+const RAM_CONTACT := 5.5
+const RAM_REST := 3.0
 ## Bouchée par un autre véhicule (à moins de BLOCKED_GAP m devant) alors
 ## qu'elle est à moins de BLOCKED_DISMOUNT m : l'équipage descend quand même.
 const BLOCKED_GAP := 2.5
@@ -50,6 +56,8 @@ var _route_goal := Vector2.INF
 var _pursuit_stuck := 0.0
 var _pursuit_reverse := 0.0
 var _flipped := 0.0
+## Répit après un coup de pare-chocs (s) : elle suit sans taper.
+var ram_rest := 0.0
 
 
 func setup(new_traffic: Traffic, new_vehicle: Vehicle, new_look: CharacterLook) -> void:
@@ -177,6 +185,7 @@ func step_physics(delta: float) -> void:
 # --- Poursuite -----------------------------------------------------------------------
 
 func _pursue(delta: float) -> void:
+	ram_rest = maxf(ram_rest - delta, 0.0)
 	var xf := vehicle.global_transform
 	var pos := xf.origin
 	var up := xf.basis.y
@@ -234,8 +243,9 @@ func _pursue(delta: float) -> void:
 			park(false)
 			return
 	elif not slow and direct and d < 14.0:
-		# Au contact : on la tamponne.
-		target_speed = maxf(units.heroine_velocity().length() + 6.0, 12.0)
+		target_speed = ram_speed(units.heroine_velocity().length(), wanted.stars, ram_rest)
+		if d < RAM_CONTACT and ram_rest <= 0.0:
+			ram_rest = RAM_REST
 	elif not sees and d < 12.0:
 		target_speed = 0.0
 	# Doubler par la gauche si un véhicule bouche le passage.
@@ -267,6 +277,13 @@ func _pursue(delta: float) -> void:
 			_pursuit_reverse = 1.3
 	else:
 		_pursuit_stuck = maxf(_pursuit_stuck - delta, 0.0)
+
+
+## Au contact : un coup de pare-chocs, puis on la colle un moment sans taper.
+static func ram_speed(hers: float, stars: int, rest: float) -> float:
+	if rest > 0.0 or stars < RAM_STARS:
+		return maxf(hers - 1.5, 3.0)
+	return maxf(hers + RAM_EXTRA, 9.0)
 
 
 ## Point à suivre sur l'itinéraire routier vers `goal` (recalculé de temps en

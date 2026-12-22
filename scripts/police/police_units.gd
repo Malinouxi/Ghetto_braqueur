@@ -32,7 +32,7 @@ extends Node3D
 ## Voitures en poursuite selon les étoiles.
 const UNITS := [0, 2, 3, 4, 5, 6]
 ## Entre deux renforts (s), selon les étoiles.
-const REINFORCE_EVERY := [0.0, 7.0, 5.0, 4.0, 3.0, 2.5]
+const REINFORCE_EVERY := [0.0, 9.0, 6.5, 5.0, 4.0, 3.0]
 ## Une patrouille à moins de ça se lance dans la poursuite (m).
 const JOIN_RANGE := 220.0
 const SPAWN_NEAR := 85.0
@@ -51,17 +51,17 @@ const TICK := 1.0
 const MAX_COPS := 8
 ## Menottes : un policier collé à elle (m) pendant ce temps (s).
 const ARREST_REACH := 1.5
-const ARREST_TIME := 1.6
+const ARREST_TIME := 2.8
 ## Coincée en voiture : presque arrêtée (m/s), une voiture de police à moins
 ## de PIN_RANGE m, depuis PIN_TIME s.
 const PIN_SPEED := 1.8
 const PIN_RANGE := 20.0
-const PIN_TIME := 1.2
+const PIN_TIME := 2.0
 ## Un policier à la portière (m de la carrosserie) la sort de la voiture en
 ## PULL_TIME s. Les policiers visent DOOR_GAP m à côté de la carrosserie.
 const DOOR_GAP := 0.45
 const DOOR_REACH := 0.9
-const PULL_TIME := 2.4
+const PULL_TIME := 3.6
 ## Dégâts d'une balle de policier, et précision (de près / de loin).
 const SHOT_DAMAGE := 8.0
 const ACCURACY := Vector2(0.62, 0.14)
@@ -960,12 +960,12 @@ func _check_arrest(delta: float) -> void:
 				break
 	if near:
 		# À terre, c'est plus rapide.
-		_arrest += delta * (2.0 if _player.is_down() else 1.0)
+		_arrest += delta * (1.5 if _player.is_down() else 1.0)
 		if _arrest >= _arrest_time():
 			_arrest = 0.0
 			_player.arrest()
 	else:
-		_arrest = maxf(_arrest - delta * 1.5, 0.0)
+		_arrest = maxf(_arrest - delta * 2.0, 0.0)
 
 
 ## Plus long en voiture : le temps de redémarrer.
