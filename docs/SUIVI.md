@@ -30,10 +30,11 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
+| Retours d'après la 1.9 (police, magasins, appareils de fuite, intérieurs) | ✅ terminé (4 étapes, dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Refonte des aéronefs : 7 refaits, 7 nouveaux ».
-898 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
+Dernier commit : « Intérieurs refaits, cinq nouveaux bâtiments à visiter ».
+927 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -60,6 +61,36 @@ Dernier commit : « Refonte des aéronefs : 7 refaits, 7 nouveaux ».
    à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
    doigt et le danger de la vedette restent à juger sur le téléphone. Tests
    `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
+
+## Retours d'après la 1.9 (dans la version 1.9.0)
+
+Demandes du joueur, en quatre étapes :
+
+1. ✅ **Police adoucie** : arrestations plus lentes, chocs des voitures de patrouille moins violents.
+2. ✅ **Magasins** : armureries et boutiques de vêtements où l'on entre, pièces d'armes, gilets,
+   tenues et incognito (`StoreFittings`, `WeaponMods`, `Outfits`, tests `test_stores.gd`).
+3. ✅ **Appareils de fuite** : toits, coins dégagés et hydravions en plus sur la carte ; les
+   passants s'écartent du souffle, des curieux restent (`AircraftWatch`, tests
+   `test_aircraft_life.gd`).
+4. ✅ **Intérieurs** : mairie, musée, école et bunker refaits (lumière peinte, matières, vrais
+   meubles) ; nouveaux : commissariat, hôpital, église, laverie et studio de la planque,
+   discothèque Saturno. On y dort, s'habille, se fait recoudre, se confesse, reprend ses armes
+   confisquées (`InteriorActions`). Corrigé au passage : un bloc de collision invisible faisait
+   un mur au pied des escaliers des intérieurs, et la porte blindée ouverte du bunker bouchait
+   l'armurerie. `test_interiors.gd` marche de l'entrée à chaque endroit utile des neuf plans.
+
+À tester sur le téléphone :
+
+1. Une arrestation à une ou deux étoiles : le temps de réagir est-il juste ? Et les chocs en voiture ?
+2. Une armurerie : entrer, acheter un silencieux et un gilet, tirer sans être entendue.
+3. Recherchée, hors de vue, se changer dans une boutique : la police perd-elle la trace ?
+4. S'enfuir par un toit : échelle jaune, panneau « H », décollage.
+5. Poser un hélicoptère sur la Grande Plage : la foule s'écarte, des curieux restent.
+6. Entrer dans la laverie (porte vitrée à côté de la planque), monter, dormir, ouvrir l'armoire.
+7. Se faire arrêter avec une arme, puis la reprendre aux scellés du commissariat et ressortir.
+8. Hôpital (60 $) et confessionnal de l'église (100 $, une étoile de moins, une fois par jour).
+9. Monter les escaliers de la mairie et de l'école, descendre au hangar du bunker.
+10. La fluidité et la caméra dans les intérieurs, surtout l'église et la discothèque (en musique).
 
 ## Refonte des aéronefs (dans la version 1.9.0)
 

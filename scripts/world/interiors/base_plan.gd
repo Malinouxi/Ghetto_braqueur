@@ -44,6 +44,7 @@ const NEON := Color(0.85, 1.0, 0.9)
 
 
 func _init() -> void:
+	wainscot = Color(0.2, 0.25, 0.17, 1.0)
 	kind = LandmarkModel.BASE
 	title = "Bunker"
 	add_room("Monte-charge", Rect2(-2.5, 0.0, 5.0, LIFT_DEPTH), 0.0, CEILING)
@@ -58,7 +59,7 @@ func _init() -> void:
 	add_room("Hangar secret", Rect2(-HANGAR_HALF, HANGAR_FRONT, HANGAR_HALF * 2.0, HANGAR_BACK - HANGAR_FRONT), LOWER, CEILING - LOWER)
 	spots["sas"] = Vector3(0.0, 0.0, 7.5)
 	spots["commandement"] = Vector3(-10.0, 0.0, 13.0)
-	spots["cartes"] = Vector3(-10.0, 0.0, 26.0)
+	spots["cartes"] = Vector3(-10.0, 0.0, 24.5)
 	spots["armurerie"] = Vector3(8.5, 0.0, 14.0)
 	spots["dortoir"] = Vector3(8.5, 0.0, 21.0)
 	spots["general"] = Vector3(8.5, 0.0, 27.0)
@@ -148,7 +149,7 @@ func _shell(kit: InteriorKit) -> void:
 	kit.wall(Vector2(-AISLE, SAS_END), Vector2(-AISLE, STAIR_TOP), 0.0, h, CONCRETE,
 			[[3.0, D.DOUBLE_DOOR, D.DOOR_HEIGHT], [13.0, D.DOOR_WIDTH, D.DOOR_HEIGHT]])
 	kit.wall(Vector2(AISLE, SAS_END), Vector2(AISLE, STAIR_TOP), 0.0, h, CONCRETE,
-			[D.door(3.0), D.door(10.0)])
+			[D.door(5.8), D.door(10.0)])
 	# Cloisons des ailes.
 	kit.wall(Vector2(-WING, PC_END), Vector2(-AISLE, PC_END), 0.0, h, CONCRETE, [D.door(13.0)])
 	kit.wall(Vector2(AISLE, ARMORY_END), Vector2(EAST, ARMORY_END), 0.0, h, CONCRETE)
@@ -217,7 +218,8 @@ func _command(kit: InteriorKit) -> void:
 		var x := -16.0 + k * 3.0
 		if absf(x + AISLE) < 1.2:
 			continue
-		kit.box(Vector3(2.4, 0.8, 0.9), Vector3(x, 0.4, SAS_END + 0.5), CONCRETE_DARK, true)
+		kit.counter(Vector3(x, 0.0, SAS_END + 0.5), PI, Vector3(2.4, 0.8, 0.9), CONCRETE_DARK, STEEL)
+		kit.office_chair(Vector3(x, 0.0, SAS_END + 1.5), 0.0, OLIVE_DARK)
 		kit.box(Vector3(2.4, 0.9, 0.3), Vector3(x, 1.25, SAS_END + 0.2), DARK)
 		kit.panel(Vector3(x - 0.55, 1.3, SAS_END + 0.36), Vector2(0.8, 0.6), Vector3.BACK, SCREEN * 0.6, true)
 		kit.panel(Vector3(x + 0.55, 1.3, SAS_END + 0.36), Vector2(0.8, 0.6), Vector3.BACK, Color(0.1, 0.3, 0.12), true)
@@ -237,8 +239,9 @@ func _command(kit: InteriorKit) -> void:
 	kit.painting(Vector3(-10.0, 1.9, UPPER_END - 0.2), Vector2(5.0, 2.0), Vector3.FORWARD, Color(0.75, 0.8, 0.65), WOOD)
 	kit.painting(Vector3(-WING + 0.2, 1.9, 26.0), Vector2(3.0, 1.6), Vector3.RIGHT, Color(0.55, 0.7, 0.85), WOOD)
 	for k in 4:
-		kit.box(Vector3(0.9, 1.4, 0.6), Vector3(-3.5 - k * 1.0, 0.7, PC_END + 0.45), OLIVE, true)
-	kit.box(Vector3(3.0, 0.9, 1.6), Vector3(-10.0, 0.45, 26.0), WOOD, true)
+		for j in 2:
+			kit.cabinet(Vector3(-3.75 - k * 1.0 + j * 0.5, 0.0, PC_END + 0.45), PI, OLIVE)
+	kit.table(Vector3(-10.0, 0.0, 26.0), 0.0, Vector3(3.0, 0.9, 1.6), WOOD, WOOD.darkened(0.3))
 	kit.box(Vector3(2.6, 0.03, 1.4), Vector3(-10.0, 0.92, 26.0), Color(0.9, 0.88, 0.8))
 	kit.sign("OPÉRATION « IGUANE ROSE » · TOP SECRET", Vector3(-10.0, 3.1, UPPER_END - 0.25), 0.14, RED, Vector3.FORWARD)
 
@@ -254,22 +257,25 @@ func _east_wing(kit: InteriorKit) -> void:
 	for k in 3:
 		kit.box(Vector3(1.0, 0.5, 0.6), Vector3(6.0 + k * 1.2, 0.25, SAS_END + 0.5), OLIVE, true)
 		kit.box(Vector3(1.0, 0.5, 0.6), Vector3(6.0 + k * 1.2, 0.75, SAS_END + 0.5), OLIVE.darkened(0.15), true)
-	kit.box(Vector3(3.0, 0.9, 1.2), Vector3(8.5, 0.45, 15.5), STEEL.darkened(0.2), true)
+	kit.table(Vector3(8.5, 0.0, 15.5), 0.0, Vector3(3.0, 0.9, 1.2), STEEL.darkened(0.2), STEEL.darkened(0.4))
 	kit.box(Vector3(0.9, 0.25, 0.3), Vector3(8.0, 1.03, 15.5), DARK)
 	kit.box(Vector3(0.5, 0.35, 0.35), Vector3(9.3, 1.07, 15.4), OLIVE)
 	kit.sign("ARMURERIE · SIGNEZ LE REGISTRE (OU PAS)", Vector3(8.5, 2.8, SAS_END + 0.2), 0.14, YELLOW, Vector3.BACK)
 	# Dortoir : lits superposés et casiers.
 	for k in 4:
 		var x := 4.0 + k * 3.0
-		kit.box(Vector3(0.9, 0.5, 2.0), Vector3(x, 0.25, DORM_END - 1.2), OLIVE, true)
-		kit.box(Vector3(0.9, 0.12, 2.0), Vector3(x, 1.5, DORM_END - 1.2), OLIVE)
+		kit.bed(Vector3(x, 0.0, DORM_END - 1.2), 0.0, Vector2(0.9, 2.0), OLIVE, STEEL)
+		kit.box(Vector3(0.9, 0.06, 2.0), Vector3(x, 1.42, DORM_END - 1.2), STEEL)
+		kit.box(Vector3(0.86, 0.14, 1.94), Vector3(x, 1.52, DORM_END - 1.2), Color(0.85, 0.84, 0.78))
+		kit.box(Vector3(0.9, 0.06, 1.3), Vector3(x, 1.61, DORM_END - 1.5), OLIVE)
 		for c: float in [-0.4, 0.4]:
 			kit.box(Vector3(0.06, 1.7, 0.06), Vector3(x + c, 0.85, DORM_END - 0.25), STEEL)
-		kit.box(Vector3(0.8, 1.8, 0.5), Vector3(x, 0.9, ARMORY_END + 0.4), STEEL.darkened(0.15), true)
+		kit.lockers(Vector3(x, 0.0, ARMORY_END + 0.42), PI, 3, OLIVE.lightened(0.1))
 	kit.sign("EXTINCTION DES FEUX 21 H · CLAIRON 5 H", Vector3(EAST - 0.2, 2.5, 21.0), 0.14, YELLOW, Vector3.LEFT)
 	# Bureau du général : bureau, drapeau, médailles, coffre au mur.
-	kit.box(Vector3(2.6, 0.8, 1.1), Vector3(10.5, 0.4, 27.5), WOOD, true)
-	kit.box(Vector3(0.7, 1.2, 0.12), Vector3(10.5, 0.6, 29.0), Color(0.3, 0.1, 0.08))
+	kit.desk(Vector3(10.5, 0.0, 27.5), 0.0, 2.6, WOOD, false, Color(0.3, 0.1, 0.08))
+	kit.rug(Vector3(10.5, 0.0, 26.8), Vector2(4.4, 3.4), Color(0.35, 0.1, 0.1), Color(0.85, 0.66, 0.25))
+	kit.sofa(Vector3(5.6, 0.0, 27.4), -PI * 0.5, 2.0, Color(0.25, 0.14, 0.08))
 	kit.painting(Vector3(10.5, 2.0, UPPER_END - 0.2), Vector2(1.4, 1.8), Vector3.FORWARD, Color(0.4, 0.3, 0.25), Color(0.85, 0.66, 0.25))
 	kit.box(Vector3(0.05, 2.6, 0.05), Vector3(13.5, 1.3, 29.3), Color(0.85, 0.66, 0.25))
 	kit.box(Vector3(0.9, 0.6, 0.03), Vector3(13.95, 2.2, 29.3), Color(0.15, 0.4, 0.2))

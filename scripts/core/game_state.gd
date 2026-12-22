@@ -160,6 +160,7 @@ func arrest() -> int:
 	if MissionCatalog.mayor_elected():
 		fine = ceili(fine * MissionCatalog.MAYOR_FINE)
 	money -= fine
+	InteriorActions.seize(arsenal)
 	arsenal.confiscate()
 	armor = 0.0
 	wanted.clear(&"arretee")

@@ -31,17 +31,24 @@ var guards: Array = []
 ## Leur tenue : &"vigile", &"securite" ou &"soldat" (en alerte : on lui tire
 ## dessus dès qu'on la voit).
 var guard_kind := &"vigile"
+## Soubassement des murs (alpha 0 : aucun) et teinte des lampes.
+var wainscot := Color(0.4, 0.28, 0.2, 0.0)
+var lamp_tint := Color(1.0, 0.95, 0.86)
+## Ce qu'on peut y faire (InteriorActions) : [identifiant, bouton, position].
+var actions: Array = []
+## Chanson jouée dedans (MusicSynth.SONGS, par MusicDirector), vide : aucune.
+var music := &""
 
 
 ## Porte extérieure dans le repère du bâtiment (LandmarkModel : rue vers −Z) :
 ## là où l'on appuie sur « Entrer », et d'où l'on ressort.
 func outside_door() -> Vector3:
-	return Vector3(0.0, 0.0, LandmarkModel.facade_z(kind) - 1.2)
+	return Vector3(0.0, 0.0, ServiceModel.facade_z(kind) - 1.2)
 
 
 ## Où l'intérieur est accroché dans le repère du bâtiment (sa porte).
 func origin_local() -> Vector3:
-	return Vector3(0.0, 0.0, LandmarkModel.facade_z(kind))
+	return Vector3(0.0, 0.0, ServiceModel.facade_z(kind))
 
 
 ## Construit les murs, planchers et meubles.

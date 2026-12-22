@@ -456,3 +456,185 @@ func test_debug_line_says_where_she_is() -> void:
 	var text := DebugOverlay.interior_text(it, at, null)
 	assert_true(text.begins_with("Intérieur Bunker · niveau −2 · Hangar secret"), "intérieur, niveau, pièce : %s" % text)
 	assert_true(text.contains("%d gardes" % it.guards.members.size()), "les gardes comptés")
+
+
+## Les plans qui existent, par genre de bâtiment.
+const KINDS: Array[StringName] = [&"mairie", &"musee", &"ecole", &"base_militaire",
+		&"commissariat", &"hopital", &"eglise", &"planque", &"disco"]
+## Pas de la marche simulée (m).
+const WALK_STEP := 0.4
+
+
+## Marche de proche en proche depuis l'entrée (rayon vers le sol, capsule qui
+## doit passer) et renvoie les endroits atteints (positions locales).
+func _walkable(it: Interior) -> Array[Vector3]:
+	var space := tree.root.world_3d.direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.3
+	capsule.height = 1.3
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = capsule
+	query.collision_mask = 1
+	# (Décalé : jamais pile sur le joint de deux dalles.)
+	var start := it.plan.entry + Vector3(0.017, 0.0, 0.013)
+	var seen := {Vector3i(0, 0, 0): true}
+	var todo: Array = [[Vector2i.ZERO, start.y]]
+	var out: Array[Vector3] = [start]
+	while not todo.is_empty():
+		var cell: Array = todo.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell[0] + d
+			var x := start.x + next.x * WALK_STEP
+			var z := start.z + next.y * WALK_STEP
+			var y: float = cell[1]
+			var ray := PhysicsRayQueryParameters3D.create(it.to_world(Vector3(x, y + 0.8, z)), it.to_world(Vector3(x, y - 0.8, z)), 1)
+			var hit := space.intersect_ray(ray)
+			if hit.is_empty() or (hit["normal"] as Vector3).y < 0.6:
+				continue
+			var ground := it.to_local_point(hit["position"]).y
+			if ground > y + 0.45:
+				continue
+			var key := Vector3i(next.x, roundi(ground / 1.5), next.y)
+			if seen.has(key):
+				continue
+			query.transform = Transform3D(Basis.IDENTITY, it.to_world(Vector3(x, ground + 1.12, z)))
+			if not space.intersect_shape(query, 1).is_empty():
+				continue
+			seen[key] = true
+			todo.append([next, ground])
+			out.append(Vector3(x, ground, z))
+	return out
+
+
+func test_every_interior_is_walkable_to_its_spots() -> void:
+	var interiors := _interiors()
+	for kind in KINDS:
+		var it := interiors.find(kind)
+		assert_true(it != null, "%s : a son intérieur" % kind)
+		if it == null:
+			continue
+		if it.guards:
+			for g in it.guards.members:
+				g.queue_free()
+			it.guards.members.clear()
+			it.guards.posts.clear()
+		it.set_active(true)
+		await physics_frames(2)
+		var reached := _walkable(it)
+		var goals := it.plan.spots.duplicate()
+		for i in it.plan.actions.size():
+			goals["action_%d" % i] = it.plan.actions[i][2]
+		for i in it.plan.guards.size():
+			goals["garde_%d" % i] = it.plan.guards[i][0]
+		goals["sortie"] = it.plan.exit_door + Vector3(0, 0, 0.6)
+		for name: String in goals:
+			var goal: Vector3 = goals[name]
+			assert_false(it.plan.room_at(goal).is_empty(), "%s : « %s » dans une pièce" % [kind, name])
+			var best := INF
+			for p in reached:
+				if absf(p.y - goal.y) < 0.6:
+					best = minf(best, Vector2(p.x - goal.x, p.z - goal.z).length())
+			assert_true(best < 1.35, "%s : on arrive à « %s » (%.1f m)" % [kind, name, best])
+		for p: Array in it.plan.people:
+			assert_false(it.plan.room_at(p[0]).is_empty(), "%s : occupant dans une pièce %s" % [kind, p[0]])
+		it.set_active(false)
+
+
+func test_new_doors_let_her_in_and_out() -> void:
+	var interiors := _interiors()
+	var p := _world.player
+	for kind: StringName in [&"commissariat", &"hopital", &"eglise", &"planque", &"disco"]:
+		var it := interiors.find(kind)
+		_place(it.door + Vector3.UP * 0.2)
+		var portal := interiors.portal_near(p.global_position)
+		assert_eq(portal.get("interior"), it, "%s : bouton Entrer devant la porte" % kind)
+		await interiors.enter(it)
+		assert_true(Interiors.inside, "%s : dedans" % kind)
+		await interiors.leave()
+		assert_false(Interiors.inside, "%s : dehors" % kind)
+
+
+## Le lit, l'armoire... : le bouton n'existe que devant.
+func test_actions_show_only_on_their_spot() -> void:
+	var interiors := _interiors()
+	var it := interiors.find(LandmarkModel.PLANQUE)
+	assert_eq(InteriorActions.near(it.door), [], "rien dehors")
+	interiors.jump(it)
+	assert_eq(InteriorActions.near(it.to_world(it.plan.entry)), [], "rien à l'entrée")
+	assert_eq(InteriorActions.near(it.to_world(it.plan.spots["lit"]))[0], &"dormir", "le lit")
+	assert_eq(InteriorActions.near(it.to_world(it.plan.spots["armoire"]))[0], &"armoire", "l'armoire")
+	var under: Vector3 = it.plan.spots["lit"]
+	under.y = 0.0
+	assert_eq(InteriorActions.near(it.to_world(under)), [], "pas depuis la laverie, sous le lit")
+
+
+func test_hospital_care_costs_and_heals() -> void:
+	GameState.new_game()
+	GameState.money = 1000
+	assert_false(InteriorActions.care().is_empty(), "en pleine forme : renvoyée")
+	assert_eq(GameState.money, 1000, "rien payé")
+	GameState.health = 20.0
+	InteriorActions.care()
+	assert_eq(GameState.health, GameState.MAX_HEALTH, "recousue")
+	assert_eq(GameState.money, 1000 - InteriorActions.CARE_PRICE, "payé")
+	GameState.health = 20.0
+	GameState.money = 0
+	InteriorActions.care()
+	assert_eq(GameState.health, 20.0, "sans argent, pas de fil")
+
+
+func test_confession_drops_one_star_a_day() -> void:
+	GameState.new_game()
+	GameState.money = 1000
+	InteriorActions.confess()
+	assert_eq(GameState.money, 1000, "pas recherchée : gratuit et inutile")
+	GameState.wanted.add_star(Vector3.ZERO)
+	GameState.wanted.add_star(Vector3.ZERO)
+	GameState.wanted.add_star(Vector3.ZERO)
+	InteriorActions.confess()
+	assert_eq(GameState.wanted.stars, 2, "une étoile de moins")
+	assert_eq(GameState.money, 1000 - InteriorActions.CONFESSION_PRICE, "payé")
+	InteriorActions.confess()
+	assert_eq(GameState.wanted.stars, 2, "une fois par jour")
+	GameState.wanted.clear(&"test")
+
+
+func test_seized_weapons_wait_at_the_station() -> void:
+	GameState.new_game()
+	assert_false(InteriorActions.has_seized(), "rien aux scellés")
+	GameState.arsenal.give(&"pistolet", 30)
+	GameState.arrest()
+	assert_false(GameState.arsenal.has(&"pistolet"), "confisqué")
+	assert_true(InteriorActions.has_seized(), "aux scellés")
+	GameState.arrest()
+	assert_true(InteriorActions.has_seized(), "une arrestation sans arme n'efface rien")
+	var interiors := _interiors_keeping_state()
+	var it := interiors.find(ServiceModel.COMMISSARIAT)
+	interiors.jump(it)
+	InteriorActions.take_seized()
+	assert_true(GameState.arsenal.has(&"pistolet"), "repris")
+	assert_eq(GameState.arsenal.clip_ammo(&"pistolet") + GameState.arsenal.reserve_ammo(&"pistolet"), 30, "avec ses balles")
+	assert_eq(GameState.wanted.stars, InteriorActions.SEIZED_STARS, "l'alarme")
+	assert_true(it.guards.hostile, "les agents la visent")
+	assert_false(InteriorActions.has_seized(), "une seule fois")
+	GameState.wanted.clear(&"test")
+
+
+func _interiors_keeping_state() -> Interiors:
+	var flags := GameState.flags.duplicate(true)
+	var interiors := _interiors()
+	GameState.flags = flags
+	return interiors
+
+
+## Carte de lumière : plus clair sous une lampe, plus sombre au pied d'un meuble.
+func test_painted_light_map() -> void:
+	var plan := HopitalPlan.new()
+	var kit := InteriorKit.new()
+	plan.build(kit)
+	var image := InteriorLight.bake(plan, kit)
+	var area := plan.bounds()
+	var pixel := func(x: float, z: float) -> Color:
+		return image.get_pixel(int((x - area.position.x) / InteriorLight.CELL), int((z - area.position.y) / InteriorLight.CELL))
+	assert_true(pixel.call(-3.0, 3.0).r > pixel.call(-5.6, 8.6).r, "plus clair sous la lampe que dans le coin")
+	assert_true(pixel.call(0.0, 6.6).g < pixel.call(0.0, 4.0).g, "ombre au pied du comptoir")

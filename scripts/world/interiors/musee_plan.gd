@@ -43,6 +43,7 @@ const LASER := Color(1.0, 0.05, 0.05)
 
 
 func _init() -> void:
+	wainscot = Color(0.3, 0.27, 0.27, 1.0)
 	kind = LandmarkModel.MUSEE
 	title = "Musée"
 	add_room("Atrium", Rect2(-ATRIUM, 0.0, ATRIUM * 2.0, ATRIUM_DEPTH), 0.0, ATRIUM_TOP)
@@ -151,14 +152,12 @@ func _shell(kit: InteriorKit) -> void:
 ## Atrium : billetterie, boutique, tête colossale, bannière.
 func _atrium(kit: InteriorKit) -> void:
 	# Billetterie (à gauche en entrant).
-	kit.box(Vector3(3.0, 1.1, 0.8), Vector3(-5.0, 0.55, 5.4), RED.darkened(0.3), true)
-	kit.box(Vector3(3.1, 0.06, 0.9), Vector3(-5.0, 1.13, 5.4), MARBLE)
+	kit.counter(Vector3(-5.0, 0.0, 5.4), 0.0, Vector3(3.0, 1.12, 0.8), RED.darkened(0.3), MARBLE)
+	kit.computer(Vector3(-5.8, 1.12, 5.4), 0.0)
 	kit.sign("BILLETTERIE · ENTRÉE 2 $ · SORTIE 5 $", Vector3(-5.0, 2.2, 5.0), 0.16, GOLD, Vector3.FORWARD)
 	# Boutique : présentoirs, cartes postales, peluches de lama.
 	for z: float in [3.0, 6.5]:
-		kit.box(Vector3(0.6, 1.6, 2.4), Vector3(7.2, 0.8, z), Color(0.45, 0.3, 0.2), true)
-		for k in 4:
-			kit.box(Vector3(0.62, 0.22, 0.4), Vector3(7.2, 0.4 + k * 0.38, z - 0.9 + k * 0.6), [GOLD, Color(0.95, 0.9, 0.8), Color(0.9, 0.4, 0.5), Color(0.4, 0.7, 0.9)][k])
+		kit.shelves(Vector3(7.2, 0.0, z), PI * 0.5, Vector3(2.4, 1.6, 0.6), Color(0.45, 0.3, 0.2), [GOLD, Color(0.95, 0.9, 0.8), Color(0.9, 0.4, 0.5), Color(0.4, 0.7, 0.9)])
 	kit.sign("BOUTIQUE · LAMAS EN PELUCHE", Vector3(7.75, 2.4, 5.0), 0.16, GOLD, Vector3.LEFT)
 	# Tête colossale (copie, dit l'étiquette).
 	var head := Vector3(0.0, 0.0, 9.0)
@@ -175,8 +174,9 @@ func _atrium(kit: InteriorKit) -> void:
 	kit.sign("EL ORO DE LOS INCAS", Vector3(0.0, 7.9, ATRIUM_DEPTH - 0.45), 0.45, GOLD, Vector3.FORWARD)
 	kit.sign("JUSQU'AU 31 DÉCEMBRE (OU JUSQU'AU VOL)", Vector3(0.0, 7.1, ATRIUM_DEPTH - 0.45), 0.16, WHITE, Vector3.FORWARD)
 	for side: float in [-1.0, 1.0]:
-		kit.box(Vector3(0.8, 0.8, 0.8), Vector3(side * 6.5, 0.4, 12.5), Color(0.6, 0.35, 0.22), true)
-		kit.box(Vector3(1.2, 1.6, 1.2), Vector3(side * 6.5, 1.6, 12.5), Color(0.2, 0.5, 0.25))
+		kit.plant(Vector3(side * 6.5, 0.0, 12.5), 2.8)
+		kit.column(Vector3(side * 5.2, 0.0, ATRIUM_DEPTH - 0.8), 0.36, ATRIUM_TOP, MARBLE)
+		kit.column(Vector3(side * 5.2, 0.0, 1.2), 0.36, ATRIUM_TOP, MARBLE)
 	kit.sign("MUSÉE D'ART ET D'HISTOIRE DE PUERTO GHETTO", Vector3(0.0, 6.2, 0.3), 0.32, GOLD, Vector3.BACK)
 
 
@@ -185,18 +185,56 @@ func _gallery_a(kit: InteriorKit) -> void:
 	for at in cases():
 		kit.box(Vector3(1.2, 1.0, 1.2), at + Vector3(0, 0.5, 0), DARK, true)
 		kit.glass.add_box(Vector3(1.1, 0.8, 1.1), Transform3D(Basis.IDENTITY, at + Vector3(0, 1.4, 0)), Color(0.8, 0.9, 0.95))
-		kit.box(Vector3(0.3, 0.35, 0.2), at + Vector3(0, 1.18, 0), GOLD)
+		_jewel(kit, at + Vector3(0, 1.04, 0), int(at.x + at.z * 3.0))
 		kit.box(Vector3(0.5, 0.05, 0.4), at + Vector3(0, 1.02, 0), RED)
 	# Statues sur socles le long du mur ouest.
 	for z: float in [2.0, 7.0, 13.0, 19.0]:
 		var at := Vector3(-HALF + 1.0, 0.0, z)
 		kit.box(Vector3(0.9, 1.0, 0.9), at + Vector3(0, 0.5, 0), MARBLE, true)
-		kit.box(Vector3(0.5, 1.4, 0.4), at + Vector3(0, 1.7, 0), Color(0.5, 0.42, 0.32))
-		kit.box(Vector3(0.36, 0.36, 0.36), at + Vector3(0, 2.6, 0), Color(0.5, 0.42, 0.32))
+		_idol(kit, at + Vector3.UP * 1.0, int(z) % 3)
 	# Vases sur le mur de l'atrium.
 	for z: float in [3.0, 11.0]:
 		_vase(kit, Vector3(-ATRIUM - 0.9, 0.0, z))
 	kit.sign("ARTE PRECOLOMBINO · NO TOCAR · NO LAMER", Vector3(-14.0, 3.6, 0.2), 0.2, GOLD, Vector3.BACK)
+
+
+## Idole de pierre assise : coiffe, pectoral, genoux.
+func _idol(kit: InteriorKit, at: Vector3, kind_no: int) -> void:
+	var stone: Color = [Color(0.5, 0.42, 0.32), Color(0.42, 0.44, 0.4), Color(0.58, 0.4, 0.3)][kind_no]
+	kit.box(Vector3(0.6, 0.3, 0.55), at + Vector3(0, 0.15, 0), stone.darkened(0.15))
+	kit.main.add_cylinder(0.3, 0.22, 0.75, 8, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.65, 0)), stone)
+	for side: float in [-1.0, 1.0]:
+		kit.box(Vector3(0.42, 0.2, 0.18), at + Vector3(0.12, 0.38, side * 0.2), stone)
+		kit.box(Vector3(0.14, 0.5, 0.14), at + Vector3(0.08, 0.72, side * 0.3), stone.darkened(0.08))
+		kit.box(Vector3(0.03, 0.06, 0.09), at + Vector3(0.18, 1.24, side * 0.08), Color(0.12, 0.1, 0.08))
+	kit.box(Vector3(0.34, 0.34, 0.34), at + Vector3(0, 1.2, 0), stone)
+	kit.box(Vector3(0.08, 0.1, 0.08), at + Vector3(0.19, 1.16, 0), stone.darkened(0.1))
+	for k in 5:
+		kit.box(Vector3(0.08, 0.34 + 0.08 * (2 - absi(k - 2)), 0.1), at + Vector3(-0.05, 1.54, (k - 2) * 0.13), stone.lightened(0.08 * (k % 2)))
+	kit.main.add_cylinder(0.13, 0.13, 0.04, 10, Transform3D(Basis(Vector3.FORWARD, PI * 0.5), at + Vector3(0.26, 0.85, 0)), GOLD)
+
+
+## Une pièce d'orfèvrerie : couronne, soleil, lama ou coupe.
+func _jewel(kit: InteriorKit, at: Vector3, seed_no: int) -> void:
+	match absi(seed_no) % 4:
+		0:
+			for i in 9:
+				var a := TAU * i / 9.0
+				kit.box(Vector3(0.1, 0.16 + 0.08 * (i % 2), 0.02), at + Vector3(sin(a) * 0.16, 0.12, cos(a) * 0.16), GOLD, false, Basis(Vector3.UP, a))
+		1:
+			kit.main.add_cylinder(0.13, 0.13, 0.04, 12, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), at + Vector3(0, 0.24, 0)), GOLD)
+			for i in 12:
+				var turn := Basis(Vector3.BACK, TAU * i / 12.0)
+				kit.box(Vector3(0.03, 0.1, 0.03), at + Vector3(0, 0.24, 0) + turn * Vector3(0, 0.19, 0), GOLD, false, turn)
+		2:
+			kit.box(Vector3(0.3, 0.12, 0.12), at + Vector3(0, 0.2, 0), GOLD)
+			kit.box(Vector3(0.07, 0.24, 0.08), at + Vector3(0.14, 0.34, 0), GOLD)
+			kit.box(Vector3(0.14, 0.07, 0.08), at + Vector3(0.18, 0.45, 0), GOLD)
+			for x: float in [-0.11, 0.11]:
+				kit.box(Vector3(0.04, 0.16, 0.1), at + Vector3(x, 0.08, 0), GOLD)
+		_:
+			kit.main.add_cylinder(0.09, 0.03, 0.12, 8, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.06, 0)), GOLD)
+			kit.main.add_cylinder(0.04, 0.16, 0.2, 10, Transform3D(Basis.IDENTITY, at + Vector3(0, 0.22, 0)), GOLD)
 
 
 func _vase(kit: InteriorKit, at: Vector3) -> void:
@@ -226,27 +264,26 @@ func _mask_room(kit: InteriorKit) -> void:
 	kit.sign("PROTÉGÉ PAR LASER · ALARME RELIÉE AU COMMISSARIAT", Vector3(0.0, 3.4, DEPTH - 0.2), 0.18, WHITE, Vector3.FORWARD)
 	# Bancs face au masque.
 	for side: float in [-1.0, 1.0]:
-		kit.box(Vector3(2.4, 0.45, 0.6), Vector3(side * 4.5, 0.22, 17.0), Color(0.35, 0.25, 0.18), true)
+		kit.bench(Vector3(side * 4.5, 0.0, 17.0), PI, 2.4, Color(0.35, 0.25, 0.18), false)
+		kit.column(Vector3(side * 6.6, 0.0, DEPTH - 0.8), 0.3, CEILING, MARBLE)
 
 
 ## Galerie B : tableaux aux murs, bancs.
 func _gallery_b(kit: InteriorKit) -> void:
-	var canvases: Array[Color] = [Color(0.85, 0.4, 0.3), Color(0.3, 0.5, 0.8), Color(0.9, 0.8, 0.4),
-			Color(0.35, 0.6, 0.35), Color(0.8, 0.5, 0.75), Color(0.25, 0.25, 0.3)]
 	var i := 0
 	for z: float in [3.0, 8.0, 13.0, 18.0]:
-		kit.painting(Vector3(HALF - 0.18, 2.3, z), Vector2(2.4, 1.6), Vector3.LEFT, canvases[i % canvases.size()], GOLD)
+		kit.canvas(Vector3(HALF - 0.18, 2.3, z), Vector2(2.4, 1.6), Vector3.LEFT, i, GOLD)
 		i += 1
 	for z: float in [17.0]:
-		kit.painting(Vector3(ATRIUM + 0.18, 2.3, z), Vector2(2.4, 1.6), Vector3.RIGHT, canvases[i % canvases.size()], GOLD)
+		kit.canvas(Vector3(ATRIUM + 0.18, 2.3, z), Vector2(2.4, 1.6), Vector3.RIGHT, i, GOLD)
 		i += 1
 	for x: float in [11.0, 16.0]:
-		kit.painting(Vector3(x, 2.3, 0.18), Vector2(2.0, 1.4), Vector3.BACK, canvases[i % canvases.size()], GOLD)
+		kit.canvas(Vector3(x, 2.3, 0.18), Vector2(2.0, 1.4), Vector3.BACK, i, GOLD)
 		i += 1
-		kit.painting(Vector3(x, 2.3, BACK_ROW - 0.18), Vector2(2.0, 1.4), Vector3.FORWARD, canvases[i % canvases.size()], GOLD)
+		kit.canvas(Vector3(x, 2.3, BACK_ROW - 0.18), Vector2(2.0, 1.4), Vector3.FORWARD, i, GOLD)
 		i += 1
 	for z: float in [6.0, 14.0]:
-		kit.box(Vector3(0.6, 0.45, 2.4), Vector3(14.0, 0.22, z), Color(0.35, 0.25, 0.18), true)
+		kit.bench(Vector3(14.0, 0.0, z), PI * 0.5, 2.4, Color(0.35, 0.25, 0.18), false)
 	kit.sign("« AUTOPORTRAIT AU FLAMANT » · ANONYME, 1983", Vector3(HALF - 0.25, 1.25, 8.0), 0.1, DARK, Vector3.LEFT)
 	kit.sign("PEINTURE · DE GOYA À TONTON PACO", Vector3(14.0, 3.6, 0.2), 0.2, GOLD, Vector3.BACK)
 
@@ -261,8 +298,9 @@ func _back_rooms(kit: InteriorKit) -> void:
 		kit.box(Vector3(1.2, 1.2, 1.2), Vector3(-10.0, 0.6, z), Color(0.6, 0.45, 0.28), true)
 	kit.lamp(Vector2(-14.0, 25.0), CEILING)
 	# Bureau du conservateur.
-	kit.box(Vector3(2.4, 0.78, 1.1), Vector3(14.0, 0.39, 25.5), Color(0.4, 0.26, 0.15), true)
-	kit.box(Vector3(0.4, 0.3, 0.3), Vector3(13.5, 0.93, 25.5), Color(0.85, 0.82, 0.7))
+	kit.desk(Vector3(14.0, 0.0, 25.3), 0.0, 2.4, Color(0.4, 0.26, 0.15), true)
+	kit.shelves(Vector3(9.8, 0.0, 25.0), -PI * 0.5, Vector3(3.0, 2.3, 0.45), Color(0.4, 0.26, 0.15), [RED, GOLD, DARK, Color(0.3, 0.4, 0.3)])
+	kit.rug(Vector3(14.0, 0.0, 25.0), Vector2(4.0, 3.0), Color(0.5, 0.12, 0.12), GOLD)
 	kit.painting(Vector3(HALF - 0.18, 2.3, 25.0), Vector2(1.6, 1.0), Vector3.LEFT, Color(0.9, 0.85, 0.3), GOLD)
 	kit.lamp(Vector2(14.0, 25.0), CEILING)
 	kit.sign("CONSERVATEUR · DR. ALVARO MOMIA", Vector3(14.0, 2.5, BACK_ROW + 0.2), 0.13, GOLD, Vector3.BACK)

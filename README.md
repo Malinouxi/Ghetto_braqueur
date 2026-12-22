@@ -233,6 +233,10 @@ Ce que le joueur a demandé après la 1.7.
 - **Gilets pare-balles** (trait bleu au-dessus de la vie).
 - **Quatre boutiques de vêtements** et treize tenues : se changer hors de la vue des flics la
   fait passer **incognito** ; l'ancienne tenue est « grillée » jusqu'au lendemain.
+- **Intérieurs refaits** : mairie, musée, école et bunker ont de vraies matières, de la lumière
+  et des meubles. Cinq nouveaux : le commissariat (reprendre ses armes confisquées aux scellés),
+  l'hôpital (se faire recoudre), l'église (une confession, une étoile de moins), la laverie et
+  le studio de la planque (lit, armoire) et la discothèque Saturno.
 - **Dix-sept appareils de plus pour s'enfuir** : hélicoptères sur quatre toits (échelle jaune
   et panneau « H » dans la rue), sur la plage, au port, au golf, dans Les Hauts, aux Palmiers, à
   la carrière ; ULM ; hydravions sur les quatre côtes. Tous sont sur la carte.

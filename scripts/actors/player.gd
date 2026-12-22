@@ -607,6 +607,16 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			interiors.use(portal)
 		return
+	# Dedans : le lit, l'armoire, l'infirmière, le curé, les scellés.
+	var deed := InteriorActions.near(global_position)
+	if not deed.is_empty():
+		_nearby_vehicle = null
+		_set_hint(deed[1])
+		if Input.is_action_just_pressed(&"interact"):
+			var said := InteriorActions.act(deed[0])
+			if not said.is_empty():
+				EventBus.toast_requested.emit(said)
+		return
 	# La roulette du casino (Acte 4, 1/6).
 	var casino := Casino.current
 	if casino and casino.near_roulette(global_position):

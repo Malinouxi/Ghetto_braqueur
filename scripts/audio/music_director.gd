@@ -190,6 +190,9 @@ func _process(delta: float) -> void:
 	var running := world != null and world.missions != null and world.missions.is_running()
 	var want := mood_for(wanted, _chase_left, running)
 	var song := radio_for(world.player.vehicle if world and world.player else null, Collection.station())
+	# La discothèque (DiscoPlan) : la musique de la maison.
+	if Interiors.inside and is_instance_valid(Interiors.here) and Interiors.here.plan.music != &"":
+		song = Interiors.here.plan.music
 	if song != &"":
 		ensure_song(song)
 		if _streams.has(song):

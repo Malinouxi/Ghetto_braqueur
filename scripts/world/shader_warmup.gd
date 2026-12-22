@@ -24,6 +24,12 @@ static func start(world: Node) -> ShaderWarmup:
 	var quad := QuadMesh.new()
 	quad.material = lights
 	meshes.append(quad)
+	# Murs des intérieurs (cachés sous l'île tant qu'elle n'y entre pas).
+	var walls := MeshKit.new()
+	walls.add_box(Vector3.ONE, Transform3D.IDENTITY, Color.WHITE)
+	var wall_material := ShaderMaterial.new()
+	wall_material.shader = InteriorLight.SHADER
+	meshes.append(walls.commit(wall_material))
 	for i in meshes.size():
 		var m := MeshInstance3D.new()
 		m.mesh = meshes[i]

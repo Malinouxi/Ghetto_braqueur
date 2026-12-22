@@ -84,7 +84,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   ×10, tour de l'île toutes les 40 s, météo et véhicules qui changent, courses en mer et dans les airs, vols à quatre étoiles, une ligne par minute :
   temps de jeu, objets, nœuds, orphelins, ressources, mémoire ; bilan à la fin), `--walk=x,y`
   (elle marche toute seule, joystick tenu : `0,-1` = tout droit), `--interieur=<type>[,endroit]`
-  (dans l'intérieur `mairie`, `musee`, `ecole`, `base_militaire`, à la porte ou à un endroit
+  (dans l'intérieur `mairie`, `musee`, `ecole`, `base_militaire`, `commissariat`, `hopital`,
+  `eglise`, `planque`, `disco`, à la porte ou à un endroit
   de son plan : `--interieur=musee,socle`).
 - Circuit d'essai du J1 : `res://scenes/test/test_level.tscn` (`--demo-drive`, `--demo-sand`,
   `--demo-moto` (virage penché), `--demo-profiles[=N]` : tous les véhicules alignés, ou le n° N
@@ -356,6 +357,17 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (porte → `spot` et pourcentage → sortie ; à la prise, `alarm_stars` et gardes
   provoqués). Menu Debug : ligne « Intérieur » (`DebugOverlay.interior_text`), entrée
   « Intérieur : ... ».
+  Refaits (retours d'après la 1.9) : neuf plans (en plus : `CommissariatPlan`, `HopitalPlan`,
+  `EglisePlan`, `PlanquePlan`, `DiscoPlan`). Un seul maillage par intérieur,
+  `shaders/interior.gdshader` (sans éclairage) : carte de lumière vue de dessus
+  (`InteriorLight.bake` : lampes `kit.lamps`, ombre au pied des formes solides, hauteur sous
+  plafond) et matière par l'alpha du sommet (`InteriorKit.TAG_*` : mur, sol, plafond, allumé).
+  Une boîte plate et large devient un sol. `InteriorPlan.wainscot` (soubassement), `lamp_tint`,
+  `music`, `actions` ([id, bouton, position] → `InteriorActions.near`/`act`). Meubles de
+  `InteriorKit` (`desk`, `chair`, `shelves`, `bed`, `sofa`, `counter`, `lockers`, `bars`...) :
+  `at` au sol, `yaw` 0 = face vers −Z. Armes confisquées : `flags["scelles"]`. Porte du plan :
+  `outside_door()` (décalée pour la planque et la discothèque, dont l'action de la porte
+  principale est prise). `test_interiors.gd` marche jusqu'à chaque `spots`, action et garde.
 - Cohérence (J6) : une boutique par quartier (clé `zone` d'une boutique de `L.SHOPS` : le
   quartier exigé, ajoutées en fin de liste car les boutiques se placent à la suite) ;
   `IslandMap.mixed_zone_at(x, z, rng)` (tirage dans un disque de `MIX_RADIUS`) donne le

@@ -34,6 +34,7 @@ const CEILING_COLOR := Color(0.95, 0.93, 0.88)
 
 
 func _init() -> void:
+	wainscot = Color(0.36, 0.2, 0.11, 1.0)
 	kind = LandmarkModel.MAIRIE
 	title = "Mairie"
 	add_room("Hall d'honneur", Rect2(-HALL, 0.0, HALL * 2.0, DEPTH), 0.0, TOP)
@@ -152,10 +153,11 @@ func _hall(kit: InteriorKit) -> void:
 	# Banque d'accueil (deux guichets), vitres hygiaphone.
 	for side: float in [-1.0, 1.0]:
 		var c := Vector3(side * 2.2, 0.55, 10.4)
-		kit.box(Vector3(3.0, 1.1, 0.7), c, WOOD, true)
-		kit.box(Vector3(3.1, 0.06, 0.8), c + Vector3(0, 0.58, 0), MARBLE)
+		kit.counter(Vector3(c.x, 0.0, c.z), 0.0, Vector3(3.0, 1.12, 0.7), WOOD, MARBLE)
 		kit.glass.add_box(Vector3(2.8, 0.8, 0.04), Transform3D(Basis.IDENTITY, c + Vector3(0, 1.05, 0.2)), Color(0.75, 0.85, 0.9))
-		kit.box(Vector3(0.3, 0.25, 0.3), c + Vector3(side * 0.8, 0.72, 0.1), Color(0.2, 0.2, 0.22))
+		kit.computer(c + Vector3(side * 0.8, 0.57, 0.0), 0.0)
+		kit.plant(Vector3(side * 5.2, 0.0, 3.4), 2.1)
+		kit.column(Vector3(side * 3.9, 0.0, 14.6), 0.3, UPPER - 0.3, MARBLE)
 	kit.sign("ACCUEIL · INFORMATIONS", Vector3(0.0, 2.6, 10.6), 0.3, BRASS, Vector3.FORWARD)
 	kit.sign("RECEPCIÓN · ATTENTE : 3 À 5 SEMAINES", Vector3(0.0, 2.25, 10.6), 0.14, CREAM, Vector3.FORWARD)
 	# Drapeaux de Puerto Ghetto sur des hampes, bustes de maires.
@@ -170,7 +172,7 @@ func _hall(kit: InteriorKit) -> void:
 		kit.box(Vector3(0.36, 0.42, 0.3), bust + Vector3(0, 1.42, 0), Color(0.55, 0.45, 0.3))
 		kit.box(Vector3(0.24, 0.3, 0.26), bust + Vector3(0, 1.8, 0), Color(0.55, 0.45, 0.3))
 		# Bancs d'attente.
-		kit.box(Vector3(0.5, 0.45, 2.4), Vector3(side * 5.3, 0.22, 9.0), WOOD, true)
+		kit.bench(Vector3(side * 5.4, 0.0, 9.0), side * PI * 0.5, 2.4, WOOD)
 	# Portrait géant du maire au fond, sous le palier.
 	kit.painting(Vector3(0.0, 2.4, DEPTH - 0.2), Vector2(2.4, 3.0), Vector3.FORWARD, Color(0.35, 0.3, 0.45), BRASS)
 	kit.sign("DON GONZALO PESCADO · MAIRE DEPUIS 1971 · RÉÉLU À 104 %", Vector3(0.0, 0.62, DEPTH - 0.35), 0.13, BRASS, Vector3.FORWARD)
@@ -195,11 +197,8 @@ func _archives(kit: InteriorKit) -> void:
 	for i in 7:
 		var z := 2.0 + i * 3.0
 		var shelf := Vector3(-11.0, 1.3, z)
-		kit.box(Vector3(6.4, 2.6, 0.7), shelf, Color(0.4, 0.42, 0.45), true)
-		for k in 4:
-			kit.box(Vector3(6.2, 0.36, 0.74), shelf + Vector3(0, -0.9 + k * 0.62, 0), colors[(i + k) % colors.size()])
-	kit.box(Vector3(1.6, 0.8, 0.8), Vector3(-11.0, 0.4, 22.8), WOOD, true)
-	kit.box(Vector3(0.5, 0.15, 0.4), Vector3(-11.0, 0.88, 22.8), PAPER)
+		kit.shelves(Vector3(shelf.x, 0.0, z), 0.0, Vector3(6.4, 2.6, 0.7), Color(0.4, 0.42, 0.45), colors, true)
+	kit.desk(Vector3(-11.0, 0.0, 22.6), 0.0, 1.6, WOOD, true)
 	kit.sign("ARCHIVES · CADASTRE", Vector3(-5.8, 3.2, 8.0), 0.22, BRASS, Vector3.RIGHT)
 	kit.sign("ARCHIVES · CADASTRE", Vector3(-6.2, 3.2, 8.0), 0.22, BRASS, Vector3.LEFT)
 	kit.sign("SILENCE · LES DOSSIERS DORMENT", Vector3(-14.8, 3.0, 12.0), 0.2, CREAM, Vector3.RIGHT)
@@ -213,8 +212,7 @@ func _weddings(kit: InteriorKit) -> void:
 			if x > 14.2:
 				continue
 			var z := 6.0 + row * 2.0
-			kit.box(Vector3(0.5, 0.45, 0.5), Vector3(x, 0.22, z), Color(0.95, 0.95, 0.93))
-			kit.box(Vector3(0.5, 0.5, 0.08), Vector3(x, 0.7, z + 0.22), Color(0.95, 0.95, 0.93))
+			kit.chair(Vector3(x, 0.0, z), PI, CARPET, BRASS)
 	kit.box(Vector3(4.0, 0.8, 1.0), Vector3(10.5, 0.4, 20.5), WOOD, true)
 	kit.box(Vector3(4.1, 0.04, 1.1), Vector3(10.5, 0.82, 20.5), Color(0.97, 0.97, 0.95))
 	# Arche de fleurs roses.
@@ -232,12 +230,15 @@ func _secretariat(kit: InteriorKit) -> void:
 	for row in 3:
 		for col in 2:
 			var c := Vector3(-12.0 + col * 3.0, UPPER, 6.0 + row * 5.2)
-			kit.box(Vector3(1.6, 0.75, 0.8), c + Vector3(0, 0.37, 0), WOOD_LIGHT, true)
-			kit.box(Vector3(0.45, 0.16, 0.35), c + Vector3(0, 0.83, 0), Color(0.3, 0.32, 0.3))
-			kit.box(Vector3(0.6, 0.3, 0.05), c + Vector3(0.45, 0.9, 0.25), PAPER)
+			kit.desk(c, 0.0, 1.6, WOOD_LIGHT, col == 1)
+			if col == 0:
+				# Machine à écrire, une feuille dedans depuis 1974.
+				kit.box(Vector3(0.45, 0.16, 0.35), c + Vector3(-0.35, 0.86, 0), Color(0.16, 0.3, 0.26))
+				kit.box(Vector3(0.24, 0.26, 0.02), c + Vector3(-0.35, 1.02, -0.1), PAPER)
 	for z: float in [1.5, 3.0, 20.0, 21.5]:
-		kit.box(Vector3(0.6, 1.4, 1.2), Vector3(-HALF + 0.5, UPPER + 0.7, z), Color(0.5, 0.52, 0.48), true)
-	kit.box(Vector3(0.9, 1.6, 0.6), Vector3(-7.0, UPPER + 0.8, 1.0), Color(0.2, 0.4, 0.75), true)
+		for k in 2:
+			kit.cabinet(Vector3(-HALF + 0.46, UPPER, z - 0.28 + k * 0.55), -PI * 0.5, Color(0.45, 0.5, 0.45))
+	kit.vending(Vector3(-7.0, UPPER, 0.6), PI, Color(0.2, 0.4, 0.75))
 	kit.sign("CAFÉ : 1 $ · FERMÉ", Vector3(-7.0, UPPER + 1.8, 1.32), 0.12, CREAM, Vector3.BACK)
 	kit.sign("SECRÉTARIAT", Vector3(-5.8, UPPER + 2.6, 23.0), 0.2, BRASS, Vector3.RIGHT)
 
@@ -251,7 +252,13 @@ func _mayor(kit: InteriorKit) -> void:
 	var desk := Vector3(10.5, UPPER, 5.0)
 	kit.box(Vector3(3.2, 0.8, 1.4), desk + Vector3(0, 0.4, 0), WOOD, true)
 	kit.box(Vector3(3.3, 0.05, 1.5), desk + Vector3(0, 0.82, 0), Color(0.1, 0.3, 0.2))
-	kit.box(Vector3(0.9, 1.4, 0.8), desk + Vector3(0, 0.7, -1.4), Color(0.35, 0.06, 0.08), true)
+	kit.office_chair(desk + Vector3(0, 0, -1.4), PI, Color(0.4, 0.06, 0.09))
+	kit.telephone(desk + Vector3(1.0, 0.85, 0.0), PI, Color(0.75, 0.08, 0.08))
+	for x: float in [-0.8, 0.8]:
+		kit.chair(desk + Vector3(x, 0, 1.5), 0.0, Color(0.4, 0.06, 0.09), BRASS)
+	kit.shelves(Vector3(8.0, UPPER, 0.42), PI, Vector3(2.6, 2.3, 0.42), WOOD, [CARPET, GREEN, BRASS, PAPER])
+	kit.sofa(Vector3(6.75, UPPER, 11.4), -PI * 0.5, 2.2, Color(0.35, 0.06, 0.08))
+	kit.rug(Vector3(10.5, UPPER, 10.6), Vector2(3.4, 2.6), Color(0.62, 0.08, 0.12), BRASS)
 	kit.box(Vector3(0.3, 0.2, 0.2), desk + Vector3(-1.1, 0.95, 0.3), BRASS)
 	for side: float in [-1.0, 1.0]:
 		var pole := desk + Vector3(side * 2.2, 0.0, -1.8)
@@ -264,9 +271,7 @@ func _mayor(kit: InteriorKit) -> void:
 	kit.painting(Vector3(HALF - 0.18, UPPER + 1.7, 7.5), Vector2(1.4, 1.8), Vector3.LEFT, Color(0.9, 0.7, 0.35), BRASS)
 	kit.sign("MAIRE", desk + Vector3(0, 0.9, 0.76), 0.12, BRASS, Vector3.BACK)
 	# Antichambre : canapé, plantes, huissier.
-	kit.box(Vector3(2.6, 0.5, 0.9), Vector3(10.5, UPPER + 0.25, 23.2), Color(0.35, 0.06, 0.08), true)
-	kit.box(Vector3(2.6, 0.6, 0.25), Vector3(10.5, UPPER + 0.75, 23.6), Color(0.35, 0.06, 0.08))
+	kit.sofa(Vector3(10.5, UPPER, 23.2), 0.0, 2.6, Color(0.35, 0.06, 0.08))
 	for x: float in [7.2, 14.0]:
-		kit.box(Vector3(0.6, 0.6, 0.6), Vector3(x, UPPER + 0.3, 16.0), Color(0.55, 0.3, 0.2), true)
-		kit.box(Vector3(0.9, 1.0, 0.9), Vector3(x, UPPER + 1.1, 16.0), Color(0.2, 0.55, 0.25))
+		kit.plant(Vector3(x, UPPER, 16.0), 1.9)
 	kit.sign("CABINET DU MAIRE · SUR RENDEZ-VOUS (JAMAIS)", Vector3(10.5, UPPER + 2.6, FLIGHT_START + 0.2), 0.14, BRASS, Vector3.BACK)

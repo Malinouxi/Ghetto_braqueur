@@ -112,7 +112,8 @@ func sleep() -> void:
 	_black.modulate.a = 0.0
 	await create_tween().tween_property(_black, "modulate:a", 1.0, FADE).finished
 	var saved := rest()
-	if player:
+	# Au lit dans le studio (Interiors), elle s'y réveille.
+	if player and not Interiors.inside:
 		player.respawn_at(exit_transform)
 	var line := WAKE_LINES[_rng.randi() % WAKE_LINES.size()]
 	if line.contains("%s"):

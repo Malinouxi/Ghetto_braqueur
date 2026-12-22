@@ -174,6 +174,7 @@ func _ready() -> void:
 	EventBus.vehicle_entered.connect(_on_vehicle_entered)
 	EventBus.vehicle_exited.connect(_on_vehicle_exited)
 	EventBus.shop_opened.connect(func(site: Node3D) -> void: shop_menu.open(site as ShopSite))
+	EventBus.wardrobe_opened.connect(_open_wardrobe)
 	EventBus.player_hurt.connect(_on_player_hurt)
 	EventBus.player_died.connect(_on_player_died)
 	EventBus.player_arrested.connect(_on_player_arrested)
@@ -695,3 +696,8 @@ func _make_label(font_size: int, color: Color, retro := false) -> Label:
 	label.label_settings = settings
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
+
+
+## Devant son armoire (planque) : ses tenues.
+func _open_wardrobe() -> void:
+	shop_menu.open_wardrobe()

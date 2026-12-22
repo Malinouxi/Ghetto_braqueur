@@ -81,7 +81,7 @@ func build() -> void:
 	plan.build(kit)
 	mesh = MeshInstance3D.new()
 	mesh.name = "Murs"
-	mesh.mesh = kit.commit()
+	mesh.mesh = kit.commit(plan)
 	# Pas d'ombre portée : le « soleil » du dedans éclaire d'en haut, à travers
 	# les plafonds (Interiors : éclairage intérieur).
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

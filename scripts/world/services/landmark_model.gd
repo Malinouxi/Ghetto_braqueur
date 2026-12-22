@@ -147,6 +147,10 @@ static func exit_local(kind: StringName) -> Vector3:
 	return Vector3(5.5 if kind == MAIRIE else 0.0, 0.0, -size_of(kind).z * 0.5 + 2.5)
 
 
+## Porte vitrée de la laverie de la planque (x local) : on y entre (PlanquePlan).
+const PLANQUE_SHOP_DOOR := -3.6
+
+
 ## Porte de l'escalier du studio de Chucho (sur le trottoir, au pied de la
 ## façade) : on y dort et on y sauvegarde.
 static func door_local(kind: StringName) -> Vector3:
@@ -1177,6 +1181,11 @@ static func _build_planque(parts: Dictionary) -> void:
 	# Bulles de savon peintes sur la façade.
 	for b: Array in [[x0 + 0.3, 3.9, 0.22], [x0 + 0.75, 4.3, 0.14], [x1 - 0.2, 4.15, 0.18]]:
 		kit.add_cylinder(b[2], b[2], 0.03, 10, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(b[0], b[1], fz - 0.02)), Color(0.75, 0.95, 1.0))
+	# Porte vitrée de la laverie, devant la vitrine.
+	_box(kit, Vector3(1.5, 2.6, 0.1), Vector3(PLANQUE_SHOP_DOOR, 1.3, fz - 0.33), mint)
+	_box(kit, Vector3(1.2, 2.25, 0.04), Vector3(PLANQUE_SHOP_DOOR, 1.2, fz - 0.39), Color(0.24, 0.36, 0.42))
+	_box(kit, Vector3(0.06, 0.6, 0.06), Vector3(PLANQUE_SHOP_DOOR + 0.42, 1.15, fz - 0.44), YELLOW)
+	_box(kit, Vector3(0.5, 0.2, 0.03), Vector3(PLANQUE_SHOP_DOOR, 1.75, fz - 0.42), Color(0.95, 0.35, 0.55))
 	# Porte de l'escalier du studio, encadrée, avec une lampe au-dessus.
 	var door := door_local(kind)
 	_box(kit, Vector3(1.4, 2.45, 0.12), Vector3(door.x, 1.22, fz - 0.03), Color(0.95, 0.92, 0.85))

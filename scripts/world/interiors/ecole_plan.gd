@@ -39,6 +39,7 @@ const SKY := Color(0.6, 0.8, 1.0)
 
 
 func _init() -> void:
+	wainscot = Color(0.16, 0.38, 0.27, 1.0)
 	kind = LandmarkModel.ECOLE
 	title = "École"
 	add_room("Hall", Rect2(-4.0, 0.0, 8.0, CORRIDOR))
@@ -134,9 +135,6 @@ func _shell(kit: InteriorKit) -> void:
 	kit.wall(Vector2(-HALF, 0.0), Vector2(-HALF, DEPTH), 0.0, GYM_TOP, WALL)
 	kit.wall(Vector2(HALF, 0.0), Vector2(HALF, DEPTH), 0.0, GYM_TOP, WALL, [[4.0, 2.0, D.DOOR_HEIGHT]])
 	kit.panel(Vector3(HALF + 0.4, 1.1, 4.0), Vector2(2.2, 2.4), Vector3.LEFT, SKY, true)
-	# Bas des murs du couloir peints en vert (années 70).
-	for z: float in [CORRIDOR + 0.17, CORRIDOR_END - 0.17]:
-		kit.box(Vector3(HALF * 2.0, 1.1, 0.02), Vector3(0.0, 0.55, z), WALL_LOW)
 
 
 ## Rez-de-chaussée : hall, loge, cloisons du couloir, cantine, cuisines, préau.
@@ -156,14 +154,18 @@ func _ground(kit: InteriorKit) -> void:
 	kit.wall(Vector2(-4.0, CORRIDOR_END), Vector2(-4.0, DEPTH), 0.0, h, WALL, [D.door(8.0)])
 	kit.wall(Vector2(-HALF, CANTEEN_END), Vector2(-4.0, CANTEEN_END), 0.0, h, WALL, [D.door(5.0)])
 	# Loge : guichet vitré, bureau, tableau des clés.
-	kit.box(Vector3(2.4, 0.8, 0.7), Vector3(6.0, 0.4, 3.8), WOOD, true)
+	kit.desk(Vector3(6.0, 0.0, 3.7), 0.0, 2.2, WOOD, false)
 	kit.box(Vector3(0.05, 0.8, 1.4), Vector3(7.8, 1.6, 4.0), Color(0.5, 0.35, 0.2))
 	for i in 8:
 		kit.box(Vector3(0.04, 0.12, 0.05), Vector3(7.75, 1.3 + (i / 4) * 0.4, 3.5 + (i % 4) * 0.3), Color(0.85, 0.8, 0.3))
 	kit.sign("CONCIERGE · SONNEZ (IL NE VIENDRA PAS)", Vector3(3.8, 2.6, 2.5), 0.12, CHALK, Vector3.LEFT)
 	# Hall : panneau d'affichage, coupe des sports, banc.
 	kit.panel(Vector3(3.8, 1.6, 6.8), Vector2(1.6, 1.0), Vector3.LEFT, Color(0.6, 0.45, 0.3))
-	kit.box(Vector3(0.4, 0.45, 2.0), Vector3(3.5, 0.22, 2.0), WOOD, true)
+	kit.bench(Vector3(3.5, 0.0, 2.0), PI * 0.5, 2.0, WOOD)
+	kit.plant(Vector3(-3.4, 0.0, 0.8), 1.8)
+	kit.clock(Vector3(0.0, 2.95, CORRIDOR_END - 0.18), Vector3.FORWARD)
+	for i in 4:
+		kit.poster(Vector3(-3.83, 1.75, 1.8 + i * 1.2), Vector2(0.8, 1.05), Vector3.RIGHT, [Color(0.95, 0.85, 0.4), Color(0.5, 0.75, 0.9), Color(0.95, 0.6, 0.6), Color(0.7, 0.85, 0.6)][i], [RED, CHALK, Color(0.25, 0.3, 0.6), RED][i])
 	kit.sign("ESCUELA PÚBLICA Nº 3 · « LE SAVOIR, C'EST LE POUVOIR (D'ACHAT) »", Vector3(0.0, 2.9, 0.25), 0.15, CHALK, Vector3.BACK)
 	# Couloir : casiers des deux côtés.
 	for x in range(-23, 24, 1):
@@ -175,36 +177,41 @@ func _ground(kit: InteriorKit) -> void:
 				continue
 			if side > 10.0 and absf(fx - 14.0) < 1.6:
 				continue
-			kit.box(Vector3(0.9, 1.9, 0.5), Vector3(fx, 0.95, side), LOCKER if x % 3 != 0 else LOCKER.darkened(0.25), true)
-			kit.box(Vector3(0.05, 0.12, 0.03), Vector3(fx + 0.3, 1.1, side + (0.26 if side < 9.0 else -0.26)), Color(0.8, 0.8, 0.82))
+			kit.lockers(Vector3(fx, 0.0, side), PI if side < 9.0 else 0.0, 2, LOCKER if x % 3 != 0 else LOCKER.darkened(0.2))
 	for x: float in [-18.0, -10.0, 0.0, 10.0, 18.0]:
 		kit.lamp(Vector2(x, 9.5), STORY, Vector2(1.6, 0.3))
 	# Salle de permanence : tables et chaises.
 	for i in 6:
-		kit.box(Vector3(1.4, 0.72, 0.7), Vector3(-20.0 + (i % 3) * 5.0, 0.36, 2.8 + (i / 3) * 3.0), WOOD, true)
+		var at := Vector3(-20.0 + (i % 3) * 5.0, 0.0, 2.8 + (i / 3) * 3.0)
+		kit.table(at, 0.0, Vector3(1.4, 0.72, 0.7), WOOD, InteriorKit.STEEL)
+		for x: float in [-0.35, 0.35]:
+			kit.chair(at + Vector3(x, 0, 0.62), 0.0, WOOD)
 	kit.lamp(Vector2(-14.0, 4.0), STORY, Vector2(1.6, 0.3))
 	kit.lamp(Vector2(0.0, 4.0), STORY, Vector2(1.6, 0.3))
 	# Infirmerie : lit, armoire à pharmacie.
-	kit.box(Vector3(2.0, 0.6, 0.9), Vector3(11.0, 0.3, 2.0), Color(0.95, 0.95, 0.95), true)
+	kit.bed(Vector3(11.0, 0.0, 2.0), PI * 0.5, Vector2(0.9, 2.0), Color(0.55, 0.75, 0.7), InteriorKit.STEEL)
 	kit.box(Vector3(0.8, 1.6, 0.4), Vector3(9.0, 0.8, 0.5), Color(0.95, 0.95, 0.95), true)
 	kit.box(Vector3(0.3, 0.08, 0.04), Vector3(9.0, 1.4, 0.72), RED)
 	kit.box(Vector3(0.08, 0.3, 0.04), Vector3(9.0, 1.4, 0.72), RED)
 	kit.lamp(Vector2(11.0, 4.0), STORY, Vector2(1.6, 0.3))
 	# Vestiaires : bancs, casiers, douches.
 	for z: float in [2.5, 5.5]:
-		kit.box(Vector3(6.0, 0.45, 0.45), Vector3(19.0, 0.22, z), WOOD, true)
-	for x: float in [15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0]:
-		kit.box(Vector3(0.9, 1.9, 0.5), Vector3(x, 0.95, 0.45), Color(0.55, 0.57, 0.6), true)
+		kit.bench(Vector3(19.0, 0.0, z), 0.0, 6.0, WOOD, false)
+	kit.lockers(Vector3(18.0, 0.0, 0.45), PI, 14, Color(0.75, 0.5, 0.25))
 	kit.lamp(Vector2(19.0, 4.0), STORY, Vector2(1.6, 0.3))
 	kit.sign("SORTIE · VESTIAIRES", Vector3(HALF - 0.2, 2.5, 4.0), 0.14, Color(0.2, 0.8, 0.3), Vector3.LEFT)
 	# Cantine : longues tables, comptoir du self, plateaux.
 	for row in 3:
 		for col in 2:
 			var c := Vector3(-19.0 + col * 9.0, 0.0, 14.0 + row * 3.4)
-			kit.box(Vector3(6.0, 0.74, 1.0), c + Vector3(0, 0.37, 0), Color(0.85, 0.6, 0.3), true)
+			kit.table(c, 0.0, Vector3(6.0, 0.74, 1.0), Color(0.85, 0.6, 0.3), InteriorKit.STEEL)
+			for side: float in [-1.0, 1.0]:
+				kit.bench(c + Vector3(0, 0, side * 0.85), 0.0, 5.6, Color(0.7, 0.45, 0.2), false)
 			for k in 4:
 				kit.box(Vector3(0.4, 0.03, 0.3), c + Vector3(-2.2 + k * 1.45, 0.76, 0.0), Color(0.3, 0.55, 0.85))
-	kit.box(Vector3(10.0, 1.0, 0.8), Vector3(-14.0, 0.5, CANTEEN_END - 0.9), Color(0.7, 0.72, 0.75), true)
+	kit.counter(Vector3(-14.0, 0.0, CANTEEN_END - 0.9), 0.0, Vector3(10.0, 1.0, 0.8), Color(0.6, 0.62, 0.65), Color(0.8, 0.82, 0.84))
+	for i in 6:
+		kit.box(Vector3(1.1, 0.04, 0.5), Vector3(-17.8 + i * 1.5, 1.02, CANTEEN_END - 0.85), [Color(0.7, 0.4, 0.15), Color(0.4, 0.55, 0.2), Color(0.85, 0.75, 0.45), Color(0.55, 0.2, 0.15)][i % 4])
 	kit.glass.add_box(Vector3(9.8, 0.5, 0.05), Transform3D(Basis.IDENTITY, Vector3(-14.0, 1.4, CANTEEN_END - 1.1)), Color(0.8, 0.9, 0.95))
 	kit.sign("CANTINE · AUJOURD'HUI : SURPRISE", Vector3(-14.0, 2.6, CORRIDOR_END + 0.2), 0.18, RED, Vector3.BACK)
 	for z: float in [14.0, 20.0]:
@@ -280,23 +287,34 @@ func _upper(kit: InteriorKit) -> void:
 		var front_z := rect.end.y - 0.18 if rect.position.y > 1.0 else rect.position.y + 0.18
 		var normal := Vector3.FORWARD if rect.position.y > 1.0 else Vector3.BACK
 		var c := rect.get_center()
-		kit.panel(Vector3(c.x, y + 1.6, front_z), Vector2(minf(rect.size.x - 1.6, 4.0), 1.2), normal, CHALK)
+		var board := Vector2(minf(rect.size.x - 1.6, 4.0), 1.2)
+		kit.panel(Vector3(c.x, y + 1.6, front_z), board + Vector2(0.14, 0.14), normal, WOOD)
+		kit.panel(Vector3(c.x, y + 1.6, front_z) + normal * 0.02, board, normal, CHALK)
+		for k in 4:
+			kit.panel(Vector3(c.x - board.x * 0.12 * (k % 2), y + 1.95 - k * 0.22, front_z) + normal * 0.035, Vector2(board.x * (0.7 - 0.14 * (k % 3)), 0.05), normal, Color(0.85, 0.88, 0.85))
 		var rows := 2 if rect.size.y < 9.0 else 3
 		for r in rows:
 			for k in maxi(int(rect.size.x / 2.2) - 1, 1):
 				var at := Vector3(rect.position.x + 1.6 + k * 2.2, y, c.y + (r - (rows - 1) * 0.5) * 1.8)
-				kit.box(Vector3(1.0, 0.7, 0.6), at + Vector3(0, 0.35, 0), WOOD, true)
+				var turn := 0.0 if normal == Vector3.BACK else PI
+				kit.table(at, 0.0, Vector3(1.0, 0.7, 0.6), WOOD, InteriorKit.STEEL)
+				kit.chair(at + Vector3(0, 0, 0.5 if turn == 0.0 else -0.5), turn, Color(0.85, 0.5, 0.2))
 		kit.lamp(c, y + h, Vector2(1.6, 0.3))
 	# Salle des professeurs : grande table, machine à café, casiers.
-	kit.box(Vector3(6.0, 0.75, 1.6), Vector3(-19.0, y + 0.37, 4.0), WOOD, true)
+	kit.table(Vector3(-19.0, y, 4.0), 0.0, Vector3(6.0, 0.75, 1.6), WOOD, WOOD.darkened(0.3))
+	for i in 4:
+		kit.chair(Vector3(-21.2 + i * 1.45, y, 2.8), PI, Color(0.3, 0.35, 0.5))
+		kit.chair(Vector3(-21.2 + i * 1.45, y, 5.2), 0.0, Color(0.3, 0.35, 0.5))
 	kit.box(Vector3(0.5, 0.5, 0.4), Vector3(-23.4, y + 1.0, 1.0), Color(0.2, 0.2, 0.22), true)
 	kit.box(Vector3(0.6, 0.9, 0.5), Vector3(-23.4, y + 0.45, 1.0), Color(0.5, 0.5, 0.52), true)
 	kit.sign("SALLE DES PROFESSEURS · GRÈVE LUNDI", Vector3(-19.0, y + 2.6, CORRIDOR - 0.2), 0.14, CHALK, Vector3.FORWARD)
 	kit.lamp(Vector2(-19.0, 4.0), y + h, Vector2(1.6, 0.3))
 	# Bureau du proviseur : bureau, fauteuil, armoire, coupes.
-	kit.box(Vector3(2.4, 0.78, 1.0), Vector3(-9.0, y + 0.39, 4.2), Color(0.42, 0.26, 0.15), true)
-	kit.box(Vector3(0.8, 1.2, 0.7), Vector3(-9.0, y + 0.6, 5.6), Color(0.15, 0.15, 0.18), true)
-	kit.box(Vector3(1.6, 2.0, 0.5), Vector3(-5.0, y + 1.0, 0.5), Color(0.42, 0.26, 0.15), true)
+	kit.desk(Vector3(-9.0, y, 4.4), 0.0, 2.4, Color(0.42, 0.26, 0.15), false, Color(0.15, 0.15, 0.18))
+	for x: float in [-9.7, -8.3]:
+		kit.chair(Vector3(x, y, 2.2), PI, Color(0.5, 0.15, 0.12))
+	kit.shelves(Vector3(-5.2, y, 0.5), PI, Vector3(1.8, 2.0, 0.45), Color(0.42, 0.26, 0.15), [RED, CHALK, Color(0.75, 0.65, 0.4)])
+	kit.rug(Vector3(-9.0, y, 3.6), Vector2(4.0, 3.6), Color(0.45, 0.1, 0.1), Color(0.9, 0.7, 0.3))
 	for i in 3:
 		kit.box(Vector3(0.18, 0.3, 0.18), Vector3(-5.6 + i * 0.6, y + 2.15, 0.5), Color(1.0, 0.8, 0.3))
 	kit.sign("PROVISEUR · M. FÉRULE", Vector3(-9.0, y + 2.6, CORRIDOR - 0.2), 0.14, CHALK, Vector3.FORWARD)
@@ -313,5 +331,5 @@ func _upper(kit: InteriorKit) -> void:
 	kit.lamp(Vector2(10.0, 4.0), y + h, Vector2(1.6, 0.3))
 	# Bibliothèque : rayonnages.
 	for i in 3:
-		kit.box(Vector3(6.0, 2.0, 0.5), Vector3(0.0, y + 1.0, 13.0 + i * 2.4), Color(0.45, 0.3, 0.2), true)
+		kit.shelves(Vector3(0.0, y, 13.0 + i * 2.4), 0.0, Vector3(6.0, 2.0, 0.5), Color(0.45, 0.3, 0.2), [RED, CHALK, Color(0.75, 0.65, 0.4), Color(0.25, 0.35, 0.6), Color(0.85, 0.5, 0.2)], true)
 	kit.lamp(Vector2(0.0, 16.0), y + h, Vector2(1.6, 0.3))

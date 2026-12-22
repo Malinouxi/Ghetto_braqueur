@@ -60,6 +60,8 @@ signal gps_changed
 
 ## L'héroïne s'adresse au comptoir d'une boutique (ShopSite) : le menu d'achat s'ouvre.
 signal shop_opened(site: Node3D)
+## Devant l'armoire de la planque : ShopMenu montre ses tenues.
+signal wardrobe_opened
 ## Le menu d'achat est refermé ; `ate` : elle a acheté de quoi manger.
 signal shop_closed(ate: bool)
 
