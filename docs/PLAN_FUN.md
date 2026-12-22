@@ -581,7 +581,7 @@ Donneurs : **Enzo Fortuna** (décapotable rose, devant le casino), **Don Salvato
   reconnaissent pas tant qu'elle ne court pas et ne sort pas d'arme. Nouveau : `Disguise`
   (la reconnaissance des gardes de `SiteGuards` dépend de la tenue).
 
-### Acte 4 (5/6) : la fête sur *La Dolce Mafia* (finale)
+### Acte 4 (5/6) : la fête sur *La Dolce Mafia* (finale) ✅
 
 - Mission **« Fiesta en el yate »** : de nuit, déguisée en serveuse, approche par la mer.
   Selon l'équipe recrutée : la hackeuse coupe les lumières (tout le yacht passe dans le noir,

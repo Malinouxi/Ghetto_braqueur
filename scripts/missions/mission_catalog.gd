@@ -69,6 +69,8 @@ const PATHS: Array[String] = [
 	"res://data/missions/leboeuf_4.tres",
 	"res://data/missions/chucho_8.tres",
 	"res://data/missions/chucho_9.tres",
+	# Acte 4 (5/6) : la fête sur La Dolce Mafia.
+	"res://data/missions/chucho_10.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone

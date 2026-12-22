@@ -752,6 +752,14 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `Villas.rank_of`), `cameras` (balayage, `jammed` si Luz). **Dans `begin`, un objet de
   `run.vars` peut être l'ancien, en cours de libération (« Réessayer ») : tester
   `is_queued_for_deletion()`.**
+  Fête (5/6) : `chucho_10` ; `YachtParty` (« FiestaBlanca », décor sans collision dans le
+  repère du yacht : invités, Don, salsa ; `panic`, `blackout` = `lights_on` à 0 autour du
+  yacht, `climb`), `StepServe.party` (démasquée → fusillade, `run.vars["demasquee"]`),
+  `StepFiesta` (noir : `GangCrew.sight` réduit ; renfort ; Concha, Luz, El Mudo sur un bateau
+  = `Marksman.deck`), `DonHeli` (hérite de `PromoterHeli`, animé, étapes `Leg`),
+  `StepDonFlight` (abattre, ou « SAUTER SUR SES PATINS » depuis un hélicoptère : `act`
+  remplace le décor par un vrai `Helicopter`), `StepDonLast` (à terre) ;
+  `flags["fin_fortuna"]` = `abattu`, `patins` ou `aerodrome`.
 - Relief (demandé pendant l'acte 4) : `Relief` (`island/relief.gd`) : `CITY_HILLS` (bosses en
   cos² ajoutées à l'identique au terrain, `add_city_hills`, et aux routes **après** leur
   lissage, `IslandGenerator._climb_city_hills` : carrefours plats, montée entre les deux ;

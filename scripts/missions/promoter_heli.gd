@@ -33,6 +33,7 @@ var state := State.WAIT
 var health := HEALTH
 var timer := WAIT_TIME
 var velocity := Vector3.ZERO
+var paint := GOLD
 
 var _rotor: MeshInstance3D
 var _sound: AudioStreamPlayer3D
@@ -54,7 +55,7 @@ func _ready() -> void:
 	add_to_group(Combat.TARGET_GROUP)
 	var body := MeshInstance3D.new()
 	body.name = "Carrosserie"
-	body.mesh = VehicleModel.body_mesh(data, GOLD)
+	body.mesh = VehicleModel.body_mesh(data, paint)
 	body.visibility_range_end = 900.0
 	add_child(body)
 	_rotor = MeshInstance3D.new()

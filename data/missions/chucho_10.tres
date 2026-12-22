@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_steal.gd" id="s_steal"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="s_goto"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_serve.gd" id="s_serve"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_fiesta.gd" id="s_fiesta"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_don_flight.gd" id="s_flight"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_don_last.gd" id="s_last"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_lose_wanted.gd" id="s_lose"]
+[ext_resource type="Resource" path="res://data/boats/pescadora.tres" id="m_boat"]
+[ext_resource type="Resource" path="res://data/boats/cigarro_veloz.tres" id="m_fast"]
+[ext_resource type="Resource" path="res://data/boats/pescadora.tres" id="m_perch"]
+
+[sub_resource type="Resource" id="e0"]
+script = ExtResource("s_steal")
+model = ExtResource("m_boat")
+place = "Pontons"
+paint = Color(1.0, 0.55, 0.45, 1)
+tag = &"navette"
+text = "Prends la navette du traiteur aux pontons"
+lines = PackedStringArray("marisol|Chemisier. Gilet. Plateau. Pistolet-mitrailleur sous les crevettes.", "chucho|(au téléphone) Sous les crevettes ?! Et la chaîne du FROID ?")
+
+[sub_resource type="Resource" id="e1"]
+script = ExtResource("s_goto")
+place = "yacht:poupe"
+radius = 14.0
+vehicle = &"navette"
+direct = true
+text = "Rejoins « La Dolce Mafia », côté poupe."
+lines = PackedStringArray("chucho|(au téléphone) Tu entends la musique ? Je l'entends d'ici. Il a pris un orchestre. Je le déteste.")
+
+[sub_resource type="Resource" id="e2"]
+script = ExtResource("s_serve")
+party = true
+luz_does_last = true
+checkpoint = true
+serve_time = 3.5
+spots = Array[Vector2]([Vector2(2.8, 14.6), Vector2(-4, -4), Vector2(0, -15.4)])
+text = "Sers les invités"
+spot_texts = PackedStringArray("Sers à la poupe, sous la terrasse du Don", "Longe le bastingage jusqu'à la proue", "Sabote le tableau électrique de la proue")
+gossip = PackedStringArray("fortuna|(du haut de sa terrasse) AMICI ! Ce soir, on boit à une absente ! À cette pauvre Marisol ! Un accident de golf !", "garde|La petite Vega ? Coulée au trou numéro cinq, qu'on m'a dit. Une crevette, merci.", "marisol|Rouge avec noir. Noir avec rouge. Et le plateau d'argent entre les deux.")
+lines = PackedStringArray("marisol|Marcher. Sourire. Éteindre la lumière.", "chucho|(au téléphone) Et après ?", "marisol|Après, je débarrasse.")
+
+[sub_resource type="Resource" id="e3"]
+script = ExtResource("s_fiesta")
+checkpoint = true
+speedboat = ExtResource("m_fast")
+perch_boat = ExtResource("m_perch")
+text = "Les gardes t'ont vue : tire !"
+dark_lines = PackedStringArray("fortuna|(dans le noir) CHI HA SPENTO LA LUCE ?!", "marisol|Bonsoir, Don Fortuna. L'addition.", "fortuna|Tu es MORTE ! J'ai payé pour ça ! L'HÉLICO ! PRESTO !")
+blown_lines = PackedStringArray("fortuna|La serveuse ! C'est... c'est la VEGA ! Mais j'ai envoyé des FLEURS à son enterrement !", "marisol|Elles étaient très jolies.", "fortuna|L'HÉLICO ! PRESTO !")
+
+[sub_resource type="Resource" id="e4"]
+script = ExtResource("s_flight")
+checkpoint = true
+text = "Le Don file : abats-le ou rattrape-le"
+lines = PackedStringArray("marisol|Il a oublié son bel hélico à la poupe. Et un lance-roquettes dans la glacière. Quel hôte.", "fortuna|(au mégaphone) La fête est FINIE ! Rendez les cadeaux !")
+down_lines = PackedStringArray("fortuna|(au mégaphone) Mamma mia, che caaaaa...", "marisol|Trou en un.")
+skid_lines = PackedStringArray("marisol|Bonsoir. Contrôle des billets.", "fortuna|Tu ne peux pas ! C'est MON hélicoptère !", "marisol|C'était.")
+landed_lines = PackedStringArray("fortuna|(au mégaphone) Mon avion ! Où est mon avion ? Comment ça, « en retard » ?!", "marisol|L'aérodrome. Il attend son avion. À Puerto Ghetto. Le pauvre.")
+
+[sub_resource type="Resource" id="e5"]
+script = ExtResource("s_last")
+checkpoint = true
+text = "Cueille le Don à l'aérodrome"
+down_lines = PackedStringArray("fortuna|Dis à Enzo... que son père... n'a jamais... aimé... son after-shave.", "marisol|Personne, Don Fortuna. Personne.")
+
+[sub_resource type="Resource" id="e6"]
+script = ExtResource("s_lose")
+text = "Sème la police, puis souffle un peu"
+
+[resource]
+script = ExtResource("1_data")
+id = &"chucho_10"
+title = "Fiesta en el yate"
+giver = &"chucho"
+act = 4
+pitch = "C'est ce soir, cousine. « Fiesta Blanca ». Tout le gratin en blanc, le Don sur sa terrasse, et toi avec le plateau. Il croit que tu es morte. Il va porter un TOAST à ta mort. Prends ton équipe si tu en as une : Luz pour la lumière, Concha pour le bateau, le muet pour... le reste."
+intro = PackedStringArray("marisol|Il m'a invitée à jouer au golf. Je lui rends la politesse.", "chucho|Rapporte-moi une crevette. Une seule. Pour la science.")
+outro = PackedStringArray("chucho|Alors ?! ALORS ?!", "marisol|Don Fortuna a quitté la fête.", "chucho|Et... qui commande, maintenant ?", "marisol|...", "chucho|Oh. OH. Je t'appelle comment ? Madame ? Doña ? Cousine ?", "marisol|Cousine, ça ira. Voilà ta crevette.")
+steps = [SubResource("e0"), SubResource("e1"), SubResource("e2"), SubResource("e3"), SubResource("e4"), SubResource("e5"), SubResource("e6")]
+reward = 15000
+requires = Array[StringName]([&"chucho_9"])
+hours = Vector2(20, 4)

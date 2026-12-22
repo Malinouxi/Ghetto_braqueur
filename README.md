@@ -107,6 +107,9 @@ Ce que le joueur a demandé après la 1.7.
 - **Préparer la fête** (Chucho, la nuit) : « Les invitations », dans la villa du traiteur,
   entre deux caméras ; « La serveuse », à bord de *La Dolce Mafia*, déguisée : marcher,
   sourire, ne pas courir, ne pas sortir d'arme.
+- **« Fiesta en el yate »** : la fête de Don Fortuna, de nuit. Couper le courant, se battre dans
+  le noir, puis finir l'affaire : au lance-roquettes, en sautant sur les patins de son
+  hélicoptère, ou à l'aérodrome. Chaque recrue change la soirée.
 - **L'élection du Maire Probité** (acte 3, après la bijouterie, devant la mairie) :
   « Affiches », « Le caniche », « Bourrage d'urnes », « Le débat ». Élu : amendes et hôpital
   à moitié prix, la police cherche moins large.

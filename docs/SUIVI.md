@@ -34,10 +34,10 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Conduite revue (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Relief (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Rues vivantes (palmiers, mobilier, casse ; demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
-| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 4 sur 6 faites (version 1.9.0 à la fin) |
+| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 5 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Acte 4 (4/6) : l'équipe de braquage ».
-985 tests, 0 échec. **Prochaine étape : Acte 4 (5/6)**, la fête sur *La Dolce Mafia*
+Dernier commit : « Acte 4 (5/6) : la fête sur La Dolce Mafia ».
+997 tests, 0 échec. **Prochaine étape : Acte 4 (6/6)**, Marraine et la villa sur la falaise
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Rues vivantes (22 décembre 2026)
@@ -202,6 +202,23 @@ circulation : inchangées. Mesuré sur sol plat en simulation : le ressenti au d
    5. « Les invitations » : passer entre les deux caméras, sans Luz puis avec.
    6. « La serveuse » : l'échelle de la poupe, les soupçons (courir les fait monter), trop dur
       ou trop facile ?
+5. ✅ **La fête sur *La Dolce Mafia*** : `chucho_10` « Fiesta en el yate » (15 000 $, de nuit,
+   après « La serveuse »). Servir, éteindre le yacht (Luz le fait toute seule), fusillade dans
+   le noir, un hélicoptère noir cueille le Don sur sa terrasse. Trois fins : l'abattre (4 000 $
+   de prime), le rattraper avec *Il Padrino* et sauter sur ses patins (idem, et on garde
+   l'appareil), ou le cueillir à l'aérodrome avant son avion (quatre minutes). Démasquée trop
+   tôt : la fusillade commence en pleine lumière. Concha amène un hors-bord, El Mudo tire
+   depuis un chalutier. Écart au plan : *Il Padrino* reste à la poupe pour elle, le Don part
+   dans un autre appareil. Vérifié dans l'île complète, sans rendu, elle placée à la main : les
+   trois fins jusqu'au bout. Le pilotage de la poursuite n'a pas été joué. Tests
+   `test_fiesta.gd`. Captures : `--mission=chucho_10,2` à `,5`.
+
+   À tester sur le téléphone :
+   1. La fusillade dans le noir : lisible ? Trop dure seule ?
+   2. Le lance-roquettes sur l'hélicoptère du Don, juste après l'envol.
+   3. Décoller avec *Il Padrino*, le rattraper, bouton « SAUTER SUR SES PATINS ».
+   4. Le laisser filer : a-t-on le temps d'arriver à l'aérodrome ?
+   5. Avec et sans l'équipe : la différence se sent-elle ?
 
 ## Retours d'après la 1.9 (dans la version 1.9.0)
 

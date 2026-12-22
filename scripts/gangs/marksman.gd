@@ -21,6 +21,9 @@ var target: Gangster
 var kills := 0
 ## Il ne tire que quand la bande est hostile (elle a ouvert le bal).
 var free_fire := false
+## Debout sur un bateau : il suit la houle avec lui.
+var deck: Node3D
+var _footing := Vector3.INF
 
 var _cd := 2.0
 var _look_cd := 0.0
@@ -55,6 +58,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_instance_valid(deck):
+		if _footing == Vector3.INF:
+			_footing = deck.to_local(global_position)
+		global_position = deck.to_global(_footing)
 	_cd -= delta
 	_look_cd -= delta
 	if _look_cd <= 0.0:

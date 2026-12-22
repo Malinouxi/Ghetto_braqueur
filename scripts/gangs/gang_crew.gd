@@ -33,6 +33,8 @@ var pedestrians: Pedestrians
 var members: Array[Gangster] = []
 var hostile := false
 var aggro_range := AGGRO_RANGE
+## Jusqu'où ils voient (m) ; moins dans le noir (StepFiesta).
+var sight := SIGHT
 var released := false
 ## Cause de la mort affichée quand leurs balles l'achèvent.
 var kill_text := "Abattue par les Requins du Bitume"
@@ -330,7 +332,7 @@ func _update_sight() -> void:
 			continue
 		var eye := g.global_position + Vector3.UP * 1.6
 		var d := eye.distance_to(target)
-		if d < SIGHT and _sees(eye, target):
+		if d < sight and _sees(eye, target):
 			g.sees = true
 			if d < aggro_range and not released:
 				provoke()

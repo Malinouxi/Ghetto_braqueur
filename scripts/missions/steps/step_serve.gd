@@ -14,6 +14,11 @@ const STILL := 1.2
 @export var gossip := PackedStringArray()
 @export var serve_time := 3.0
 @export var outfit: StringName = &"serveuse"
+## Le grand soir (5/6) : les invités sont là (YachtParty), et si on la
+## démasque, la fusillade commence (`run.vars["demasquee"]`) au lieu de rater.
+@export var party := false
+## Le dernier endroit est inutile si Luz est de l'équipe.
+@export var luz_does_last := false
 @export var board_text := "Monte à bord par l'échelle de la poupe"
 @export var blown_text := "Démasquée ! « Depuis quand les serveuses ont des étoiles ? »"
 
@@ -66,6 +71,10 @@ func begin(run: MissionRun) -> void:
 	g.spawn_posts()
 	run.add_prop(g)
 	run.vars[_key(run)] = g
+	run.vars["yacht_gardes"] = g
+	run.vars.erase("demasquee")
+	if party:
+		YachtParty.ensure(run)
 	var p := run.player()
 	if p:
 		p.set_tray(true)
@@ -88,6 +97,11 @@ static func post_guards(world: IslandWorld) -> SiteGuards:
 	return g
 
 
+## Combien d'arrêts il lui faut.
+func needed() -> int:
+	return spots.size() - (1 if luz_does_last and Specialists.has(Specialists.PIRATE) else 0)
+
+
 func done_count(run: MissionRun) -> int:
 	return int(run.vars.get(_key(run) + "_n", 0))
 
@@ -100,7 +114,7 @@ func objective(run: MissionRun) -> String:
 	var what := spot_texts[n] if n < spot_texts.size() else text
 	var g := guards(run)
 	var doubt := roundi(g.disguise.suspicion * 100.0) if g else 0
-	return "%s (%d / %d)%s" % [what, n + 1, spots.size(), " · soupçons : %d %%" % doubt if doubt > 0 else ""]
+	return "%s (%d / %d)%s" % [what, n + 1, needed(), " · soupçons : %d %%" % doubt if doubt > 0 else ""]
 
 
 func target(run: MissionRun) -> Vector3:
@@ -127,10 +141,13 @@ func tick(run: MissionRun, delta: float) -> Result:
 		run.fail_reason = "Le yacht a levé l'ancre."
 		return Result.FAILED
 	if g.disguise.blown or (g.hostile and on_board(run.world().map, p.global_position)):
+		if party:
+			run.vars["demasquee"] = true
+			return Result.DONE
 		run.fail_reason = blown_text
 		return Result.FAILED
 	var n := done_count(run)
-	if n >= spots.size():
+	if n >= needed():
 		return Result.DONE
 	var at := deck(run.world().map, spots[n])
 	var close := Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() < REACH \
@@ -143,7 +160,7 @@ func tick(run: MissionRun, delta: float) -> Result:
 			run.vars[_key(run) + "_n"] = n + 1
 			if n < gossip.size():
 				run.missions.say(PackedStringArray([gossip[n]]))
-			if n + 1 >= spots.size():
+			if n + 1 >= needed():
 				return Result.DONE
 	return Result.RUNNING
 
