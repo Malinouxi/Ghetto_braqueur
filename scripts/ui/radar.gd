@@ -282,7 +282,9 @@ static func draw_shop(ci: CanvasItem, at: Vector2, shop: IslandMap.Shop, scale :
 	if ShopData.find(shop.id).items.any(func(item: ShopItem) -> bool: return item.weapon != &""):
 		draw_gun_icon(ci, at, scale)
 	else:
-		if shop.kind == ShopModel.STATION:
+		if shop.kind == ShopModel.CLOTHES:
+			draw_shirt_icon(ci, at, scale)
+		elif shop.kind == ShopModel.STATION:
 			draw_station_icon(ci, at, scale)
 		else:
 			draw_shop_icon(ci, at, shop.kind == ShopModel.SUPERETTE, scale)
@@ -377,6 +379,16 @@ static func draw_station_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void
 	ci.draw_rect(Rect2(at + Vector2(-3.3, -3.8) * scale, Vector2(3.6, 2.6) * scale), Color(1.0, 0.85, 0.9))
 	ci.draw_line(at + Vector2(1.5, -3.0) * scale, at + Vector2(4.5, -1.0) * scale, OUTLINE, 1.6 * scale)
 	ci.draw_line(at + Vector2(4.5, -1.0) * scale, at + Vector2(4.5, 3.5) * scale, OUTLINE, 1.6 * scale)
+
+
+## Boutique de vêtements : un tee-shirt blanc sur fond violet.
+static func draw_shirt_icon(ci: CanvasItem, at: Vector2, scale := 1.0) -> void:
+	var r := 9.0 * scale
+	ci.draw_circle(at, r + 2.0, OUTLINE)
+	ci.draw_circle(at, r, Color(0.72, 0.4, 1.0))
+	ci.draw_rect(Rect2(at + Vector2(-3.0, -4.5) * scale, Vector2(6.0, 9.5) * scale), Color.WHITE)
+	for side: float in [-1.0, 1.0]:
+		ci.draw_line(at + Vector2(side * 2.0, -3.6) * scale, at + Vector2(side * 6.0, -0.8) * scale, Color.WHITE, 2.8 * scale)
 
 
 ## Icône de boutique : sac de courses (supérette) ou hamburger (stand).

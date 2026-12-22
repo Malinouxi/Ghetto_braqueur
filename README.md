@@ -221,6 +221,19 @@ Ce que le joueur a demandé après la 1.7.
   qui « pompent » ; en montant en voiture, l'**autoradio grésille** et la musique reprend
   ailleurs, comme si on changeait de station.
 
+## Après la 1.9 : armureries, vêtements, police adoucie
+
+- **Police** un peu moins brutale : policiers à pied plus lents qu'elle, menottes plus
+  longues à passer, pare-chocs moins violents avec un répit entre deux coups.
+- **Cinq armureries** où l'on entre (Paco au ghetto, El Coronel au centre, El Anzuelo au port,
+  Tía Dinamita aux Palmiers, Safari Club dans Les Hauts) : râteliers, comptoir-vitrine, stand
+  de tir.
+- **Armes modifiables** : silencieux, chargeur long, viseur, canon long, poignée rapide,
+  visibles sur l'arme et gardées même après une arrestation.
+- **Gilets pare-balles** (trait bleu au-dessus de la vie).
+- **Quatre boutiques de vêtements** et treize tenues : se changer hors de la vue des flics la
+  fait passer **incognito** ; l'ancienne tenue est « grillée » jusqu'au lendemain.
+
 ## Version 1.1 : armes lourdes
 
 Quatre armes de destruction massive chez **Paco**, très chères, qui arrivent avec l'histoire :

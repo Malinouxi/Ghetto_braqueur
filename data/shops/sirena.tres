@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+outfit = &"touriste"
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+outfit = &"maillot"
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+outfit = &"sauveteuse"
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+outfit = &"survet"
+
+[resource]
+script = ExtResource("1_data")
+kind = "mode"
+display_name = "La Sirena, tenues de plage"
+sign_text = "LA SIRENA"
+sign_color = Color(0.2, 0.9, 0.85, 1)
+color = Color(0.95, 0.88, 0.62, 1)
+hours = Vector2(8, 22)
+greeting = "« La taille unique va à tout le monde. C'est le tout le monde qui ne va pas. »"
+robbery_cash = Vector2i(90, 180)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")])

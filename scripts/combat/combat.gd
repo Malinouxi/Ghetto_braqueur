@@ -333,7 +333,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_arsenal_changed() -> void:
-	_gun.mesh = WeaponModel.mesh(arsenal.current)
+	_gun.mesh = WeaponModel.mesh(arsenal.current, arsenal.mods_of())
 
 
 # --- Cible -------------------------------------------------------------------------
@@ -457,7 +457,7 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 			_empty_click = 0.5
 			_fx.play(&"vide", _muzzle_world())
 			if pressed:
-				EventBus.toast_requested.emit("Clic. Plus de munitions : Paco en vend, à la Ferretería.")
+				EventBus.toast_requested.emit("Clic. Plus de munitions : va voir un armurier.")
 		return
 	arsenal.consume()
 	_cooldown = w.interval
@@ -476,10 +476,11 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	for i in w.pellets:
 		_shoot(eye, spread(dir, w.spread_deg, _rng), w, muzzle)
 	player.visual.recoil(1.0 if w.pellets > 1 else (0.35 if w.interval < 0.15 else 0.6))
-	_fx.muzzle_flash(muzzle, dir, 1.4 if w.pellets > 1 else 1.0)
+	_fx.muzzle_flash(muzzle, dir, 0.45 if w.silenced else (1.4 if w.pellets > 1 else 1.0))
 	_fx.play(w.sound, muzzle)
 	_report(&"coup_de_feu", w.noise_radius)
-	_crime(&"coups_de_feu", player.global_position, 2, CRIME_EVERY)
+	# Au silencieux, il faut l'avoir vue tirer (Police.HEARD).
+	_crime(&"tir_silencieux" if w.silenced else &"coups_de_feu", player.global_position, 2, CRIME_EVERY)
 	if arsenal.clip_ammo() == 0 and arsenal.reserve_ammo() > 0:
 		_start_reload(w)
 
@@ -710,7 +711,7 @@ static func spread(dir: Vector3, degrees: float, rng: RandomNumberGenerator) -> 
 
 func _muzzle_world() -> Vector3:
 	if _gun.visible:
-		return _gun.global_transform * WeaponModel.muzzle(arsenal.current)
+		return _gun.global_transform * WeaponModel.muzzle(arsenal.current, arsenal.mods_of())
 	return _chest() + _model_forward() * 0.5
 
 

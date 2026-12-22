@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+kind = "armurerie"
+display_name = "El Anzuelo, pêche et munitions"
+sign_text = "PÊCHE ET MUNITIONS"
+sign_color = Color(0.25, 0.75, 1, 1)
+color = Color(0.28, 0.4, 0.48, 1)
+hours = Vector2(0, 24)
+greeting = "« Appâts à gauche, chevrotine à droite. Parfois c'est pour le même poisson. »"
+refuse_line = "« Tu veux braquer un type qui vend des harpons ? Réfléchis. »"
+stock_of = &"paco"

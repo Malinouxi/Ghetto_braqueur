@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+kind = "armurerie"
+display_name = "Armería El Coronel"
+sign_text = "ARMERÍA EL CORONEL"
+sign_color = Color(1, 0.7, 0.15, 1)
+color = Color(0.42, 0.4, 0.3, 1)
+hours = Vector2(0, 24)
+greeting = "« Repos, soldate. Démocratie ou pas, ici on est servi. »"
+refuse_line = "« J'ai tenu tête à trois révolutions. Range ça, tu me fais de la peine. »"
+stock_of = &"paco"

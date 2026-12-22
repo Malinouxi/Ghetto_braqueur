@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+outfit = &"bureau"
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+outfit = &"disco"
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+outfit = &"rockeuse"
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+outfit = &"survet"
+
+[resource]
+script = ExtResource("1_data")
+kind = "mode"
+display_name = "Moda Flamenca"
+sign_text = "MODA FLAMENCA"
+sign_color = Color(1, 0.3, 0.65, 1)
+color = Color(0.85, 0.6, 0.72, 1)
+hours = Vector2(8, 23)
+greeting = "« Les épaulettes, chérie. Toujours plus d'épaulettes. »"
+robbery_cash = Vector2i(140, 260)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")])

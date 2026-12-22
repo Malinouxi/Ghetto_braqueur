@@ -533,6 +533,15 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `ShopClerk` qui est une cible) ; braquage express = `Holdup` (jauge d'intimidation, sac,
   alarme), affiché par `ui/holdup_hud.gd`. `ShopSite.robbing` = le braquage en cours (le
   joueur s'en sert pour le bouton « Crier »).
+  Magasins où l'on entre (retours d'après la 1.9) : genres `armurerie` et `mode` de
+  `ShopModel` = les murs de la supérette (`_build_store`), aménagés par `StoreFittings` ;
+  placés par `L.STORES` (après les services, sel 181 ; `L.SHOPS` ne bouge pas), stock commun
+  par `ShopData.stock_of`. Menu `ShopMenu` : liste d'entrées {texte, achetable, action},
+  onglets de l'armurier, essayage (caméra devant elle, `open_wardrobe()` pour une armoire).
+  `WeaponMods` (pièces, `apply` sur une copie ; `Arsenal.mods`, `data_of`, visibles dans
+  `WeaponModel`), délit `tir_silencieux` (vu seulement), gilet `GameState.armor`
+  (`absorb`), tenues `Outfits` (`flags["tenue"|"tenues"|"tenues_grillees"]`, `wear` :
+  incognito si la police ne la voit pas).
 - Souris (PC) : pas dans la table des actions ; `InputRouter.mouse_button()` ne reçoit que les
   clics que l'interface n'a pas pris.
 - Personnages : un seul maillage low-poly animé **par shader** (pas de squelette),
@@ -714,7 +723,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
     131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`, 157 `StreetSounds`,
-    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`) pour ne
+    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`, 181 `L.STORES`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,

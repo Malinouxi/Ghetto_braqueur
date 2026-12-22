@@ -175,7 +175,8 @@ func _ready() -> void:
 	visual = CharacterVisual.new()
 	visual.name = "Marisol"
 	model.add_child(visual)
-	visual.setup(CharacterLook.marisol(), CharacterModel.PLAYER_ROW)
+	_dress(Outfits.current())
+	GameState.outfit_changed.connect(_dress)
 	foley = AudioStreamPlayer3D.new()
 	foley.name = "Bruits"
 	foley.unit_size = 4.0
@@ -190,6 +191,11 @@ func _ready() -> void:
 	EventBus.respawn_requested.connect(respawn)
 	EventBus.shop_closed.connect(_on_shop_closed)
 	EventBus.player_spawned.emit(self)
+
+
+## Elle porte la tenue `id` (Outfits).
+func _dress(id: StringName) -> void:
+	visual.setup(Outfits.look(id), CharacterModel.PLAYER_ROW)
 
 
 func _physics_process(delta: float) -> void:
@@ -729,6 +735,9 @@ func open_shop(site: ShopSite) -> void:
 	velocity = Vector3.ZERO
 	var to_vendor := site.vendor.global_position - global_position
 	model.rotation.y = atan2(-to_vendor.x, -to_vendor.z)
+	# Essayage : dos à la caisse, la caméra a la place de la voir en pied.
+	if site.shop.kind == ShopModel.CLOTHES:
+		model.rotation.y += PI
 	EventBus.shop_opened.emit(site)
 
 
@@ -1095,7 +1104,7 @@ func _step_climb(delta: float) -> void:
 func hurt(amount: float, cause: String) -> void:
 	if _dead or _arrest_time > 0.0 or amount <= 0.0:
 		return
-	var killed := GameState.damage(amount)
+	var killed := GameState.damage(GameState.absorb(amount))
 	EventBus.player_hurt.emit(amount, cause)
 	visual.flinch()
 	if killed:

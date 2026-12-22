@@ -13,7 +13,7 @@ static func _map() -> IslandMap:
 
 
 func test_every_shop_file_is_valid() -> void:
-	for spec: Dictionary in L.SHOPS:
+	for spec: Dictionary in L.SHOPS + L.STORES:
 		var data := ShopData.find(spec["id"])
 		assert_true(data != null, "%s : fichier trouvé" % spec["id"])
 		if data == null:
@@ -22,9 +22,12 @@ func test_every_shop_file_is_valid() -> void:
 		assert_false(data.sign_text.is_empty(), "%s : enseigne" % spec["id"])
 		assert_true(data.items.size() >= 3, "%s : au moins 3 articles" % spec["id"])
 		for item in data.items:
+			if item.outfit != &"":
+				assert_true(Outfits.price(item.outfit) > 0, "%s : prix" % item.outfit)
+				continue
 			assert_true(item.price >= 1, "%s : prix" % item.display_name)
 			var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
-			assert_true(item.heal > 0.0 or item.energy_s > 0.0 or weapon != null, "%s : ça sert à quelque chose" % item.display_name)
+			assert_true(item.heal > 0.0 or item.energy_s > 0.0 or item.armor > 0.0 or weapon != null, "%s : ça sert à quelque chose" % item.display_name)
 			if weapon:
 				assert_eq(item.price, weapon.price, "%s : même prix que l'arme" % item.display_name)
 			assert_false(item.quip.is_empty(), "%s : une petite phrase" % item.display_name)
@@ -37,10 +40,11 @@ func test_every_shop_file_is_valid() -> void:
 
 func test_shops_are_placed_near_their_landmarks() -> void:
 	var map := _map()
-	assert_eq(map.shops.size(), L.SHOPS.size(), "toutes les boutiques ont trouvé une place")
-	for i in mini(map.shops.size(), L.SHOPS.size()):
+	var specs := L.SHOPS + L.STORES
+	assert_eq(map.shops.size(), specs.size(), "toutes les boutiques ont trouvé une place")
+	for i in mini(map.shops.size(), specs.size()):
 		var shop := map.shops[i]
-		var spec: Dictionary = L.SHOPS[i]
+		var spec: Dictionary = specs[i]
 		var landmark: Vector3 = map.landmark(spec["near"])["position"]
 		var d := Vector2(shop.position.x, shop.position.z).distance_to(Vector2(landmark.x, landmark.z))
 		assert_true(d < float(spec["distance"]) + 60.0, "%s près de %s (%.0f m)" % [shop.id, spec["near"], d])
@@ -64,7 +68,7 @@ func test_every_district_has_a_shop() -> void:
 	for i in map.shops.size():
 		var zone := map.zones[map.shops[i].zone_index - 1]
 		with_shop[zone.id] = true
-		var spec: Dictionary = L.SHOPS[i]
+		var spec: Dictionary = (L.SHOPS + L.STORES)[i]
 		if spec.has("zone"):
 			assert_eq(zone.id, spec["zone"], "%s dans son quartier" % spec["id"])
 	for zone in map.zones:

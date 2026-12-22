@@ -19,14 +19,60 @@ const BOTTLE := Color(0.25, 0.45, 0.2)
 const RAG := Color(0.85, 0.75, 0.6)
 ## La batte penche vers l'avant (elle ne traîne pas par terre en marchant).
 const BAT_TILT := 0.5
+## Longueur ajoutée par un canon long, un silencieux (WeaponMods).
+const BARREL_LENGTH := 0.12
+const SILENCER_LENGTH := 0.15
 
 static var _meshes := {}
 
 
-## Maillage de l'arme `id`, ou null (poings).
-static func mesh(id: StringName) -> ArrayMesh:
-	if _meshes.has(id):
-		return _meshes[id]
+## Maillage de l'arme `id` avec ses pièces (WeaponMods), ou null (poings).
+static func mesh(id: StringName, mods: Array = []) -> ArrayMesh:
+	var key := "%s%s" % [id, mods]
+	if _meshes.has(key):
+		return _meshes[key]
+	var kit := kit_of(id)
+	var m: ArrayMesh = null
+	if kit:
+		_add_mods(kit, id, mods)
+		# L'or brille au soleil : moins rugueux.
+		m = kit.commit(MeshKit.vertex_color_material(0.2 if id == &"pistolet_or" else 0.45))
+	_meshes[key] = m
+	return m
+
+
+## Les pièces montées, visibles : tube noir au bout du canon, chargeur qui
+## dépasse, lunette sur le dessus, canon rallongé, poignée de caoutchouc.
+static func _add_mods(kit: MeshKit, id: StringName, mods: Array) -> void:
+	if mods.is_empty():
+		return
+	var along := Basis(Vector3.RIGHT, -PI * 0.5)
+	var tip := muzzle(id)
+	if mods.has(WeaponMods.BARREL):
+		var width := 0.03 if id == &"fusil_chasse" else 0.017
+		kit.add_cylinder(width, width, BARREL_LENGTH, 7, Transform3D(along, tip + Vector3(0, 0, -BARREL_LENGTH * 0.5 + 0.01)), STEEL)
+		tip.z -= BARREL_LENGTH
+	if mods.has(WeaponMods.SILENCER):
+		kit.add_cylinder(0.024, 0.024, SILENCER_LENGTH, 8, Transform3D(along, tip + Vector3(0, 0, -SILENCER_LENGTH * 0.5 + 0.01)), Color(0.07, 0.07, 0.08))
+	if mods.has(WeaponMods.SIGHT):
+		var y := 0.115 if id != &"minigun" else 0.22
+		kit.add_cylinder(0.017, 0.017, 0.13, 8, Transform3D(along, Vector3(0, y, -0.06)), Color(0.08, 0.08, 0.1))
+		kit.add_cylinder(0.013, 0.013, 0.135, 8, Transform3D(along, Vector3(0, y, -0.06)), Color(0.9, 0.15, 0.15))
+		kit.add_box(Vector3(0.014, 0.035, 0.05), Transform3D(Basis.IDENTITY, Vector3(0, y - 0.025, -0.06)), STEEL)
+	if mods.has(WeaponMods.MAGAZINE):
+		match id:
+			&"pompe":
+				kit.add_cylinder(0.014, 0.014, 0.4, 6, Transform3D(along, Vector3(0, 0.032, -0.5)), CHROME)
+			&"minigun":
+				kit.add_box(Vector3(0.18, 0.16, 0.2), Transform3D(Basis.IDENTITY, Vector3(0.12, -0.03, 0.12)), Color(0.25, 0.28, 0.2))
+			_:
+				kit.add_box(Vector3(0.026, 0.13, 0.036), Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(0, -0.13, 0.02)), CHROME)
+	if mods.has(WeaponMods.GRIP):
+		kit.add_box(Vector3(0.042, 0.075, 0.056), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.03, 0.01)), Color(0.75, 0.12, 0.16))
+
+
+## Les triangles de l'arme `id` (sans matériau), ou null (poings).
+static func kit_of(id: StringName) -> MeshKit:
 	var kit := MeshKit.new()
 	match id:
 		&"batte":
@@ -141,16 +187,17 @@ static func mesh(id: StringName) -> ArrayMesh:
 			kit.add_box(Vector3(0.04, 0.05, 0.08), Transform3D(Basis.IDENTITY, Vector3(-0.07, 0.2, -0.15)), STEEL)
 			kit.add_cylinder(0.0, 0.05, 0.16, 7, Transform3D(along, Vector3(0, 0.12, -0.75)), Color(0.55, 0.12, 0.1))
 		_:
-			_meshes[id] = null
 			return null
-	# L'or brille au soleil : moins rugueux.
-	var m := kit.commit(MeshKit.vertex_color_material(0.2 if id == &"pistolet_or" else 0.45))
-	_meshes[id] = m
-	return m
+	return kit
 
 
 ## Bout du canon dans le repère de l'arme (d'où partent le flash et la balle).
-static func muzzle(id: StringName) -> Vector3:
+static func muzzle(id: StringName, mods: Array = []) -> Vector3:
+	var longer := (BARREL_LENGTH if mods.has(WeaponMods.BARREL) else 0.0) + (SILENCER_LENGTH if mods.has(WeaponMods.SILENCER) else 0.0)
+	return _bare_muzzle(id) - Vector3(0, 0, longer)
+
+
+static func _bare_muzzle(id: StringName) -> Vector3:
 	match id:
 		&"pistolet", &"pistolet_or":
 			return Vector3(0, 0.045, -0.17)

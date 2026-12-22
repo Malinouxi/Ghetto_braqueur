@@ -13,6 +13,10 @@ const STAND := &"stand"
 ## Station-service : la supérette (la caisse, le braquage) avec un auvent et
 ## des pompes devant, entre le magasin et la rue.
 const STATION := &"station"
+## Armurerie et boutique de vêtements (StoreFittings) : mêmes murs que la
+## supérette, aménagées autrement.
+const ARMORY := &"armurerie"
+const CLOTHES := &"mode"
 ## Profondeur de l'aire des pompes devant le magasin de la station (m).
 const FORECOURT := 11.0
 
@@ -38,7 +42,7 @@ const PRODUCTS: Array[Color] = [
 
 ## Un magasin où l'on entre (supérette ou station-service), pas un stand.
 static func has_store(kind: StringName) -> bool:
-	return kind == SUPERETTE or kind == STATION
+	return kind != STAND
 
 
 ## Taille du magasin (ou du stand) ; l'aire des pompes n'est pas comptée.
@@ -48,15 +52,21 @@ static func size_of(kind: StringName) -> Vector3:
 
 ## Où se tient l'héroïne pour acheter (et où elle regarde : vers le vendeur).
 static func buy_spot(kind: StringName) -> Vector3:
+	if kind == ARMORY:
+		return StoreFittings.ARMORY_BUY
 	return Vector3(3.0, 0.0, -2.4) if has_store(kind) else Vector3(0.0, 0.0, -1.35)
 
 
 static func vendor_spot(kind: StringName) -> Vector3:
+	if kind == ARMORY:
+		return StoreFittings.ARMORY_VENDOR
 	return Vector3(5.1, 0.0, -2.4) if has_store(kind) else Vector3(0.0, 0.0, 0.62)
 
 
 ## Le vendeur regarde le client : -X dans la supérette, la rue au stand.
 static func vendor_yaw(kind: StringName) -> float:
+	if kind == ARMORY:
+		return 0.0
 	return PI * 0.5 if has_store(kind) else 0.0
 
 
@@ -70,7 +80,10 @@ static func door_outside(kind: StringName) -> Vector3:
 ## Places des clients : {"kind", "at" (local), "yaw" (local), "pose", "indoor"}.
 static func customer_points(kind: StringName) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if has_store(kind):
+	if kind == ARMORY or kind == CLOTHES:
+		for s: Array in StoreFittings.customers(kind):
+			out.append({"kind": &"rayon", "at": s[0], "yaw": s[1], "pose": CharacterVisual.Pose.NONE, "indoor": true})
+	elif has_store(kind):
 		# Devant les rayons (regard ±X) et devant les frigos (regard +Z).
 		var spots := [
 			[Vector3(-4.55, 0, -0.2), PI * 0.5], [Vector3(-4.55, 0, 2.1), -PI * 0.5],
@@ -97,8 +110,14 @@ static func build(data: ShopData, foundation: float, step: float, seed_value: in
 	var parts := {"main": MeshKit.new(), "lights": MeshKit.new(), "glass": MeshKit.new(), "shapes": [], "panes": []}
 	var kind := StringName(data.kind)
 	if has_store(kind):
-		_build_superette(parts, data, foundation, step, rng)
-		_superette_outside(parts, data, step)
+		_build_store(parts, data, foundation, step)
+		if kind == ARMORY:
+			StoreFittings.armory(parts, data, step)
+		elif kind == CLOTHES:
+			StoreFittings.clothes(parts, data, step, rng)
+		else:
+			_furnish_superette(parts, data, rng)
+			_superette_outside(parts, data, step)
 		if kind == STATION:
 			_build_forecourt(parts, data, foundation, step)
 			_forecourt_details(parts, data, foundation, step)
@@ -113,7 +132,8 @@ static func build(data: ShopData, foundation: float, step: float, seed_value: in
 
 # --- Supérette ----------------------------------------------------------------------
 
-static func _build_superette(parts: Dictionary, data: ShopData, foundation: float, step: float, rng: RandomNumberGenerator) -> void:
+## Les murs d'un magasin : dalle, carrelage, façade vitrée, toit, néons.
+static func _build_store(parts: Dictionary, data: ShopData, foundation: float, step: float) -> void:
 	var kit: MeshKit = parts["main"]
 	var lights: MeshKit = parts["lights"]
 	var glass: MeshKit = parts["glass"]
@@ -128,13 +148,14 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 	# Dalle et soubassement.
 	_solid(parts, Vector3(s.x, f, s.z), Vector3(0, -f * 0.5, 0), CONCRETE)
 	# Carrelage en damier, façon années 80.
+	var tiles := StoreFittings.tiles(StringName(data.kind))
 	for i in 12:
 		for j in 10:
 			var x0 := -hx + WALL + (s.x - 2.0 * WALL) * i / 12.0
 			var x1 := -hx + WALL + (s.x - 2.0 * WALL) * (i + 1) / 12.0
 			var z0 := -hz + WALL + (s.z - 2.0 * WALL) * j / 10.0
 			var z1 := -hz + WALL + (s.z - 2.0 * WALL) * (j + 1) / 10.0
-			var c := WHITE if (i + j) % 2 == 0 else Color(0.16, 0.15, 0.2)
+			var c := tiles[(i + j) % 2]
 			kit.add_quad(Vector3(x0, 0.006, z0), Vector3(x1, 0.006, z0), Vector3(x1, 0.006, z1), Vector3(x0, 0.006, z1), c)
 
 	# Murs : fond, côtés.
@@ -184,6 +205,15 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 		kit.add_box(Vector3(DOOR.y - DOOR.x + 0.6, 0.12, ramp_len), xf, CONCRETE)
 		(parts["shapes"] as Array).append([_box_shape(Vector3(DOOR.y - DOOR.x + 0.6, 0.12, ramp_len)), xf])
 
+
+
+## La supérette : caisse, gondoles, étagère, frigos.
+static func _furnish_superette(parts: Dictionary, data: ShopData, rng: RandomNumberGenerator) -> void:
+	var kit: MeshKit = parts["main"]
+	var lights: MeshKit = parts["lights"]
+	var hx := SUPERETTE_SIZE.x * 0.5
+	var hz := SUPERETTE_SIZE.z * 0.5
+	var trim := data.color.darkened(0.35)
 	# Caisse : comptoir, plateau, tiroir-caisse, présentoir à cigarettes.
 	_solid(parts, Vector3(1.0, 1.05, 2.8), Vector3(4.1, 0.525, -2.4), trim)
 	_box(kit, Vector3(1.15, 0.05, 2.95), Vector3(4.1, 1.075, -2.4), Color(0.85, 0.82, 0.75))
@@ -225,6 +255,8 @@ static func _build_superette(parts: Dictionary, data: ShopData, foundation: floa
 ## Enseignes en plus de celle du magasin : [texte, position locale, hauteur
 ## des lettres, couleur].
 static func extra_signs(kind: StringName, data: ShopData) -> Array:
+	if kind == ARMORY or kind == CLOTHES:
+		return StoreFittings.signs(kind, data)
 	if kind != STATION:
 		return []
 	var hz := SUPERETTE_SIZE.z * 0.5

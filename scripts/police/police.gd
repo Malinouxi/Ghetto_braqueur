@@ -26,6 +26,7 @@ const TOAST_EVERY := 4.0
 ## Ce que dit le témoin au téléphone, selon le pire délit qu'il a vu.
 const CALL_LINES := {
 	&"coups_de_feu": "« Allô, la police ? Une folle tire sur tout ce qui bouge ! »",
+	&"tir_silencieux": "« Allô ? Une dame tire sur les gens. Très poliment. Sans bruit. »",
 	&"meurtre": "« Police ? Il y a un mort ! La tueuse est habillée en rose ! »",
 	&"pieton_renverse": "« Un chauffard vient d'écraser quelqu'un, il ne s'est même pas arrêté ! »",
 	&"braquage_voiture": "« On vient de voler une voiture sous mes yeux ! »",

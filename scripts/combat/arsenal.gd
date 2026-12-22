@@ -12,6 +12,12 @@ var current: StringName = FISTS
 ## Balles dans le chargeur, et en réserve, par arme à feu.
 var clip := {}
 var reserve := {}
+## Pièces montées par arme (WeaponMods) : id → liste de pièces. Confisquée,
+## une arme rachetée les retrouve : les armuriers gardent les fiches.
+var mods := {}
+
+## Données des armes modifiées (copies), par arme.
+var _tuned := {}
 
 
 func reset() -> void:
@@ -19,7 +25,16 @@ func reset() -> void:
 	current = FISTS
 	clip.clear()
 	reserve.clear()
+	mods.clear()
+	_tuned.clear()
 	changed.emit()
+
+
+## Tout est confisqué (arrestation) ; les pièces payées restent payées.
+func confiscate() -> void:
+	var kept := mods.duplicate(true)
+	reset()
+	mods = kept
 
 
 ## Pour la sauvegarde : armes, arme en main, munitions.
@@ -33,7 +48,13 @@ func to_dict() -> Dictionary:
 		clips[String(id)] = int(clip[id])
 	for id: StringName in reserve:
 		reserves[String(id)] = int(reserve[id])
-	return {"owned": owned_names, "current": String(current), "clip": clips, "reserve": reserves}
+	var parts := {}
+	for id: StringName in mods:
+		var names: Array[String] = []
+		for part: StringName in mods[id]:
+			names.append(String(part))
+		parts[String(id)] = names
+	return {"owned": owned_names, "current": String(current), "clip": clips, "reserve": reserves, "mods": parts}
 
 
 ## Relit une sauvegarde (les armes inconnues du catalogue sont ignorées).
@@ -41,6 +62,14 @@ func from_dict(data: Dictionary) -> void:
 	owned.assign([FISTS])
 	clip.clear()
 	reserve.clear()
+	mods.clear()
+	_tuned.clear()
+	var parts: Variant = data.get("mods", {})
+	if parts is Dictionary:
+		for name: Variant in parts:
+			for part: Variant in parts[name]:
+				if WeaponMods.fits(StringName(str(name)), StringName(str(part))):
+					add_mod(StringName(str(name)), StringName(str(part)))
 	for name: Variant in data.get("owned", []):
 		var id := StringName(str(name))
 		if id == FISTS or WeaponCatalog.find(id) == null or owned.has(id):
@@ -60,7 +89,33 @@ func has(id: StringName) -> bool:
 
 
 func weapon() -> WeaponData:
-	return WeaponCatalog.find(current)
+	return data_of(current)
+
+
+## Données de l'arme `id`, avec ses pièces (WeaponMods).
+func data_of(id: StringName) -> WeaponData:
+	if not mods.has(id):
+		return WeaponCatalog.find(id)
+	if not _tuned.has(id):
+		_tuned[id] = WeaponMods.apply(WeaponCatalog.find(id), mods[id])
+	return _tuned[id]
+
+
+func mods_of(id := current) -> Array:
+	return mods.get(id, [])
+
+
+func has_mod(id: StringName, part: StringName) -> bool:
+	return mods_of(id).has(part)
+
+
+## Monte une pièce (déjà payée).
+func add_mod(id: StringName, part: StringName) -> void:
+	if has_mod(id, part):
+		return
+	mods[id] = mods_of(id) + [part]
+	_tuned.erase(id)
+	changed.emit()
 
 
 ## Donne l'arme (si elle manque) et des munitions. `select` : on la prend en main.
@@ -172,7 +227,7 @@ func reload() -> void:
 
 
 func _refill(id: StringName) -> void:
-	var data := WeaponCatalog.find(id)
+	var data := data_of(id)
 	if data == null or data.melee:
 		return
 	var n := mini(data.clip_size - clip_ammo(id), reserve_ammo(id))

@@ -5,8 +5,10 @@ extends Resource
 ## plusieurs exemplaires (voir IslandLayout.SHOPS).
 
 ## Supérette (petit magasin de plain-pied), stand de nourriture (sur le
-## trottoir) ou station-service (la supérette avec des pompes devant).
-@export_enum("superette", "stand", "station") var kind := "stand"
+## trottoir), station-service (la supérette avec des pompes devant), armurerie
+## ou boutique de vêtements (mode) : les murs de la supérette, aménagés autrement
+## (StoreFittings).
+@export_enum("superette", "stand", "station", "armurerie", "mode") var kind := "stand"
 @export var display_name := ""
 ## Texte de l'enseigne lumineuse.
 @export var sign_text := ""
@@ -23,6 +25,8 @@ extends Resource
 @export var robbery_cash := Vector2i(0, 0)
 ## Ce que dit le vendeur qu'on ne braque pas, quand on le vise.
 @export var refuse_line := ""
+## Vend les mêmes articles que cette enseigne (les armureries, comme Paco).
+@export var stock_of: StringName = &""
 
 
 func can_be_robbed() -> bool:
@@ -46,5 +50,8 @@ static var _cache := {}
 ## Charge data/shops/<id>.tres (mis en cache).
 static func find(id: StringName) -> ShopData:
 	if not _cache.has(id):
-		_cache[id] = load("res://data/shops/%s.tres" % id) as ShopData
+		var data := load("res://data/shops/%s.tres" % id) as ShopData
+		if data and data.stock_of != &"" and data.items.is_empty():
+			data.items = find(data.stock_of).items
+		_cache[id] = data
 	return _cache[id]

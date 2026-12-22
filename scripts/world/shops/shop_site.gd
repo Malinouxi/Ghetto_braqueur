@@ -156,18 +156,34 @@ func setup(new_shop: IslandMap.Shop, shop_index: int, vendor_look: CharacterLook
 		label.position = extra[1]
 		label.rotation.y = PI
 		add_child(label)
+	if kind == ShopModel.CLOTHES:
+		_dress_window()
 	if ShopModel.has_store(kind):
 		_light = OmniLight3D.new()
 		_light.position = Vector3(0.0, 3.5, 0.3)
 		_light.omni_range = 9.5
 		_light.light_energy = 1.3
-		_light.light_color = Color(0.9, 1.0, 0.95)
+		_light.light_color = Color(1.0, 0.88, 0.7) if kind == ShopModel.ARMORY else (Color(1.0, 0.94, 0.92) if kind == ShopModel.CLOTHES else Color(0.9, 1.0, 0.95))
 		_light.shadow_enabled = false
 		_light.visible = false
 		add_child(_light)
 	_open = not _hours_open()
 	_apply_open(not _open)
 	EventBus.stimulus_emitted.connect(_on_stimulus)
+
+
+## Mannequins de la vitrine, dans les premières tenues du magasin.
+func _dress_window() -> void:
+	for i in mini(StoreFittings.MANNEQUINS.size(), data.items.size()):
+		var v := CharacterVisual.new()
+		v.name = "Mannequin%d" % i
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		v.visibility_range_end = 40.0
+		v.position = StoreFittings.MANNEQUINS[i]
+		v.rotation.y = [0.25, 0.0, -0.25][i]
+		add_child(v)
+		v.setup(Outfits.mannequin(data.items[i].outfit))
+		v.set_pose([CharacterVisual.Pose.IDLE_HIPS, CharacterVisual.Pose.NONE, CharacterVisual.Pose.TALK][i], true)
 
 
 func _exit_tree() -> void:
@@ -208,7 +224,9 @@ func hint_text() -> String:
 		return "%s : fermé (le vendeur ne répond plus)" % data.display_name
 	if _hours_open() and is_alarm_ringing():
 		return "%s : fermé (l'alarme sonne)" % data.display_name
-	return "Acheter : %s" % data.display_name if is_open() else data.closed_text()
+	if not is_open():
+		return data.closed_text()
+	return ("Se changer : %s" if shop.kind == ShopModel.CLOTHES else "Acheter : %s") % data.display_name
 
 
 ## `heroine` : sa position (INF : pas d'héroïne).

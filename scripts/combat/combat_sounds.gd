@@ -22,6 +22,8 @@ static func _make(id: StringName) -> AudioStreamWAV:
 	match id:
 		&"pistolet":
 			return _shot(rng, 0.32, 9.0, 180.0, 0.9)
+		&"silencieux":
+			return _thud(rng, 0.09, 340.0, 60.0, 0.5)
 		&"pm":
 			return _shot(rng, 0.16, 16.0, 220.0, 0.75)
 		&"pompe":

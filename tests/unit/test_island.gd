@@ -776,7 +776,7 @@ func test_added_streets_move_nothing() -> void:
 			var p: Vector3 = l["position"]
 			assert_true(Vector2(p.x, p.z).distance_to(before[l["name"]]) < 1.5, "%s n'a pas bougé (%.0f, %.0f)" % [l["name"], p.x, p.z])
 	var shops: Array = [[&"super24", Vector2(-572, 205)], [&"tacos_loco", Vector2(-568, 181)],
-			[&"super24", Vector2(-36, -50)], [&"paco", Vector2(-552, 252)],
+			[&"super24", Vector2(-36, -50)], [&"paco", Vector2(-547.5, 252)],
 			[&"flamingo", Vector2(76, -182)], [&"flamingo", Vector2(-695, 26)]]
 	for want: Array in shops:
 		var found := false

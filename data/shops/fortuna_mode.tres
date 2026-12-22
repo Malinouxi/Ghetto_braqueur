@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/world/shops/shop_item.gd" id="2_item"]
+
+[sub_resource type="Resource" id="item_0"]
+script = ExtResource("2_item")
+outfit = &"miami"
+
+[sub_resource type="Resource" id="item_1"]
+script = ExtResource("2_item")
+outfit = &"diva"
+
+[sub_resource type="Resource" id="item_2"]
+script = ExtResource("2_item")
+outfit = &"golf"
+
+[sub_resource type="Resource" id="item_3"]
+script = ExtResource("2_item")
+outfit = &"bureau"
+
+[resource]
+script = ExtResource("1_data")
+kind = "mode"
+display_name = "Maison Montecristo"
+sign_text = "MAISON MONTECRISTO"
+sign_color = Color(0.95, 0.8, 0.4, 1)
+color = Color(0.9, 0.87, 0.8, 1)
+hours = Vector2(9, 22)
+greeting = "« Madame a un compte ? Non ? Madame a du liquide ? Asseyez-vous donc. »"
+robbery_cash = Vector2i(350, 600)
+items = Array[ExtResource("2_item")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3")])

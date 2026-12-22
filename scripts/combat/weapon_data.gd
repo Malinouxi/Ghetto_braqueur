@@ -44,6 +44,8 @@ extends Resource
 @export var ammo_price := 0
 ## Ce qu'on appelle ses munitions (boutique) : « balles », « roquettes »...
 @export var ammo_word := "balles"
+## Avec un silencieux (WeaponMods) : le tir n'est un délit que s'il est vu.
+@export var silenced := false
 
 @export_group("Armes lourdes")
 ## Projectile tiré au lieu d'une balle (Projectile) : &"roquette" (tout

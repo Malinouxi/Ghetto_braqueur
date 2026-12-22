@@ -7,6 +7,10 @@ extends Node
 signal money_changed(amount: int)
 ## La vie change (0 à MAX_HEALTH). `delta` < 0 : blessure.
 signal health_changed(value: float, delta: float)
+## Gilet pare-balles : ce qu'il peut encore encaisser.
+signal armor_changed(value: float)
+## Elle s'est changée (Outfits).
+signal outfit_changed(id: StringName)
 ## « Plein d'énergie » (sprint plus rapide) : secondes restantes, 0 = fini.
 signal energy_changed(seconds: float)
 
@@ -21,6 +25,10 @@ const DEATH_COST := 0.1
 const ARREST_COST := 0.15
 const ARREST_MIN_FINE := 25
 
+## Gilet pare-balles : usure au plus, part des coups qu'il prend.
+const MAX_ARMOR := 100.0
+const ARMOR_SHARE := 0.75
+
 var money: int = START_MONEY:
 	set(value):
 		money = maxi(value, 0)
@@ -28,6 +36,12 @@ var money: int = START_MONEY:
 
 var health := MAX_HEALTH
 var energy := 0.0
+## Gilet pare-balles (armureries) : encaisse ARMOR_SHARE des coups jusqu'à
+## son usure. 0 : pas de gilet.
+var armor := 0.0:
+	set(value):
+		armor = clampf(value, 0.0, MAX_ARMOR)
+		armor_changed.emit(armor)
 ## Armes et munitions de l'héroïne.
 var arsenal := Arsenal.new()
 ## Étoiles et zone de recherche de la police.
@@ -44,8 +58,10 @@ func new_game() -> void:
 	money = START_MONEY
 	health = MAX_HEALTH
 	energy = 0.0
+	armor = 0.0
 	day = 1
 	flags.clear()
+	outfit_changed.emit(Outfits.DEFAULT)
 	arsenal.reset()
 	wanted.clear(&"debug")
 	health_changed.emit(health, 0.0)
@@ -90,6 +106,15 @@ func damage(amount: float) -> bool:
 	return health <= 0.0
 
 
+## Le gilet encaisse une part du coup et s'use d'autant ; renvoie ce qui passe.
+func absorb(amount: float) -> float:
+	if armor <= 0.0 or amount <= 0.0:
+		return amount
+	var soaked := minf(amount * ARMOR_SHARE, armor)
+	armor -= soaked
+	return amount - soaked
+
+
 func heal(amount: float) -> void:
 	if amount <= 0.0 or is_dead():
 		return
@@ -121,6 +146,7 @@ func revive() -> int:
 	money -= lost
 	health = MAX_HEALTH
 	energy = 0.0
+	armor = 0.0
 	health_changed.emit(health, 0.0)
 	energy_changed.emit(0.0)
 	return lost
@@ -134,7 +160,8 @@ func arrest() -> int:
 	if MissionCatalog.mayor_elected():
 		fine = ceili(fine * MissionCatalog.MAYOR_FINE)
 	money -= fine
-	arsenal.reset()
+	arsenal.confiscate()
+	armor = 0.0
 	wanted.clear(&"arretee")
 	return fine
 
@@ -151,10 +178,14 @@ func item_price(item: ShopItem) -> int:
 ## Achat d'un article : paye et applique ses effets (vie, énergie, arme et
 ## munitions). Faux si pas assez d'argent.
 func buy(item: ShopItem) -> bool:
+	# Un gilet au moins aussi bon sur le dos : elle garde son argent.
+	if item.armor > 0.0 and armor >= item.armor:
+		return false
 	if not spend(item_price(item)):
 		return false
 	heal(item.heal)
 	add_energy(item.energy_s)
+	armor = maxf(armor, item.armor)
 	var weapon := WeaponCatalog.find(item.weapon) if item.weapon != &"" else null
 	if weapon:
 		# Une arme neuve passe en main ; des munitions, non.

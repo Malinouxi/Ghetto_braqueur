@@ -55,6 +55,7 @@ var _money_tween: Tween
 var _shown_money := -1
 var _health_back: ColorRect
 var _health_fill: ColorRect
+var _armor_fill: ColorRect
 var _energy_fill: ColorRect
 var _energy_label: Label
 var _flash: ColorRect
@@ -179,6 +180,7 @@ func _ready() -> void:
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.health_changed.connect(func(_v: float, _d: float) -> void: _update_health())
 	GameState.energy_changed.connect(func(_e: float) -> void: _update_health())
+	GameState.armor_changed.connect(func(_a: float) -> void: _update_health())
 	_refresh()
 	_on_money_changed(GameState.money)
 	_update_health()
@@ -227,6 +229,14 @@ func _build_status() -> void:
 	_health_fill.size = Vector2(BAR_WIDTH - 4, 10)
 	_health_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_health_back.add_child(_health_fill)
+	# Gilet pare-balles : un trait bleu au-dessus de la vie.
+	_armor_fill = ColorRect.new()
+	_armor_fill.color = Color(0.35, 0.65, 1.0)
+	_armor_fill.position = Vector2(14, BAR_TOP - 8)
+	_armor_fill.size = Vector2(BAR_WIDTH, 6)
+	_armor_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_armor_fill.visible = false
+	add_child(_armor_fill)
 	_energy_fill = ColorRect.new()
 	_energy_fill.color = ENERGY_COLOR
 	_energy_fill.position = Vector2(14, BAR_TOP + 18)
@@ -498,6 +508,8 @@ func _update_health() -> void:
 	var ratio := clampf(GameState.health / GameState.MAX_HEALTH, 0.0, 1.0)
 	_health_fill.size.x = (BAR_WIDTH - 4.0) * ratio
 	_health_fill.color = HEALTH_LOW if ratio < 0.25 else HEALTH_COLOR
+	_armor_fill.visible = GameState.armor > 0.0
+	_armor_fill.size.x = BAR_WIDTH * GameState.armor / GameState.MAX_ARMOR
 	var energized := GameState.energy > 0.0
 	_energy_fill.visible = energized
 	_energy_label.visible = energized

@@ -30,6 +30,7 @@ static func capture(hour: float) -> Dictionary:
 		"hour": snappedf(hour, 0.01),
 		"money": GameState.money,
 		"health": snappedf(GameState.health, 0.1),
+		"armor": snappedf(GameState.armor, 0.1),
 		"arsenal": GameState.arsenal.to_dict(),
 		"flags": GameState.flags.duplicate(true),
 	}
@@ -94,10 +95,12 @@ static func apply(data: Dictionary) -> float:
 	GameState.money = int(data.get("money", GameState.START_MONEY))
 	GameState.health = clampf(float(data.get("health", GameState.MAX_HEALTH)), 1.0, GameState.MAX_HEALTH)
 	GameState.health_changed.emit(GameState.health, 0.0)
+	GameState.armor = float(data.get("armor", 0.0))
 	GameState.arsenal.from_dict(data.get("arsenal", {}))
 	var flags: Variant = data.get("flags", {})
 	if flags is Dictionary:
 		GameState.flags = (flags as Dictionary).duplicate(true)
+	GameState.outfit_changed.emit(Outfits.current())
 	return fposmod(float(data.get("hour", 8.0)), 24.0)
 
 

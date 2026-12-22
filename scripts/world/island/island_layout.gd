@@ -399,7 +399,7 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"coco_loco", "kind": &"stand", "near": "Grande Plage", "distance": 150.0},
 	{"id": &"paradiso", "kind": &"stand", "near": "Marina", "distance": 30.0},
 	# Marchand d'armes (J4), à la fin : les boutiques d'avant ne bougent pas.
-	{"id": &"paco", "kind": &"stand", "near": "Planque (Ghetto)", "distance": 90.0},
+	{"id": &"paco", "kind": &"armurerie", "near": "Planque (Ghetto)", "distance": 90.0},
 	# Stations-service (Ville dense), braquables comme les supérettes.
 	{"id": &"flamingo", "kind": &"station", "near": "Quartier des Palmiers", "distance": 170.0},
 	{"id": &"flamingo", "kind": &"station", "near": "Port", "distance": 260.0},
@@ -410,6 +410,19 @@ const SHOPS: Array[Dictionary] = [
 	{"id": &"dix_neuf", "kind": &"stand", "near": "Golf", "distance": 80.0, "zone": &"golf"},
 	{"id": &"piste", "kind": &"stand", "near": "Aérodrome", "distance": 310.0, "zone": &"aerodrome"},
 	{"id": &"volcan", "kind": &"station", "near": "Sommet du volcan", "distance": 450.0, "zone": &"volcan"},
+]
+
+## Magasins d'après la 1.9 (armureries, vêtements) : placés après les services
+## (IslandGenerator._place_stores, tirage à part), pour que rien d'avant ne bouge.
+const STORES: Array[Dictionary] = [
+	{"id": &"coronel", "kind": &"armurerie", "near": "Centre-ville", "distance": 280.0, "zone": &"centre"},
+	{"id": &"anzuelo", "kind": &"armurerie", "near": "Port", "distance": 200.0, "zone": &"port"},
+	{"id": &"dinamita", "kind": &"armurerie", "near": "Quartier des Palmiers", "distance": 230.0, "zone": &"moyen"},
+	{"id": &"safari", "kind": &"armurerie", "near": "Les Hauts", "distance": 200.0, "zone": &"riche"},
+	{"id": &"trapos", "kind": &"mode", "near": "Planque (Ghetto)", "distance": 160.0, "zone": &"ghetto"},
+	{"id": &"flamenca", "kind": &"mode", "near": "Centre-ville", "distance": 120.0, "zone": &"centre"},
+	{"id": &"sirena", "kind": &"mode", "near": "Grande Plage", "distance": 90.0},
+	{"id": &"fortuna_mode", "kind": &"mode", "near": "Les Hauts", "distance": 110.0, "zone": &"riche"},
 ]
 
 ## Services publics (J4), placés comme les boutiques près d'un lieu nommé :

@@ -15,6 +15,10 @@ extends Resource
 ## (WeaponData.price) ; une fois achetée, l'article ne vend plus que des
 ## munitions (WeaponData.ammo_price, ammo_pack).
 @export var weapon: StringName = &""
+## Gilet pare-balles : ce qu'il peut encaisser (0 : pas un gilet).
+@export var armor := 0.0
+## Tenue vendue (Outfits), ou vide ; son prix est dans Outfits.CATALOG.
+@export var outfit: StringName = &""
 ## Drapeau de GameState.flags qui met l'article en vente (« mission_morue_4 »),
 ## ou vide : toujours en vente.
 @export var unlock := ""

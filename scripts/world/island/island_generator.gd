@@ -151,6 +151,8 @@ func generate() -> IslandMap:
 	_place_shops()
 	_place_services()
 	_before_rings = false
+	# Magasins d'après la 1.9 : sur les rues d'aujourd'hui, après tout le reste.
+	_place_shops(L.STORES, 181)
 	_place_buildings()
 	_place_parking()
 	_place_palms()
@@ -1156,11 +1158,11 @@ func _rect_points(center: Vector2, u: Vector2, half: Vector2, step: float) -> Pa
 
 ## Boutiques près des lieux nommés, avant les immeubles (qui laissent la place).
 ## Tirage à part : ajouter une boutique ne déplace pas tout le reste de l'île.
-func _place_shops() -> void:
+func _place_shops(specs: Array = L.SHOPS, salt := 31) -> void:
 	map.index_roads()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = L.SEED + 31
-	for spec: Dictionary in L.SHOPS:
+	rng.seed = L.SEED + salt
+	for spec: Dictionary in specs:
 		var near := Vector2.INF
 		for l: Dictionary in L.LANDMARKS:
 			if l["name"] == spec["near"]:

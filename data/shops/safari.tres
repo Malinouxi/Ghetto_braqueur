@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/shops/shop_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+kind = "armurerie"
+display_name = "Safari Club Montecristo"
+sign_text = "SAFARI CLUB"
+sign_color = Color(0.95, 0.85, 0.5, 1)
+color = Color(0.5, 0.36, 0.24, 1)
+hours = Vector2(0, 24)
+greeting = "« Le gros gibier se fait rare, madame. Il reste les voisins. »"
+refuse_line = "« Madame, un peu de tenue. On ne braque pas un club privé. »"
+stock_of = &"paco"

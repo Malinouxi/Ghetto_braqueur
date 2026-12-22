@@ -42,7 +42,9 @@ static func unlock_messages(flag: String, shop_sites: Array[ShopSite]) -> Packed
 			continue
 		seen[site.data] = true
 		for item in site.data.items:
-			if item.unlock == flag:
+			# Les armureries partagent leur stock : annoncé une fois.
+			if item.unlock == flag and not seen.has(item):
+				seen[item] = true
 				out.append("Nouveau chez %s : %s." % [site.data.display_name, item.display_name])
 	return out
 
