@@ -30,10 +30,10 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
-| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étape 1 sur 6 faite (version 1.9.0 à la fin) |
+| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Acte 4 (1/6) : le casino Le Flamant Rose, Enzo et la roulette ».
-865 tests, 0 échec. **Prochaine étape : Acte 4 (2/6)**, vols de contrebande
+Dernier commit : « Acte 4 (2/6) : vols de contrebande, largage et treuil ».
+873 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -49,6 +49,17 @@ Dernier commit : « Acte 4 (1/6) : le casino Le Flamant Rose, Enzo et la roulett
    (la pellicule), retour. Le duel a été roulé en entier dans l'île complète, sans rendu ;
    la conduite au doigt reste à juger sur le téléphone. Tests `test_casino.gd`.
    Captures : `--casino[=salle|table|roulette]`, `--mission=enzo_1[,n]`.
+2. ✅ **Vols de contrebande** : `enzo_2` « Livraison par les airs » (6 000 $, plus 200 $ par
+   colis dans le mille) : le Pelícano attend à l'aérodrome (`StepAircraft`), neuf colis pour
+   cinq clients (carrière, cabane, pont de *La Dolce Mafia*, chalutier, toit de l'hôpital),
+   bouton « LARGUER », viseur au sol orange, vert sur une cible (`StepDrop`, `Airdrop`), puis
+   atterrir. `enzo_3` « La vedette des douanes » (7 000 $) : hélicoptère rose garé sur le trou
+   n° 3, trois caisses à treuiller sur une barge au large de la Corniche (3 s sans bouger,
+   la caméra plonge), deux étoiles et une vedette de garde-côtes (`StepWinch`), semer les
+   douanes, se reposer sur le green. Vérifié dans l'île complète sans rendu, l'appareil placé
+   à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
+   doigt et le danger de la vedette restent à juger sur le téléphone. Tests
+   `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
 
 ## Jalon « Retours » (version 1.8.0)
 

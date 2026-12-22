@@ -649,6 +649,11 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   rival `SuitorCar` : hérite de `RacerCar`, freine avant les virages, se traîne après
   `LET_WIN`, `_rescue` s'il est coincé), `StepPaparazzo` (hérite de `StepMark` : rattrapé
   à pied, il donne la pellicule).
+  Contrebande (2/6) : `StepAircraft` (appareil prêté sur sa place d'`AircraftSpots`, ou
+  `place`), `StepDrop` (cibles, bouton de l'étape, viseur `Airdrop.predict` = même calcul que
+  la chute `Airdrop`), `StepWinch` (barge, treuil, `CameraRig.look_down`, vedette rappelée).
+  Bouton d'une étape à bord : `MissionStep.action_text`/`act` (HUD, avant jobs et courses).
+  `stage(run)` d'une étape = sa mise en scène pour `--mission=<id>,<n>`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 

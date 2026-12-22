@@ -60,6 +60,8 @@ const PATHS: Array[String] = [
 	"res://data/missions/pilar_1.tres",
 	# Acte 4 : Les Hauts.
 	"res://data/missions/enzo_1.tres",
+	"res://data/missions/enzo_2.tres",
+	"res://data/missions/enzo_3.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -154,6 +156,7 @@ const SPEAKERS := {
 	&"debiteur": {"name": "Le Docteur Bunker", "color": Color(0.85, 0.85, 0.6)},
 	&"rick": {"name": "Rick Sueur", "color": Color(1.0, 0.3, 0.7)},
 	&"ladrillo": {"name": "Don Ladrillo", "color": Color(0.95, 0.75, 0.3)},
+	&"douanes": {"name": "Radio des douanes", "color": Color(0.6, 0.8, 1.0)},
 	&"paparazzi": {"name": "Un paparazzi", "color": Color(0.95, 0.9, 0.7)},
 	&"serveur": {"name": "Le serveur", "color": Color(0.85, 0.85, 0.9)},
 	&"critique": {"name": "Gaston Fourchette", "color": Color(0.9, 0.9, 0.9)},

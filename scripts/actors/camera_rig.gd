@@ -50,6 +50,10 @@ var _vehicle_mode := false
 ## Hélicoptère ou avion (Aircraft) : vue lointaine ; distance, hauteur et
 ## angle de l'un ou de l'autre.
 var _heli_mode := false
+## En hélicoptère, regarder ce qu'il y a dessous (treuil, StepWinch) : la
+## caméra plonge de WINCH_PITCH, sauf si le joueur la tourne.
+var look_down := false
+const WINCH_PITCH := -45.0
 var _air_distance := 0.0
 var _air_height := 0.0
 var _air_pitch := 0.0
@@ -154,6 +158,7 @@ func set_target(node: Node3D, vehicle_mode: bool) -> void:
 	_target = node
 	_vehicle_mode = vehicle_mode
 	_heli_mode = vehicle_mode and node is Aircraft
+	look_down = false
 	var plane := node is Airplane
 	_air_distance = plane_distance if plane else heli_distance
 	_air_height = plane_height if plane else heli_height
@@ -275,5 +280,7 @@ func _follow_vehicle(vehicle: Vehicle, delta: float) -> void:
 		var t := 1.0 - exp(-3.0 * delta)
 		yaw = lerp_angle(yaw, heading, t)
 		pitch = lerpf(pitch, deg_to_rad(_air_pitch if _heli_mode else vehicle_pitch_deg), t)
+	if _heli_mode and look_down and _idle_time > 0.4:
+		pitch = lerpf(pitch, deg_to_rad(WINCH_PITCH), 1.0 - exp(-4.5 * delta))
 	var speed_ratio := clampf(absf(vehicle.speed) / 50.0, 0.0, 1.0)
 	camera.fov = lerpf(camera.fov, base_fov + speed_fov * speed_ratio + kick, 1.0 - exp((-5.0 if kick > 0.0 else -2.0) * delta))

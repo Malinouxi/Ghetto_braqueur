@@ -51,3 +51,12 @@ func shows_marker(_run: MissionRun) -> bool:
 ## Le GPS y va à vol d'oiseau (en mer, dans les airs) plutôt que par la route.
 func flies_there(_run: MissionRun) -> bool:
 	return false
+
+
+## Bouton de l'étape, à bord d'un véhicule (« LARGUER ») ; vide : pas de bouton.
+func action_text(_run: MissionRun) -> String:
+	return ""
+
+
+func act(_run: MissionRun) -> void:
+	pass

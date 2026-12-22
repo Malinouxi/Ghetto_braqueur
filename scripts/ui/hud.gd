@@ -371,7 +371,9 @@ func _player() -> Player:
 
 
 func _on_job_pressed() -> void:
-	if Jobs.current and not Jobs.current.button_text(_vehicle).is_empty():
+	if Missions.current and not Missions.current.action_text().is_empty():
+		Missions.current.act()
+	elif Jobs.current and not Jobs.current.button_text(_vehicle).is_empty():
 		Jobs.current.press(_vehicle)
 	else:
 		var race := Race.button_for(_vehicle)
@@ -383,7 +385,10 @@ func _on_job_pressed() -> void:
 ## Bouton du job (taxi, livraisons) ou, à défaut, d'une course (rallye, tour
 ## de l'île, anneaux).
 func _update_job() -> void:
-	var text := Jobs.current.button_text(_vehicle) if Jobs.current else ""
+	# Le bouton d'une étape de mission (« LARGUER ») passe d'abord.
+	var text := Missions.current.action_text() if Missions.current else ""
+	if text.is_empty():
+		text = Jobs.current.button_text(_vehicle) if Jobs.current else ""
 	if text.is_empty():
 		var race := Race.button_for(_vehicle)
 		if race:

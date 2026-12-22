@@ -263,6 +263,16 @@ func abandon() -> void:
 	_update_givers()
 
 
+## Bouton de l'étape en cours (HUD, à bord) ; vide : aucun.
+func action_text() -> String:
+	return run.current().action_text(run) if is_running() and run.current() else ""
+
+
+func act() -> void:
+	if not action_text().is_empty():
+		run.current().act(run)
+
+
 func is_running() -> bool:
 	return run != null and not run.failed
 

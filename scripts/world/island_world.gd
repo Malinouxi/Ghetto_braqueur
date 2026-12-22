@@ -751,6 +751,10 @@ func _debug_mission(what: String) -> void:
 			if skip > 0 and skip < data.steps.size() and missions.run:
 				missions.run.step = skip
 				missions._begin_step(false)
+				# Une étape qui sait se mettre en scène (en vol...).
+				if data.steps[skip].has_method(&"stage"):
+					data.steps[skip].call(&"stage", missions.run)
+					return
 				var goal: Variant = data.steps[skip].get("place")
 				if goal == null:
 					goal = data.steps[skip].get("building")

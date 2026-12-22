@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_aircraft.gd" id="2_air"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_winch.gd" id="3_winch"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="4_goto"]
+
+[sub_resource type="Resource" id="board"]
+script = ExtResource("2_air")
+text = "Monte dans l'hélicoptère, sur le trou n° 3 du golf"
+vehicle = &"helico"
+file = "colibri"
+place = "golf:3"
+offset = Vector3(6, 0, 1)
+paint = Color(1, 0.5, 0.72, 1)
+
+[sub_resource type="Resource" id="winch"]
+script = ExtResource("3_winch")
+checkpoint = true
+text = "Treuille les caisses sur la barge des douanes"
+lines = PackedStringArray("enzo|(à la radio) Le treuil est automatique ! Tu te mets au-dessus, tu bouges plus, et tu penses à moi trois secondes !", "marisol|Je penserai à autre chose. Ça tiendra mieux.")
+vehicle = &"helico"
+at = Vector2(1400, 60)
+alert_lines = PackedStringArray("douanes|(haut-parleur) Hélicoptère rose ! Ici les douanes ! Vous n'avez RIEN à déclarer, et c'est bien le problème !")
+first_lines = PackedStringArray("douanes|(haut-parleur) Reposez cette caisse ! On venait juste de l'ouvrir ! C'était la bonne !")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("4_goto")
+text = "Pose l'hélicoptère sur le trou n° 3 du golf"
+lines = PackedStringArray("fortuna|(à la radio) Ramenez-moi ça sur le trois. Et attention au green : il a coûté plus cher que le golfeur.")
+place = "golf:3"
+radius = 14.0
+vehicle = &"helico"
+leave_vehicle = true
+no_wanted = true
+wanted_text = "Sème les douanes avant de te poser : le Don déteste le bruit au golf."
+stop = true
+stop_text = "Pose-toi doucement"
+direct = true
+height_tolerance = 2.5
+
+[resource]
+script = ExtResource("1_data")
+id = &"enzo_3"
+title = "La vedette des douanes"
+giver = &"enzo"
+act = 4
+pitch = "Catastrophe, mon amour ! Les douanes ont saisi trois caisses à papa. Elles sont sur une barge, au large de la Corniche, avec une pancarte « no tocar ». Alors j'ai pensé : on n'y touche pas ! On les treuille ! J'ai garé l'hélicoptère sur le trou numéro trois. Le jardinier ne me parle plus."
+intro = PackedStringArray("marisol|Il y a quoi, dans ces caisses ?", "enzo|Papa dit : « de la mozzarella ». Elle fait un drôle de bruit, sa mozzarella.")
+outro = PackedStringArray("fortuna|(au téléphone) Trois caisses, trois. Vous savez compter, voler et vous taire. C'est rare, chez les vivants.", "marisol|Et la suite ?", "fortuna|(au téléphone) La suite ? Une partie de golf. Vous et moi. J'aime regarder les gens dans les yeux avant de... signer.", "enzo|Il t'invite au golf ! Il n'invite JAMAIS personne deux fois !")
+steps = [SubResource("board"), SubResource("winch"), SubResource("back")]
+reward = 7000
+requires = Array[StringName]([&"enzo_2"])
