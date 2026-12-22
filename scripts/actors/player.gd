@@ -601,6 +601,16 @@ func _update_interaction() -> void:
 		if Input.is_action_just_pressed(&"interact"):
 			interiors.use(portal)
 		return
+	# La roulette du casino (Acte 4, 1/6).
+	var casino := Casino.current
+	if casino and casino.near_roulette(global_position):
+		_nearby_vehicle = null
+		_set_hint(Casino.HINT)
+		if Input.is_action_just_pressed(&"interact"):
+			var answer := Casino.play()
+			if not answer.is_empty():
+				EventBus.toast_requested.emit(answer)
+		return
 	# Devant le comptoir d'un business (Les Affaires 1/6) : l'acheter, vider
 	# sa caisse, un cubano, un alibi.
 	var affairs := Businesses.current

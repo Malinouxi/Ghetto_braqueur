@@ -451,6 +451,9 @@ const SERVICES: Array[Dictionary] = [
 	# Intérieurs (jalon « Intérieurs »), à la suite : rien ne bouge avant.
 	{"kind": &"musee", "name": "Musée d'Art et d'Histoire", "near": "Centre-ville", "distance": 300.0},
 	{"kind": &"base_militaire", "name": "Base militaire Punta Pólvora", "near": "Aérodrome", "distance": 260.0},
+	# Acte 4, à la suite : le casino-hôtel de Don Fortuna, sur la grande avenue
+	# des Hauts (celle du Flamant Rose est trop en pente, ou prise par le golf).
+	{"kind": &"casino", "name": "Casino Le Flamant Rose", "near": "Les Hauts", "distance": 140.0, "street": "Avenida Central"},
 ]
 
 ## Territoires (Les Affaires 3/6) : les secteurs du ghetto, du port et du

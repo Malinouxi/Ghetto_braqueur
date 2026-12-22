@@ -42,6 +42,9 @@ const MUSEE := &"musee"
 ## Base militaire de Punta Pólvora (jalon « Intérieurs ») : un enclos à ciel
 ## ouvert, et son bunker sous terre (monte-charge, rampe du hangar).
 const BASE := &"base_militaire"
+## Acte 4 : le casino-hôtel *Le Flamant Rose* (salle de jeu où l'on entre,
+## voir CasinoModel).
+const CASINO := &"casino"
 ## Hauteur sous plafond du hall de la banque, épaisseur des murs.
 const BANK_CEILING := 6.0
 const WALL := 0.4
@@ -54,7 +57,8 @@ const MALL_SHOPS := [
 ]
 const MALL_BAY := 6.6
 ## Clients devant la galerie (points de scénario, voir mall_points()).
-const POINT_KINDS: Array[StringName] = [&"galerie", &"guichetier", &"client_banque", &"bijoutier", &"client_bijou"]
+const POINT_KINDS: Array[StringName] = [&"galerie", &"guichetier", &"client_banque", &"bijoutier", &"client_bijou",
+		&"croupier", &"joueur"]
 
 ## Emprise : largeur (le long de la rue), hauteur, profondeur (cour comprise).
 const SIZES := {
@@ -78,6 +82,7 @@ const SIZES := {
 	&"foodtruck": Vector3(13.0, 4.0, 10.0),
 	&"musee": Vector3(40.0, 12.0, 36.0),
 	&"base_militaire": Vector3(64.0, 9.0, 56.0),
+	&"casino": CasinoModel.SIZE,
 }
 ## Profondeur de la cour, du parvis ou de l'aire devant le bâtiment (m).
 ## Casse et déchetterie : tout est cour.
@@ -86,7 +91,7 @@ const COURTYARDS := {
 	&"garage": 7.0, &"casse": 0.0, &"dechetterie": 0.0, &"entrepot": 6.0, &"hangar": 6.0,
 	&"planque": 2.5, &"centre_commercial": 24.0, &"banque": 6.0, &"bijouterie": 3.0,
 	&"arcade": 3.0, &"videoclub": 3.0, &"disco": 7.0, &"foodtruck": 10.0,
-	&"musee": 10.0, &"base_militaire": 0.0,
+	&"musee": 10.0, &"base_militaire": 0.0, &"casino": CasinoModel.COURTYARD,
 }
 ## Modèles faits dans Blender (glTF). Les couleurs viennent des matériaux ;
 ## un matériau dont le nom commence par « lumiere » brille la nuit, par
@@ -286,6 +291,8 @@ static func signs(kind: StringName, variant := 0) -> Array:
 				["ASCENSOR · NIVEL -1 · SOLO PERSONAL", Vector3(0.0, 3.05, BASE_LIFT_Z - 0.06), 0.2, Color(1.0, 0.85, 0.2)],
 				["HANGAR 2 · RAMPA", Vector3(BASE_HANGAR.get_center().x, 5.9, BASE_HANGAR.position.y - 0.06), 0.5, Color(1, 1, 1)],
 			]
+		CASINO:
+			return CasinoModel.signs()
 		CENTRE:
 			# Devant le fronton (face avant en fz − 1,1), le bandeau de l'auvent
 			# (fz − 2,9) et le panneau du pylône (front + 1,55).
@@ -352,6 +359,8 @@ static func build(kind: StringName, foundation: float, variant := 0) -> Dictiona
 			_build_musee(parts)
 		BASE:
 			_build_base(parts)
+		CASINO:
+			CasinoModel.build(parts)
 	var mesh: ArrayMesh = (parts["main"] as MeshKit).commit(MeshKit.vertex_color_material(0.8))
 	(parts["lights"] as MeshKit).commit(MeshKit.vertex_color_material(0.4, true), mesh)
 	(parts["glass"] as MeshKit).commit(VehicleModel.glass_material(), mesh)
@@ -939,10 +948,11 @@ static func jewel_safe() -> Vector3:
 ## Plancher où l'on marche (x, z locaux), perron compris ; vide : on n'entre
 ## pas (IslandMap.Service.floor_rect).
 static func floor_rect(kind: StringName) -> Rect2:
-	if kind != BANQUE and kind != BIJOUTERIE:
+	var porches := {BANQUE: 1.6, BIJOUTERIE: 0.0, CASINO: CasinoModel.PORCH}
+	if not porches.has(kind):
 		return Rect2()
 	var s := size_of(kind)
-	var front := facade_z(kind) - (1.6 if kind == BANQUE else 0.0)
+	var front := facade_z(kind) - float(porches[kind])
 	return Rect2(-s.x * 0.5, front, s.x, s.z * 0.5 - front)
 
 

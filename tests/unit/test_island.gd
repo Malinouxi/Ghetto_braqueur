@@ -52,6 +52,7 @@ const LANDMARK_ZONES := {
 	"Food truck Cubano": &"plage",
 	"Musée d'Art et d'Histoire": &"centre",
 	"Base militaire Punta Pólvora": &"aerodrome",
+	"Casino Le Flamant Rose": &"riche",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du

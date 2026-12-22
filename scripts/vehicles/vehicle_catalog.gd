@@ -29,6 +29,8 @@ const PATHS: Array[String] = [
 	"res://data/vehicles/golfo_gti.tres",
 	"res://data/vehicles/kombi_paz.tres",
 	"res://data/vehicles/meharito.tres",
+	# Acte 4 (1/6) : la décapotable rose d'Enzo Fortuna (et de ses imitateurs).
+	"res://data/vehicles/fantasia_rosa.tres",
 	# Voiture de police (J4) : jamais tirée au hasard dans les quartiers.
 	"res://data/vehicles/patrulla.tres",
 	# Quad de la police de la plage (J6), pas plus tiré au hasard.

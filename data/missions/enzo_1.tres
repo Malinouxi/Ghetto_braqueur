@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="MissionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/missions/mission_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_dinner.gd" id="2_dinner"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_duel.gd" id="3_duel"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_paparazzo.gd" id="4_pap"]
+[ext_resource type="Script" path="res://scripts/missions/steps/step_go_to.gd" id="5_goto"]
+[ext_resource type="Resource" path="res://data/vehicles/fantasia_rosa.tres" id="6_rosa"]
+[ext_resource type="Resource" path="res://data/vehicles/golfo_gti.tres" id="7_golfo"]
+[ext_resource type="Resource" path="res://data/vehicles/mosquito_50.tres" id="8_moto"]
+
+[sub_resource type="Resource" id="dinner"]
+script = ExtResource("2_dinner")
+text = "Rejoins Enzo à sa table, au fond du Flamant Rose"
+dinner = PackedStringArray("enzo|Marisol. Marisol, Marisol, Marisol. Je répète ton nom devant la glace depuis mardi.", "marisol|Et la glace, elle répond quoi ?", "serveur|Le homard de monsieur Enzo. Il a été flambé, massé et baptisé.", "enzo|Je l'ai appelé Marisol. Lui aussi.", "marisol|Je vais prendre la soupe.", "enzo|J'ai écrit un poème. « Tes yeux sont deux phares, ta bouche est un klaxon... »", "marisol|Et ton père, il aime la poésie ?", "enzo|Papa aime l'opéra, les flamants et les gens utiles. Il te trouve très utile.", "enzo|On fait une course ! Si tu gagnes, je lui parle de toi. Si je gagne, tu m'épouses.", "marisol|Je n'ai jamais eu autant envie de gagner.")
+
+[sub_resource type="Resource" id="duel"]
+script = ExtResource("3_duel")
+checkpoint = true
+text = "Monte dans la voiture qu'Enzo te prête, sur l'avenue"
+lines = PackedStringArray("enzo|Je te prête la Golfo du jardinier. Elle sent un peu l'engrais. Moi, je sens le jasmin.")
+start = Vector2(775, -97)
+via = PackedVector2Array(1200, 0)
+arrival = Vector2(930, -585)
+rival_model = ExtResource("6_rosa")
+loan_model = ExtResource("7_golfo")
+time_limit = 200.0
+late_text = "Enzo s'est endormi sur la ligne d'arrivée. Il a rêvé du mariage."
+beaten_text = "Enzo a gagné. Il pleure de joie, il a déjà réservé l'église."
+broken_text = "On ne casse pas le fils du Don. Pas encore."
+go_lines = PackedStringArray("enzo|(à la CB) Pour toi, mon amour, je roule en seconde !")
+half_lines = PackedStringArray("enzo|(à la CB) Tu prends les virages comme tu prends mon cœur : sans regarder !")
+crawl_lines = PackedStringArray("enzo|(à la CB) Oh non ! Une panne ! Quelle terrible panne ! Les quatre roues d'un coup !", "marisol|Tes feux de stop sont allumés, Enzo.")
+
+[sub_resource type="Resource" id="paparazzo"]
+script = ExtResource("4_pap")
+checkpoint = true
+text = "Rattrape le paparazzi et prends-lui sa pellicule"
+lines = PackedStringArray("paparazzi|(FLASH !) La reine du braquage et le fils du Don ! Souriez, c'est pour la une !", "enzo|(à la CB) Papa ne doit pas voir cette photo ! J'ai les cheveux mouillés !", "marisol|Et moi, j'ai un avis de recherche.")
+distance = Vector2(30, 60)
+model = ExtResource("8_moto")
+home = "Centre-ville"
+time_limit = 240.0
+late_text = "La photo est partie à l'imprimerie. Le titre : « LA CHISPA ALLUME ENZO »."
+home_text = "Il est arrivé au journal. Demain, toute l'île achètera la une. Même Chucho."
+lost_text = "Le paparazzi s'est fondu dans la foule, avec la pellicule."
+flee_text = "Il file au journal : arrête-le !"
+foot_text = "Il court : rattrape-le à pied, il a la pellicule"
+burnt_text = "La pellicule a brûlé avec le scooter. Enzo voulait en garder un double."
+caught_lines = PackedStringArray("paparazzi|Tenez ! Prenez-la ! Et si vous voulez, je fais aussi les mariages !", "marisol|Ne lui donne surtout pas ta carte.")
+
+[sub_resource type="Resource" id="back"]
+script = ExtResource("5_goto")
+checkpoint = true
+place = "giver:enzo"
+radius = 3.0
+no_wanted = true
+wanted_text = "Sème les flics : le Flamant Rose n'aime pas les sirènes."
+text = "Rapporte la pellicule à Enzo, devant le casino"
+
+[resource]
+script = ExtResource("1_data")
+id = &"enzo_1"
+title = "Le rendez-vous"
+giver = &"enzo"
+act = 4
+pitch = "Mademoiselle Vega ! Enzo Fortuna. Le fils de mon père. J'ai fait mettre une nappe, deux bougies et un violoniste. Le violoniste s'est enfui, mais les bougies sont là. On dîne ? Papa dit que c'est bon pour les affaires. Moi, je dis que c'est le destin."
+intro = PackedStringArray("marisol|Un dîner. Avec des couverts ?", "enzo|En argent ! On les compte à la sortie.")
+outro = PackedStringArray("enzo|La pellicule ! Je vais la faire développer. Pour la détruire. Après l'agrandissement.", "marisol|Et ton père ?", "enzo|Je lui ai parlé de toi. Il a dit : « Est-ce qu'elle a le vertige ? »", "marisol|Pourquoi ?", "enzo|Aucune idée ! Il a un avion, il a des caisses, et il souriait. Il ne sourit jamais.")
+steps = [SubResource("dinner"), SubResource("duel"), SubResource("paparazzo"), SubResource("back")]
+reward = 5000
+promotes = 3
+requires = Array[StringName]([&"chucho_7"])

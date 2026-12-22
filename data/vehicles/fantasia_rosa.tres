@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Fantasía Rosa"
+wealth_tier = 2
+body_style = &"sport"
+shape = &"cabrio"
+alarm = true
+body_color = Color(1, 0.5, 0.72, 1)
+body_size = Vector3(1.88, 0.52, 4.6)
+ground_clearance = 0.19
+cabin_size = Vector3(1.6, 0.5, 2.05)
+cabin_offset_z = 0.35
+mass = 1450.0
+center_of_mass_height = 0.3
+power_kw = 185.0
+max_drive_force = 8800.0
+top_speed_kmh = 215.0
+reverse_speed_kmh = 30.0
+drivetrain = 1
+gear_count = 5
+idle_rpm = 1000.0
+redline_rpm = 6000.0
+cylinders = 8
+engine_brake = 1200.0
+brake_force = 19000.0
+max_steer_deg = 32.0
+steer_rate = 3.8
+high_speed_steer = 0.3
+wheel_radius = 0.33
+wheel_width = 0.27
+wheelbase = 2.8
+track_width = 1.55
+suspension_rest = 0.2
+suspension_frequency = 1.8
+suspension_damping = 0.55
+anti_roll = 20000.0
+tire = 1
+grip = 1.2
+lateral_response = 0.6
+handbrake_grip = 0.25
+stability = 0.3
+downforce = 1.2

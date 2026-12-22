@@ -118,7 +118,7 @@ func test_classic_cars_have_a_model_and_a_district() -> void:
 		var file := data.resource_path.get_file().get_basename()
 		assert_true(FileAccess.file_exists(VehicleModel.model_path(data)), "%s a son modèle" % data.display_name)
 		assert_true(used.has(file), "%s roule dans un quartier" % data.display_name)
-	for shape: StringName in [&"bug", &"deuche", &"cuatro", &"mini", &"ds", &"hatch", &"combi", &"mehari"]:
+	for shape: StringName in [&"bug", &"deuche", &"cuatro", &"mini", &"ds", &"hatch", &"combi", &"mehari", &"cabrio"]:
 		assert_true(shapes.has(shape), "une voiture %s" % shape)
 
 

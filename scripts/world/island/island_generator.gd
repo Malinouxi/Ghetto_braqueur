@@ -2028,6 +2028,8 @@ func _place_heist_points() -> void:
 			pts = LandmarkModel.bank_points()
 		elif svc.kind == LandmarkModel.BIJOUTERIE:
 			pts = LandmarkModel.jewel_points()
+		elif svc.kind == LandmarkModel.CASINO:
+			pts = CasinoModel.points()
 		else:
 			continue
 		var xf := svc.transform()

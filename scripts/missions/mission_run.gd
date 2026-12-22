@@ -61,6 +61,8 @@ func resolve(place: String) -> Vector3:
 		var at: Vector3 = Businesses.current.counters.get(StringName(place.trim_prefix("affaire:")), Vector3.INF)
 		if at != Vector3.INF:
 			return at
+	if place.begins_with("casino:") and Casino.current and Casino.current.service:
+		return Casino.current.spot(place.trim_prefix("casino:"))
 	if place.begins_with("turf:") and Turf.current:
 		return Turf.current.rally_point(int(place.trim_prefix("turf:")), actor_position())
 	if place.begins_with("golf:") and missions.world and not missions.world.map.golf.is_empty():

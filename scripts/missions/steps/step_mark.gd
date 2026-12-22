@@ -24,6 +24,9 @@ const BAIL_HEALTH := 0.35
 @export var time_limit := 0.0
 @export var late_text := "Trop tard !"
 @export var home_text := "Il est arrivé chez sa mère. Même toi, tu ne tires pas chez une maman."
+## Consignes quand il roule, puis quand il court.
+@export var flee_text := "Il file chez sa mère : arrête-le !"
+@export var foot_text := "Il court ! Ne le laisse pas filer"
 @export var lost_text := "Il s'est perdu dans la foule. 40 $ envolés."
 
 
@@ -32,6 +35,10 @@ static func yellow_look(rng: RandomNumberGenerator) -> CharacterLook:
 	look.top = &"chemise"
 	look.colors[CharacterLook.Slot.TOP] = YELLOW
 	return look
+
+
+func _look(rng: RandomNumberGenerator) -> CharacterLook:
+	return yellow_look(rng)
 
 
 func _key(run: MissionRun, what: String) -> String:
@@ -59,7 +66,7 @@ func begin(run: MissionRun) -> void:
 	rng.seed = hash(run.data.id) + run.step
 	var xform := _parking_spot(world, center, rng)
 	var c := ResponderCar.new()
-	var v := world.traffic.add_free_car(c, model, yellow_look(rng), xform)
+	var v := world.traffic.add_free_car(c, model, _look(rng), xform)
 	v.set_meta(&"mission", run.data.id)
 	c.yields_to_heroine = false
 	c.task = ResponderCar.Task.PARKED
@@ -136,9 +143,9 @@ func objective(run: MissionRun) -> String:
 	var line := text
 	match phase(run):
 		Phase.DRIVING:
-			line = "Il file chez sa mère : arrête-le !"
+			line = flee_text
 		Phase.ON_FOOT:
-			line = "Il court ! Ne le laisse pas filer"
+			line = foot_text
 	var t := time_left(run)
 	return line if t == INF else "%s  %s" % [line, StepGoTo.clock_text(ceilf(maxf(t, 0.0)))]
 

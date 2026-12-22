@@ -3,7 +3,7 @@
 Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par quoi reprendre.
 À mettre à jour à chaque fin de jalon ou de session.
 
-## État au 21 décembre 2026
+## État au 22 décembre 2026
 
 | Jalon | État |
 |---|---|
@@ -30,9 +30,25 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Cabines (plan « Fun ») | ✅ terminé (6 étapes, **version 1.6.0**, avec la fusion de Monde et Intérieurs), à tester sur le téléphone (liste plus bas) |
 | Rues (densité du réseau routier, demandé après la 1.6.0) | ✅ terminé (**version 1.7.0**), à tester sur le téléphone (liste plus bas) |
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
+| Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étape 1 sur 6 faite (version 1.9.0 à la fin) |
 
-Dernier commit : « Retours (5/5) : circulation pendulaire, version 1.8.0 ».
-848 tests, 0 échec.
+Dernier commit : « Acte 4 (1/6) : le casino Le Flamant Rose, Enzo et la roulette ».
+865 tests, 0 échec. **Prochaine étape : Acte 4 (2/6)**, vols de contrebande
+([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
+
+## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
+
+1. ✅ **Casino *Le Flamant Rose*, Enzo, roulette** : bâtiment `LandmarkModel.CASINO`
+   (`CasinoModel`), dernier de `L.SERVICES`, sur l'Avenida Central des Hauts (l'avenue du
+   Flamant Rose est trop en pente ou prise par le golf) ; on entre dans la salle, comme à la
+   banque. Nœud `Casino` (table de roulette, table d'Enzo, sa décapotable garée devant,
+   volable). Roulette : `RouletteGame` (règles, 5 000 $ de gain net par jour au plus,
+   `flags["casino"]`) et `RoulettePanel`. Voiture `fantasia_rosa` (`shape` `cabrio`).
+   Mission `enzo_1` « Le rendez-vous » (après `chucho_7`, 5 000 $, rang Capo) :
+   `StepDinner`, `StepDuel` (rival `SuitorCar`, qui la laisse gagner), `StepPaparazzo`
+   (la pellicule), retour. Le duel a été roulé en entier dans l'île complète, sans rendu ;
+   la conduite au doigt reste à juger sur le téléphone. Tests `test_casino.gd`.
+   Captures : `--casino[=salle|table|roulette]`, `--mission=enzo_1[,n]`.
 
 ## Jalon « Retours » (version 1.8.0)
 

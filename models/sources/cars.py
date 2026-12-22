@@ -14,7 +14,9 @@ import re
 PROJECT = "F:/NEW/Puerto_ghetto/"
 CAR_FILES = ["sedanita", "taxi", "grosso_familia", "vendetta_turbo", "patrulla", "mulo_4x4", "furgon", "grua_paco", "blindado"]
 # Retours (4/5) : la fournée des années 80 (silhouette = clé « shape » du .tres).
-CLASSIC_FILES = ["escarabajo", "dos_caballos", "cuatro_ele", "minimo", "tiburon_diosa", "golfo_gti", "kombi_paz", "meharito"]
+CLASSIC_FILES = ["escarabajo", "dos_caballos", "cuatro_ele", "minimo", "tiburon_diosa", "golfo_gti", "kombi_paz", "meharito",
+		# Acte 4 (1/6) : la décapotable d'Enzo Fortuna.
+		"fantasia_rosa"]
 
 FENDER = 0.06
 ARCH_GAP = 0.05
@@ -1115,8 +1117,63 @@ def mehari(c):
 		b.box((0.05, 0.1, 0.09), (sx * (c.h + 0.13), yf - 0.12, zb + 0.14), M["dark"])
 
 
+def cabrio(c):
+	"""Fantasía Rosa : la décapotable d'Enzo Fortuna. Long capot, ailerons, chromes,
+	pare-brise incliné, capote repliée, sellerie blanche, flamant en bouchon de radiateur."""
+	M = c.M
+	b = c.b
+	white = M["white"]
+	c.body(nose_drop=0.07, tail_drop=0.03, nose_round=0.16, front_lift=0.05, rear_lift=0.05)
+	hw = c.cx * 0.5
+	yf = c.cab_y + c.cz * 0.5
+	yr = c.cab_y - c.cz * 0.5
+	zb = c.top
+	c.yf, c.yr, c.zw, c.zr, c.fr, c.rr, c.hw = yf, yr, zb, zb + c.cy, 0.0, 0.0, hw
+	M["seat"] = white
+	M["seat_dark"] = white
+	c.interior(rear_bench=True)
+	b.box((c.cx, 0.28, 0.07), (0, yf - 0.12, zb + 0.035), M["paint"])
+	# Pare-brise dans son cadre chromé.
+	zh = zb + c.cy
+	lean = 0.34
+	g = Builder("Vitres")
+	c.gb = g
+	g.face([Vector((-hw + 0.05, yf, zb + 0.05)), Vector((hw - 0.05, yf, zb + 0.05)), Vector((hw - 0.12, yf - lean, zh - 0.02)), Vector((-hw + 0.12, yf - lean, zh - 0.02))], M["glass"])
+	for sx in (-1, 1):
+		b.bar((sx * (hw - 0.03), yf, zb), (sx * (hw - 0.1), yf - lean, zh), 0.05, 0.05, M["chrome"])
+	b.bar((-hw + 0.1, yf - lean, zh), (hw - 0.1, yf - lean, zh), 0.05, 0.05, M["chrome"])
+	b.box((0.2, 0.03, 0.06), (0, yf - lean - 0.06, zh - 0.06), M["dark"])
+	# Rebords de l'habitacle, capote repliée derrière la banquette.
+	for sx in (-1, 1):
+		b.box((0.08, c.cz - 0.1, 0.06), (sx * (hw - 0.02), c.cab_y, zb + 0.03), M["paint"])
+	for k, r in enumerate((0.12, 0.09)):
+		b.cyl(r, r, c.cx - 0.1, (-(c.cx - 0.1) * 0.5, yr + 0.1 - k * 0.16, zb + 0.1 - k * 0.02), white, seg=10, axis="X")
+	L2 = c.sz * 0.5
+	# Ailerons qui montent vers l'arrière, coiffés d'un jonc chromé.
+	for sx in (-1, 1):
+		x = sx * (c.h - 0.09)
+		for k in range(5):
+			z = 0.04 + 0.035 * k
+			y = yr - 0.05 - (L2 + yr - 0.05) * (k + 0.5) / 5.0
+			b.box((0.1, (L2 + yr) / 5.0 + 0.01, z), (x, y, zb + z * 0.5 - 0.01), M["paint"])
+		b.bar((x, yr - 0.05, zb + 0.05), (x, -L2 + 0.03, zb + 0.2), 0.03, 0.02, M["chrome"])
+		c.L().box((0.09, 0.03, 0.14), (x, -L2 + 0.0, zb + 0.09), M["tail"])
+		# Jonc de flanc, rétroviseurs.
+		b.box((0.015, c.sz * 0.86, 0.03), (sx * (c.h + 0.008), 0, c.gc + c.sy * 0.72), M["chrome"])
+		b.bar((sx * (hw - 0.02), yf - 0.1, zb + 0.05), (sx * (c.h + 0.06), yf - 0.12, zb + 0.13), 0.025, 0.025, M["chrome"])
+		b.box((0.12, 0.05, 0.08), (sx * (c.h + 0.08), yf - 0.13, zb + 0.16), M["chrome"])
+	c.front(lamps="square", grille=True)
+	c.rear(style="strip")
+	c.sides(trim_strip=False, doors=1)
+	# Flamant chromé au bout du capot.
+	b.bar((0, L2 - 0.12, zb - 0.06), (0, L2 - 0.12, zb + 0.08), 0.02, 0.02, M["chrome"])
+	b.box((0.04, 0.12, 0.05), (0, L2 - 0.13, zb + 0.09), M["chrome"])
+	b.bar((0, L2 - 0.08, zb + 0.1), (0, L2 - 0.05, zb + 0.19), 0.018, 0.018, M["chrome"])
+	b.box((0.02, 0.06, 0.02), (0, L2 - 0.03, zb + 0.19), M["chrome"])
+
+
 CLASSICS = {"bug": bug, "deuche": deuche, "cuatro": cuatro, "mini": mini_car, "ds": ds, "hatch": hatch,
-		"combi": combi, "mehari": mehari}
+		"combi": combi, "mehari": mehari, "cabrio": cabrio}
 
 
 BUILDERS = {"sedan": sedan, "taxi": lambda c: sedan(c, taxi=True), "police": lambda c: sedan(c, police=True),

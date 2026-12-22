@@ -89,6 +89,8 @@ var workshop: Workshop
 var garage: Garage
 ## Les business à vendre (Les Affaires 1/6).
 var businesses: Businesses
+## Le casino de Don Fortuna (Acte 4).
+var casino: Casino
 var turf: Turf
 var squad: Squad
 var payphones: PayphoneCalls
@@ -277,6 +279,10 @@ func _ready() -> void:
 	businesses.name = "Affaires"
 	businesses.setup(map)
 	add_child(businesses)
+	casino = Casino.new()
+	casino.name = "Casino"
+	casino.setup(map)
+	add_child(casino)
 	turf = Turf.new()
 	turf.name = "Territoires"
 	turf.setup(map)
@@ -564,6 +570,11 @@ func _apply_command_line() -> void:
 			# Captures : devant le comptoir d'un business (`--affaire=arcade` ;
 			# `,achete` : à elle, la caisse pleine).
 			get_tree().create_timer(1.0).timeout.connect(_debug_business.bind(arg.trim_prefix("--affaire=").split(",")))
+		elif arg.begins_with("--casino"):
+			# Captures : devant le casino (`--casino`), dans la salle (`=salle`),
+			# à la table d'Enzo (`=table`), à la roulette (`=roulette`, une partie
+			# en cours).
+			get_tree().create_timer(1.0).timeout.connect(_debug_casino.bind(arg.trim_prefix("--casino").trim_prefix("=")))
 		elif arg.begins_with("--raid="):
 			# Captures : les Requins rackettent un de ses business (à elle,
 			# caisse pleine), elle arrive à 30 m, le bipeur vient de sonner.
@@ -866,6 +877,37 @@ func _debug_business(args: PackedStringArray) -> void:
 	player.place(Transform3D(Basis(Vector3.UP, svc_yaw + PI), counter + Vector3.UP * 0.1 - out * 0.3))
 	player.camera_rig.yaw = svc_yaw + PI + 0.5
 	player.camera_rig.snap()
+
+
+func _debug_casino(what: String) -> void:
+	if casino == null or casino.service == null:
+		return
+	var local := Vector3(6.0, 0.0, -CasinoModel.SIZE.z * 0.5 - 14.0)
+	var look := Vector3(0.0, 0.0, 0.0)
+	match what:
+		"salle":
+			local = Vector3(0.0, 0.0, -4.5)
+			look = Vector3(-2.0, 0.0, 8.0)
+		"table":
+			local = CasinoModel.dinner_spot() + Vector3(-1.5, 0.0, -2.0)
+			look = CasinoModel.DINNERS[0]
+		"roulette":
+			local = CasinoModel.ROULETTE_SPOT
+			look = CasinoModel.ROULETTE
+	var from := casino.at(local)
+	from.y = map.ground_at(from.x, from.z) + 0.1
+	var to := casino.at(look) - from
+	to.y = 0.0
+	player.place(Transform3D(Basis.looking_at(to, Vector3.UP), from))
+	if what == "roulette":
+		GameState.add_money(2000)
+		var panel := RoulettePanel.current
+		panel.open()
+		panel.choose_stake(100)
+		for n: int in [17, 0, 32]:
+			panel.spin()
+			panel.drawn = n
+			panel._stop()
 
 
 func _debug_raid(id: String) -> void:

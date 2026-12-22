@@ -58,6 +58,8 @@ const PATHS: Array[String] = [
 	"res://data/missions/notaire_2.tres",
 	"res://data/missions/notaire_3.tres",
 	"res://data/missions/pilar_1.tres",
+	# Acte 4 : Les Hauts.
+	"res://data/missions/enzo_1.tres",
 ]
 
 ## Le Maire Probité élu (dernière mission de l'élection) : amendes et zone
@@ -129,6 +131,11 @@ const GIVERS := {
 		"name": "Doña Pilar", "place": "Food truck Cubano", "offset": Vector3(3.5, 0.0, -2.0),
 		"color": Color(1.0, 0.6, 0.3),
 	},
+	# Acte 4 : Enzo Fortuna, le fils du Don, devant le casino, près de sa décapotable.
+	&"enzo": {
+		"name": "Enzo Fortuna", "place": "Casino Le Flamant Rose", "offset": Vector3(5.2, 0.0, 1.0),
+		"color": Color(1.0, 0.62, 0.85),
+	},
 }
 ## Ceux qui parlent sans donner de missions.
 const SPEAKERS := {
@@ -147,6 +154,8 @@ const SPEAKERS := {
 	&"debiteur": {"name": "Le Docteur Bunker", "color": Color(0.85, 0.85, 0.6)},
 	&"rick": {"name": "Rick Sueur", "color": Color(1.0, 0.3, 0.7)},
 	&"ladrillo": {"name": "Don Ladrillo", "color": Color(0.95, 0.75, 0.3)},
+	&"paparazzi": {"name": "Un paparazzi", "color": Color(0.95, 0.9, 0.7)},
+	&"serveur": {"name": "Le serveur", "color": Color(0.85, 0.85, 0.9)},
 	&"critique": {"name": "Gaston Fourchette", "color": Color(0.9, 0.9, 0.9)},
 	# Les Affaires : le gérant d'un business et un Requin qui le rackette.
 	&"gerant": {"name": "Le gérant", "color": Color(0.95, 0.85, 0.6)},
@@ -367,4 +376,17 @@ static func look(id: StringName) -> CharacterLook:
 			l.colors[S.TOP] = Color(0.97, 0.97, 0.95)
 			l.colors[S.BOTTOM] = Color(0.85, 0.2, 0.15)
 			l.colors[S.SHOES] = Color(0.3, 0.2, 0.15)
+		&"enzo":
+			# Enzo Fortuna : costume blanc, chemise rose, brushing, lunettes de
+			# soleil (même la nuit), chaîne en or.
+			l.top = &"veste"
+			l.hair = &"mulet"
+			l.glasses = true
+			l.chain = true
+			l.height = 1.03
+			l.colors[S.SKIN] = Color(0.86, 0.62, 0.46)
+			l.colors[S.HAIR] = Color(0.22, 0.12, 0.06)
+			l.colors[S.TOP] = Color(0.98, 0.72, 0.84)
+			l.colors[S.BOTTOM] = Color(0.97, 0.96, 0.93)
+			l.colors[S.SHOES] = Color(0.97, 0.96, 0.93)
 	return l

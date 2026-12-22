@@ -157,6 +157,7 @@ func _ready() -> void:
 	add_child(PhoneDial.new())
 	# Bornes de l'Arcade Galaxia (Cabines 6/6).
 	add_child(ArcadePanel.new())
+	add_child(RoulettePanel.new())
 	tutorial = Tutorial.new()
 	tutorial.name = "Astuces"
 	add_child(tutorial)
