@@ -246,7 +246,7 @@ func test_heroine_swims_dives_and_climbs_a_ladder() -> void:
 	assert_eq(_swim_events, [true] as Array[bool], "le HUD le sait (« Plonger »)")
 	var surface := Sea.height_at(player.global_position.x, player.global_position.z)
 	assert_almost(player.global_position.y, surface + Player.SWIM_RISE, 0.2, "à fleur d'eau")
-	assert_eq(player.visual.get_target_pose(), CharacterVisual.Pose.SWIM, "pose de nage")
+	assert_eq(player.visual.get_target_pose(), CharacterVisual.Pose.TREAD, "immobile : surplace")
 	# Plongée : sous l'eau un instant, puis elle remonte.
 	await _tap(&"jump")
 	assert_true(player.is_diving(), "Saut : elle plonge")
@@ -264,11 +264,13 @@ func test_heroine_swims_dives_and_climbs_a_ladder() -> void:
 	await physics_frames(90)
 	assert_true(player.global_position.x > x0 + 2.5, "elle avance à la nage (%.1f m)" % (player.global_position.x - x0))
 	assert_true(player.facing().x > 0.9, "tournée vers où elle nage")
+	assert_eq(player.visual.get_target_pose(), CharacterVisual.Pose.SWIM, "pose de nage")
 	await physics_frames(60)
 	InputRouter.touch_move = Vector2.ZERO
 	assert_eq(player._hint, "Monter à l'échelle", "au pied de l'échelle")
 	await _tap(&"interact")
 	assert_true(player.is_climbing(), "elle grimpe")
+	assert_eq(player.visual.get_target_pose(), CharacterVisual.Pose.CLIMB, "une main après l'autre")
 	await physics_frames(200)
 	assert_false(player.is_climbing(), "arrivée en haut")
 	assert_false(player.is_swimming(), "plus dans l'eau")

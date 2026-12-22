@@ -715,6 +715,7 @@ func _remove_cop(cop: Cop) -> void:
 func cop_fire(cop: Cop, target: Vector3) -> void:
 	var chest := heroine_chest() if target.distance_to(_heroine) < 0.5 else target + Vector3.UP * 1.25
 	fire_at(cop.muzzle(), chest, cop, Cop.SHOOT_RANGE)
+	cop.visual.recoil()
 
 
 ## Une balle de la police tirée de `muzzle` vers elle (`chest`) par `source`

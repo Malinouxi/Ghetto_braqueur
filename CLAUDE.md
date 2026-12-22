@@ -536,6 +536,15 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   moto) est une pose entière, attentes de l'héroïne 20 à 23, salut `WAVE` (24) et adossé au mur `LEAN_WALL` (25) aussi
   (`PlayerIdle`). Uniform d'instance `body` (inclinaison, épaules rentrées) :
   `CharacterVisual.set_body`. Ajouter une pose = l'ajouter aux deux endroits.
+  Refonte des animations (v1.9) : `CLIMB` (26), `TREAD` (27, surplace dans l'eau), `RELOAD`
+  (28, haut du corps) ; `leg_cycle` et `lowest` (le pied d'appui touche toujours le sol),
+  démarches `body.z` (homme, femme, costaud ; `armed` : pas de mains dans les poches),
+  élan `body.w` (calculé dans `animate`), `panic` ; gestes = uniform d'instance `act` :
+  `strike` (coup), `recoil`, `flinch`, `land`, `set_axis` (volant : `Vehicle._steer_driver`,
+  ou vitesse verticale du saut) ; `anim.z` = pose + 64 × pose quittée (`from_pose`, fondu
+  direct). L'arme suit par `CharacterVisual.hand()`/`hand_known()`. **Toute formule de
+  `leg_cycle`, `lowest`, `strike_curve`, `locomotion` (bras droit, torse, bassin) et des
+  poses 12, 15 à 18 et 28 est recopiée dans `CharacterPoses`** (`test_animation.gd` compare).
 - Cascades (Bitume, `docs/PLAN_FUN.md`) : `StuntScore` (« Cascades » de l'île) : figures
   continues (`add_points`, `live`) et d'un coup (`trick`), multiplicateur ×1 à ×5,
   encaissement `cash_in` après `CHAIN_TIME` (pas en mission), combo cassé par

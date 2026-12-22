@@ -87,6 +87,8 @@ var skid_amount := 0.0
 var wheels: Array[Wheel] = []
 
 var _steer_angle := 0.0
+## Volant à fond pour 0,45 rad de braquage des roues.
+const DRIVER_STEER := 2.2
 var _flip_timer := 0.0
 var _rest_time := 0.0
 var _headlights: SpotLight3D
@@ -1040,7 +1042,17 @@ func _build_wheels() -> void:
 
 # --- Visuels et effets -----------------------------------------------------------
 
+## Les mains du conducteur suivent le volant (ou le guidon).
+func _steer_driver() -> void:
+	if driver == null:
+		return
+	var visual := driver.get(&"visual") as CharacterVisual
+	if visual:
+		visual.set_axis(-_steer_angle * DRIVER_STEER)
+
+
 func _update_wheel_visuals(delta: float) -> void:
+	_steer_driver()
 	for w in wheels:
 		var target_y := minf(w.mount.y - (data.suspension_rest - w.compression), _max_wheel_y)
 		w.pivot.position.y = lerpf(w.pivot.position.y, target_y, 0.5)

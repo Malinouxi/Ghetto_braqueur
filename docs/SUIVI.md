@@ -32,7 +32,7 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Refonte Matières : personnages et voitures ».
+Dernier commit : « Refonte des animations : passants et Marisol ».
 882 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
@@ -60,6 +60,21 @@ Dernier commit : « Refonte Matières : personnages et voitures ».
    à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
    doigt et le danger de la vedette restent à juger sur le téléphone. Tests
    `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
+
+## Refonte des animations (dans la version 1.9.0)
+
+- Marche et course refaites : talon, pied à plat, pointe ; hanches et épaules en
+  opposition ; vraie phase de vol en courant ; démarches homme, femme, costaud ; petits
+  pas à petite allure ; cheveux et jupes qui suivent.
+- Passants : attentes variées (poches, bras croisés, main sur la hanche, mains dans le
+  dos), appui qui change de jambe, quatre façons de s'asseoir, trois danses, discussion et
+  téléphone plus vivants, un fuyard sur trois court les bras au ciel ; conducteurs qui
+  tournent le volant.
+- Marisol : élan au démarrage et au freinage, saut (montée, chute, réception), coups de
+  poing gauche et droit, batte armée derrière la tête, recul des armes, recharge, choc
+  encaissé, grimpe à l'échelle, surplace dans l'eau.
+- Fondu direct d'une pose à l'autre. Tests : `test_animation.gd`.
+- À surveiller sur le téléphone : le coût de calcul des sommets a augmenté (non mesurable ici).
 
 ## Refonte « Matières » (graphismes, dans la version 1.9.0)
 

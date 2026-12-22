@@ -176,6 +176,7 @@ func _fire(may_shoot: bool) -> void:
 	if not may_shoot or shot_cd > 0.0 or not is_instance_valid(target):
 		return
 	shots += 1
+	visual.recoil()
 	squad().shoot(self, target)
 	if shots >= BURST:
 		shots = 0

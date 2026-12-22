@@ -430,6 +430,7 @@ func hit(vehicle_velocity: Vector3, from: Vector3) -> void:
 
 ## Part en vol plané (renversé, abattu), puis retombe : à terre ou mort.
 func _fall(push: Vector3, spin: float) -> void:
+	visual.panic = false
 	_velocity = push
 	_spin = Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)).normalized() * spin
 	_bounces = 0
@@ -686,6 +687,8 @@ func _leave_point() -> void:
 func _flee() -> void:
 	state = State.FLEE
 	timer = randf_range(6.0, 10.0)
+	# Un sur trois court les bras au ciel.
+	visual.panic = randf() < 0.34
 	visual.set_pose(CharacterVisual.Pose.NONE)
 	if road >= 0:
 		# On part dans le sens qui éloigne du danger.
@@ -696,6 +699,7 @@ func _flee() -> void:
 
 
 func _resume_walk() -> void:
+	visual.panic = false
 	visual.set_pose(CharacterVisual.Pose.NONE)
 	visual.blend_speed = 4.0
 	if road >= 0:

@@ -137,6 +137,7 @@ func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponDa
 		return true
 	if state != State.DOWN and weapon and weapon.melee and randf() < weapon.knockdown * 0.6:
 		_fall(push + Vector3.UP * 2.0, 4.0)
+	visual.flinch()
 	units.on_cop_hit(self, from, false)
 	return false
 
@@ -411,10 +412,11 @@ func _flat_distance(p: Vector3) -> float:
 
 
 func _hold_gun() -> void:
-	var shown := alive and CharacterPoses.supports(visual.pose) and state not in [State.FLYING, State.DOWN, State.DEAD]
+	var shown := alive and visual.hand_known() and state not in [State.FLYING, State.DOWN, State.DEAD]
 	gun.visible = shown
+	visual.armed = shown
 	if shown:
-		gun.transform = CharacterPoses.right_hand(visual.pose, visual.pose_weight(), visual.phase, visual.gait)
+		gun.transform = visual.hand()
 
 
 ## Bout du canon (pour l'éclair et la traînée).

@@ -80,6 +80,7 @@ var _cooldown := 0.0
 var _aim_hold := 0.0
 var _swing := 0.0
 var _swing_pending := false
+var _left_punch := false
 var _empty_click := 0.0
 var _noise_cd := 0.0
 var _crime_cd := {}
@@ -154,7 +155,9 @@ func upper_pose() -> int:
 	var w := weapon()
 	if w.melee:
 		return w.pose if _swing > 0.0 else CharacterVisual.Pose.NONE
-	if reloading > 0.0 or _aim_hold <= 0.0:
+	if reloading > 0.0:
+		return CharacterVisual.Pose.RELOAD
+	if _aim_hold <= 0.0:
 		return CharacterVisual.Pose.NONE
 	return w.pose
 
@@ -323,10 +326,10 @@ func _process(_delta: float) -> void:
 		return
 	var v := player.visual
 	var shown := _gun.mesh != null and player.vehicle == null and v.get_parent() == player.model \
-			and CharacterPoses.supports(v.pose)
+			and v.hand_known()
 	_gun.visible = shown
 	if shown:
-		_gun.transform = CharacterPoses.right_hand(v.pose, v.pose_weight(), v.phase, v.gait)
+		_gun.transform = v.hand()
 
 
 func _on_arsenal_changed() -> void:
@@ -472,6 +475,7 @@ func _fire(w: WeaponData, pressed: bool) -> void:
 	var muzzle := _muzzle_world()
 	for i in w.pellets:
 		_shoot(eye, spread(dir, w.spread_deg, _rng), w, muzzle)
+	player.visual.recoil(1.0 if w.pellets > 1 else (0.35 if w.interval < 0.15 else 0.6))
 	_fx.muzzle_flash(muzzle, dir, 1.4 if w.pellets > 1 else 1.0)
 	_fx.play(w.sound, muzzle)
 	_report(&"coup_de_feu", w.noise_radius)
@@ -597,6 +601,10 @@ func _launch(w: WeaponData) -> void:
 		velocity = (aim - muzzle).normalized() * w.projectile_speed
 	var parent := player.get_parent()
 	Projectile.launch(parent, w, muzzle, velocity, player, [player.get_rid()])
+	if w.pose == CharacterVisual.Pose.SWING:
+		player.visual.strike(0.4, false, 0.3)
+	else:
+		player.visual.recoil(1.0)
 	if w.projectile == &"roquette":
 		_fx.muzzle_flash(muzzle, velocity, 1.8)
 	_fx.play(w.sound, muzzle)
@@ -712,6 +720,9 @@ func _start_swing(w: WeaponData) -> void:
 	_cooldown = w.interval
 	_swing = SWING_TIME
 	_swing_pending = true
+	# Aux poings, une droite, une gauche.
+	_left_punch = w.pose == CharacterVisual.Pose.PUNCH and not _left_punch
+	player.visual.strike(SWING_TIME, _left_punch)
 
 
 func _melee_hit(w: WeaponData) -> void:

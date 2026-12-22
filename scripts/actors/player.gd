@@ -780,7 +780,9 @@ func _set_hint(text: String) -> void:
 
 
 func _animate(delta: float, on_floor: bool) -> void:
-	var airborne := not on_floor and absf(velocity.y) > 1.5
+	# Au sommet du saut, la vitesse s'annule : elle reste en l'air.
+	var airborne := not on_floor and (absf(velocity.y) > 1.5 or visual.get_target_pose() == CharacterVisual.Pose.JUMP)
+	visual.set_axis(velocity.y / 6.0 if airborne else 0.0)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	# Elle mange ce qu'elle vient d'acheter (on arrête si elle repart).
 	_eat_time = 0.0 if speed > 0.8 or airborne else maxf(_eat_time - delta, 0.0)
@@ -791,6 +793,7 @@ func _animate(delta: float, on_floor: bool) -> void:
 	var blend := 7.0
 	if airborne:
 		pose = CharacterVisual.Pose.JUMP
+		blend = 10.0
 	elif upper != CharacterVisual.Pose.NONE:
 		# Viser, frapper : vite, et directement (sans repasser par la marche).
 		pose = upper
@@ -919,8 +922,10 @@ func _step_swim(delta: float) -> void:
 	# Elle regarde là où elle nage (pas là où le courant l'emporte).
 	if wish.length_squared() > 0.05:
 		model.rotation.y = lerp_angle(model.rotation.y, atan2(-wish.x, -wish.z), 1.0 - exp(-6.0 * delta))
-	visual.set_pose(CharacterVisual.Pose.SWIM)
-	visual.blend_speed = 6.0
+	# Immobile en surface : elle fait du surplace.
+	var still := wish.length_squared() < 0.05 and _dive_time <= 0.0
+	visual.set_pose(CharacterVisual.Pose.TREAD if still else CharacterVisual.Pose.SWIM)
+	visual.blend_speed = 4.0
 	visual.animate(delta, maxf(wish.length() * 0.5, 0.6))
 	_check_vehicle_hits()
 	if not is_down():
@@ -1057,7 +1062,7 @@ func _start_climb(path: PackedVector3Array, toward: Vector3) -> void:
 		model.rotation.y = atan2(-toward.x, -toward.z)
 	_collision.set_deferred(&"disabled", true)
 	_set_hint("")
-	visual.set_pose(CharacterVisual.Pose.HANDS_UP)
+	visual.set_pose(CharacterVisual.Pose.CLIMB)
 	visual.blend_speed = 10.0
 
 
@@ -1092,6 +1097,7 @@ func hurt(amount: float, cause: String) -> void:
 		return
 	var killed := GameState.damage(amount)
 	EventBus.player_hurt.emit(amount, cause)
+	visual.flinch()
 	if killed:
 		_die(cause)
 
@@ -1224,6 +1230,8 @@ func _revive() -> void:
 
 
 func _land(speed: float) -> void:
+	if speed > 2.5:
+		visual.land((speed - 1.0) / 8.0)
 	if speed <= SAFE_FALL_SPEED:
 		return
 	if speed > SAFE_FALL_SPEED + 4.0:
@@ -1344,7 +1352,8 @@ static func bag_mesh() -> ArrayMesh:
 
 ## Un pas à chaque demi-foulée de l'animation, sur un sol dur ou mou.
 func _footsteps(grounded: bool, speed: float) -> void:
-	var half := int(visual.phase / PI)
+	# Le talon se pose à un quart et à trois quarts du cycle.
+	var half := int(fposmod(visual.phase - PI * 0.5, TAU) / PI)
 	if half == _step_half:
 		return
 	_step_half = half

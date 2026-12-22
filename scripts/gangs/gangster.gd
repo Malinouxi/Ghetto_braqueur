@@ -134,6 +134,7 @@ func take_hit(amount: float, from: Vector3, direction: Vector3, weapon: WeaponDa
 		return true
 	if state != State.DOWN and weapon and weapon.melee and randf() < weapon.knockdown * (0.3 if boss else 0.6):
 		_fall(push + Vector3.UP * 2.0, 4.0)
+	visual.flinch()
 	if crew:
 		crew.on_member_hit(self, false)
 	return false
@@ -229,6 +230,7 @@ func _step_attack(delta: float, heroine: Vector3, may_shoot: bool) -> void:
 		visual.set_pose(CharacterVisual.Pose.AIM_ONE)
 		if may_shoot and shot_cd <= 0.0 and crew.may_fire(self):
 			shots += 1
+			visual.recoil()
 			crew.fire(self, heroine)
 			# Pistolet-mitrailleur (crew.rapid) : rafales deux fois plus longues et serrées.
 			var rapid := crew.rapid
@@ -259,6 +261,7 @@ func _step_melee(delta: float, heroine: Vector3, d: float) -> void:
 	if shot_cd <= 0.0 and crew.may_fire(self):
 		shot_cd = randf_range(MELEE_INTERVAL.x, MELEE_INTERVAL.y)
 		visual.set_pose(CharacterVisual.Pose.SWING, true)
+		visual.strike(0.45)
 		crew.strike(self)
 
 
@@ -375,10 +378,11 @@ func _flat_distance(p: Vector3) -> float:
 
 
 func _hold_gun() -> void:
-	var shown := alive and state == State.ATTACK and CharacterPoses.supports(visual.pose)
+	var shown := alive and state == State.ATTACK and visual.hand_known()
 	gun.visible = shown
+	visual.armed = shown
 	if shown:
-		gun.transform = CharacterPoses.right_hand(visual.pose, visual.pose_weight(), visual.phase, visual.gait)
+		gun.transform = visual.hand()
 
 
 ## Bout du canon (pour l'éclair et la traînée).

@@ -21,13 +21,21 @@ global uniform float night;
 
 uniform sampler2D palette : source_color, filter_nearest;
 // x : phase du pas (radians), y : allure (0 arrêt, 1 marche, 2 course),
-// z : pose spéciale (CharacterVisual.Pose), w : poids de cette pose (0 à 1).
+// z : pose spéciale (CharacterVisual.Pose) + 64 × la pose d'où elle vient (fondu
+// de l'une à l'autre), w : poids de cette pose (0 à 1).
 instance uniform vec4 anim = vec4(0.0);
 // Partie entière : ligne de la palette ; partie décimale : graine (variations).
 instance uniform float look = 0.0;
 // Jalon « Vie » (héroïne) : x = inclinaison dans les virages (radians, vers
 // sa gauche si positif), y = épaules rentrées dans la foule (0 à 1).
+// y négatif : panique, les bras en l'air. z = démarche (0 homme, 1 femme,
+// 2 costaud ; + 4 : armé, pas d'attente fantaisiste), w = élan (radians : penche
+// en avant quand on démarre, en arrière quand on freine).
 instance uniform vec4 body = vec4(0.0);
+// Gestes : x = avancement d'un coup (0 à 1, négatif : du poing gauche),
+// y = recul de l'arme (0 à 1) ou, négatif, choc encaissé, z = jambes fléchies à
+// la réception d'un saut, w = volant (assis) ou vitesse verticale (en l'air).
+instance uniform vec4 act = vec4(0.0);
 
 varying vec3 tint;
 varying vec3 rest_pos;
@@ -90,13 +98,14 @@ const vec3 MIRROR = vec3(-1.0, 1.0, 1.0);
 struct Pose {
 	vec3 lift;
 	vec3 pelvis;
-	vec2 torso;
+	vec3 torso; // x penché, y tourné, z de côté
 	vec2 head;
 	vec2 arm_l;
 	vec2 arm_r;
 	vec2 hip_l;
 	vec2 hip_r;
 	vec4 bends; // coude gauche, coude droit, genou gauche, genou droit
+	vec2 feet; // chevilles : gauche, droite (positif : pointe levée)
 };
 
 mat3 rot_x(float a) {
@@ -121,19 +130,25 @@ Pose rest() {
 	Pose p;
 	p.lift = vec3(0.0);
 	p.pelvis = vec3(0.0);
-	p.torso = vec2(0.0);
+	p.torso = vec3(0.0);
 	p.head = vec2(0.0);
 	p.arm_l = vec2(0.0, 0.08);
 	p.arm_r = vec2(0.0, 0.08);
 	p.hip_l = vec2(0.0);
 	p.hip_r = vec2(0.0);
 	p.bends = vec4(0.12, 0.12, -0.04, -0.04);
+	p.feet = vec2(0.0);
 	return p;
 }
 
 // Poses du haut du corps (viser, frapper) : les jambes gardent la marche.
 const int FIRST_UPPER_POSE = 15;
 const int LAST_UPPER_POSE = 18;
+const int RELOAD = 28;
+
+bool is_upper(int id) {
+	return (id >= FIRST_UPPER_POSE && id <= LAST_UPPER_POSE) || id == RELOAD;
+}
 
 Pose mix_upper(Pose a, Pose b, float t) {
 	Pose p = a;
@@ -156,36 +171,131 @@ Pose mix_pose(Pose a, Pose b, float t) {
 	p.hip_l = mix(a.hip_l, b.hip_l, t);
 	p.hip_r = mix(a.hip_r, b.hip_r, t);
 	p.bends = mix(a.bends, b.bends, t);
+	p.feet = mix(a.feet, b.feet, t);
 	return p;
 }
 
-// Arrêt, marche et course, selon l'allure.
+// Une jambe dans son cycle : x = hanche, y = genou, z = cheville. `ph` = 0 quand
+// elle passe sous le corps vers l'avant, π/2 quand le talon se pose, 3π/2 quand
+// la pointe pousse.
+vec3 leg_cycle(float ph, float walk, float run) {
+	float s = sin(ph);
+	float c = cos(ph);
+	float hip = (mix(0.4, 0.74, run) * s + mix(0.03, 0.2, run) + run * 0.22 * max(c, 0.0)) * walk;
+	float swing = max(cos(ph + 0.55), 0.0);
+	float load = max(s, 0.0) * max(-c, 0.0) * 2.0;
+	float knee = -0.04 - (mix(0.86, 1.8, run) * swing * swing + mix(0.24, 0.55, run) * load) * walk;
+	// Pied à plat pendant l'appui ; talon d'abord, puis il déroule sur la pointe.
+	float planted = smoothstep(0.35, -0.2, c);
+	float heel = pow(max(s, 0.0), 4.0) * mix(0.34, 0.12, run);
+	float toe = pow(max(-s, 0.0), 3.0) * mix(0.6, 0.85, run);
+	float ankle = mix(-0.12, -(hip + knee), planted) + (heel - toe) * walk;
+	return vec3(hip, knee, mix(-(hip + knee), ankle, walk));
+}
+
+// Hauteur du point le plus bas d'une jambe : c'est ce qui règle celle du bassin,
+// pour que le pied d'appui touche vraiment le sol.
+float lowest(vec3 leg) {
+	float k = leg.x + leg.y;
+	float a = k + leg.z;
+	float ankle = 0.9 - 0.4 * cos(leg.x) - 0.42 * cos(k);
+	return ankle - 0.08 * cos(a) + min(-0.085 * sin(a), 0.17 * sin(a));
+}
+
+// Arrêt, marche et course, selon l'allure. Le bras droit, le torse et le bassin
+// sont recopiés dans CharacterPoses (GDScript) : changer les deux.
 Pose locomotion(float ph, float gait, float t, float seed) {
 	Pose p = rest();
 	float walk = clamp(gait, 0.0, 1.0);
 	float run = clamp(gait - 1.0, 0.0, 1.0);
+	float idle = 1.0 - walk;
 	float s = sin(ph);
 	float c = cos(ph);
-	// Respiration et petits mouvements de tête à l'arrêt.
-	float idle = 1.0 - walk;
-	p.torso.x = 0.025 * sin(t * 1.7 + seed * 40.0) * idle;
-	p.head.y = 0.35 * sin(t * 0.37 + seed * 17.0) * idle;
-	float leg = mix(0.42, 0.78, run) * walk;
-	p.hip_l.x = leg * s;
-	p.hip_r.x = -leg * s;
-	float knee = mix(0.8, 1.6, run);
-	p.bends.z = -(0.05 + knee * pow(max(c, 0.0), 2.0)) * walk - 0.04 * idle;
-	p.bends.w = -(0.05 + knee * pow(max(-c, 0.0), 2.0)) * walk - 0.04 * idle;
-	float arm = mix(0.32, 0.65, run) * walk;
-	p.arm_l.x = -arm * s;
-	p.arm_r.x = arm * s;
-	float elbow = mix(0.2, 1.45, run);
-	p.bends.x = mix(0.12, elbow + 0.25 * max(-s, 0.0), walk);
-	p.bends.y = mix(0.12, elbow + 0.25 * max(s, 0.0), walk);
-	p.pelvis.y = 0.08 * s * walk;
-	p.torso.y = -0.12 * s * walk;
-	p.torso.x = mix(p.torso.x, -0.25, run);
-	p.lift.y = (abs(c) - 0.6) * mix(0.03, 0.07, run) * walk;
+	int style = int(body.z + 0.5) & 3;
+	bool armed = body.z > 3.5;
+	float fem = style == 1 ? 1.0 : 0.0;
+	float big = style == 2 ? 1.0 : 0.0;
+
+	vec3 left = leg_cycle(ph, walk, run);
+	vec3 right = leg_cycle(ph + 3.14159, walk, run);
+	// Réception d'un saut : tout fléchit.
+	float crouch = act.z;
+	left += vec3(0.75, -1.5, 0.75) * crouch;
+	right += vec3(0.6, -1.3, 0.7) * crouch;
+
+	// Hanches : elles accompagnent la jambe, tombent du côté levé, passent
+	// au-dessus du pied d'appui.
+	float drop = (0.04 + 0.05 * fem + 0.03 * big) * c * walk;
+	p.pelvis.y = -(0.09 + 0.07 * fem) * s * walk;
+	p.pelvis.z = drop;
+	p.lift.x = (0.012 + 0.008 * fem + 0.02 * big) * c * walk;
+	// À l'arrêt, le poids passe lentement d'une jambe à l'autre (pas l'héroïne :
+	// PlayerIdle s'occupe d'elle).
+	bool her = look < 1.0;
+	float shift = her ? 0.6 : clamp(sin(t * 0.31 + seed * 60.0) * 3.0, -1.0, 1.0);
+	float stance = 0.055 * shift * idle;
+	p.pelvis.z += stance;
+	p.lift.x += 0.35 * stance;
+	left.xy += vec2(0.22, -0.44) * max(shift, 0.0) * idle * (1.0 - crouch);
+	right.xy += vec2(0.22, -0.44) * max(-shift, 0.0) * idle * (1.0 - crouch);
+	left.z += 0.22 * max(shift, 0.0) * idle;
+	right.z += 0.22 * max(-shift, 0.0) * idle;
+	float apart = 0.03 + 0.05 * big - 0.05 * fem * walk;
+	p.hip_l = vec2(left.x, apart + p.pelvis.z);
+	p.hip_r = vec2(right.x, apart - p.pelvis.z);
+	p.bends.zw = vec2(left.y, right.y);
+	p.feet = vec2(left.z, right.z);
+	p.lift.y = -min(lowest(left), lowest(right)) + 0.075 * run * pow(abs(s), 3.0);
+
+	// Épaules : à l'opposé des hanches. Respiration, plus forte en courant.
+	p.torso.y = (0.19 + 0.07 * big + 0.05 * run) * s * walk;
+	p.torso.z = -1.15 * p.pelvis.z + 0.05 * big * c * walk;
+	p.torso.x = -0.03 * walk - 0.17 * run - 0.3 * crouch + 0.018 * sin(t * 1.7 + seed * 40.0) * idle;
+	// Bras : un peu en retard sur les jambes, coudes pliés en courant.
+	float swing = sin(ph - 0.3);
+	float arm = mix(0.36 + 0.06 * fem, 0.78, run) * walk;
+	float spread = 0.08 + 0.05 * fem * walk + 0.12 * big + 0.06 * run + 0.5 * crouch;
+	p.arm_l = vec2(-arm * swing - 0.1 * run, spread);
+	p.arm_r = vec2(arm * swing - 0.1 * run, spread);
+	float elbow = mix(0.24, 1.5, run);
+	p.bends.x = mix(0.14, elbow + 0.32 * max(-swing, 0.0), walk);
+	p.bends.y = mix(0.14, elbow + 0.32 * max(swing, 0.0), walk);
+
+	// La tête reste droite, tournée vers où l'on va ; à l'arrêt elle regarde
+	// ailleurs de temps en temps.
+	float glance = smoothstep(0.25, 0.6, abs(sin(t * 0.23 + seed * 31.0))) * sign(sin(t * 0.23 + seed * 31.0));
+	p.head.y = -(p.torso.y + p.pelvis.y) * 0.85 + 0.55 * glance * idle;
+	p.head.x = 0.13 * run - 0.02 * abs(c) * walk + 0.25 * crouch;
+
+	// Attentes des passants : mains dans les poches, bras croisés, main sur la
+	// hanche, mains dans le dos.
+	if (!her && !armed && idle > 0.01) {
+		int habit = int(seed * 6.0);
+		vec2 l = p.arm_l;
+		vec2 rr = p.arm_r;
+		vec2 e = p.bends.xy;
+		if (habit == 1) {
+			l = vec2(-0.32, 0.22);
+			rr = l;
+			e = vec2(0.78);
+		} else if (habit == 2) {
+			l = vec2(0.55, -0.35);
+			rr = vec2(0.5, -0.4);
+			e = vec2(1.75, 1.8);
+		} else if (habit == 3) {
+			l = vec2(-0.25, 0.6);
+			e.x = 1.95;
+		} else if (habit == 4) {
+			l = vec2(-0.5, -0.02);
+			rr = l;
+			e = vec2(0.35);
+			p.torso.x += 0.05 * idle;
+		}
+		float k = idle * idle * idle;
+		p.arm_l = mix(p.arm_l, l, k);
+		p.arm_r = mix(p.arm_r, rr, k);
+		p.bends.xy = mix(p.bends.xy, e, k);
+	}
 	return p;
 }
 
@@ -198,6 +308,32 @@ Pose sit_pose(float t, float seed) {
 	p.arm_r = vec2(0.4, 0.12);
 	p.bends = vec4(0.85, 0.85, -1.45, -1.45);
 	p.head.y = 0.5 * sin(t * 0.3 + seed * 23.0);
+	p.torso.x = 0.02 * sin(t * 1.6 + seed * 9.0);
+	int way = int(fract(seed * 9.7) * 4.0);
+	if (way == 1) {
+		// Coudes sur les genoux.
+		p.torso.x -= 0.42;
+		p.arm_l = vec2(0.85, 0.02);
+		p.arm_r = vec2(0.85, 0.02);
+		p.bends.xy = vec2(0.95);
+		p.head.x = 0.3;
+	} else if (way == 2) {
+		// Jambes croisées, le pied qui bat la mesure.
+		p.hip_r = vec2(1.72, -0.2);
+		p.bends.w = -1.25 + 0.05 * sin(t * 5.0);
+		p.feet.y = 0.2 * sin(t * 5.0);
+		p.arm_l = vec2(0.5, -0.05);
+		p.arm_r = vec2(0.45, -0.1);
+		p.bends.xy = vec2(1.1);
+	} else if (way == 3) {
+		// Vautré, jambes allongées.
+		p.torso.x += 0.2;
+		p.hip_l.x = 1.4;
+		p.hip_r.x = 1.35;
+		p.bends.zw = vec2(-0.75, -0.95);
+		p.feet = vec2(-0.2, -0.1);
+		p.head.x = -0.15;
+	}
 	return p;
 }
 
@@ -218,6 +354,21 @@ Pose lie_pose(float seed) {
 	return p;
 }
 
+// Coup de poing : 0 = armé, 1 = bras tendu (au moment du choc, vers 0,37).
+float strike_curve(float t) {
+	return smoothstep(0.1, 0.36, t) * (1.0 - 0.75 * smoothstep(0.55, 1.0, t));
+}
+
+// Recul de l'arme : les bras montent, les épaules encaissent.
+void kick_back(inout Pose p) {
+	float k = max(act.y, 0.0);
+	p.arm_r.x += 0.22 * k;
+	p.arm_l.x += 0.16 * k;
+	p.bends.y += 0.2 * k;
+	p.torso.x += 0.07 * k;
+	p.head.x -= 0.05 * k;
+}
+
 Pose special_pose(int id, float ph, float t, float seed) {
 	Pose p = rest();
 	if (id == 1) {
@@ -226,20 +377,32 @@ Pose special_pose(int id, float ph, float t, float seed) {
 	} else if (id == 2) {
 		p = lie_pose(seed);
 	} else if (id == 3) {
-		// Au téléphone.
+		// Au téléphone : combiné à l'oreille, l'autre main s'agite, il se balance.
 		p.arm_r = vec2(0.35, -0.15);
 		p.bends.y = 2.75;
-		p.head = vec2(0.1, -0.25);
-		p.arm_l = vec2(0.2, 0.1);
-		p.bends.x = 0.3 + 0.15 * sin(t * 1.3);
-		p.torso.y = 0.08 * sin(t * 0.7 + seed * 9.0);
+		p.head = vec2(0.1 + 0.06 * sin(t * 2.3 + seed * 4.0), -0.25);
+		float word = max(sin(t * 0.9 + seed * 8.0), 0.0);
+		p.arm_l = vec2(0.2 + 0.45 * word, 0.1 + 0.1 * word);
+		p.bends.x = 0.3 + word * (0.9 + 0.3 * sin(t * 6.0));
+		p.torso.y = 0.12 * sin(t * 0.7 + seed * 9.0);
+		p.pelvis.z = 0.05 * sin(t * 0.5 + seed * 6.0);
+		p.torso.z = -p.pelvis.z;
+		p.hip_l.y = p.pelvis.z;
+		p.hip_r.y = -p.pelvis.z;
 	} else if (id == 4) {
-		// Mains en l'air.
-		p.arm_l = vec2(0.15, 2.75);
-		p.arm_r = vec2(0.15, 2.75);
-		p.bends.xy = vec2(0.35);
+		// Mains en l'air, qui tremblent.
+		float shake = 0.03 * sin(t * 23.0 + seed * 9.0);
+		p.arm_l = vec2(0.15 + shake, 2.75);
+		p.arm_r = vec2(0.15 - shake, 2.75);
+		p.bends.xy = vec2(0.45 + shake);
 		p.torso.x = 0.08;
-		p.head.x = 0.1 * sin(t * 9.0);
+		p.head.x = 0.06 * sin(t * 9.0);
+		p.head.y = 0.2 * sin(t * 1.7);
+		p.hip_l.x = 0.1;
+		p.hip_r.x = 0.1;
+		p.bends.zw = vec2(-0.2 - shake, -0.2 + shake);
+		p.feet = vec2(0.1);
+		p.lift.y = -0.01;
 	} else if (id == 5) {
 		// Bronzage : sur le dos, mains derrière la tête, un genou plié.
 		p.pelvis = vec3(1.5708, 0.0, 0.0);
@@ -252,63 +415,114 @@ Pose special_pose(int id, float ph, float t, float seed) {
 			p.bends.z = -1.4;
 		}
 	} else if (id == 6) {
-		// Au volant.
+		// Au volant : les mains suivent le volant (act.w, positif = à droite).
 		p.lift = vec3(0.0, -0.5, 0.1);
 		p.hip_l = vec2(1.35, 0.15);
 		p.hip_r = vec2(1.35, 0.15);
-		p.arm_l = vec2(1.05, 0.15);
-		p.arm_r = vec2(1.05, 0.15);
+		p.arm_l = vec2(1.05 + 0.32 * act.w, 0.15 - 0.12 * act.w);
+		p.arm_r = vec2(1.05 - 0.32 * act.w, 0.15 + 0.12 * act.w);
 		p.bends = vec4(0.55, 0.55, -1.15, -1.15);
-		p.torso.x = 0.1;
+		p.torso = vec3(0.1, -0.06 * act.w, 0.05 * act.w);
+		p.head = vec2(0.012 * sin(t * 1.3 + seed * 6.0), -0.3 * act.w + 0.12 * sin(t * 0.4 + seed * 20.0));
 	} else if (id == 7) {
-		// Mange (sandwich, glace).
-		p.arm_r = vec2(0.45, -0.1);
-		p.bends.y = 2.25 + 0.35 * sin(t * 2.6 + seed * 5.0);
-		p.head.x = 0.12;
+		// Mange (sandwich, glace) : une bouchée, puis il mâche.
+		float bite = smoothstep(0.55, 0.9, sin(t * 1.5 + seed * 5.0));
+		p.arm_r = vec2(0.4 + 0.12 * bite, -0.12);
+		p.bends.y = 1.75 + 0.8 * bite;
+		p.arm_l = vec2(0.3, 0.02);
+		p.bends.x = 1.3;
+		p.head.x = -0.16 * bite + 0.035 * sin(t * 9.0) * (1.0 - bite);
+		p.torso.x = -0.05 * bite;
 	} else if (id == 8) {
-		// Discute avec les mains.
-		p.arm_l = vec2(0.35 + 0.25 * sin(t * 2.1 + seed * 7.0), 0.2);
-		p.arm_r = vec2(0.35 + 0.3 * sin(t * 2.7 + seed * 3.0), 0.25);
-		p.bends.xy = vec2(1.2 + 0.4 * sin(t * 3.3), 1.1 + 0.5 * sin(t * 2.9 + 1.0));
-		p.head.y = 0.25 * sin(t * 0.9 + seed * 11.0);
-		p.torso.y = 0.1 * sin(t * 1.1);
+		// Discute avec les mains : il s'emporte, écoute, hausse les épaules.
+		float mood = 0.5 + 0.5 * sin(t * 0.55 + seed * 19.0);
+		float left_hand = sin(t * 2.1 + seed * 7.0);
+		float right_hand = sin(t * 2.7 + seed * 3.0);
+		p.arm_l = vec2(0.15 + (0.3 + 0.35 * left_hand) * mood, 0.15 + 0.2 * mood);
+		p.arm_r = vec2(0.15 + (0.35 + 0.4 * right_hand) * mood, 0.15 + 0.25 * mood);
+		p.bends.xy = vec2(0.6 + mood * (0.8 + 0.4 * sin(t * 3.3)), 0.5 + mood * (0.9 + 0.5 * sin(t * 2.9 + 1.0)));
+		p.head = vec2(0.09 * sin(t * 3.1 + seed * 5.0) * (1.2 - mood), 0.25 * sin(t * 0.9 + seed * 11.0));
+		p.torso.xy = vec2(-0.07 * mood * right_hand, 0.14 * sin(t * 1.1));
+		p.pelvis.z = 0.05 * sin(t * 0.43 + seed * 13.0);
+		p.torso.z = -p.pelvis.z;
+		p.hip_l.y = p.pelvis.z;
+		p.hip_r.y = -p.pelvis.z;
 	} else if (id == 9) {
-		// Accroupi, mains sur la tête (panique).
+		// Accroupi, mains sur la tête (panique) : il se balance et tremble.
+		float fear = 0.03 * sin(t * 21.0 + seed * 7.0);
 		p.lift = vec3(0.0, -0.42, 0.05);
 		p.hip_l = vec2(1.75, 0.25);
 		p.hip_r = vec2(1.75, 0.25);
-		p.bends = vec4(2.3, 2.3, -2.2, -2.2);
+		p.bends = vec4(2.3 + fear, 2.3 - fear, -2.2, -2.2);
+		p.feet = vec2(0.45);
 		p.arm_l = vec2(0.5, 1.9);
 		p.arm_r = vec2(0.5, 1.9);
-		p.torso.x = -0.45;
-		p.head.x = -0.35 + 0.05 * sin(t * 14.0);
+		p.torso.x = -0.45 + 0.07 * sin(t * 2.4 + seed * 5.0);
+		p.torso.z = fear;
+		p.head = vec2(-0.35 + 0.05 * sin(t * 14.0), 0.35 * smoothstep(0.8, 1.0, sin(t * 0.8 + seed * 12.0)));
 	} else if (id == 10) {
-		// Nage le crawl, sur le ventre.
-		p.pelvis = vec3(-1.5708, 0.0, 0.12 * sin(ph));
-		p.lift = vec3(0.0, -1.0, 0.0);
+		// Nage le crawl, sur le ventre : épaules qui roulent, battements serrés.
+		float roll = sin(ph);
+		p.pelvis = vec3(-1.5708, 0.0, 0.2 * roll);
+		p.lift = vec3(0.0, -1.0 + 0.02 * sin(ph * 2.0), 0.0);
 		p.arm_l = vec2(mod(ph, 6.2832), 0.15);
 		p.arm_r = vec2(mod(ph + 3.1416, 6.2832), 0.15);
-		p.bends = vec4(0.3, 0.3, -0.2 - 0.2 * sin(ph * 2.0), -0.2 + 0.2 * sin(ph * 2.0));
-		p.hip_l.x = 0.25 * sin(ph * 2.0);
-		p.hip_r.x = -0.25 * sin(ph * 2.0);
-		p.head.y = 0.6 * sin(ph);
+		// Coude plié quand le bras revient au-dessus de l'eau.
+		p.bends.x = 0.15 + 1.1 * max(-sin(ph), 0.0);
+		p.bends.y = 0.15 + 1.1 * max(sin(ph), 0.0);
+		float kick = sin(ph * 3.0);
+		p.hip_l.x = 0.24 * kick;
+		p.hip_r.x = -0.24 * kick;
+		p.bends.zw = vec2(-0.2 - 0.22 * kick, -0.2 + 0.22 * kick);
+		p.feet = vec2(-0.7);
+		p.torso.y = 0.18 * roll;
+		p.head = vec2(0.35, 0.75 * smoothstep(0.35, 0.95, roll));
 	} else if (id == 11) {
-		// Danse années 80.
+		// Danse années 80 : pas de côté, doigt au ciel façon disco, ou robot.
 		float beat = t * 4.2 + seed * 3.0;
-		p.lift.y = -0.05 * abs(sin(beat));
-		p.pelvis.y = 0.3 * sin(beat * 0.5);
-		p.arm_l = vec2(0.6 + 0.6 * sin(beat), 0.9 + 0.7 * sin(beat * 0.5));
-		p.arm_r = vec2(0.6 - 0.6 * sin(beat), 0.9 - 0.7 * sin(beat * 0.5));
-		p.bends = vec4(1.2, 1.2, -0.35 * abs(sin(beat)), -0.35 * abs(cos(beat)));
-		p.head.x = 0.15 * sin(beat * 2.0);
+		float hop = abs(sin(beat));
+		float sway = sin(beat * 0.5);
+		int moves = int(mod(floor(beat / 25.13) + floor(seed * 9.0), 3.0));
+		p.pelvis = vec3(0.0, 0.25 * sway, 0.12 * sin(beat));
+		p.torso = vec3(0.0, -0.3 * sway, -0.18 * sin(beat));
+		p.lift = vec3(0.05 * sway, -0.045 * hop, 0.0);
+		p.hip_l = vec2(0.3 * hop, 0.12 + 0.12 * sin(beat));
+		p.hip_r = vec2(0.3 * hop, 0.12 - 0.12 * sin(beat));
+		p.bends.zw = vec2(-0.6 * hop);
+		p.feet = vec2(0.3 * hop);
+		p.head = vec2(0.14 * sin(beat * 2.0), 0.3 * sway);
+		if (moves == 0) {
+			p.arm_l = vec2(0.6 + 0.6 * sin(beat), 0.9 + 0.7 * sway);
+			p.arm_r = vec2(0.6 - 0.6 * sin(beat), 0.9 - 0.7 * sway);
+			p.bends.xy = vec2(1.2);
+		} else if (moves == 1) {
+			float up = smoothstep(-0.3, 0.3, sin(beat));
+			p.arm_r = vec2(mix(0.7, 0.35, up), mix(-0.55, 2.35, up));
+			p.bends.y = 0.1;
+			p.arm_l = vec2(-0.25, 0.6);
+			p.bends.x = 1.95;
+			p.head.y = mix(0.5, -0.5, up);
+		} else {
+			float tick = floor(mod(beat / 1.5708, 4.0));
+			p.arm_l = vec2(tick < 2.0 ? 1.5 : 0.1, 0.1);
+			p.arm_r = vec2(tick < 2.0 ? 0.1 : 1.5, 0.1);
+			p.bends.xy = vec2(1.57);
+			p.torso.y = mod(tick, 2.0) < 0.5 ? 0.4 : -0.4;
+			p.head.y = -p.torso.y;
+		}
 	} else if (id == 12) {
-		// Saut.
-		p.hip_l.x = 0.75;
-		p.hip_r.x = -0.15;
-		p.bends = vec4(0.6, 0.6, -1.2, -0.5);
-		p.arm_l = vec2(-0.4, 0.6);
-		p.arm_r = vec2(0.6, 0.6);
-		p.torso.x = -0.1;
+		// Saut : ramassée en montant, bras et jambes ouverts pour retomber
+		// (act.w : vitesse verticale, 1 monte, −1 tombe).
+		float fall = clamp(0.5 - act.w * 0.8, 0.0, 1.0);
+		p.hip_l.x = mix(0.95, 0.35, fall);
+		p.hip_r.x = mix(-0.25, 0.1, fall);
+		p.bends.zw = mix(vec2(-1.35, -0.55), vec2(-0.55, -0.3), fall);
+		p.feet = mix(vec2(-0.2, -0.6), vec2(0.15, 0.1), fall);
+		p.arm_l = mix(vec2(-0.5, 0.45), vec2(0.35, 1.35), fall);
+		p.arm_r = mix(vec2(1.1, 0.4), vec2(0.2, 1.25), fall);
+		p.bends.xy = vec2(mix(0.9, 0.45, fall));
+		p.torso.x = mix(-0.2, 0.04, fall);
+		p.head.x = mix(0.12, -0.2, fall);
 	} else if (id == 14) {
 		// Au volant, les mains en l'air (braqué).
 		p.lift = vec3(0.0, -0.5, 0.1);
@@ -327,6 +541,7 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.bends.x = 0.35;
 		p.torso.y = 0.15;
 		p.head.y = -0.15;
+		kick_back(p);
 	} else if (id == 16) {
 		// Vise à deux mains (pistolet-mitrailleur, fusil à pompe).
 		p.arm_r = vec2(1.4, 0.05);
@@ -334,41 +549,74 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.arm_l = vec2(1.45, -0.3);
 		p.bends.x = 0.8;
 		p.torso.y = 0.4;
-		p.head.y = -0.4;
+		p.head = vec2(-0.08, -0.4);
+		kick_back(p);
 	} else if (id == 17) {
 		// Coup de poing : bras droit tendu, garde à gauche.
 		p.arm_r = vec2(1.5, 0.0);
 		p.bends.y = 0.05;
 		p.arm_l = vec2(0.9, 0.25);
 		p.bends.x = 2.0;
-		p.torso = vec2(-0.12, 0.35);
+		p.torso = vec3(-0.12, 0.35, 0.0);
 		p.head.y = -0.35;
+		if (act.x > 0.0) {
+			// Armé derrière l'épaule, lancé, ramené en garde.
+			float hit = strike_curve(act.x);
+			p.arm_r = mix(vec2(0.35, 0.35), p.arm_r, hit);
+			p.bends.y = mix(2.3, p.bends.y, hit);
+			p.torso = mix(vec3(0.02, -0.45, 0.0), p.torso, hit);
+			p.head.y = -p.torso.y;
+		} else if (act.x < 0.0) {
+			// Le gauche.
+			float hit = strike_curve(-act.x);
+			p.arm_l = mix(vec2(0.35, 0.35), vec2(1.5, 0.0), hit);
+			p.bends.x = mix(2.3, 0.05, hit);
+			p.arm_r = vec2(0.9, 0.25);
+			p.bends.y = 2.0;
+			p.torso = mix(vec3(0.02, 0.45, 0.0), vec3(-0.12, -0.35, 0.0), hit);
+			p.head.y = -p.torso.y;
+		}
 	} else if (id == 18) {
 		// Coup de batte : fin du mouvement, élan vers la gauche.
 		p.arm_r = vec2(1.3, -0.1);
 		p.bends.y = 0.15;
 		p.arm_l = vec2(1.2, 0.3);
 		p.bends.x = 0.5;
-		p.torso = vec2(-0.15, 0.85);
+		p.torso = vec3(-0.15, 0.85, 0.0);
 		p.head.y = -0.7;
+		if (act.x > 0.0) {
+			// Levée derrière la tête, abattue en travers, l'élan l'emporte.
+			float back = 1.0 - smoothstep(0.12, 0.4, act.x);
+			float after = smoothstep(0.42, 0.85, act.x);
+			p.arm_r = mix(mix(p.arm_r, vec2(0.95, -0.55), after), vec2(1.7, 0.75), back);
+			p.bends.y = mix(mix(p.bends.y, 0.7, after), 1.7, back);
+			p.arm_l = mix(p.arm_l, vec2(1.6, -0.2), back);
+			p.bends.x = mix(p.bends.x, 1.6, back);
+			p.torso = mix(mix(p.torso, vec3(-0.2, 1.05, -0.08), after), vec3(0.08, -0.7, 0.0), back);
+			p.head.y = -p.torso.y * 0.85;
+		}
 	} else if (id == 19) {
-		// À moto : à califourchon, penché vers le guidon, la tête relevée.
+		// À moto : à califourchon, penché vers le guidon, la tête relevée ; il
+		// tourne le guidon et garde la tête droite dans les virages.
 		p.lift = vec3(0.0, -0.3, 0.0);
 		p.hip_l = vec2(0.95, 0.28);
 		p.hip_r = vec2(0.95, 0.28);
-		p.bends = vec4(0.45, 0.45, -1.55, -1.55);
-		p.arm_l = vec2(1.05, 0.22);
-		p.arm_r = vec2(1.05, 0.22);
-		p.torso.x = -0.3;
-		p.head.x = 0.25;
+		p.bends = vec4(0.45 - 0.2 * act.w, 0.45 + 0.2 * act.w, -1.55, -1.55);
+		p.arm_l = vec2(1.05 + 0.1 * act.w, 0.22);
+		p.arm_r = vec2(1.05 - 0.1 * act.w, 0.22);
+		p.torso = vec3(-0.3, -0.08 * act.w, -0.12 * act.w);
+		p.head = vec2(0.25, -0.35 * act.w);
 	} else if (id == 20) {
 		// Attente : mains sur les hanches, le poids sur une jambe.
 		p.arm_l = vec2(-0.25, 0.6);
 		p.arm_r = vec2(-0.25, 0.6);
 		p.bends.xy = vec2(1.95);
-		p.pelvis.z = 0.07;
-		p.hip_l.y = 0.12;
-		p.bends.w = -0.25;
+		p.pelvis.z = 0.08;
+		p.torso.z = -0.09;
+		p.hip_l = vec2(0.3, 0.14);
+		p.hip_r.y = -0.05;
+		p.bends.z = -0.55;
+		p.feet.x = 0.25 + 0.12 * max(sin(t * 7.0), 0.0);
 		p.torso.x = -0.04;
 		p.head = vec2(-0.05, 0.3 * sin(t * 0.45 + seed * 9.0));
 	} else if (id == 21) {
@@ -400,7 +648,7 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.arm_r = vec2(0.25, 2.55);
 		p.bends.y = 0.55 + 0.45 * sin(t * 10.0);
 		p.head = vec2(-0.05, 0.0);
-		p.torso.y = -0.08;
+		p.torso = vec3(0.0, -0.08, 0.1);
 	} else if (id == 25) {
 		// Adossé au mur : bras croisés, un pied à plat contre la façade.
 		p.lift = vec3(0.0, -0.02, 0.06);
@@ -410,7 +658,43 @@ Pose special_pose(int id, float ph, float t, float seed) {
 		p.bends.xy = vec2(1.75, 1.8);
 		p.hip_r = vec2(0.55, 0.05);
 		p.bends.w = -1.5;
+		p.feet.y = 0.5;
 		p.head = vec2(-0.05, 0.4 * sin(t * 0.3 + seed * 13.0));
+	} else if (id == 26) {
+		// Grimpe à l'échelle : une main après l'autre, le genou opposé monte.
+		float reach = 0.5 + 0.5 * sin(ph);
+		p.arm_l = vec2(mix(1.75, 2.7, reach), 0.05);
+		p.arm_r = vec2(mix(2.7, 1.75, reach), 0.05);
+		p.bends.xy = vec2(mix(1.25, 0.25, reach), mix(0.25, 1.25, reach));
+		p.hip_l.x = mix(1.25, 0.25, reach);
+		p.hip_r.x = mix(0.25, 1.25, reach);
+		p.bends.zw = vec2(mix(-1.6, -0.45, reach), mix(-0.45, -1.6, reach));
+		p.feet = vec2(0.2);
+		p.pelvis.z = 0.09 * cos(ph);
+		p.torso = vec3(-0.06, 0.12 * cos(ph), -0.12 * cos(ph));
+		p.head.x = 0.25;
+	} else if (id == 27) {
+		// Fait du surplace dans l'eau : les bras brassent, les jambes pédalent.
+		float w = t * 2.6 + seed * 9.0;
+		p.lift.y = -1.38 + 0.04 * sin(w);
+		p.arm_l = vec2(0.75 + 0.2 * sin(w), 0.75 + 0.35 * cos(w));
+		p.arm_r = vec2(0.75 + 0.2 * sin(w), 0.75 + 0.35 * cos(w));
+		p.bends.xy = vec2(0.6 + 0.25 * sin(w));
+		p.hip_l = vec2(0.55 + 0.4 * sin(w * 1.4), 0.15);
+		p.hip_r = vec2(0.55 - 0.4 * sin(w * 1.4), 0.15);
+		p.bends.zw = vec2(-0.9 - 0.4 * cos(w * 1.4), -0.9 + 0.4 * cos(w * 1.4));
+		p.feet = vec2(-0.5);
+		p.torso.x = -0.12;
+		p.head = vec2(0.12, 0.35 * sin(t * 0.5));
+	} else if (id == RELOAD) {
+		// Recharge : l'arme contre elle, la main gauche va et vient au chargeur.
+		p.arm_r = vec2(0.5, -0.05);
+		p.bends.y = 1.35;
+		float pull = 0.5 + 0.5 * sin(t * 9.0);
+		p.arm_l = vec2(mix(0.2, 0.62, pull), -0.2);
+		p.bends.x = mix(1.0, 1.5, pull);
+		p.torso = vec3(-0.08, 0.15, 0.0);
+		p.head = vec2(-0.3, 0.0);
 	} else if (id == 13) {
 		// Projeté en l'air : tout s'agite.
 		float f = t * 13.0 + seed * 9.0;
@@ -440,12 +724,40 @@ void vertex() {
 	grain = seed;
 	part = ivec4(int((1.0 - COLOR.a) * 255.0 + 0.5), bone, row, int((1.0 - texelFetch(palette, ivec2(7, row), 0).a) * 255.0 + 0.5));
 
+	int kind = part.x;
 	Pose p = locomotion(anim.x, anim.y, TIME, seed);
 	if (anim.w > 0.001) {
-		int id = int(anim.z + 0.5);
+		int code = int(anim.z + 0.5);
+		int id = code & 63;
+		int from = code >> 6;
+		// Départ et arrivée en douceur.
+		float w = anim.w * anim.w * (3.0 - 2.0 * anim.w);
 		Pose s = special_pose(id, anim.x, TIME, seed);
-		bool upper = id >= FIRST_UPPER_POSE && id <= LAST_UPPER_POSE;
-		p = upper ? mix_upper(p, s, anim.w) : mix_pose(p, s, anim.w);
+		if (from > 0) {
+			// D'une pose à l'autre, sans repasser par la marche.
+			Pose q = special_pose(from, anim.x, TIME, seed);
+			q = is_upper(from) ? mix_upper(p, q, 1.0) : q;
+			s = is_upper(id) ? mix_upper(p, s, 1.0) : s;
+			p = mix_pose(q, s, w);
+		} else {
+			p = is_upper(id) ? mix_upper(p, s, w) : mix_pose(p, s, w);
+		}
+	}
+	// Choc encaissé : le buste part en arrière, la tête suit.
+	float flinch = max(-act.y, 0.0);
+	p.torso += vec3(0.4, 0.3, 0.0) * flinch;
+	p.head.x -= 0.35 * flinch;
+	p.arm_l.y += 0.6 * flinch;
+	p.arm_r.y += 0.6 * flinch;
+
+	// Panique : elle court les bras au ciel.
+	float panic = clamp(-body.y, 0.0, 1.0) * clamp(anim.y, 0.0, 1.0);
+	if (panic > 0.001) {
+		float wave = sin(anim.x * 2.0);
+		p.arm_l = mix(p.arm_l, vec2(0.35 + 0.4 * wave, 2.45), panic);
+		p.arm_r = mix(p.arm_r, vec2(0.35 - 0.4 * wave, 2.45), panic);
+		p.bends.xy = mix(p.bends.xy, vec2(0.7 + 0.4 * wave, 0.7 - 0.4 * wave), panic);
+		p.head.x += 0.1 * panic;
 	}
 
 	// Dans la foule : épaules rentrées, bras serrés, petits pas.
@@ -460,6 +772,30 @@ void vertex() {
 
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;
+	float walk = clamp(anim.y, 0.0, 1.0);
+	float run = clamp(anim.y - 1.0, 0.0, 1.0);
+	if (bone == HEAD && kind == HAIR && v.z > 0.09 && v.y < 1.7) {
+		// Queue de cheval, mulet, cheveux longs : ils suivent avec du retard.
+		float loose = clamp((1.7 - v.y) / 0.3, 0.0, 1.0);
+		loose *= loose;
+		v.x += loose * (0.05 * walk + 0.05 * run) * sin(anim.x - 0.9);
+		v.z += loose * (0.012 * sin(TIME * 1.3 + seed * 9.0) + 0.035 * walk + 0.13 * run - 0.25 * body.w);
+		v.y += loose * (0.07 * run + 0.02 * walk) * abs(sin(anim.x - 0.5));
+	} else if (bone == TORSO && v.z < 0.0) {
+		// La poitrine se soulève.
+		v.z -= 0.007 * sin(TIME * 1.7 + seed * 40.0) * smoothstep(1.1, 1.28, v.y) * (1.0 - smoothstep(1.32, 1.44, v.y));
+	} else if (kind == SKIRT) {
+		// La jupe suit les cuisses : devant celle qui avance, derrière l'autre.
+		float side = smoothstep(-0.09, 0.09, v.x);
+		float h = mix(p.hip_l.x, p.hip_r.x, side);
+		float follow = v.z < 0.0 ? max(h, 0.0) : min(h, 0.0);
+		follow = mix(follow, h, smoothstep(0.9, 1.3, h));
+		turn(v, n, P_HIP, rot_x(follow * smoothstep(0.98, 0.8, v.y)));
+		v.x += 0.02 * sin(anim.x) * walk * smoothstep(0.95, 0.55, v.y);
+	} else if (kind == SHOE) {
+		// Chevilles.
+		turn(v, n, vec3(0.095, 0.08, 0.0), rot_x(bone == SHIN_L ? p.feet.x : p.feet.y));
+	}
 	// Du bout des membres vers le bassin : chaque pièce suit ses parents.
 	if (bone == SHIN_L) {
 		turn(v, n, P_KNEE * MIRROR, rot_x(p.bends.z));
@@ -482,13 +818,13 @@ void vertex() {
 		turn(v, n, P_NECK, rot_y(p.head.y) * rot_x(p.head.x));
 	}
 	if (bone >= TORSO && bone <= FOREARM_R) {
-		turn(v, n, P_WAIST, rot_y(p.torso.y) * rot_x(p.torso.x));
+		turn(v, n, P_WAIST, rot_y(p.torso.y) * rot_x(p.torso.x) * rot_z(p.torso.z));
 	}
 	turn(v, n, P_PELVIS, rot_y(p.pelvis.y) * rot_x(p.pelvis.x) * rot_z(p.pelvis.z));
 	v += p.lift;
 	// Penchée dans les virages, autour des pieds.
-	if (abs(body.x) > 0.001) {
-		turn(v, n, vec3(0.0), rot_z(body.x));
+	if (abs(body.x) + abs(body.w) > 0.001) {
+		turn(v, n, vec3(0.0), rot_z(body.x) * rot_x(body.w));
 	}
 	VERTEX = v;
 	NORMAL = n;
