@@ -23,22 +23,21 @@ extends Aircraft
 ## Toucher trop fort abîme l'avion, beaucoup trop fort en fait une épave.
 
 ## Train : course des jambes (m, du haut de la jambe au sol), fréquence (Hz)
-## et amortissement ; part du poids sur la roulette avant.
+## et amortissement (la part du poids de chaque roue : PlaneModel.SPECS).
 const GEAR_TRAVEL := 0.7
 const GEAR_FREQUENCY := 2.5
 const GEAR_DAMPING := 0.5
-const NOSE_SHARE := 0.23
-## Roues : vitesse de côté annulée (1/s), adhérence, roulement, freins (part
-## de la charge de chaque roue).
+## Roues : vitesse de côté annulée (1/s), adhérence, roulement (part de la
+## charge de chaque roue).
 const GRIP := 10.0
 const GRIP_MU := 0.9
 const ROLL_RESIST := 0.02
-const BRAKE_MU := 0.55
 ## Roulette avant : braquage à l'arrêt et en vitesse (rad), vitesse (m/s) où
 ## il est au plus petit.
 const STEER_MAX := 0.7
 const STEER_AT_SPEED := 0.06
 const STEER_FADE_SPEED := 25.0
+const STEER_DAMP := 0.9
 ## Gaz : croisière (quand on ne pousse pas, en l'air), vitesse de la manette (1/s).
 const CRUISE_POWER := 0.55
 const THROTTLE_RATE := 0.8
@@ -101,8 +100,11 @@ var hard_landings := 0
 var auto_takeoff := false
 
 var _gear_query := PhysicsRayQueryParameters3D.new()
-var _prop: MeshInstance3D
-var _prop_disc: MeshInstance3D
+## Cotes de l'appareil (PlaneModel.SPECS), ses roues (ou flotteurs).
+var _spec := {}
+var _wheels: Array = []
+var _props: Array[MeshInstance3D] = []
+var _prop_discs: Array[MeshInstance3D] = []
 var _prop_angle := 0.0
 var _air_time := 0.0
 var _sink := 0.0
@@ -119,44 +121,58 @@ static func create_plane(plane_data: VehicleData) -> Airplane:
 
 func _ready() -> void:
 	super._ready()
-	center_of_mass = PlaneModel.MASS_CENTER
+	_wheels = _spec["wheels"]
+	center_of_mass = _spec["com"]
 	var m := data.mass
 	var span := data.wingspan * 0.6
-	var length := 7.0
+	var length: float = _spec["length"]
 	inertia = Vector3(m * (1.7 + length * length) / 12.0, m * (span * span + length * length) / 12.0,
 			m * (span * span + 1.7) / 12.0)
 	_push_home = false
 	_vertical_impact = 1.0
 	_gear_query.collision_mask = WHEEL_RAY_MASK
 	_gear_query.exclude = [get_rid()]
-	_prop = MeshInstance3D.new()
-	_prop.name = "Helice"
-	_prop.mesh = PlaneModel.prop_mesh()
-	_prop.position = PlaneModel.PROP_HUB
-	_prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_prop)
-	_prop_disc = MeshInstance3D.new()
-	_prop_disc.name = "DisqueHelice"
-	_prop_disc.mesh = PlaneModel.prop_disc_mesh()
-	_prop_disc.position = PlaneModel.PROP_HUB
-	_prop_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_prop_disc.visible = false
-	add_child(_prop_disc)
+	for hub: Vector3 in _spec["props"]:
+		_add_prop(hub)
 
 
+func _add_prop(hub: Vector3) -> void:
+	var prop := MeshInstance3D.new()
+	prop.name = "Helice%d" % (_props.size() + 1)
+	prop.mesh = PlaneModel.prop_mesh(data)
+	prop.position = hub
+	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(prop)
+	_props.append(prop)
+	var disc := MeshInstance3D.new()
+	disc.name = "DisqueHelice%d" % (_prop_discs.size() + 1)
+	disc.mesh = PlaneModel.prop_disc_mesh(data)
+	disc.position = hub
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.visible = false
+	add_child(disc)
+	_prop_discs.append(disc)
+
+
+## Appelé par Vehicle._ready, avant la fin du nôtre : les cotes d'abord.
 func _build_collision() -> void:
-	for spec: Array in [
-			["Fuselage", Vector3(1.2, 1.3, 4.2), Vector3(0.0, 1.45, -0.6)],
-			["Queue", Vector3(0.8, 0.8, 3.4), Vector3(0.0, 1.65, 3.1)],
-			["Aile", Vector3(data.wingspan, 0.2, PlaneModel.WING_CHORD), Vector3(0.0, PlaneModel.WING_Y, PlaneModel.WING_Z)],
-		]:
-		var shape := CollisionShape3D.new()
-		shape.name = spec[0]
-		var box := BoxShape3D.new()
-		box.size = spec[1]
-		shape.shape = box
-		shape.position = spec[2]
-		add_child(shape)
+	_spec = PlaneModel.spec(data)
+	for entry: Array in _spec["boxes"]:
+		_add_box(entry[0], entry[1], entry[2])
+	var n := 0
+	for wing: Array in _spec["wings"]:
+		_add_box("Aile" if n == 0 else "Aile%d" % (n + 1), Vector3(data.wingspan - n * 1.2, 0.2, float(wing[2])), Vector3(0.0, float(wing[0]), float(wing[1])))
+		n += 1
+
+
+func _add_box(shape_name: String, size: Vector3, at: Vector3) -> void:
+	var shape := CollisionShape3D.new()
+	shape.name = shape_name
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.position = at
+	add_child(shape)
 
 
 ## Les roues sont des rayons (voir _update_gear).
@@ -197,7 +213,7 @@ func _physics_process(delta: float) -> void:
 ## à calculer jusqu'à ce qu'on le touche ou qu'on y monte.
 func _settle(delta: float) -> void:
 	var still := linear_velocity.length_squared() < 0.02 and angular_velocity.length_squared() < 0.02
-	if driver == null and still and gear_contacts == PlaneModel.WHEELS.size():
+	if driver == null and still and gear_contacts == _wheels.size():
 		_rest_time += delta
 		if _rest_time >= REST_DELAY:
 			_rest_time = 0.0
@@ -206,47 +222,52 @@ func _settle(delta: float) -> void:
 		_rest_time = 0.0
 
 
-## Les trois roues : ressort amorti le long de la jambe, adhérence de côté,
-## roulement ou freins ; la roulette avant braque.
+## Les roues : ressort amorti le long de la jambe, adhérence de côté,
+## roulement ou freins ; la roulette (devant, ou derrière) braque.
 func _update_gear(xform: Transform3D) -> void:
-	var space := get_world_3d().direct_space_state
 	var com := xform * center_of_mass
-	var down := -xform.basis.y
 	var fwd := -xform.basis.z
+	var up := xform.basis.y
 	var steer := _nose_wheel_angle()
 	var braking := _braking()
 	var contacts := 0
-	for i in PlaneModel.WHEELS.size():
-		var spec: Array = PlaneModel.WHEELS[i]
-		var top := xform * Vector3(spec[0], GEAR_TRAVEL, spec[1])
-		_gear_query.from = top
-		_gear_query.to = top + down * (GEAR_TRAVEL + 0.1)
-		var hit := space.intersect_ray(_gear_query)
-		if hit.is_empty():
-			continue
-		var point: Vector3 = hit["position"]
-		var compression := GEAR_TRAVEL - top.distance_to(point)
-		if compression <= 0.0:
+	for wheel: Array in _wheels:
+		var ground := _ground_under(xform, Vector3(wheel[0], wheel[2], wheel[1]))
+		if ground.is_empty():
 			continue
 		contacts += 1
-		var share := NOSE_SHARE if i == PlaneModel.WHEELS.size() - 1 else (1.0 - NOSE_SHARE) * 0.5
-		var m := mass * share
+		var point: Vector3 = ground["point"]
+		var n: Vector3 = ground["normal"]
+		var m := mass * float(wheel[3])
 		var k := m * pow(TAU * GEAR_FREQUENCY, 2.0)
 		var c := 2.0 * GEAR_DAMPING * sqrt(k * m)
-		var n: Vector3 = hit["normal"]
 		var vp := linear_velocity + angular_velocity.cross(point - com)
-		var load := maxf(k * compression - c * vp.dot(n), 0.0)
+		var load := maxf(k * float(ground["depth"]) - c * vp.dot(n), 0.0)
 		var wheel_fwd := fwd
-		if i == PlaneModel.WHEELS.size() - 1:
-			wheel_fwd = fwd.rotated(xform.basis.y, -steer)
+		if wheel[4]:
+			# Devant le centre de gravité, elle tourne vers le virage ; derrière, à l'envers.
+			wheel_fwd = fwd.rotated(up, -steer if float(wheel[1]) < center_of_mass.z else steer)
 		wheel_fwd = (wheel_fwd - n * wheel_fwd.dot(n)).normalized()
 		var side := n.cross(wheel_fwd).normalized()
-		var grip := GRIP_MU * load
+		var grip := GRIP_MU * load * float(ground.get("grip", 1.0))
 		var f_side := clampf(-vp.dot(side) * m * GRIP, -grip, grip)
-		var resist := (BRAKE_MU if braking else ROLL_RESIST) * load
+		var resist: float = (float(_spec["brake"]) if braking else ROLL_RESIST) * load
 		var f_roll := -clampf(vp.dot(wheel_fwd) * m * 8.0, -resist, resist)
 		apply_force(n * load + side * f_side + wheel_fwd * f_roll, point - xform.origin)
 	gear_contacts = contacts
+
+
+## Ce que touche la roue dont le bas est en `foot` (repère de l'avion) :
+## {"point", "normal", "depth" (enfoncement de la jambe), "grip"}, vide en l'air.
+func _ground_under(xform: Transform3D, foot: Vector3) -> Dictionary:
+	var top := xform * (foot + Vector3.UP * GEAR_TRAVEL)
+	_gear_query.from = top
+	_gear_query.to = top - xform.basis.y * (GEAR_TRAVEL + 0.1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(_gear_query)
+	if hit.is_empty():
+		return {}
+	var depth := GEAR_TRAVEL - top.distance_to(hit["position"])
+	return {} if depth <= 0.0 else {"point": hit["position"], "normal": hit["normal"], "depth": depth}
 
 
 ## Freins : au sol, gaz coupés (joystick lâché ou tiré).
@@ -261,7 +282,8 @@ func _nose_wheel_angle() -> float:
 		var m := Vector2(input_move.x, input_move.z)
 		if m.length() < 0.2:
 			return 0.0
-		return clampf(turn_error(m) * 1.5, -limit, limit)
+		# Elle contrebraque avant d'être dans l'axe (sinon, un avion lourd passe outre).
+		return clampf(turn_error(m) * 1.5 + angular_velocity.y * STEER_DAMP, -limit, limit)
 	return clampf(input_yaw, -1.0, 1.0) * limit
 
 
@@ -382,14 +404,18 @@ func _update_stall(now: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _props.is_empty():
+		return
 	var share := rpm / data.redline_rpm if data.redline_rpm > 0.0 else 0.0
 	if share <= 0.0:
-		if _prop_disc.visible:
-			_prop_disc.visible = false
+		if _prop_discs[0].visible:
+			for disc in _prop_discs:
+				disc.visible = false
 		return
 	_prop_angle = wrapf(_prop_angle + share * PROP_SPIN * delta, 0.0, TAU)
-	_prop.rotation.z = _prop_angle
-	_prop_disc.visible = share > PROP_DISC_FROM
+	for i in _props.size():
+		_props[i].rotation.z = _prop_angle if i % 2 == 0 else -_prop_angle
+		_prop_discs[i].visible = share > PROP_DISC_FROM
 
 
 ## Phare d'atterrissage : loin devant, un peu vers le bas.
@@ -399,5 +425,5 @@ func _update_headlights() -> void:
 		_headlights.spot_range = 90.0
 		_headlights.spot_angle = 22.0
 		_headlights.light_energy = 8.0
-		_headlights.position = Vector3(-1.6, PlaneModel.WING_Y - 0.1, PlaneModel.WING_Z - 0.8)
+		_headlights.position = _spec["lamp"]
 		_headlights.rotation.x = deg_to_rad(-8.0)

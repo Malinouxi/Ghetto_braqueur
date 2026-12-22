@@ -32,7 +32,7 @@ static var cancel := false
 
 ## Clé d'un moteur : même son pour même genre, cylindres et ralenti.
 static func key(data: VehicleData) -> String:
-	return "%s:%d:%d" % ["rotor" if data.is_heli() else "moteur", data.cylinders, int(data.idle_rpm)]
+	return "%s:%d:%d" % ["rotor" if data.is_heli() else ("reacteur" if data.is_jet() else "moteur"), data.cylinders, int(data.idle_rpm)]
 
 
 ## Boucles d'un véhicule : {ralenti, charge} ou {rotor}.
@@ -88,13 +88,20 @@ static func make(data: VehicleData) -> Dictionary:
 		rotor.spin = 1.0
 		rotor.throttle = 0.4
 		return {&"rotor": _record(rotor)}
-	var idle := EngineSynth.new(float(RATE), data.cylinders, data.idle_rpm, seed_value)
+	var idle := _engine(data, seed_value)
 	idle.rpm = data.idle_rpm
 	idle.throttle = 0.1
-	var full := EngineSynth.new(float(RATE), data.cylinders, data.idle_rpm, seed_value)
+	var full := _engine(data, seed_value)
 	full.rpm = data.idle_rpm * LOAD_RPM
 	full.throttle = 1.0
 	return {&"ralenti": _record(idle), &"charge": _record(full)}
+
+
+## Un moteur à pistons, ou les réacteurs du jet.
+static func _engine(data: VehicleData, seed_value: int) -> EngineSynth:
+	if data.is_jet():
+		return JetSynth.new(float(RATE), data.cylinders, data.idle_rpm, seed_value)
+	return EngineSynth.new(float(RATE), data.cylinders, data.idle_rpm, seed_value)
 
 
 static func make_tires() -> Dictionary:

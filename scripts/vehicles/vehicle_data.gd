@@ -21,7 +21,9 @@ enum Drivetrain { FWD, RWD, AWD }
 @export var body_style: StringName = &"sedan"
 ## Retours (4/5) : silhouette du modèle Blender (`models/sources/cars.py`)
 ## quand elle diffère du style (bug, deuche, cuatro, mini, ds, hatch, combi,
-## mehari) ; le jeu ne s'en sert pas, le style décide de tout le reste.
+## mehari) ; le jeu ne s'en sert pas, le style décide de tout le reste. Pour
+## un aéronef, la cellule (`models/sources/aircraft.py`) et ses cotes
+## (HeliModel.SPECS, PlaneModel.SPECS).
 @export var shape: StringName = &""
 @export var body_color := Color(0.8, 0.8, 0.8)
 ## Couleurs de la société (dépanneuse) : la peinture du quartier ne s'applique pas.
@@ -198,3 +200,13 @@ func is_heli() -> bool:
 
 func is_plane() -> bool:
 	return body_style == &"avion"
+
+
+## Un avion à réaction : pas d'hélice, un autre bruit.
+func is_jet() -> bool:
+	return is_plane() and shape == &"jet"
+
+
+## Un avion sur flotteurs (voir Seaplane) : on y monte aussi à la nage.
+func has_floats() -> bool:
+	return is_plane() and shape == &"hydravion"

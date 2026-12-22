@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Flecha Dorada"
+wealth_tier = 5
+body_style = &"avion"
+body_color = Color(0.95, 0.95, 0.94, 1)
+livery = false
+body_size = Vector3(1.7, 1.7, 11.0)
+ground_clearance = 0.74
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 3200.0
+center_of_mass_height = 1.4
+power_kw = 110.0
+top_speed_kmh = 380.0
+idle_rpm = 3000.0
+redline_rpm = 12000.0
+cylinders = 1
+turn_rate = 0.62
+climb_rate = 14.0
+max_tilt = 1.0
+max_accel = 8.0
+stall_speed_kmh = 118.0
+wingspan = 11.0
+accent_color = Color(0.82, 0.6, 0.16, 1)
+shape = &"jet"

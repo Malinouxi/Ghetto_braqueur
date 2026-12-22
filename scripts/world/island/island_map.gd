@@ -126,6 +126,9 @@ var golf := {}
 var islet := {}
 ## Hélistations (J7, Helipads) : {"site", "position", "yaw", "radius", "heli",
 ## "painted"}.
+## Les autres appareils posés sur l'île (voir Helipads._more_spots) : {"position",
+## "yaw", "file", "afloat" (sur l'eau)}.
+var aircraft_spots: Array[Dictionary] = []
 var helipads: Array[Dictionary] = []
 ## Jardins de devant clos d'un muret (StreetInfra) et villas des Hauts (Villas :
 ## piscine, transats, portail, vigile).

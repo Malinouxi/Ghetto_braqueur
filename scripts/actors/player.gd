@@ -365,7 +365,7 @@ func exit_vehicle() -> void:
 	velocity = Vector3.ZERO
 	camera_rig.set_target(self, false)
 	# D'un bateau au large : directement à l'eau, elle nage.
-	if target.data.is_boat() and Sea.active():
+	if (target.data.is_boat() or target.data.has_floats()) and Sea.active():
 		var p := global_position
 		var surface := Sea.height_at(p.x, p.z)
 		if p.y < surface + 0.5 and surface - Sea.floor_at(p.x, p.z) > SWIM_DEPTH:
@@ -391,7 +391,7 @@ func _drive() -> void:
 	var garage := Garage.current
 	var at_garage := not at_workshop and garage != null and garage.in_bay(vehicle)
 	# En bateau, presque arrêtée le long d'un autre : elle peut l'aborder.
-	var other: Boat = null
+	var other: Vehicle = null
 	if vehicle is Boat and absf(vehicle.speed) < BOARD_SPEED:
 		other = boat_near(vehicle.data.body_size.x * 0.5 + 0.5)
 	if vehicle.tow:
@@ -524,7 +524,7 @@ func _find_exit_position(target: Vehicle) -> Vector3:
 	# D'un hélicoptère ou d'un avion en vol : elle saute, à côté de la porte.
 	if target is Aircraft and not (target as Aircraft).landed and (target as Aircraft).ground_gap > 1.5:
 		return target.global_transform * Vector3(-(data.body_size.x * 0.5 + 0.9), data.ground_clearance, -0.4)
-	var boat := data.is_boat() and Sea.active()
+	var boat := (data.is_boat() or (target is Seaplane and (target as Seaplane).afloat > 0)) and Sea.active()
 	var side := data.body_size.x * 0.5 + 0.7
 	var ends := data.body_size.z * 0.5 + 0.8
 	var candidates: Array[Vector3] = [
@@ -960,12 +960,12 @@ func _update_swim_interaction() -> void:
 
 ## Un bateau qu'elle peut prendre, le long duquel elle nage (ou null) ;
 ## `reach` : en plus, depuis la barre de son bateau (sa demi-largeur).
-func boat_near(reach := 0.0) -> Boat:
-	var best: Boat = null
+func boat_near(reach := 0.0) -> Vehicle:
+	var best: Vehicle = null
 	var best_distance := ENTER_DISTANCE + 0.6 + reach
 	for node in get_tree().get_nodes_in_group(Vehicle.GROUP):
-		var b := node as Boat
-		if b == null or b == vehicle or not _can_take(b):
+		var b := node as Vehicle
+		if b == null or b == vehicle or not (b is Boat or b is Seaplane) or not _can_take(b):
 			continue
 		var local := b.global_transform.affine_inverse() * global_position
 		if absf(local.y) > 3.0:
@@ -981,7 +981,7 @@ func boat_near(reach := 0.0) -> Boat:
 
 ## Ce qu'elle peut faire d'un bateau : le braquer (un patron à la barre), le
 ## louer, ou y monter (`verb` : « Monter », « Aborder »).
-static func boat_hint(boat: Boat, verb: String) -> String:
+static func boat_hint(boat: Vehicle, verb: String) -> String:
 	if boat.driver != null:
 		return "Braquer : %s" % boat.data.display_name
 	if boat.has_meta(&"rental_price"):
@@ -990,7 +990,7 @@ static func boat_hint(boat: Boat, verb: String) -> String:
 
 
 ## D'un bateau à l'autre : elle lâche la barre du sien et saute à bord.
-func board(other: Boat) -> void:
+func board(other: Vehicle) -> void:
 	var old := vehicle
 	if old:
 		vehicle = null

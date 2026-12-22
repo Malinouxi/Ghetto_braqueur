@@ -488,8 +488,10 @@ func test_five_stars_seal_the_port_and_the_airfield() -> void:
 	# La piste est barrée à l'est des avionnettes.
 	var runway: Vector3 = units.sealed("Piste d'envol")["at"]
 	for plane: Dictionary in map.airfield["planes"]:
-		if plane.has("plane"):
+		if plane["kind"] == &"avionnette":
 			assert_true(runway.x > (plane["position"] as Vector3).x + 20.0, "barrage à l'est des avionnettes")
+	for spot in AircraftSpots.spots_of(map):
+		assert_true(_flat_distance(runway, spot["position"]) > 25.0, "%s : pas sous le barrage" % spot["file"])
 	# Loin d'elle, les policiers en faction restent à leur poste.
 	units._despawn_far()
 	assert_eq(units.roadblocks.size(), PoliceUnits.SEALS.size(), "toujours bouclé")

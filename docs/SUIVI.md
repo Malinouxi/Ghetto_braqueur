@@ -32,8 +32,8 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 et 2 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Refonte des animations : passants et Marisol ».
-882 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
+Dernier commit : « Refonte des aéronefs : 7 refaits, 7 nouveaux ».
+898 tests, 0 échec. **Prochaine étape : Acte 4 (3/6)**, le golf avec le Don
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
 
 ## Jalon « Acte 4 : Les Hauts » (en cours, version 1.9.0 à la fin)
@@ -60,6 +60,33 @@ Dernier commit : « Refonte des animations : passants et Marisol ».
    à l'approche de chaque cible : cinq colis au viseur, trois caisses. Le trajet entier au
    doigt et le danger de la vedette restent à juger sur le téléphone. Tests
    `test_smuggling.gd`. Captures : `--mission=enzo_2,1`, `--mission=enzo_3,1` (en vol).
+
+## Refonte des aéronefs (dans la version 1.9.0)
+
+Demande du joueur : refaire les véhicules aériens et en ajouter.
+
+- Les 7 d'avant ont chacun leur silhouette (`VehicleData.shape`) : Colibrí 500 en bulle et
+  poutre treillis, Ángel en hélico sanitaire, Halcón de la police, Il Padrino à rotor de
+  queue caréné et train à roues, Gaviota, Pelícano de brousse à moteur en étoile, Tucán de
+  voltige.
+- 7 nouveaux : Mastín Loco (base militaire), El Camello (birotor, aérodrome), La Abeja
+  (biplan), La Abuela del Aire (bimoteur, avant un décor), Flecha Dorada (jet, son de
+  réacteur), Pato Borracho (hydravion, bout du ponton nord de la marina), El Murciélago (ULM,
+  Grande Plage). Tous au menu Debug.
+- Pilotage : roulette de queue (biplan, bimoteur : assis sur la queue), plusieurs hélices,
+  deux rotors à contresens, hydravion (`Seaplane` : flotte, déjauge, mouille, on y monte à la
+  nage), avions lourds qui ne dépassent plus leur cap en roulant.
+- Tests : `test_aircraft_fleet.gd` (tous tiennent garés, freinent, décollent), `test_models.gd`.
+
+À tester sur le téléphone :
+
+1. Allure des appareils (de près, en vol, la nuit) : lequel est le moins réussi ?
+2. Le jet : décollage sur la piste, vitesse, virages, atterrissage. Trop vif ?
+3. L'hydravion : monter depuis le ponton ou à la nage, décoller, se reposer sur l'eau.
+4. Le birotor et l'hélico militaire (à voler sous le nez des soldats).
+5. Le biplan et le bimoteur au roulage : faciles à diriger ?
+6. L'ULM depuis la plage : décolle-t-il avant les palmiers ?
+7. Son du jet ; FPS à l'aérodrome.
 
 ## Refonte des animations (dans la version 1.9.0)
 

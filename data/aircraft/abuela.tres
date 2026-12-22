@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "La Abuela del Aire"
+wealth_tier = 2
+body_style = &"avion"
+body_color = Color(0.74, 0.76, 0.78, 1)
+livery = true
+body_size = Vector3(2.2, 2.4, 11.6)
+ground_clearance = 0.85
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 4200.0
+center_of_mass_height = 1.4
+power_kw = 110.0
+top_speed_kmh = 235.0
+idle_rpm = 500.0
+redline_rpm = 2300.0
+cylinders = 9
+turn_rate = 0.5
+climb_rate = 6.0
+max_tilt = 0.6
+max_accel = 4.2
+stall_speed_kmh = 88.0
+wingspan = 18.0
+accent_color = Color(0.62, 0.1, 0.1, 1)
+shape = &"bimoteur"

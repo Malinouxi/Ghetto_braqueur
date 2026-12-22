@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Pato Borracho"
+wealth_tier = 1
+body_style = &"avion"
+body_color = Color(0.96, 0.94, 0.86, 1)
+livery = false
+body_size = Vector3(2.7, 1.7, 7.0)
+ground_clearance = 1.81
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 1500.0
+center_of_mass_height = 1.4
+power_kw = 110.0
+top_speed_kmh = 185.0
+idle_rpm = 700.0
+redline_rpm = 2700.0
+cylinders = 6
+turn_rate = 0.7
+climb_rate = 6.0
+max_tilt = 0.75
+max_accel = 4.4
+stall_speed_kmh = 70.0
+wingspan = 12.0
+accent_color = Color(0.08, 0.45, 0.42, 1)
+shape = &"hydravion"

@@ -1164,6 +1164,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 		for plane: Dictionary in map.airfield["planes"]:
 			if plane.has("plane"):
 				spots.append([plane["position"], float(plane["yaw"])])
+	elif map.aircraft_spots.any(func(s: Dictionary) -> bool: return s["file"] == String(kind)):
+		# À côté d'un des autres appareils, par son nom de fichier (« abeja »).
+		for spot: Dictionary in map.aircraft_spots:
+			if spot["file"] == String(kind):
+				spots.append([spot["position"], float(spot["yaw"])])
 	elif kind == &"echelle_toit":
 		# Au pied de l'échelle du toit de l'hôpital (J7), face à elle.
 		for ladder: Dictionary in map.ladders:

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "El Murciélago"
+wealth_tier = 1
+body_style = &"avion"
+body_color = Color(0.32, 0.12, 0.42, 1)
+livery = false
+body_size = Vector3(1.5, 1.2, 3.2)
+ground_clearance = 0.4
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 320.0
+center_of_mass_height = 1.4
+power_kw = 110.0
+top_speed_kmh = 115.0
+idle_rpm = 1100.0
+redline_rpm = 6000.0
+cylinders = 2
+turn_rate = 1.1
+climb_rate = 5.0
+max_tilt = 0.8
+max_accel = 4.0
+stall_speed_kmh = 51.0
+wingspan = 9.4
+accent_color = Color(0.95, 0.25, 0.5, 1)
+shape = &"ulm"

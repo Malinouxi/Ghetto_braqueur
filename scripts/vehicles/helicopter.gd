@@ -61,8 +61,11 @@ var blade_victims := 0
 ## Coups de pales contre le décor.
 var strikes := 0
 
-var _rotor_node: MeshInstance3D
-var _disc_node: MeshInstance3D
+## Un rotor (et son disque) par moyeu : le birotor en a deux, qui tournent à
+## contresens.
+var _hubs: Array[Vector3] = []
+var _rotor_nodes: Array[MeshInstance3D] = []
+var _disc_nodes: Array[MeshInstance3D] = []
 var _tail_node: MeshInstance3D
 var _blade_angle := 0.0
 var _strike_cooldown := 0.0
@@ -84,48 +87,50 @@ func _ready() -> void:
 	# Cabine, poutre de queue : l'inertie compte la queue (il tourne moins vite
 	# en lacet et en tangage qu'en roulis).
 	var m := data.mass
-	inertia = Vector3(m * (2.0 * 2.0 + 6.0 * 6.0) / 12.0, m * (2.0 * 2.0 + 6.0 * 6.0) / 12.0, m * (2.0 * 2.0 + 2.0 * 2.0) / 12.0)
-	var hub := HeliModel.hub(data)
-	_rotor_node = MeshInstance3D.new()
-	_rotor_node.name = "Rotor"
-	_rotor_node.mesh = HeliModel.rotor_mesh(data)
-	_rotor_node.position = hub + Vector3.UP * 0.12
-	_rotor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_rotor_node)
-	_disc_node = MeshInstance3D.new()
-	_disc_node.name = "Disque"
-	_disc_node.mesh = HeliModel.disc_mesh(data)
-	_disc_node.position = hub + Vector3.UP * 0.12
-	_disc_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_disc_node.visible = false
-	add_child(_disc_node)
-	_tail_node = MeshInstance3D.new()
-	_tail_node.name = "RotorDeQueue"
-	_tail_node.mesh = HeliModel.tail_rotor_mesh()
-	_tail_node.position = tail_rotor_position(data)
-	_tail_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_tail_node)
+	var spec := HeliModel.spec(data)
+	var length: float = spec["length"]
+	var pitch := m * (2.0 * 2.0 + length * length) / 12.0
+	inertia = Vector3(pitch, pitch, m * (2.0 * 2.0 + 2.0 * 2.0) / 12.0)
+	_hubs = HeliModel.hubs(data)
+	for hub in _hubs:
+		_add_rotor(hub)
+	if HeliModel.has_tail_rotor(data):
+		_tail_node = MeshInstance3D.new()
+		_tail_node.name = "RotorDeQueue"
+		_tail_node.mesh = HeliModel.tail_rotor_mesh(data)
+		_tail_node.position = HeliModel.tail_rotor(data)
+		_tail_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_tail_node)
 	_strike_ray.collision_mask = 1 | LAYER_VEHICLES | LAYER_TRAFFIC
 	_strike_ray.exclude = [get_rid()]
 
 
-static func tail_rotor_position(d: VehicleData) -> Vector3:
-	return Vector3(0.16, d.ground_clearance + 1.75, HeliModel.TAIL_END - 0.2)
+func _add_rotor(hub: Vector3) -> void:
+	var blades := MeshInstance3D.new()
+	blades.name = "Rotor%s" % ("" if _rotor_nodes.is_empty() else "Arriere")
+	blades.mesh = HeliModel.rotor_mesh(data)
+	blades.position = hub + Vector3.UP * 0.12
+	blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blades)
+	_rotor_nodes.append(blades)
+	var disc := MeshInstance3D.new()
+	disc.name = "Disque%s" % ("" if _disc_nodes.is_empty() else "Arriere")
+	disc.mesh = HeliModel.disc_mesh(data)
+	disc.position = hub + Vector3.UP * 0.12
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.visible = false
+	add_child(disc)
+	_disc_nodes.append(disc)
 
 
 func _build_collision() -> void:
-	var floor_y := data.ground_clearance
-	for spec: Array in [
-			["Cabine", Vector3(1.8, 1.65, 3.2), Vector3(0.0, floor_y + 0.85, -0.15)],
-			["Queue", Vector3(0.35, 0.4, 4.2), Vector3(0.0, floor_y + 1.2, 3.5)],
-			["Patins", Vector3(2.0, 0.12, 2.8), Vector3(0.0, 0.06, -0.08)],
-		]:
+	for entry: Array in HeliModel.spec(data)["boxes"]:
 		var shape := CollisionShape3D.new()
-		shape.name = spec[0]
+		shape.name = entry[0]
 		var box := BoxShape3D.new()
-		box.size = spec[1]
+		box.size = entry[1]
 		shape.shape = box
-		shape.position = spec[2]
+		shape.position = entry[2]
 		add_child(shape)
 
 
@@ -228,7 +233,8 @@ func _check_strikes(delta: float, xform: Transform3D) -> void:
 	_strike_cooldown -= delta
 	if _strike_cooldown > 0.0:
 		return
-	var hub := xform * HeliModel.hub(data)
+	# Birotor : un rotor, puis l'autre.
+	var hub := xform * _hubs[_frame % _hubs.size()]
 	var space := get_world_3d().direct_space_state
 	_strike_turn = wrapf(_strike_turn + 2.39996, 0.0, TAU)
 	for i in STRIKE_RAYS:
@@ -279,7 +285,11 @@ func _strike_fx(at: Vector3) -> void:
 ## Pales contre quelqu'un : la tranche autour du disque (penché avec
 ## l'appareil) fauche ceux qu'elle traverse.
 func _check_blades(xform: Transform3D) -> void:
-	var hub := xform * HeliModel.hub(data)
+	for hub in _hubs:
+		_sweep_blades(xform, xform * hub)
+
+
+func _sweep_blades(xform: Transform3D, hub: Vector3) -> void:
 	var reach := data.rotor_radius + 2.0
 	var to_hub := Transform3D(xform.basis.orthonormalized(), hub).affine_inverse()
 	for node in get_tree().get_nodes_in_group(Combat.TARGET_GROUP):
@@ -322,13 +332,16 @@ func _blade_hit(target: Node3D, hub: Vector3) -> void:
 
 func _process(delta: float) -> void:
 	if rotor <= 0.0:
-		if _disc_node.visible:
-			_disc_node.visible = false
+		if _disc_nodes[0].visible:
+			for disc in _disc_nodes:
+				disc.visible = false
 		return
 	_blade_angle = wrapf(_blade_angle + rotor * ROTOR_SPIN * delta, 0.0, TAU)
-	_rotor_node.rotation.y = _blade_angle
-	_tail_node.rotation.x = wrapf(_tail_node.rotation.x + rotor * TAIL_SPIN * delta, 0.0, TAU)
-	_disc_node.visible = rotor > DISC_FROM
+	for i in _rotor_nodes.size():
+		_rotor_nodes[i].rotation.y = _blade_angle if i % 2 == 0 else PI * 0.5 - _blade_angle
+		_disc_nodes[i].visible = rotor > DISC_FROM
+	if _tail_node:
+		_tail_node.rotation.x = wrapf(_tail_node.rotation.x + rotor * TAIL_SPIN * delta, 0.0, TAU)
 
 
 ## Le phare de l'hélicoptère éclaire le sol devant lui.
@@ -338,4 +351,5 @@ func _update_headlights() -> void:
 		_headlights.spot_range = 80.0
 		_headlights.spot_angle = 26.0
 		_headlights.light_energy = 8.0
+		_headlights.position = HeliModel.spec(data)["lamp"]
 		_headlights.rotation.x = deg_to_rad(-32.0)

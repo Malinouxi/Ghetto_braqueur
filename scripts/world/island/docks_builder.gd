@@ -74,12 +74,9 @@ func _run(builder: IslandBuilder) -> void:
 				ladder_mesh(_kit(ladder["position"], "small"), ladder, STEEL.lightened(0.2))
 	if not map.airfield.is_empty():
 		for plane: Dictionary in map.airfield["planes"]:
-			if plane["kind"] == &"bimoteur":
-				_build_twin(plane["position"], plane["yaw"])
-			else:
-				# Avionnette pilotable (J7) : un vrai Airplane (AircraftSpots). Le
-				# tirage de la couleur de sa bande (décor d'avant) est gardé pour
-				# ne rien changer d'autre.
+			# De vrais Airplane (AircraftSpots). Le tirage de la couleur des
+			# avionnettes (décor d'avant) est gardé pour ne rien changer d'autre.
+			if plane["kind"] != &"bimoteur":
 				_rng.randi()
 		_build_tower(map.airfield["tower"])
 		_build_windsock(map.airfield["windsock"])
@@ -541,49 +538,6 @@ func _build_booth() -> void:
 		kit.add_box(Vector3(0.05, 0.9, 1.6), Transform3D(Basis.IDENTITY, at + Vector3(side * 1.21, 1.6, 0)), GLASS)
 	_collide_box(Vector3(2.4, 2.6, 2.4), Transform3D(Basis.IDENTITY, at + Vector3(0, 1.3, 0)))
 	_label("SEGURIDAD · PUERTO GHETTO", 0.22, Transform3D(Basis(Vector3.UP, PI * 0.5), at + Vector3(1.23, 2.25, 0)), WHITE, DARK, 60.0)
-
-
-# --- Aérodrome -------------------------------------------------------------------
-
-## Bimoteur des années 40 (Air Ghetto) : aile basse, deux moteurs, queue sur la roulette.
-func _build_twin(at: Vector3, yaw: float) -> void:
-	var basis := Basis(Vector3.UP, yaw)
-	var kit := _kit(at)
-	var silver := Color(0.7, 0.71, 0.72)
-	var red := Color(0.7, 0.1, 0.08)
-	# Fuselage en tronçons (cabine, queue effilée qui descend vers la roulette).
-	kit.add_box(Vector3(2.6, 2.6, 9.0), Transform3D(basis, at + basis * Vector3(0, 2.9, -2.0)), silver)
-	kit.add_box(Vector3(2.62, 0.35, 9.02), Transform3D(basis, at + basis * Vector3(0, 3.0, -2.0)), red)
-	kit.add_frustum(Vector2(2.6, 2.6), Vector2(1.6, 1.4), 0.0, 3.0, silver, 0.0, 0.0,
-			Transform3D(basis * Basis(Vector3.RIGHT, -PI * 0.5), at + basis * Vector3(0, 2.9, -6.5)))
-	kit.add_box(Vector3(2.2, 0.6, 0.9), Transform3D(basis, at + basis * Vector3(0, 3.6, -8.4)), GLASS)
-	var tail := Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5 + 0.08), at + basis * Vector3(0, 2.9, 2.5))
-	kit.add_frustum(Vector2(2.6, 2.6), Vector2(0.6, 0.8), 0.0, 8.5, silver, 0.0, 0.0, tail)
-	kit.add_box(Vector3(0.18, 3.2, 2.6), Transform3D(basis, at + basis * Vector3(0, 3.8, 10.2)), red)
-	kit.add_box(Vector3(9.0, 0.15, 2.2), Transform3D(basis, at + basis * Vector3(0, 2.5, 10.4)), silver)
-	# Hublots (allumés la nuit).
-	var glow := _kit(at, "glow")
-	for side: float in [-1.0, 1.0]:
-		for i in 6:
-			glow.add_box(Vector3(0.04, 0.45, 0.45), Transform3D(basis, at + basis * Vector3(side * 1.31, 3.3, -4.5 + i * 1.3)), LAMP)
-	# Aile basse, moteurs, hélices, train principal.
-	kit.add_box(Vector3(29.0, 0.35, 3.6), Transform3D(basis, at + basis * Vector3(0, 1.9, -3.0)), silver)
-	for side: float in [-1.0, 1.0]:
-		var engine := Vector3(side * 5.2, 2.1, -4.3)
-		kit.add_cylinder(0.75, 0.6, 3.4, 10, Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), at + basis * engine), silver)
-		kit.add_cylinder(0.78, 0.78, 0.5, 10, Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), at + basis * (engine + Vector3(0, 0, -1.6))), red)
-		kit.add_box(Vector3(3.6, 0.2, 0.06), Transform3D(basis * Basis(Vector3.BACK, side * 0.6), at + basis * (engine + Vector3(0, 0, -1.95))), DARK)
-		kit.add_cylinder(0.55, 0.55, 0.35, 10, Transform3D(basis * Basis(Vector3.BACK, PI * 0.5), at + basis * Vector3(side * 5.2, 0.55, -3.6)), RUBBER)
-		beam(kit, at + basis * Vector3(side * 5.2, 0.6, -3.6), at + basis * Vector3(side * 5.2, 1.8, -3.9), 0.25, DARK)
-		kit.add_box(Vector3(1.2, 0.36, 2.4), Transform3D(basis, at + basis * Vector3(side * 13.4, 1.92, -3.0)), red)
-	kit.add_cylinder(0.25, 0.25, 0.15, 8, Transform3D(basis * Basis(Vector3.BACK, PI * 0.5), at + basis * Vector3(0, 0.25, 10.6)), RUBBER)
-	beam(kit, at + basis * Vector3(0, 0.3, 10.6), at + basis * Vector3(0, 1.9, 10.2), 0.12, DARK)
-	_label("AIR GHETTO", 0.6, Transform3D(basis * Basis(Vector3.UP, PI * 0.5), at + basis * Vector3(1.32, 3.6, -1.0)), red, WHITE, 160.0)
-	_label("AIR GHETTO", 0.6, Transform3D(basis * Basis(Vector3.UP, -PI * 0.5), at + basis * Vector3(-1.32, 3.6, -1.0)), red, WHITE, 160.0)
-	_collide_box(Vector3(2.6, 2.8, 20.0), Transform3D(basis, at + basis * Vector3(0, 3.0, 0.5)), Surfaces.Type.CONCRETE)
-	_collide_box(Vector3(29.0, 0.5, 3.6), Transform3D(basis, at + basis * Vector3(0, 1.9, -3.0)), Surfaces.Type.CONCRETE)
-	for side: float in [-1.0, 1.0]:
-		_collide_box(Vector3(1.4, 1.6, 4.0), Transform3D(basis, at + basis * Vector3(side * 5.2, 1.2, -4.0)), Surfaces.Type.CONCRETE)
 
 
 ## Tour de contrôle : socle, fût, vigie vitrée (allumée la nuit), antenne.

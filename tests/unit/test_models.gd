@@ -251,10 +251,33 @@ func test_aircraft_have_their_blender_models() -> void:
 			var seat := HeliModel.seat(data)
 			assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous la pilote" % data.display_name)
 			# Le rotor tourne au-dessus de tout (sauf son mât) et le rotor de queue à côté de la dérive.
-			assert_true(box.end.y < HeliModel.hub(data).y + 0.05, "%s : rien au-dessus du moyeu" % data.display_name)
-			assert_false(_blocked(tris, HeliModel.TAIL_ROTOR + Vector3(-0.05, 0.4, 0), HeliModel.TAIL_ROTOR + Vector3(-0.05, 0.6, 0)), "%s : place pour le rotor de queue" % data.display_name)
+			# Le birotor : chaque disque passe au-dessus de ce qu'il survole.
+			for hub in HeliModel.hubs(data):
+				for step in 24:
+					var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * step / 24.0)
+					assert_false(_blocked(tris, hub + out * 0.5 + Vector3.UP * 0.12, hub + out * data.rotor_radius + Vector3.UP * 0.05),
+							"%s : le rotor ne touche rien" % data.display_name)
+			var top := 0.0
+			for hub in HeliModel.hubs(data):
+				top = maxf(top, hub.y)
+			assert_true(box.end.y < top + 0.05, "%s : rien au-dessus du moyeu" % data.display_name)
+			if HeliModel.has_tail_rotor(data):
+				var tail := HeliModel.tail_rotor(data)
+				var r := float(HeliModel.spec(data)["tail_radius"])
+				for step in 12:
+					var out := Vector3.UP.rotated(Vector3.RIGHT, TAU * step / 12.0)
+					assert_false(_blocked(tris, tail + out * 0.25, tail + out * r), "%s : place pour le rotor de queue" % data.display_name)
 		else:
 			var seat := PlaneModel.seat(data)
 			assert_true(_blocked(tris, seat + Vector3(0, 0.3, 0), seat - Vector3(0, 0.15, 0)), "%s : un siège sous la pilote" % data.display_name)
 			assert_almost(box.size.x, data.wingspan, 0.3, "%s : envergure" % data.display_name)
-			assert_true(box.position.z > PlaneModel.PROP_HUB.z - 0.1, "%s : rien devant l'hélice" % data.display_name)
+			var spec := PlaneModel.spec(data)
+			for hub: Vector3 in spec["props"]:
+				for step in 12:
+					var out := Vector3.UP.rotated(Vector3.BACK, TAU * step / 12.0)
+					assert_false(_blocked(tris, hub + out * 0.3, hub + out * float(spec["prop_radius"])), "%s : l'hélice tourne librement" % data.display_name)
+				assert_true(hub.y - float(spec["prop_radius"]) > 0.1, "%s : l'hélice ne touche pas le sol" % data.display_name)
+			# Le modèle a bien quelque chose qui touche le sol là où sont ses roues.
+			for wheel: Array in spec["wheels"]:
+				var foot := Vector3(wheel[0], wheel[2], wheel[1])
+				assert_true(_blocked(tris, foot + Vector3(0.013, 0.7, 0.017), foot + Vector3(0.013, -0.12, 0.017)), "%s : une roue ou un flotteur en %s" % [data.display_name, foot])

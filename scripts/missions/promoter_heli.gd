@@ -54,7 +54,7 @@ func _ready() -> void:
 	add_to_group(Combat.TARGET_GROUP)
 	var body := MeshInstance3D.new()
 	body.name = "Carrosserie"
-	body.mesh = HeliModel.build_mesh(data, GOLD)
+	body.mesh = VehicleModel.body_mesh(data, GOLD)
 	body.visibility_range_end = 900.0
 	add_child(body)
 	_rotor = MeshInstance3D.new()

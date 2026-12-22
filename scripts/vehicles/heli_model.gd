@@ -1,136 +1,143 @@
 class_name HeliModel
 extends RefCounted
-## Maillages de l'hélicoptère (J7, voir Helicopter) : une cabine « œuf » des
-## années 80 à couples (bulle vitrée devant, ventre de la couleur des bandes),
-## carénage du moteur, poutre de queue, dérive et stabilisateur, patins. Le
-## rotor principal et le rotor de queue sont à part (ils tournent), avec un
-## disque translucide qui apparaît quand le rotor est lancé (matériau des
+## Cotes et pièces mobiles des hélicoptères (voir Helicopter). Chaque appareil
+## a sa cellule, faite dans Blender (`models/sources/aircraft.py`, `shape` du
+## .tres) ; SPECS en donne ce dont le jeu a besoin : siège, moyeux, rotor de
+## queue, collisions. **Changer une cote ici = la changer dans le script
+## Blender** (test_models.gd compare). Les rotors sont faits ici (ils
+## tournent), avec un disque translucide quand ils sont lancés (matériau des
 ## vitres : rien de nouveau à compiler).
 ##
 ## Repère : origine sous les patins, nez vers −Z ; le plancher de la cabine à
 ## `data.ground_clearance`, le moyeu du rotor à `data.rotor_height`.
 
-const TRIM := Color(0.22, 0.22, 0.24)
-const SKID := Color(0.55, 0.56, 0.58)
-const GLASS := Color(0.14, 0.2, 0.26)
+const TRIM := Color(0.3, 0.31, 0.33)
 const BLADE := Color(0.12, 0.12, 0.13)
 const TIP := Color(0.95, 0.8, 0.1)
-const LAMP := Color(1.0, 0.95, 0.8)
-const RED_LIGHT := Color(1.0, 0.1, 0.06)
-const GREEN_LIGHT := Color(0.1, 0.9, 0.25)
-## Couples de la cabine, du nez à l'arrière : [z, demi-largeur en bas,
-## demi-largeur en haut, bas, haut] (au-dessus du plancher pour bas et haut).
-const STATIONS := [
-	[-1.85, 0.25, 0.2, 0.45, 0.95],
-	[-1.45, 0.65, 0.55, 0.15, 1.5],
-	[-0.7, 0.9, 0.75, 0.0, 1.75],
-	[0.6, 0.92, 0.72, 0.0, 1.75],
-	[1.3, 0.7, 0.5, 0.15, 1.65],
-	[1.6, 0.35, 0.3, 0.5, 1.45],
-]
-## Vitré au-dessus de ça (au-dessus du plancher) sur les deux premiers couples.
-const GLASS_FROM := 0.8
-## Ventre de la couleur des bandes jusque-là (au-dessus du plancher).
-const BELLY_TO := 0.38
-## Bout de la poutre de queue (z) et position du rotor de queue.
-const TAIL_END := 5.7
-const TAIL_ROTOR := Vector3(0.16, 2.25, 5.5)
-const TAIL_ROTOR_RADIUS := 0.62
-## Position du moyeu le long de la cabine (z).
-const HUB_Z := 0.15
-## Nombre de pales du rotor principal.
-const BLADES := 4
+const TIP_BAND := Color(0.85, 0.12, 0.08)
 ## Opacité du disque du rotor lancé.
 const DISC_OPACITY := 0.16
+
+## Par silhouette :
+## - `seat` : dessus du coussin (hauteur au-dessus du plancher) ;
+## - `hubs` : moyeux [hauteur au-dessus de rotor_height, z] (deux pour un birotor) ;
+## - `blades`, `chord` : pales du rotor principal et leur largeur ;
+## - `tail` : rotor de queue (rayon 0 : pas de rotor de queue), `tail_radius`,
+##   `tail_blades` ;
+## - `length` : longueur (inertie) ; `boxes` : collisions [nom, taille, centre] ;
+## - `lamp` : phare d'atterrissage.
+const SPECS := {
+	&"bulle": {"seat": Vector3(-0.36, 0.45, -0.38), "hubs": [[0.0, 0.15]], "blades": 2, "chord": 0.28,
+		"tail": Vector3(0.2, 1.95, 5.15), "tail_radius": 0.55, "tail_blades": 2, "length": 6.0, "lamp": Vector3(0.0, 0.4, -1.4),
+		"boxes": [["Cabine", Vector3(1.6, 1.65, 2.7), Vector3(0.0, 1.3, -0.3)], ["Queue", Vector3(0.35, 0.5, 4.2), Vector3(0.0, 1.65, 3.2)],
+			["Patins", Vector3(2.05, 0.12, 2.8), Vector3(0.0, 0.06, 0.0)]]},
+	&"utilitaire": {"seat": Vector3(-0.45, 0.48, -1.2), "hubs": [[0.0, 0.1]], "blades": 4, "chord": 0.3,
+		"tail": Vector3(0.22, 2.72, 6.1), "tail_radius": 0.7, "tail_blades": 2, "length": 7.5, "lamp": Vector3(0.0, 0.6, -2.5),
+		"boxes": [["Cabine", Vector3(2.0, 1.95, 4.2), Vector3(0.0, 1.45, -0.4)], ["Capot", Vector3(1.1, 0.5, 2.6), Vector3(0.0, 2.55, 0.35)],
+			["Queue", Vector3(0.4, 0.5, 4.4), Vector3(0.0, 2.1, 3.9)], ["Patins", Vector3(2.35, 0.12, 3.4), Vector3(0.0, 0.06, -0.2)]]},
+	&"ranger": {"seat": Vector3(-0.4, 0.45, -0.75), "hubs": [[0.0, 0.1]], "blades": 2, "chord": 0.36,
+		"tail": Vector3(0.2, 1.98, 5.85), "tail_radius": 0.62, "tail_blades": 2, "length": 7.2, "lamp": Vector3(0.0, 0.2, -1.6),
+		"boxes": [["Cabine", Vector3(1.8, 1.8, 3.6), Vector3(0.0, 1.35, -0.5)], ["Queue", Vector3(0.35, 0.5, 4.4), Vector3(0.0, 1.75, 3.7)],
+			["Patins", Vector3(2.15, 0.12, 2.9), Vector3(0.0, 0.06, -0.1)]]},
+	&"fenestron": {"seat": Vector3(-0.44, 0.48, -1.1), "hubs": [[0.0, 0.1]], "blades": 4, "chord": 0.3,
+		"tail": Vector3(0.0, 1.62, 5.55), "tail_radius": 0.52, "tail_blades": 9, "length": 7.8, "lamp": Vector3(0.0, 0.66, -2.6),
+		"boxes": [["Cabine", Vector3(1.95, 1.85, 4.3), Vector3(0.0, 1.4, -0.6)], ["Queue", Vector3(0.4, 0.6, 3.6), Vector3(0.0, 1.65, 3.4)],
+			["Derive", Vector3(0.3, 2.0, 1.5), Vector3(0.0, 1.85, 5.6)], ["Train", Vector3(2.1, 0.12, 3.0), Vector3(0.0, 0.06, -0.5)]]},
+	&"huey": {"seat": Vector3(-0.6, 0.55, -2.05), "hubs": [[0.0, 0.1]], "blades": 2, "chord": 0.5,
+		"tail": Vector3(0.28, 3.25, 7.75), "tail_radius": 0.85, "tail_blades": 2, "length": 10.0, "lamp": Vector3(0.0, 0.7, -3.5),
+		"boxes": [["Cabine", Vector3(2.4, 1.95, 5.2), Vector3(0.0, 1.55, -0.9)], ["Capot", Vector3(1.3, 0.6, 3.2), Vector3(0.0, 2.75, 0.6)],
+			["Queue", Vector3(0.5, 0.6, 5.0), Vector3(0.0, 2.05, 5.0)], ["Patins", Vector3(2.75, 0.12, 4.2), Vector3(0.0, 0.06, -0.35)]]},
+	&"tandem": {"seat": Vector3(-0.6, 0.95, -3.85), "hubs": [[0.0, -3.4], [1.04, 3.7]], "blades": 3, "chord": 0.46,
+		"tail": Vector3.ZERO, "tail_radius": 0.0, "tail_blades": 0, "length": 11.0, "lamp": Vector3(0.0, 0.9, -5.2),
+		"boxes": [["Cabine", Vector3(2.5, 2.4, 9.4), Vector3(0.0, 1.8, -0.2)], ["Pylone", Vector3(1.6, 1.5, 3.4), Vector3(0.0, 3.6, 3.6)],
+			["Train", Vector3(2.9, 0.12, 6.2), Vector3(0.0, 0.06, 0.0)]]},
+}
 
 static var _meshes := {}
 static var _disc_material: ShaderMaterial
 
 
+static func spec(data: VehicleData) -> Dictionary:
+	return SPECS.get(data.shape, SPECS[&"ranger"])
+
+
 ## Siège du pilote (dessus du coussin), repère de l'hélicoptère.
 static func seat(data: VehicleData) -> Vector3:
-	return Vector3(-0.4, data.ground_clearance + 0.45, -0.5)
+	return (spec(data)["seat"] as Vector3) + Vector3.UP * data.ground_clearance
 
 
-## Moyeu du rotor principal, repère de l'hélicoptère.
+## Tous les moyeux (deux pour un birotor), repère de l'hélicoptère.
+static func hubs(data: VehicleData) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for h: Array in spec(data)["hubs"]:
+		out.append(Vector3(0.0, data.rotor_height + float(h[0]), float(h[1])))
+	return out
+
+
+## Moyeu du rotor principal (le premier), repère de l'hélicoptère.
 static func hub(data: VehicleData) -> Vector3:
-	return Vector3(0.0, data.rotor_height, HUB_Z)
+	return hubs(data)[0]
 
 
-## La carrosserie (trois surfaces : couleurs, feux, vitres), partagée.
-static func build_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
-	var kit := MeshKit.new()
-	var lights := MeshKit.new()
-	var glass := MeshKit.new()
-	var floor_y := data.ground_clearance
-	var accent := data.accent_color
-	for i in range(1, STATIONS.size()):
-		var a: Array = STATIONS[i - 1]
-		var b: Array = STATIONS[i]
-		_band(kit, a, b, floor_y, -1.0, BELLY_TO, accent)
-		if i <= 2:
-			_band(kit, a, b, floor_y, BELLY_TO, GLASS_FROM, paint)
-			_band(glass, a, b, floor_y, GLASS_FROM, 9.0, GLASS)
-		else:
-			_band(kit, a, b, floor_y, BELLY_TO, 9.0, paint)
-	# Bande sous les vitres, tout autour de l'avant, et vitres de côté.
-	for side: float in [-1.0, 1.0]:
-		glass.add_box(Vector3(0.04, 0.6, 1.2), _at(side * 0.88, floor_y + 1.12, -0.05), GLASS)
-		kit.add_box(Vector3(0.04, 0.08, 1.9), _at(side * 0.9, floor_y + 0.72, 0.0), accent)
-	# Carénage du moteur, échappement, mât du rotor.
-	kit.add_box(Vector3(0.95, 0.36, 1.8), _at(0.0, floor_y + 1.9, 0.35), paint)
-	kit.add_box(Vector3(0.7, 0.2, 1.2), _at(0.0, floor_y + 2.12, 0.4), paint.darkened(0.15))
-	kit.add_cylinder(0.09, 0.09, 0.4, 6, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, floor_y + 1.95, 1.35)), TRIM)
-	kit.add_cylinder(0.09, 0.07, data.rotor_height - floor_y - 2.05, 6,
-			_at(0.0, (data.rotor_height + floor_y + 2.05) * 0.5, HUB_Z), TRIM)
-	# Poutre de queue effilée, dérive, stabilisateur.
-	var boom: Array[Vector3] = []
-	for i in 8:
-		var back := i & 4 != 0
-		var half_w := 0.08 if back else 0.2
-		var half_h := 0.09 if back else 0.22
-		var cy := floor_y + (1.38 if back else 1.05)
-		boom.append(Vector3(half_w if i & 1 else -half_w, cy + (half_h if i & 2 else -half_h), TAIL_END if back else 1.4))
-	kit.add_hexahedron(boom, paint)
-	var fin: Array[Vector3] = []
-	for i in 8:
-		var top := i & 2 != 0
-		var x := 0.04 if i & 1 else -0.04
-		var z := (TAIL_END - 0.05 if top else TAIL_END - 0.55) + (0.35 if i & 4 else 0.0)
-		fin.append(Vector3(x, floor_y + (2.15 if top else 1.25), z))
-	kit.add_hexahedron(fin, accent)
-	kit.add_box(Vector3(1.4, 0.05, 0.32), _at(0.0, floor_y + 1.32, TAIL_END - 0.8), accent)
-	# Patins : deux tubes relevés devant, deux arceaux jusqu'au ventre.
-	for side: float in [-1.0, 1.0]:
-		var x := side * 0.95
-		kit.add_box(Vector3(0.09, 0.09, 2.85), _at(x, 0.05, -0.08), SKID)
-		beam(kit, Vector3(x, 0.05, -1.5), Vector3(x, 0.24, -1.78), 0.09, SKID)
-		for z: float in [-0.85, 0.75]:
-			beam(kit, Vector3(x, 0.05, z), Vector3(side * 0.62, floor_y + 0.05, z), 0.08, SKID)
-	# Feux : phare d'atterrissage, feux de position, anticollision rouges.
-	lights.add_box(Vector3(0.24, 0.14, 0.06), _at(0.0, floor_y + 0.22, -1.62), LAMP)
-	lights.add_box(Vector3(0.08, 0.08, 0.12), _at(-0.72, floor_y + 0.32, -1.0), RED_LIGHT)
-	lights.add_box(Vector3(0.08, 0.08, 0.12), _at(0.72, floor_y + 0.32, -1.0), GREEN_LIGHT)
-	lights.add_box(Vector3(0.12, 0.1, 0.12), _at(0.0, floor_y + 2.2, TAIL_END + 0.25), RED_LIGHT)
-	lights.add_box(Vector3(0.16, 0.08, 0.16), _at(0.0, floor_y - 0.02, 0.3), RED_LIGHT)
-	var mesh := kit.commit(MeshKit.vertex_color_material(0.45))
-	mesh = lights.commit(MeshKit.vertex_color_material(0.4, true), mesh)
-	return glass.commit(VehicleModel.glass_material(), mesh)
+## Milieu des rotors (z) : le centre de l'aire où il se pose.
+static func rotor_middle(data: VehicleData) -> float:
+	var sum := 0.0
+	var all := hubs(data)
+	for h in all:
+		sum += h.z
+	return sum / all.size()
 
 
-## Rotor principal : moyeu et pales (dans le plan horizontal, autour de Y).
+## Rotor de queue (Vector3.ZERO s'il n'y en a pas).
+static func tail_rotor(data: VehicleData) -> Vector3:
+	return spec(data)["tail"]
+
+
+static func has_tail_rotor(data: VehicleData) -> bool:
+	return float(spec(data)["tail_radius"]) > 0.0
+
+
+## Rotor principal : moyeu, attaches et pales galbées (plan horizontal, autour
+## de Y ; elles tournent dans le sens direct, bord d'attaque épais).
 static func rotor_mesh(data: VehicleData) -> ArrayMesh:
-	var key := "rotor/%.2f" % data.rotor_radius
+	var s := spec(data)
+	var blades: int = s["blades"]
+	var chord: float = s["chord"]
+	var r := data.rotor_radius
+	var key := "rotor/%d/%.2f/%.2f" % [blades, chord, r]
 	if not _meshes.has(key):
 		var kit := MeshKit.new()
-		var r := data.rotor_radius
-		kit.add_cylinder(0.2, 0.16, 0.22, 8, Transform3D.IDENTITY, TRIM)
-		for i in BLADES:
-			var b := Basis(Vector3.UP, TAU * i / BLADES)
-			kit.add_box(Vector3(0.26, 0.04, r - 0.35), Transform3D(b, b * Vector3(0.0, 0.0, (r + 0.15) * 0.5 - 0.15)), BLADE)
-			kit.add_box(Vector3(0.27, 0.045, 0.3), Transform3D(b, b * Vector3(0.0, 0.0, r - 0.2)), TIP)
+		kit.add_cylinder(0.24, 0.17, 0.14, 10, Transform3D.IDENTITY, TRIM)
+		kit.add_cylinder(0.12, 0.06, 0.16, 8, _at(0.0, 0.14, 0.0), TRIM.lightened(0.2))
+		for i in blades:
+			var b := Basis(Vector3.UP, TAU * i / blades)
+			# Attache et bras, biellette de pas.
+			kit.add_box(Vector3(0.12, 0.09, 0.62), Transform3D(b, b * Vector3(0.0, 0.02, 0.4)), TRIM)
+			kit.add_box(Vector3(chord * 0.7, 0.07, 0.2), Transform3D(b, b * Vector3(0.0, 0.02, 0.68)), TRIM.darkened(0.3))
+			_blade(kit, b, chord, 0.72, r * 0.9, BLADE)
+			_blade(kit, b, chord, r * 0.9, r * 0.95, TIP_BAND)
+			_blade(kit, b, chord, r * 0.95, r, TIP)
+		if blades == 2:
+			# Barre stabilisatrice à masselottes, en travers des pales.
+			for side: float in [-1.0, 1.0]:
+				kit.add_box(Vector3(1.05, 0.03, 0.03), _at(side * 0.55, 0.12, 0.0), TRIM.lightened(0.2))
+				kit.add_box(Vector3(0.2, 0.08, 0.08), _at(side * 1.1, 0.12, 0.0), TRIM.darkened(0.3))
 		_meshes[key] = kit.commit(MeshKit.vertex_color_material(0.5, false, true))
 	return _meshes[key]
+
+
+## Un morceau de pale entre deux rayons : épaisse au bord d'attaque, fine
+## derrière, un peu vrillée et qui ploie vers le bas en s'éloignant du moyeu.
+static func _blade(kit: MeshKit, b: Basis, chord: float, from: float, to: float, color: Color) -> void:
+	var p: Array[Vector3] = []
+	for i in 8:
+		var z := to if i & 4 else from
+		var x := chord * (0.34 if i & 1 else -0.66)
+		var thick := 0.028 if i & 1 else 0.008
+		var droop := -0.004 * z * z
+		var twist := x * lerpf(0.16, 0.05, z / maxf(to, 0.1))
+		p.append(b * Vector3(x, droop + twist + (thick if i & 2 else -thick), z))
+	kit.add_hexahedron(p, color)
 
 
 ## Disque du rotor lancé : translucide, vu de dessus et de dessous.
@@ -152,55 +159,23 @@ static func disc_material() -> ShaderMaterial:
 	return _disc_material
 
 
-## Rotor de queue : deux pales dans le plan Y-Z (il tourne autour de X).
-static func tail_rotor_mesh() -> ArrayMesh:
-	if not _meshes.has("queue"):
+## Rotor de queue : pales dans le plan Y-Z (il tourne autour de X).
+static func tail_rotor_mesh(data: VehicleData) -> ArrayMesh:
+	var s := spec(data)
+	var r: float = s["tail_radius"]
+	var blades: int = s["tail_blades"]
+	var key := "queue/%d/%.2f" % [blades, r]
+	if not _meshes.has(key):
 		var kit := MeshKit.new()
-		kit.add_box(Vector3(0.04, TAIL_ROTOR_RADIUS * 2.0, 0.12), Transform3D.IDENTITY, BLADE)
-		kit.add_box(Vector3(0.1, 0.12, 0.12), Transform3D.IDENTITY, TRIM)
-		_meshes["queue"] = kit.commit(MeshKit.vertex_color_material(0.5, false, true))
-	return _meshes["queue"]
-
-
-## Un morceau de cabine entre deux couples, coupé entre les hauteurs `y0` et
-## `y1` (au-dessus du plancher `floor_y`).
-static func _band(kit: MeshKit, a: Array, b: Array, floor_y: float, y0: float, y1: float, color: Color) -> void:
-	var sa := _cut(a, y0, y1)
-	var sb := _cut(b, y0, y1)
-	var p: Array[Vector3] = []
-	for i in 8:
-		var s: Array = sb if i & 4 else sa
-		var top := i & 2 != 0
-		var half: float = s[1] if top else s[0]
-		var y: float = s[3] if top else s[2]
-		p.append(Vector3(half if i & 1 else -half, floor_y + y, float(s[4])))
-	kit.add_hexahedron(p, color)
-
-
-## Section d'un couple entre deux hauteurs (bornées au couple : une section
-## plate là où il n'y est pas, la cabine s'effile) : [demi-largeur en bas,
-## en haut, bas, haut, z].
-static func _cut(station: Array, y0: float, y1: float) -> Array:
-	var lo := clampf(y0, float(station[3]), float(station[4]))
-	var hi := clampf(y1, float(station[3]), float(station[4]))
-	return [_half_width(station, lo), _half_width(station, hi), lo, hi, station[0]]
-
-
-static func _half_width(station: Array, y: float) -> float:
-	var t := inverse_lerp(float(station[3]), float(station[4]), y)
-	return lerpf(float(station[1]), float(station[2]), clampf(t, 0.0, 1.0))
-
-
-## Une poutre de section carrée de `a` à `b` (aussi pour PlaneModel).
-static func beam(kit: MeshKit, a: Vector3, b: Vector3, thick: float, color: Color) -> void:
-	var dir := b - a
-	var length := dir.length()
-	if length < 0.001:
-		return
-	var y := dir / length
-	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(y)
-	kit.add_box(Vector3(thick, length, thick), Transform3D(Basis(x, y, z), (a + b) * 0.5), color)
+		kit.add_box(Vector3(0.1, 0.14, 0.14), Transform3D.IDENTITY, TRIM)
+		var chord := 0.15 if blades <= 3 else 0.09
+		for i in blades:
+			var b := Basis(Vector3.RIGHT, TAU * i / blades)
+			var pitch := Basis(Vector3.UP, 0.3)
+			kit.add_box(Vector3(0.025, r * 0.86, chord), Transform3D(b * pitch, b * Vector3(0.0, r * 0.43, 0.0)), BLADE)
+			kit.add_box(Vector3(0.027, r * 0.14, chord), Transform3D(b * pitch, b * Vector3(0.0, r * 0.93, 0.0)), TIP)
+		_meshes[key] = kit.commit(MeshKit.vertex_color_material(0.5, false, true))
+	return _meshes[key]
 
 
 static func _at(x: float, y: float, z: float) -> Transform3D:

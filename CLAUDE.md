@@ -61,7 +61,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `villa` (portail d'une villa à piscine), `pavillon` (flamants sur la pelouse), `echelle`
   (dans l'eau, au pied d'une échelle de quai), `location` (stand des jet-skis), `bateau`
   (à côté d'un bateau amarré), `helistation` (à côté de l'hélicoptère d'une aire), `avion`
-  (à côté d'une avionnette de l'aérodrome), `echelle_toit` (au pied de l'échelle du toit de l'hôpital), le décor des rues (`etal`,
+  (à côté d'une avionnette de l'aérodrome), le nom d'un appareil de `map.aircraft_spots`
+  (`abeja`, `camello`, `flecha_dorada`, `mastin_loco`, `murcielago`, `pato_borracho`), `echelle_toit` (au pied de l'échelle du toit de l'hôpital), le décor des rues (`etal`,
   `terrasse`, `kiosque`, `linge`, `cales`, `caisses_poisson`...), `service` (dans la rue devant un
   bâtiment public, `--near=service,24`)), `--boat=<fichier>` (à bord d'un
   bateau de `data/boats`, dans l'eau la plus proche), `--large` (en jet-ski à côté du bateau au
@@ -278,6 +279,18 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `EngineSynth`. Joueur : `Player._pilot` (un joystick : direction et gaz = poussée ; deux :
   gauche gaz et palonnier, droit manche) ; caméra `plane_distance`... ; HUD : « DÉCROCHAGE »
   (`Hud.air_speedo_text`).
+- Refonte des aéronefs (v1.9) : chaque appareil a sa cellule Blender
+  (`models/sources/aircraft.py`, coques découpées `Skin`, une fonction par silhouette) choisie
+  par `VehicleData.shape` ; ce dont le jeu a besoin (siège, moyeux, hélices, roues, centre de
+  gravité, collisions, phare) est dans `HeliModel.SPECS` et `PlaneModel.SPECS`, **à garder
+  d'accord avec le script Blender** (`test_models.gd` compare). Pas de repli procédural.
+  Rotors : `HeliModel.hubs` (deux pour le birotor), `has_tail_rotor`. Avions : `wheels`
+  (roulette de queue : braque à l'envers, assis sur la queue : `parked_transform`), `props`
+  (aucune pour le jet, `JetSynth`). Hydravion : `Seaplane` (hérite d'`Airplane`,
+  `_ground_under` sur la houle, `moor()`, `has_floats()` ; `Player.boat_near` le trouve
+  aussi). Places en plus : `Helipads._more_spots` → `map.aircraft_spots`, lues par
+  `AircraftSpots`. Une coque découpée passe par `AirKit.oriented` (sinon le recalcul des
+  normales y fait des trous).
 - Quartiers simplifiés vus de loin (J7) : `FarDistricts` (`IslandBuilder.far`, nœud
   « Lointain ») : par carré de 2 × 2 morceaux, un sol à mailles de 16 m (rubans des routes
   posés dessus, jupes sur les bords) et une copie de ses immeubles (même boîte, même

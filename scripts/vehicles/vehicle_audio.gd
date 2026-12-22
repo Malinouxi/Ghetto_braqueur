@@ -46,7 +46,7 @@ func _ready() -> void:
 			# Le moteur et l'hélice, à l'avant ; on l'entend de loin.
 			unit_size = 16.0
 			max_distance = 120.0
-			position = PlaneModel.PROP_HUB
+			position = PlaneModel.engine_position(_vehicle.data)
 		_vehicle.driver_changed.connect(_on_driver_changed)
 
 

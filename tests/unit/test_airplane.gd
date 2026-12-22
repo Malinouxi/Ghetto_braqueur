@@ -75,20 +75,20 @@ func test_catalog_model_and_airfield() -> void:
 		planes += 1
 		assert_true(data.is_aircraft() and not data.is_heli() and not data.is_boat(), "%s : un avion" % data.display_name)
 		assert_true(VehicleCatalog.instantiate(data) is Airplane, "%s : un Airplane" % data.display_name)
-		assert_true(data.stall_speed_kmh > 50.0 and data.stall_speed_kmh < data.top_speed_kmh * 0.5,
+		assert_true(data.stall_speed_kmh > 45.0 and data.stall_speed_kmh < data.top_speed_kmh * 0.5,
 				"%s : décroche bien en dessous de sa vitesse de pointe" % data.display_name)
 		var seat := TrafficCar.seat_position(data)
 		assert_between(seat.y, data.ground_clearance - 0.3, data.ground_clearance + data.body_size.y,
 				"%s : assise dans la cabine" % data.display_name)
 		assert_true(path in VehicleCatalog.debug_paths(), "%s au menu de debug" % data.display_name)
-	assert_eq(planes, 3, "trois avionnettes")
+	assert_eq(planes, 8, "huit avions")
 	var flyable := 0
 	for spec: Array in Docks.PLANES:
 		if spec.size() > 4:
 			flyable += 1
 			assert_true(VehicleCatalog.aircraft(spec[4]) != null and VehicleCatalog.aircraft(spec[4]).is_plane(),
 					"%s : un avion du catalogue" % spec[4])
-	assert_eq(flyable, 3, "les trois avionnettes de l'aérodrome se pilotent")
+	assert_eq(flyable, Docks.PLANES.size(), "tous les avions de l'aire se pilotent")
 
 
 func test_parked_plane_rests_on_its_wheels_and_sleeps() -> void:
@@ -195,13 +195,19 @@ func test_planes_take_off_from_their_spots() -> void:
 	add_node(builder.root)
 	await builder.build(tree)
 	await physics_frames(2)
+	# Ceux de l'aire du sud, puis le jet et le biplan au nord de la piste.
+	var starts: Array[Dictionary] = []
 	for spot: Dictionary in map.airfield["planes"]:
-		if not spot.has("plane"):
-			continue
+		starts.append({"position": spot["position"], "yaw": spot["yaw"], "plane": spot["plane"]})
+	for spot: Dictionary in map.aircraft_spots:
+		if Vector2(spot["position"].x + 1000.0, spot["position"].z + 990.0).length() < 80.0 and VehicleCatalog.aircraft(spot["file"]).is_plane():
+			starts.append({"position": spot["position"], "yaw": spot["yaw"], "plane": spot["file"]})
+	assert_eq(starts.size(), 6, "six avions à l'aérodrome")
+	for spot in starts:
 		for dir: Vector3 in [Vector3.LEFT, Vector3.RIGHT]:
 			var plane := Airplane.create_plane(VehicleCatalog.aircraft(spot["plane"]))
 			var at: Vector3 = spot["position"]
-			plane.transform = Transform3D(Basis(Vector3.UP, spot["yaw"]), at + Vector3(0, 0.05, 0))
+			plane.transform = PlaneModel.parked_transform(plane.data, at, spot["yaw"])
 			add_node(plane)
 			var pilot := Node.new()
 			add_node(pilot)

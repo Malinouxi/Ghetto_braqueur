@@ -153,10 +153,10 @@ static func _build_body_mesh(data: VehicleData, paint: Color) -> ArrayMesh:
 		return glass.commit(glass_material(), blender_mesh)
 	if data.is_boat():
 		return BoatModel.build_mesh(data, paint)
-	if data.is_heli():
-		return HeliModel.build_mesh(data, paint)
-	if data.is_plane():
-		return PlaneModel.build_mesh(data, paint)
+	if data.is_aircraft():
+		# Pas de repli : leur cellule n'existe que dans Blender (aircraft.py).
+		push_warning("Pas de modèle pour l'aéronef %s" % data.display_name)
+		return ArrayMesh.new()
 	match data.body_style:
 		&"moto":
 			return _build_moto_mesh(data, paint)

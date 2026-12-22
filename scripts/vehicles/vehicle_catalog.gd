@@ -80,7 +80,7 @@ static func is_car(data: VehicleData) -> bool:
 	return data.body_style in [&"sedan", &"wagon", &"sport", &"offroad", &"taxi"]
 
 
-## Aéronefs (J7) : les hélicoptères des hélistations.
+## Aéronefs (J7) : hélicoptères et avions.
 const AIR_PATHS: Array[String] = [
 	"res://data/aircraft/colibri.tres",
 	"res://data/aircraft/angel_urgencias.tres",
@@ -89,6 +89,15 @@ const AIR_PATHS: Array[String] = [
 	"res://data/aircraft/tucan.tres",
 	"res://data/aircraft/pelicano.tres",
 	"res://data/aircraft/halcon_policia.tres",
+	# Refonte des aéronefs : l'hélico de la base, le birotor, le biplan, le
+	# bimoteur, le jet, l'hydravion et l'ULM.
+	"res://data/aircraft/mastin_loco.tres",
+	"res://data/aircraft/camello.tres",
+	"res://data/aircraft/abeja.tres",
+	"res://data/aircraft/abuela.tres",
+	"res://data/aircraft/flecha_dorada.tres",
+	"res://data/aircraft/pato_borracho.tres",
+	"res://data/aircraft/murcielago.tres",
 ]
 
 
@@ -134,6 +143,8 @@ static func instantiate(data: VehicleData) -> Vehicle:
 		return Boat.create_boat(data)
 	if data.is_heli():
 		return Helicopter.create_heli(data)
+	if data.has_floats():
+		return Seaplane.create_seaplane(data)
 	if data.is_plane():
 		return Airplane.create_plane(data)
 	return Vehicle.create(data)

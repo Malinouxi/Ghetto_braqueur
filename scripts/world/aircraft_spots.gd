@@ -27,7 +27,8 @@ var held := {}
 var _frame := 0
 
 
-## Les places d'un plan : hélistations, puis avionnettes de l'aérodrome.
+## Les places d'un plan : hélistations, avionnettes de l'aérodrome, puis les
+## autres (IslandMap.aircraft_spots).
 static func spots_of(island: IslandMap) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pad: Dictionary in island.helipads:
@@ -37,8 +38,20 @@ static func spots_of(island: IslandMap) -> Array[Dictionary]:
 			if plane.has("plane"):
 				var at: Vector3 = plane["position"]
 				out.append({"position": at, "file": plane["plane"],
-						"transform": Transform3D(Basis(Vector3.UP, float(plane["yaw"])), at + Vector3.UP * 0.05)})
+						"transform": rest_transform(VehicleCatalog.aircraft(plane["plane"]), at, float(plane["yaw"]))})
+	for spot: Dictionary in island.aircraft_spots:
+		out.append({"position": spot["position"], "file": spot["file"], "afloat": spot.get("afloat", false),
+				"transform": rest_transform(VehicleCatalog.aircraft(spot["file"]), spot["position"], float(spot["yaw"]))})
 	return out
+
+
+## Posé en `at`, au cap `yaw` : un hélicoptère centré sur son rotor, un avion
+## sur ses roues (sur sa queue s'il a la roulette derrière).
+static func rest_transform(data: VehicleData, at: Vector3, yaw: float) -> Transform3D:
+	if data.is_plane():
+		return PlaneModel.parked_transform(data, at, yaw)
+	var basis := Basis(Vector3.UP, yaw)
+	return Transform3D(basis, at - basis * Vector3(0.0, 0.0, HeliModel.rotor_middle(data)) + Vector3.UP * 0.05)
 
 
 func _ready() -> void:
@@ -59,6 +72,8 @@ func _spawn(index: int) -> void:
 	craft.transform = spot["transform"]
 	craft.set_meta(&"spot", index)
 	add_child(craft)
+	if spot.get("afloat", false) and craft is Seaplane:
+		(craft as Seaplane).moor()
 	crafts[index] = craft
 	_ids[index] = craft.get_instance_id()
 

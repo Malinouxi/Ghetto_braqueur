@@ -27,3 +27,4 @@ max_accel = 3.8
 stall_speed_kmh = 80.0
 wingspan = 11.0
 accent_color = Color(0.8, 0.12, 0.1, 1)
+shape = &"aile_haute"

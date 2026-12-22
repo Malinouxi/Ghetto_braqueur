@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="VehicleData" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "El Camello"
+wealth_tier = 2
+body_style = &"heli"
+body_color = Color(0.86, 0.68, 0.42, 1)
+livery = true
+body_size = Vector3(2.8, 2.45, 10.0)
+ground_clearance = 0.55
+cabin_size = Vector3(0, 0, 0)
+cabin_offset_z = 0.0
+mass = 5200.0
+center_of_mass_height = 1.2
+power_kw = 300.0
+top_speed_kmh = 185.0
+idle_rpm = 400.0
+redline_rpm = 1000.0
+cylinders = 5
+turn_rate = 1.0
+accent_color = Color(0.5, 0.16, 0.1, 1)
+shape = &"tandem"
+climb_rate = 7.0
+max_tilt = 0.3
+rotor_radius = 4.7
+rotor_height = 3.75

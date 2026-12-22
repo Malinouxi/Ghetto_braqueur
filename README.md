@@ -443,7 +443,7 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
 - **Liste d'export** de Don Chatarra (panneau sur le quai) : trois modèles par jour ; s'arrêter
   avec l'un d'eux sur l'emplacement « EXPORT » rapporte la moitié de sa valeur (selon l'état),
   plus 500 $ pour les trois. Un message prévient quand on monte dans un modèle de la liste.
-- **Aérodrome** : trois avionnettes pilotables et le bimoteur « Air Ghetto » garés, tour de
+- **Aérodrome** : six avions et deux hélicoptères pilotables garés de part et d'autre de la piste, tour de
   contrôle allumée la nuit, manche à air, balises, mécanos, hélistation.
 - **Grande Plage** : promenade en planches de 1,4 km (lampadaires, bancs, palmiers), six
   postes de maîtres-nageurs avec leur sauveteur, quatre paillotes (Chez Pepito, El Mojito
@@ -489,8 +489,12 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   l'hôpital (échelle sur la façade), **Il Padrino** sur *La Dolce Mafia*. Un joystick (il va où on le pousse et se
   tourne tout seul), boutons **Monter** et **Descendre** ; se pose partout, même sur l'eau.
   Les pales tuent et cassent : gare aux arbres et aux immeubles. « Sortir » en vol : on tombe.
-- **Avions** : trois avionnettes à l'aérodrome (**Gaviota 152**, **Tucán Turbo**, **Pelícano
-  Lento**) : gaz au joystick,
+  Et aussi **El Camello**, le gros birotor cargo, à l'aérodrome, et **Mastín Loco**, portes
+  ouvertes, dans la cour de la base militaire (les soldats ne le prêtent pas).
+- **Avions** : à l'aérodrome **Gaviota 152**, **Tucán Turbo**, **Pelícano Lento**, le biplan
+  **La Abeja**, le bimoteur **La Abuela del Aire** et le jet **Flecha Dorada** (380 km/h) ;
+  l'hydravion **Pato Borracho** au bout d'un ponton de la marina (il décolle et se pose sur
+  l'eau) ; l'ULM **El Murciélago** sur la Grande Plage. Gaz au joystick,
   décollage sur la piste, virages penchés, **décrochage** trop lent (le nez tombe),
   atterrissage dur ou crash. Toute l'île se voit du ciel ; au bord de la carte, des
   turbulences ramènent vers l'île. Deux joysticks en option dans le menu Debug.

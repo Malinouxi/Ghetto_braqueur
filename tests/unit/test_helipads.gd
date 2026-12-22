@@ -67,7 +67,7 @@ func test_hospital_pad_is_on_the_roof() -> void:
 	assert_true(absf(hub.x) + data.rotor_radius < size.x * 0.5 + 0.2, "le rotor ne dépasse pas sur les côtés")
 	assert_true(hub.z - data.rotor_radius > fz - 0.3 and hub.z + data.rotor_radius < size.z * 0.5 + 0.3,
 			"ni devant ni derrière (%.1f, %.1f)" % [hub.z - data.rotor_radius, hub.z + data.rotor_radius])
-	var tail := to_local * (heli * Helicopter.tail_rotor_position(data))
+	var tail := to_local * (heli * HeliModel.tail_rotor(data))
 	assert_true(absf(tail.x) < size.x * 0.5 and tail.z > fz and tail.z < size.z * 0.5, "la queue est au-dessus du toit")
 
 
