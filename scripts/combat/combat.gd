@@ -37,6 +37,8 @@ const AIM_HOLD := 0.9
 ## Hauteur d'où partent les balles (la poitrine), au-dessus des pieds (m).
 const CHEST := 1.35
 ## Ce qui arrête une balle : décor, véhicules (les personnes sont testées à part).
+## Balle qui compte double contre le mobilier (dégâts).
+const HEAVY_BULLET := 45.0
 const SHOT_MASK := 1 | Vehicle.LAYER_VEHICLES | Vehicle.LAYER_TRAFFIC
 const SWING_TIME := 0.32
 ## Le coup porte à ce moment du geste (s après le début).
@@ -680,6 +682,8 @@ func _shoot(eye: Vector3, dir: Vector3, w: WeaponData, muzzle: Vector3) -> void:
 			Sparks.burst(stop, hit["normal"], 8)
 		if v and v.driver is TrafficCar:
 			(v.driver as TrafficCar).panic(player.global_position)
+	if victim == null and Breakables.current:
+		Breakables.current.bullet_line(eye, stop, player, 2 if w.damage >= HEAVY_BULLET else 1)
 	_fx.tracer(muzzle, stop)
 
 
@@ -752,6 +756,12 @@ func _melee_hit(w: WeaponData) -> void:
 			best = t
 	var hand := origin + Vector3.UP * 1.3 + forward * 0.6
 	if best == null:
+		# Personne : le mobilier prend (les poings font moitié moins).
+		var power := 1 if w.id == Arsenal.FISTS else 2
+		if Breakables.current and Breakables.current.strike(origin, forward, w.reach + 0.2, player, power):
+			_fx.play(w.sound, hand)
+			SlowMotion.hit_stop(MELEE_STOP_MS)
+			return
 		_fx.play(&"coup_dans_le_vide", hand, -4.0)
 		return
 	var at: Vector3 = best.call(&"aim_point")

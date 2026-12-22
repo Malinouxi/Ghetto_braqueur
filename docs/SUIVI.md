@@ -33,11 +33,46 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours d'après la 1.9 (police, magasins, appareils de fuite, intérieurs) | ✅ terminé (4 étapes, dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Conduite revue (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Relief (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
+| Rues vivantes (palmiers, mobilier, casse ; demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 3 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Relief : côte découpée, collines, grotte, pont et sauts de falaise ».
-953 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
+Dernier commit : « Rues vivantes : palmiers, mobilier et casse ».
+968 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
+
+## Rues vivantes (22 décembre 2026)
+
+Demande du joueur : revoir les palmiers et le mobilier urbain, en ajouter, tout rendre
+destructible, et ne plus pouvoir monter dans un véhicule qui a explosé. Ses choix : low-poly
+détaillé ; les quatre familles d'objets ; tout casse, en voiture et avec les armes ; un palmier
+« tombe pour de bon ».
+
+- **Palmiers** : quatre espèces selon le quartier (cocotier penché, palmier royal, palmier
+  éventail, dattier), palmes qui bougent au vent, version simple au-delà de 150 m.
+- **Mobilier** : matières (bois, métal, rouille, pierre, feuillage), modèles par quartier pour
+  les lampadaires, bancs et poubelles ; 24 objets nouveaux, environ 3 600 exemplaires.
+- **Casse** : tout le mobilier, sauf les poteaux électriques (leurs fils), les perrons et les
+  rampes des ruelles (elles servent à sauter). Petits objets : balles et coups aussi ; ils
+  s'envolent. Fûts rouges : ils explosent, en chaîne. Parcmètres, distributeurs et cabines
+  lâchent des pièces.
+- **Palmier abattu** : à partir d'environ 40 km/h en berline (moins en camion, plus à moto) ; il
+  écrase passants et voitures, lâche ses noix de coco, reste couché, repousse au loin.
+- **Véhicule explosé** : on n'y monte plus ; si elle est dedans, elle est éjectée.
+- Corrigé au passage : le petit mobilier disparaissait parfois à côté d'elle (distance
+  d'affichage mesurée au centre de morceaux de 256 m ; ils font maintenant 128 m).
+
+À tester sur le téléphone :
+1. Fluidité au centre-ville, à la plage et dans Les Hauts : comme avant ?
+2. Les palmiers : la plage, Les Hauts, le ghetto. Plus beaux ? Les palmes bougent ?
+3. Foncer dans un palmier à 30 km/h (il tient), puis à 70 (il tombe). La chute, le bruit ?
+4. Un palmier sur une voiture ou un passant.
+5. Rouler sur un trottoir du centre-ville : parcmètres, bornes, journaux qui volent.
+6. Tirer et taper à la batte sur les poubelles, distributeurs, glacières.
+7. Au port, tirer sur les fûts rouges (de loin).
+8. La plage : cabines rayées, douches, longues-vues, transats, vélos.
+9. Le ghetto la nuit : les braseros.
+10. Faire exploser une voiture : plus moyen d'y monter.
+11. Y a-t-il trop d'objets quelque part, ou un objet mal placé (devant une porte...) ?
 
 ## Relief (22 décembre 2026)
 

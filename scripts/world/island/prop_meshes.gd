@@ -3,15 +3,24 @@ extends RefCounted
 ## Maillages low-poly du mobilier urbain et de la plage (un par type, mis en
 ## cache). Origine au sol, devant (côté rue) vers -Z.
 
-const METAL := Color(0.42, 0.44, 0.47)
-const DARK := Color(0.12, 0.12, 0.14)
-const WOOD := Color(0.55, 0.36, 0.2)
-const GLASS := Color(0.42, 0.58, 0.68)
+## Matière d'un sommet, dans l'alpha de sa couleur (`shaders/prop.gdshader`) :
+## 1 peinture ou plastique, puis bois, métal, pierre, feuillage, lisse (vitre, tissu).
+const TAG_WOOD := 0.9
+const TAG_METAL := 0.8
+const TAG_STONE := 0.7
+const TAG_LEAF := 0.6
+const TAG_SMOOTH := 0.5
+const SHADER := preload("res://shaders/prop.gdshader")
+
+const METAL := Color(0.42, 0.44, 0.47, TAG_METAL)
+const DARK := Color(0.12, 0.12, 0.14, TAG_METAL)
+const WOOD := Color(0.55, 0.36, 0.2, TAG_WOOD)
+const GLASS := Color(0.42, 0.58, 0.68, TAG_SMOOTH)
 const LAMP := Color(1.0, 0.86, 0.6)
 const PHONE_BLUE := Color(0.15, 0.3, 0.72)
 const BUS_YELLOW := Color(1.0, 0.8, 0.12)
 const SIGNAL_YELLOW := Color(0.92, 0.72, 0.1)
-const POLE_WOOD := Color(0.33, 0.24, 0.16)
+const POLE_WOOD := Color(0.33, 0.24, 0.16, TAG_WOOD)
 ## Lampes des feux (voir shaders/traffic_light.gdshader : la couleur dit la lampe).
 const LAMP_RED := Color(1.0, 0.1, 0.05)
 const LAMP_AMBER := Color(1.0, 0.6, 0.05)
@@ -33,6 +42,7 @@ const TOWELS := [
 
 static var _cache := {}
 static var _laundry: ShaderMaterial
+static var _material: ShaderMaterial
 const LAUNDRY_SHADER := preload("res://shaders/laundry.gdshader")
 ## Ruelles (jalon « Monde ») : benne à ordures (largeur, hauteur, profondeur),
 ## rampe de planches (largeur, hauteur de la lèvre, longueur), couleurs des bennes.
@@ -46,6 +56,31 @@ const WORKS_RED := Color(0.85, 0.1, 0.08)
 const WORKS_WHITE := Color(0.95, 0.94, 0.9)
 
 
+## Matériau commun du mobilier : matières et usure.
+static func material() -> ShaderMaterial:
+	if _material == null:
+		_material = ShaderMaterial.new()
+		_material.shader = SHADER
+	return _material
+
+
+## Modèle ou coloris du `i`-ème objet de l'île : au hasard, sauf les objets
+## dont le modèle dépend du quartier (un seul par quartier : pas d'appel de
+## dessin en plus).
+static func variant_for(prop: IslandMap.Prop, i: int, zone: ZoneData) -> int:
+	match prop.kind:
+		&"lampadaire":
+			return 2 if zone and zone.id == &"centre" else StreetMeshes.district_variant(zone.id if zone else &"")
+		&"banc", &"poubelle":
+			return 2 if zone and zone.id in [&"ghetto", &"port"] else StreetMeshes.district_variant(zone.id if zone else &"")
+	return (i * 7919) % variants(prop.kind)
+
+
+## Son modèle dépend-il du quartier ?
+static func by_district(kind: StringName) -> bool:
+	return kind == &"lampadaire" or kind == &"banc" or kind == &"poubelle"
+
+
 ## Maillage d'un type d'objet (`variant` : coloris des serviettes et parasols).
 static func mesh(kind: StringName, variant := 0) -> ArrayMesh:
 	var key := "%s/%d" % [kind, variant]
@@ -55,10 +90,10 @@ static func mesh(kind: StringName, variant := 0) -> ArrayMesh:
 
 
 ## Le même objet cassé (lampes éteintes, sans matériau à part) : feu plié.
-static func dead_mesh(kind: StringName) -> ArrayMesh:
-	var key := "%s/mort" % kind
+static func dead_mesh(kind: StringName, variant := 0) -> ArrayMesh:
+	var key := "%s/%d/mort" % [kind, variant]
 	if not _cache.has(key):
-		_cache[key] = _build(kind, 0, true)
+		_cache[key] = _build(kind, variant, true)
 	return _cache[key]
 
 
@@ -68,13 +103,27 @@ static func variants(kind: StringName) -> int:
 		return TOWELS.size()
 	if kind == &"terrasse" or kind == &"cales" or kind == &"linge" or kind == &"benne":
 		return 3
+	if kind == &"lampadaire" or kind == &"banc" or kind == &"poubelle":
+		return 3
+	if StreetMeshes.has(kind):
+		return StreetMeshes.VARIANTS.get(kind, 1)
 	# Un poteau sur trois porte un transformateur.
 	return 3 if kind == &"poteau" else 1
 
 
 ## Forme de collision (ou null : on passe à travers) et son centre local.
 static func collision(kind: StringName) -> Array:
+	if StreetMeshes.has(kind):
+		var size: Vector3 = StreetMeshes.SOLID[kind]
+		var box := BoxShape3D.new()
+		box.size = size
+		return [box, Vector3(0, size.y * 0.5, 0)]
 	match kind:
+		&"poubelle":
+			var c := CylinderShape3D.new()
+			c.radius = 0.28
+			c.height = 1.0
+			return [c, Vector3(0, 0.5, 0)]
 		&"lampadaire", &"feu":
 			var c := CylinderShape3D.new()
 			c.radius = 0.12
@@ -156,6 +205,27 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 	# Lampes éteintes : avec le reste, assombries.
 	var lamps := MeshKit.new() if not dead else kit
 	var cloth := MeshKit.new()
+	if StreetMeshes.has(kind):
+		StreetMeshes.build(kind, variant, kit, glow)
+	elif variant > 0 and kind == &"lampadaire":
+		StreetMeshes.lamppost(kit, glow, variant)
+	elif variant > 0 and kind == &"banc":
+		StreetMeshes.bench(kit, variant)
+	elif variant > 0 and kind == &"poubelle":
+		StreetMeshes.bin(kit, variant)
+	else:
+		_build_kind(kind, variant, dead, kit, glow, lamps, cloth)
+	var result := kit.commit(material())
+	if not cloth.is_empty():
+		result = cloth.commit(laundry_material(), result)
+	if not glow.is_empty():
+		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)
+	if not dead and not lamps.is_empty():
+		result = lamps.commit(TrafficSignals.lamp_material(), result)
+	return result
+
+
+static func _build_kind(kind: StringName, variant: int, dead: bool, kit: MeshKit, glow: MeshKit, lamps: MeshKit, cloth: MeshKit) -> void:
 	match kind:
 		&"feu":
 			# Mât au bord du trottoir, potence au-dessus de la voie (-Z), feux
@@ -398,14 +468,6 @@ static func _build(kind: StringName, variant: int, dead := false) -> ArrayMesh:
 			for z: float in [-0.6, 0.45]:
 				kit.add_box(Vector3(1.81, 0.45, 0.02), _at(0, 0.5, z), char_c)
 			kit.add_box(Vector3(1.0, 0.02, 1.2), _at(0.1, 0.785, -1.4), char_c)
-	var result := kit.commit(MeshKit.vertex_color_material(0.75))
-	if not cloth.is_empty():
-		result = cloth.commit(laundry_material(), result)
-	if not glow.is_empty():
-		result = glow.commit(MeshKit.vertex_color_material(0.4, true), result)
-	if not dead and not lamps.is_empty():
-		result = lamps.commit(TrafficSignals.lamp_material(), result)
-	return result
 
 
 ## Tête de feu tricolore jaune, lampes vers -X (rouge en haut), centrée sur `at`.

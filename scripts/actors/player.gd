@@ -323,6 +323,9 @@ func facing() -> Vector3:
 # --- Véhicules -----------------------------------------------------------------
 
 func enter_vehicle(target: Vehicle) -> void:
+	# Une carcasse qui a sauté : il n'y a plus de siège.
+	if target.exploded:
+		return
 	# Quelqu'un au volant (ou à la barre) : on le sort (sans ménagement).
 	var npc := target.driver
 	if npc and npc != self and npc.has_method(&"carjacked"):
@@ -488,6 +491,18 @@ func thrown_off(from: Vehicle, velocity: Vector3, impact: float) -> void:
 	if not _dead:
 		var lines := CRASH_MESSAGES if from is Aircraft else THROWN_MESSAGES
 		EventBus.toast_requested.emit(lines[_rng.randi() % lines.size()])
+
+
+## Le véhicule explose avec elle dedans : éjectée par la portière (les dégâts
+## viennent du souffle, voir Explosion).
+func blown_out(from: Vehicle) -> void:
+	if vehicle != from:
+		return
+	exit_vehicle()
+	var out := global_position - from.global_position
+	out.y = 0.0
+	out = out.normalized() if out.length_squared() > 0.01 else -from.global_basis.x
+	knock_down(from.linear_velocity * 0.5 + out * 4.0 + Vector3.UP * 4.0, 1.8)
 
 
 ## Le véhicule coule (Vehicle._update_water) : elle sort par la fenêtre et
@@ -794,7 +809,7 @@ func _update_nearby_vehicle() -> void:
 ## Libre, ou avec un conducteur qu'on peut sortir (voiture presque arrêtée).
 ## Pas un véhicule de décor ni une voiture en remorque.
 func _can_take(v: Vehicle) -> bool:
-	if not v.data.drivable or v.towed_by != null or v.has_meta(&"mission_locked"):
+	if v.exploded or not v.data.drivable or v.towed_by != null or v.has_meta(&"mission_locked"):
 		return false
 	if v.driver == null:
 		return true

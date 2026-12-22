@@ -209,6 +209,7 @@ func generate() -> IslandMap:
 	_plant_roundabouts()
 	Roadworks.new().place(self)
 	Collectibles.new().place(self)
+	StreetDressing.new().place(self)
 	_lap("collection")
 	return map
 

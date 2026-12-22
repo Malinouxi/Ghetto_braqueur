@@ -112,6 +112,11 @@ func _particles(amount: int, lifetime: float, speed: float, colors: Array, size:
 
 ## Le souffle : personnes, véhicules, passants.
 func _blast() -> void:
+	# (Appel différé : l'épave ou le tireur ont pu disparaître entre-temps.)
+	if not is_instance_valid(source):
+		source = null
+	if not is_instance_valid(offender):
+		offender = null
 	var at := global_position
 	EventBus.stimulus_emitted.emit(&"coup_de_feu", at, 60.0, offender if offender else source)
 	CameraRig.shake_near(get_tree(), at, 0.9, 40.0)
@@ -119,7 +124,7 @@ func _blast() -> void:
 	# Lampadaires, cabines, vitres et pare-brise tout près.
 	var casse := get_tree().get_first_node_in_group(Breakables.GROUP) as Breakables
 	if casse:
-		casse.smash_around(at, radius * 0.6)
+		casse.smash_around(at, radius * 0.6, offender)
 	for node in get_tree().get_nodes_in_group(Combat.TARGET_GROUP):
 		var n := node as Node3D
 		if n == null or not n.has_method(&"take_hit") or not n.call(&"can_take_hit"):

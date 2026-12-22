@@ -12,24 +12,61 @@ extends Node3D
 ## Un choc est vu une image avant le contact (position, vitesse) : la collision
 ## est coupée à temps et la voiture passe en perdant un peu de vitesse.
 
-const KINDS := [&"lampadaire", &"feu", &"cabine", &"bouche_incendie", &"terrasse", &"bistrot", &"etal", &"palettes", &"cartons",
-		&"barriere", &"panneau_travaux"]
-## Ce qui se renverse et s'éparpille (jalon « Monde ») : tables et chaises des
-## terrasses, étals, palettes, cartons.
-const FURNITURE := [&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons", &"barriere", &"panneau_travaux"]
-## Vitesse de choc (m/s) qui casse l'objet ; moins vite, on s'arrête dessus.
-const BREAK_SPEED := {&"lampadaire": 6.0, &"feu": 6.0, &"cabine": 9.0, &"bouche_incendie": 1.5,
-		&"terrasse": 1.5, &"bistrot": 1.5, &"etal": 2.0, &"palettes": 3.0, &"cartons": 1.0,
-		&"barriere": 1.5, &"panneau_travaux": 1.0}
-## Vitesse perdue au choc (fraction).
-const SLOWDOWN := {&"lampadaire": 0.2, &"feu": 0.2, &"cabine": 0.35, &"bouche_incendie": 0.03,
-		&"terrasse": 0.04, &"bistrot": 0.03, &"etal": 0.08, &"palettes": 0.12, &"cartons": 0.02,
-		&"barriere": 0.04, &"panneau_travaux": 0.02}
-## Rayon de l'objet au sol (m).
-const RADIUS := {&"lampadaire": 0.12, &"feu": 0.12, &"cabine": 0.5, &"bouche_incendie": 0.2,
-		&"terrasse": 1.2, &"bistrot": 0.8, &"etal": 0.9, &"palettes": 0.8, &"cartons": 0.5,
-		&"barriere": 1.2, &"panneau_travaux": 0.45}
-## Une voiture lancée contre une vitrine la fait éclater (m/s).
+## Façons de casser : poteau plié, cabine couchée, bouche d'incendie, meuble
+## qui se renverse sur place, objet qui vole, objet lourd qui glisse, objet qui
+## part en miettes, fût qui explose.
+enum Mode { POLE, BOOTH, HYDRANT, SCATTER, FLY, SHOVE, CRUMBLE, BLAST }
+## Débris : verre, bois, tôle, terre cuite, feuilles, papier, braises.
+const DEBRIS := {&"verre": Color(0.72, 0.86, 0.95), &"bois": Color(0.62, 0.43, 0.25), &"tole": Color(0.6, 0.62, 0.65),
+		&"pierre": Color(0.68, 0.5, 0.4), &"feuilles": Color(0.24, 0.5, 0.16), &"papier": Color(0.93, 0.9, 0.82),
+		&"braises": Color(1.0, 0.5, 0.1), &"ordures": Color(0.35, 0.33, 0.3)}
+## Ce qui se casse : [façon, vitesse de choc (m/s) qui casse (moins vite, on
+## s'arrête dessus), fraction de vitesse perdue, rayon au sol (m), balles qu'il
+## encaisse (0 : à l'épreuve des balles et des coups), débris]. Absents : les
+## poteaux électriques (leurs fils), les perrons et les rampes des ruelles.
+const RULES := {
+	&"lampadaire": [Mode.POLE, 6.0, 0.2, 0.12, 0, &"verre"], &"feu": [Mode.POLE, 6.0, 0.2, 0.12, 0, &"verre"],
+	&"panneau_rue": [Mode.POLE, 2.5, 0.05, 0.06, 0, &"tole"], &"horloge": [Mode.POLE, 6.0, 0.2, 0.18, 0, &"verre"],
+	&"cabine": [Mode.BOOTH, 9.0, 0.35, 0.5, 9, &"verre"], &"kiosque": [Mode.CRUMBLE, 8.0, 0.35, 0.9, 14, &"papier"],
+	&"arret_bus": [Mode.SCATTER, 9.0, 0.35, 1.3, 14, &"verre"], &"bouche_incendie": [Mode.HYDRANT, 1.5, 0.03, 0.2, 6, &"tole"],
+	&"terrasse": [Mode.SCATTER, 1.5, 0.04, 1.2, 4, &"bois"], &"bistrot": [Mode.SCATTER, 1.5, 0.03, 0.8, 3, &"bois"],
+	&"dominos": [Mode.SCATTER, 1.5, 0.04, 0.8, 3, &"bois"], &"etal": [Mode.SCATTER, 2.0, 0.08, 0.9, 5, &"bois"],
+	&"palettes": [Mode.SCATTER, 3.0, 0.12, 0.8, 5, &"bois"], &"cartons": [Mode.FLY, 1.0, 0.02, 0.5, 1, &"papier"],
+	&"barriere": [Mode.FLY, 1.5, 0.04, 0.9, 3, &"bois"], &"panneau_travaux": [Mode.FLY, 1.0, 0.02, 0.4, 2, &"tole"],
+	&"cone": [Mode.FLY, 0.8, 0.01, 0.2, 1, &"tole"], &"banc": [Mode.SCATTER, 4.0, 0.12, 0.7, 6, &"bois"],
+	&"poubelle": [Mode.FLY, 1.5, 0.04, 0.28, 2, &"ordures"], &"sacs": [Mode.CRUMBLE, 1.0, 0.02, 0.5, 2, &"ordures"],
+	&"pneus": [Mode.FLY, 1.5, 0.04, 0.4, 0, &"ordures"], &"parasol": [Mode.FLY, 1.0, 0.01, 0.12, 2, &"papier"],
+	&"carcasse": [Mode.SHOVE, 7.0, 0.45, 1.3, 0, &"tole"], &"cales": [Mode.SHOVE, 7.0, 0.45, 1.3, 0, &"tole"],
+	&"benne": [Mode.SHOVE, 6.0, 0.4, 0.9, 0, &"ordures"], &"caisses_poisson": [Mode.SCATTER, 1.5, 0.05, 0.6, 2, &"bois"],
+	&"filets": [Mode.SCATTER, 1.5, 0.03, 0.6, 0, &"bois"], &"boombox": [Mode.FLY, 0.8, 0.01, 0.3, 1, &"tole"],
+	&"parcmetre": [Mode.FLY, 2.5, 0.05, 0.08, 4, &"tole"], &"journaux": [Mode.FLY, 1.5, 0.05, 0.28, 3, &"papier"],
+	&"distributeur": [Mode.FLY, 5.0, 0.22, 0.5, 8, &"verre"], &"boite_lettres": [Mode.FLY, 3.0, 0.1, 0.3, 5, &"papier"],
+	&"borne": [Mode.FLY, 4.5, 0.1, 0.12, 0, &"tole"], &"bac_fleurs": [Mode.CRUMBLE, 3.5, 0.12, 0.6, 3, &"pierre"],
+	&"haie": [Mode.CRUMBLE, 2.0, 0.08, 0.7, 0, &"feuilles"], &"bougainvillier": [Mode.CRUMBLE, 1.5, 0.05, 0.4, 4, &"feuilles"],
+	&"cactus": [Mode.CRUMBLE, 1.5, 0.04, 0.3, 2, &"pierre"], &"arbre": [Mode.POLE, 6.5, 0.25, 0.17, 0, &"feuilles"],
+	&"douche": [Mode.SCATTER, 4.0, 0.12, 0.3, 6, &"tole"], &"longue_vue": [Mode.FLY, 2.5, 0.05, 0.15, 4, &"tole"],
+	&"cabine_bain": [Mode.CRUMBLE, 4.0, 0.2, 0.8, 8, &"bois"], &"transat": [Mode.FLY, 1.0, 0.02, 0.6, 2, &"bois"],
+	&"glaciere": [Mode.FLY, 0.8, 0.01, 0.3, 1, &"verre"], &"velos": [Mode.SCATTER, 2.0, 0.06, 0.9, 4, &"tole"],
+	&"poubelle_renversee": [Mode.FLY, 1.0, 0.03, 0.5, 2, &"ordures"], &"brasero": [Mode.FLY, 1.5, 0.04, 0.3, 3, &"braises"],
+	&"canape": [Mode.SHOVE, 1.5, 0.1, 0.8, 5, &"papier"], &"caddie": [Mode.FLY, 1.0, 0.03, 0.4, 3, &"tole"],
+	&"fut": [Mode.BLAST, 2.5, 0.06, 0.31, 2, &"tole"], &"bobine": [Mode.SHOVE, 3.0, 0.14, 0.65, 6, &"bois"],
+}
+## Sommes ramassées dans ce qui avale des pièces (min, max).
+const COINS := {&"parcmetre": Vector2i(3, 12), &"distributeur": Vector2i(8, 30), &"cabine": Vector2i(2, 9)}
+## Places assises perdues avec leur meuble : distance au centre (m).
+const SEATS := {&"banc": 1.0, &"bistrot": 1.4, &"terrasse": 1.6, &"dominos": 1.4, &"cabine": 0.8}
+## Palmier : une berline le couche à cette vitesse (m/s) ; plus lourde, moins
+## vite. Part de la vitesse qu'elle y laisse.
+const PALM_SPEED := 11.0
+const PALM_MASS := 1200.0
+const PALM_SLOWDOWN := 0.45
+const PALM_RADIUS := 0.3
+## Fût : délai avant l'explosion (s) et rayon (m).
+const FUSE := 0.18
+const BLAST_RADIUS := 6.0
+## Objets qui volent en même temps, au plus (au-delà, ils tombent sur place).
+const MAX_FLYING := 24
+## Vitesse vers la façade (m/s) qui fait éclater une vitrine.
 const WINDOW_BREAK_SPEED := 7.0
 ## Réparé quand l'héroïne est à plus de ça (m), et pas sous ses yeux.
 const RESTORE_DISTANCE := 200.0
@@ -43,7 +80,7 @@ const JET_HEIGHT := 7.0
 const JET_RADIUS := 1.2
 const JET_LIFT := 1.6
 const SHARDS := 4
-const VOICES := 4
+const VOICES := 6
 const GLASS_COLOR := Color(0.72, 0.86, 0.95)
 
 
@@ -51,6 +88,16 @@ const GLASS_COLOR := Color(0.72, 0.86, 0.95)
 class Piece:
 	extends RefCounted
 	var kind: StringName
+	## Modèle (PropMeshes.variant_for) : l'épave est la même.
+	var variant := 0
+	var height := 1.0
+	## Balles ou coups déjà reçus.
+	var hits := 0
+	## Places assises (ou cabine) condamnées avec lui.
+	var points: Array[int] = []
+	## Palmier : son espèce (-1 : ce n'en est pas un) et son maillage de loin.
+	var species := -1
+	var far: MultiMesh
 	var position := Vector3.ZERO
 	var yaw := 0.0
 	## Feu tricolore : son carrefour (index dans map.junctions), ou -1, et son
@@ -97,6 +144,9 @@ var tracked := Callable()
 ## (IslandBuilder.prop_slots et pool_slots).
 var prop_slots := {}
 var pool_slots := {}
+## Palmiers : [Transform3D, espèce, MultiMesh de près, de loin, n°, corps, n° de forme].
+var palm_slots: Array = []
+var pickups: Pickups
 var pieces: Array[Piece] = []
 var panes: Array[Pane] = []
 
@@ -105,6 +155,10 @@ var _pane_grid := {}
 var _broken_pieces: Array[Piece] = []
 var _broken_panes: Array[Pane] = []
 var _jets: Array[Piece] = []
+## Objets en l'air : [nœud, vitesse, rotation, axe, repos, lourd].
+var _flying: Array = []
+## Fûts allumés : [temps restant, position, qui].
+var _fuses: Array = []
 ## Carrefour -> nombre de ses feux pliés.
 var _dead_junctions := {}
 var _restore_cd := RESTORE_EVERY
@@ -134,26 +188,37 @@ static func set_point_broken(idx: int, broken: bool) -> void:
 
 
 const GROUP := &"casse"
+## La casse de l'île en cours (ou null).
+static var current: Breakables
+
+
+## Ce type d'objet se casse-t-il ?
+static func breaks(kind: StringName) -> bool:
+	return RULES.has(kind)
 
 
 func _ready() -> void:
 	name = "Casse"
 	add_to_group(GROUP)
+	current = self
 	_broken_points.clear()
 	_rng.randomize()
 	if map:
-		var booths := {}
+		var seats := {}
 		for i in map.scenario_points.size():
-			var p := map.scenario_points[i]
-			if p.kind == &"cabine":
-				booths[_cell(p.position)] = (booths.get(_cell(p.position), []) as Array) + [i]
+			_add_index(seats, map.scenario_points[i].position, i)
 		for prop in map.props:
 			if prop_slots.has(prop):
 				var piece := add_prop(prop, prop_slots[prop], pool_slots.get(prop, []))
-				if piece.kind == &"cabine":
-					for i: int in booths.get(_cell(prop.position), []):
-						if map.scenario_points[i].position.distance_to(prop.position) < 0.8:
-							piece.point = i
+				if SEATS.has(piece.kind):
+					for i: int in _near(seats, prop.position, 2.0):
+						var p := map.scenario_points[i]
+						if p.position.distance_to(prop.position) < float(SEATS[piece.kind]) and (p.kind == &"cabine") == (piece.kind == &"cabine"):
+							piece.points.append(i)
+							if p.kind == &"cabine":
+								piece.point = i
+		for slot: Array in palm_slots:
+			add_palm(slot)
 		for sf in map.storefronts:
 			var x0 := -sf.width * 0.5 + 1.45
 			var x1 := sf.width * 0.5 - 0.2
@@ -173,17 +238,40 @@ func _ready() -> void:
 		_voices.append(voice)
 	EventBus.bullet_hit.connect(_on_bullet_hit)
 	# Préparé au chargement : rien à fabriquer au moment du choc (à-coup).
-	for id: StringName in [&"verre", &"tole", &"jet_eau"]:
+	for id: StringName in [&"verre", &"tole", &"jet_eau", &"bois", &"craquement", &"chute_arbre"]:
 		CombatSounds.get_sound(id)
-	for kind: StringName in KINDS:
+	for kind: StringName in RULES:
 		_stub_mesh(kind)
-	for kind: StringName in [&"lampadaire", &"feu"]:
-		PropMeshes.dead_mesh(kind)
+		if RULES[kind][0] == Mode.POLE:
+			for v in PropMeshes.variants(kind):
+				PropMeshes.dead_mesh(kind, v)
+	Palms.stump_mesh()
+	Palms.coconut_mesh()
 	_water_material()
 
 
 func _exit_tree() -> void:
 	_broken_points.clear()
+	if current == self:
+		current = null
+
+
+## Ajoute un palmier (`slot` : voir `palm_slots`).
+func add_palm(slot: Array) -> Piece:
+	var piece := Piece.new()
+	piece.kind = &"palmier"
+	piece.transform = slot[0]
+	piece.position = piece.transform.origin
+	piece.species = slot[1]
+	piece.multimesh = slot[2]
+	piece.far = slot[3]
+	piece.index = slot[4]
+	piece.body = slot[5]
+	piece.shape = slot[6]
+	piece.height = Palms.HEIGHT[piece.species] * piece.transform.basis.get_scale().y
+	pieces.append(piece)
+	_add_to(_grid, piece.position, piece)
+	return piece
 
 
 ## Ajoute un objet cassable (`slot` : voir IslandBuilder.prop_slots).
@@ -200,6 +288,8 @@ func add_prop(prop: IslandMap.Prop, slot: Array, pool: Array = []) -> Piece:
 	piece.transform = Transform3D(Basis(Vector3.UP, prop.yaw), prop.position)
 	piece.body = slot[2]
 	piece.shape = slot[3]
+	piece.variant = slot[4] if slot.size() > 4 else 0
+	piece.height = maxf(PropMeshes.mesh(piece.kind, piece.variant).get_aabb().end.y, 0.4)
 	if not pool.is_empty():
 		piece.pool = pool[0]
 		piece.pool_index = pool[1]
@@ -231,6 +321,8 @@ func _physics_process(delta: float) -> void:
 			continue
 		_check_vehicle(v, vel, delta)
 	_update_jets(delta)
+	_update_flying(delta)
+	_update_fuses(delta)
 	_restore_cd -= delta
 	if _restore_cd <= 0.0:
 		_restore_cd = RESTORE_EVERY
@@ -256,14 +348,15 @@ func _check_vehicle(v: Vehicle, vel: Vector3, delta: float) -> void:
 		var local := inv * rel
 		var off := Vector2(local.x - clampf(local.x, -hx, hx), local.z - clampf(local.z, -hz, hz))
 		var dist := off.length()
-		var r: float = RADIUS[item.kind]
+		var palm := item.species >= 0
+		var r := PALM_RADIUS if palm else float(RULES[item.kind][3])
 		# Vitesse à laquelle on fonce sur l'objet (dessus : toute la vitesse).
 		var closing := speed if dist < 0.001 else Vector2(local_vel.x, local_vel.z).dot(off / dist)
 		if dist - r > maxf(closing, 0.0) * delta * 1.5 + 0.08:
 			continue
-		if closing >= float(BREAK_SPEED[item.kind]):
-			break_piece(item, vel)
-			v.linear_velocity *= 1.0 - float(SLOWDOWN[item.kind])
+		if closing >= (palm_speed(v.mass) if palm else float(RULES[item.kind][1])):
+			break_piece(item, vel, v)
+			v.linear_velocity *= 1.0 - (clampf(PALM_SLOWDOWN * PALM_MASS / v.mass, 0.12, 0.7) if palm else float(RULES[item.kind][2]))
 			EventBus.stimulus_emitted.emit(&"accident", item.position, 15.0, v)
 	for pane: Pane in _near(_pane_grid, xf.origin, reach + 2.0):
 		if pane.broken:
@@ -284,8 +377,14 @@ func _check_vehicle(v: Vehicle, vel: Vector3, delta: float) -> void:
 
 # --- Casse ----------------------------------------------------------------------
 
-## Casse l'objet, poussé dans le sens de `push` (vitesse de la voiture).
-func break_piece(piece: Piece, push: Vector3) -> void:
+## Vitesse (m/s) à laquelle un véhicule de `mass` kg couche un palmier.
+static func palm_speed(mass: float) -> float:
+	return clampf(PALM_SPEED * sqrt(PALM_MASS / maxf(mass, 1.0)), 5.0, 20.0)
+
+
+## Casse l'objet, poussé dans le sens de `push` (vitesse de la voiture), par
+## `by` (le véhicule, ou l'héroïne et ses armes ; null : on ne sait pas).
+func break_piece(piece: Piece, push: Vector3, by: Node3D = null) -> void:
 	if piece.broken:
 		return
 	piece.broken = true
@@ -295,31 +394,291 @@ func break_piece(piece: Piece, push: Vector3) -> void:
 		PhysicsServer3D.body_set_shape_disabled(piece.body, piece.shape, true)
 	if piece.pool:
 		piece.pool.set_instance_transform(piece.pool_index, Transform3D(Basis.from_scale(Vector3.ZERO), piece.position))
+	if piece.far:
+		piece.far.set_instance_transform(piece.index, Transform3D(Basis.from_scale(Vector3.ZERO), piece.position))
+	for i in piece.points:
+		set_point_broken(i, true)
+	if piece.point >= 0:
+		set_point_broken(piece.point, true)
+	if piece.kind == &"boombox":
+		Boomboxes.mute(piece.position, true)
 	var dir := Vector3(push.x, 0.0, push.z)
 	dir = dir.normalized() if dir.length_squared() > 0.01 else Basis(Vector3.UP, piece.yaw) * Vector3.FORWARD
 	var top := piece.position + Vector3.UP
-	match piece.kind:
-		&"lampadaire", &"feu":
+	if piece.species >= 0:
+		piece.wreck = _fell(piece, push, by)
+		return
+	var rule: Array = RULES[piece.kind]
+	var debris: StringName = rule[5]
+	match rule[0]:
+		Mode.POLE:
 			piece.wreck = _bent_pole(piece, dir)
-			_play(&"tole", top)
+			_play(&"craquement" if piece.kind == &"arbre" else &"tole", top)
+			if debris != &"verre":
+				_burst(piece.position + Vector3.UP * piece.height * 0.7, dir, 24, debris)
 			if piece.kind == &"feu":
 				_set_junction_dead(piece.junction, true)
-		&"cabine":
+		Mode.BOOTH:
 			piece.wreck = _tipped_booth(piece, dir)
 			_play(&"tole", top)
 			_play(&"verre", top)
 			_burst(top, dir, 40)
-			if piece.point >= 0:
-				set_point_broken(piece.point, true)
-		&"bouche_incendie":
+		Mode.HYDRANT:
 			piece.wreck = _geyser(piece)
 			_play(&"tole", piece.position, -4.0)
 			piece.jet_time = JET_TIME
 			_jets.append(piece)
+		Mode.FLY, Mode.SHOVE:
+			piece.wreck = _launched(piece, push, dir, rule[0] == Mode.SHOVE)
+			_play(_noise(debris), top, -5.0)
+			_burst(piece.position + Vector3.UP * minf(piece.height * 0.6, 1.0), dir, 14, debris)
+		Mode.CRUMBLE:
+			piece.wreck = _crumbled(piece)
+			_play(_noise(debris), top, -4.0)
+			_burst(piece.position + Vector3.UP * minf(piece.height * 0.5, 1.0), dir, 40, debris)
+			if debris == &"pierre":
+				_burst(top, dir, 16, &"feuilles")
+		Mode.BLAST:
+			piece.wreck = _launched(piece, push, dir, false)
+			_play(&"tole", top, -4.0)
+			_fuses.append([FUSE, piece.wreck, _culprit(by)])
 		_:
 			piece.wreck = _scattered(piece, dir)
-			_play(&"tole", top, -8.0)
-			_burst(top, dir, 18)
+			_play(_noise(debris), top, -6.0)
+			_burst(top, dir, 18, debris)
+	if COINS.has(piece.kind) and pickups:
+		var range_c: Vector2i = COINS[piece.kind]
+		pickups.drop_cash(piece.position + dir * 0.8, _rng.randi_range(range_c.x, range_c.y))
+
+
+static func _noise(debris: StringName) -> StringName:
+	match debris:
+		&"verre":
+			return &"verre"
+		&"tole", &"braises":
+			return &"tole"
+	return &"bois"
+
+
+## À qui la faute : l'héroïne (à pied ou au volant), ou personne.
+static func _culprit(by: Node3D) -> Node3D:
+	var v := by as Vehicle
+	if v:
+		return v.driver as Player if v.is_player_driven() else null
+	return by as Player
+
+
+# --- Balles et coups --------------------------------------------------------------
+
+## Une balle de l'héroïne va de `from` à `to` (là où elle s'arrête) : le
+## premier objet fragile sur sa route encaisse `power` balles. Vrai si touché.
+func bullet_line(from: Vector3, to: Vector3, by: Node3D, power := 1) -> bool:
+	var line := to - from
+	var length := line.length()
+	if length < 0.01:
+		return false
+	# Le tir s'arrête sur la surface des objets solides : on regarde juste derrière.
+	var end := to + line / length * 0.3
+	var best: Piece = null
+	var best_d := INF
+	var seen := {}
+	var steps := ceili(length / GRID) + 1
+	for k in steps + 1:
+		var p := from.lerp(end, float(k) / steps)
+		for item: Piece in _near(_grid, p, 2.0):
+			if seen.has(item):
+				continue
+			seen[item] = true
+			if item.broken or item.species >= 0 or int(RULES[item.kind][4]) <= 0:
+				continue
+			var r := float(RULES[item.kind][3]) + 0.05
+			var foot := item.position + Vector3.UP * minf(r, item.height * 0.5)
+			var head := item.position + Vector3.UP * maxf(item.height - r, item.height * 0.5)
+			var along := Combat.ray_hits_capsule(from, end, foot, head, r)
+			if along >= 0.0 and along * length < best_d:
+				best_d = along * length
+				best = item
+	if best == null:
+		return false
+	_damage(best, line, by, power)
+	return true
+
+
+## Un coup porté devant elle (batte, poings...) : casse ce qui est fragile.
+## Vrai si quelque chose a pris.
+func strike(origin: Vector3, forward: Vector3, reach: float, by: Node3D, power := 1) -> bool:
+	var best: Piece = null
+	var best_d := INF
+	for item: Piece in _near(_grid, origin, reach + 1.5):
+		if item.broken or item.species >= 0 or int(RULES[item.kind][4]) <= 0 or absf(item.position.y - origin.y) > 1.5:
+			continue
+		var to := item.position - origin
+		to.y = 0.0
+		var d := maxf(to.length() - float(RULES[item.kind][3]), 0.0)
+		if d < best_d and d < reach and (to.length() < 0.6 or forward.dot(to.normalized()) > 0.35):
+			best_d = d
+			best = item
+	if best == null:
+		return false
+	_damage(best, forward, by, power)
+	return true
+
+
+func _damage(piece: Piece, line: Vector3, by: Node3D, power: int) -> void:
+	piece.hits += power
+	var dir := line.normalized()
+	if piece.hits >= int(RULES[piece.kind][4]):
+		break_piece(piece, dir * 3.5, by)
+	else:
+		_burst(piece.position + Vector3.UP * piece.height * 0.6 - dir * float(RULES[piece.kind][3]), -dir, 6, RULES[piece.kind][5])
+		_play(_noise(RULES[piece.kind][5]), piece.position + Vector3.UP, -14.0)
+
+
+# --- Palmiers -----------------------------------------------------------------------
+
+func _fell(piece: Piece, push: Vector3, by: Node3D) -> Node3D:
+	var tree_node := FallingPalm.new()
+	tree_node.setup(piece.species, piece.transform, push)
+	tree_node.by = by
+	tree_node.offender = _culprit(by)
+	if map:
+		tree_node.ground = map.ground_at
+	add_child(tree_node)
+	_play(&"craquement", piece.position + Vector3.UP)
+	_burst(piece.position + Vector3.UP * 0.8, push, 30, &"bois")
+	return tree_node
+
+
+## Le tronc touche le sol : bruit sourd, poussière et feuilles.
+func palm_landed(palm: FallingPalm) -> void:
+	_play(&"chute_arbre", palm.along(0.6), 2.0)
+	_burst(palm.along(1.0), Vector3.ZERO, 40, &"feuilles")
+	_burst(palm.along(0.5), Vector3.ZERO, 20, &"bois")
+
+
+# --- Objets en l'air ------------------------------------------------------------------
+
+## L'objet part avec le choc ; lourd (`heavy`), il glisse sans se retourner.
+func _launched(piece: Piece, push: Vector3, dir: Vector3, heavy: bool) -> Node3D:
+	var root := _wreck_root(piece)
+	root.basis = Basis(Vector3.UP, piece.yaw)
+	# Il tourne autour de son milieu, pas de son pied.
+	root.position.y += piece.height * 0.5
+	var mesh := MeshInstance3D.new()
+	mesh.position.y = -piece.height * 0.5
+	mesh.mesh = PropMeshes.mesh(piece.kind, piece.variant)
+	mesh.visibility_range_end = 150.0
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+	if RULES[piece.kind][5] == &"braises":
+		mesh.set_instance_shader_parameter(&"lights_on", 0.25)
+	var speed := clampf(Vector2(push.x, push.z).length(), 2.0, 22.0)
+	var side := dir.cross(Vector3.UP) * _rng.randf_range(-0.25, 0.25)
+	var vel := (dir + side) * speed * (0.45 if heavy else _rng.randf_range(0.75, 1.05))
+	vel.y = 0.0 if heavy else clampf(speed * 0.28, 1.2, 5.0) * _rng.randf_range(0.8, 1.2)
+	var spin := 0.0 if heavy else clampf(speed * 0.7, 2.0, 10.0)
+	if _flying.size() >= MAX_FLYING:
+		_rest(_flying[0])
+		_flying.remove_at(0)
+	_flying.append([root, vel, spin, Vector3.UP.cross(dir).normalized(), piece, heavy])
+	return root
+
+
+func _update_flying(delta: float) -> void:
+	for i in range(_flying.size() - 1, -1, -1):
+		var item: Array = _flying[i]
+		if not is_instance_valid(item[0]):
+			_flying.remove_at(i)
+			continue
+		var root: Node3D = item[0]
+		var vel: Vector3 = item[1]
+		var piece: Piece = item[4]
+		var heavy: bool = item[5]
+		if heavy:
+			vel = vel.move_toward(Vector3.ZERO, 9.0 * delta)
+		else:
+			vel.y -= 9.8 * delta
+		var from := root.global_position
+		var step := vel * delta
+		# Un mur : il rebondit mollement.
+		var flat := Vector3(step.x, 0.0, step.z)
+		if flat.length_squared() > 0.0001:
+			var query := PhysicsRayQueryParameters3D.create(from, from + flat + flat.normalized() * 0.4, 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(query)
+			if not hit.is_empty() and (hit["normal"] as Vector3).y < 0.6:
+				vel = vel.bounce(hit["normal"]) * 0.3
+				step = vel * delta
+		root.global_position += step
+		if float(item[2]) > 0.0:
+			root.basis = Basis(item[3], float(item[2]) * delta) * root.basis
+		var floor_y := _ground(root.global_position, piece)
+		var lift := _lift(root, piece)
+		if heavy or root.global_position.y - lift <= floor_y:
+			root.global_position.y = floor_y + lift
+			if heavy:
+				if vel.length() < 0.2:
+					_flying.remove_at(i)
+					continue
+			elif absf(vel.y) > 2.0:
+				vel = Vector3(vel.x * 0.55, -vel.y * 0.3, vel.z * 0.55)
+				item[2] = float(item[2]) * 0.6
+			else:
+				_rest(item)
+				_flying.remove_at(i)
+				continue
+		item[1] = vel
+
+
+## Posé pour de bon : couché sur le flanc, à plat sur le sol.
+func _rest(item: Array) -> void:
+	if not is_instance_valid(item[0]) or bool(item[5]):
+		return
+	var root: Node3D = item[0]
+	var piece: Piece = item[4]
+	var long := piece.height > float(RULES[piece.kind][3]) * 1.6
+	var yaw := root.rotation.y
+	root.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, PI * 0.5 if long else (PI if _rng.randf() < 0.5 else 0.0))
+	root.global_position.y = _ground(root.global_position, piece) + _lift(root, piece)
+
+
+## Hauteur du milieu de l'objet au-dessus de son point le plus bas.
+func _lift(root: Node3D, piece: Piece) -> float:
+	var box := PropMeshes.mesh(piece.kind, piece.variant).get_aabb()
+	var low := INF
+	for k in 8:
+		low = minf(low, (root.basis * (box.get_endpoint(k) - Vector3.UP * piece.height * 0.5)).y)
+	return -low
+
+
+func _ground(p: Vector3, piece: Piece) -> float:
+	return map.ground_at(p.x, p.z) if map else piece.position.y
+
+
+func _update_fuses(delta: float) -> void:
+	for i in range(_fuses.size() - 1, -1, -1):
+		var fuse: Array = _fuses[i]
+		fuse[0] = float(fuse[0]) - delta
+		if float(fuse[0]) > 0.0:
+			continue
+		_fuses.remove_at(i)
+		if not is_instance_valid(fuse[1]):
+			continue
+		var root: Node3D = fuse[1]
+		root.visible = false
+		var boom := Explosion.spawn(get_parent(), root.global_position + Vector3.UP * 0.2, null, BLAST_RADIUS)
+		boom.offender = fuse[2] if is_instance_valid(fuse[2]) else null
+
+
+## Plus rien debout : des débris au sol.
+func _crumbled(piece: Piece) -> Node3D:
+	var root := _wreck_root(piece)
+	var stub := MeshInstance3D.new()
+	stub.mesh = _stub_mesh(piece.kind)
+	stub.rotation.y = piece.yaw
+	stub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stub.visibility_range_end = 90.0
+	root.add_child(stub)
+	return root
 
 
 ## Fait éclater la vitrine en `at` (vers `direction`).
@@ -338,10 +697,11 @@ func break_pane(pane: Pane, at: Vector3, direction: Vector3) -> void:
 
 
 ## Captures et debug : casse tout à moins de `radius` m de `at`.
-func smash_around(at: Vector3, radius: float) -> void:
+## `by` : à qui la faute (une arme lourde de l'héroïne).
+func smash_around(at: Vector3, radius: float, by: Node3D = null) -> void:
 	for piece: Piece in _near(_grid, at, radius):
 		if piece.position.distance_to(at) <= radius:
-			break_piece(piece, piece.position - at)
+			break_piece(piece, (piece.position - at).normalized() * 7.0, by)
 	for pane: Pane in _near(_pane_grid, at, radius):
 		if pane.transform.origin.distance_to(at) <= radius:
 			break_pane(pane, pane.transform.origin, pane.transform.basis.z)
@@ -424,8 +784,15 @@ func restore_piece(piece: Piece) -> void:
 	if piece.wreck:
 		piece.wreck.queue_free()
 		piece.wreck = null
+	piece.hits = 0
+	if piece.far:
+		piece.far.set_instance_transform(piece.index, piece.transform)
 	if piece.kind == &"feu":
 		_set_junction_dead(piece.junction, false)
+	if piece.kind == &"boombox":
+		Boomboxes.mute(piece.position, false)
+	for i in piece.points:
+		set_point_broken(i, false)
 	if piece.point >= 0:
 		set_point_broken(piece.point, false)
 
@@ -479,7 +846,7 @@ func _update_jets(delta: float) -> void:
 func _bent_pole(piece: Piece, dir: Vector3) -> Node3D:
 	var root := _wreck_root(piece)
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = PropMeshes.dead_mesh(piece.kind)
+	mesh.mesh = PropMeshes.dead_mesh(piece.kind, piece.variant)
 	var axis := Vector3.UP.cross(dir).normalized()
 	var r := Basis(axis, _rng.randf_range(0.75, 1.0))
 	var pivot := Vector3(0, 0.45, 0)
@@ -499,7 +866,7 @@ func _bent_pole(piece: Piece, dir: Vector3) -> Node3D:
 func _tipped_booth(piece: Piece, dir: Vector3) -> Node3D:
 	var root := _wreck_root(piece)
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = PropMeshes.mesh(piece.kind)
+	mesh.mesh = PropMeshes.mesh(piece.kind, piece.variant)
 	var axis := Vector3.UP.cross(dir).normalized()
 	var r := Basis(axis, _rng.randf_range(1.35, 1.5))
 	var pivot := dir * 0.5
@@ -520,7 +887,7 @@ func _tipped_booth(piece: Piece, dir: Vector3) -> Node3D:
 func _scattered(piece: Piece, dir: Vector3) -> Node3D:
 	var root := _wreck_root(piece)
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = PropMeshes.mesh(piece.kind)
+	mesh.mesh = PropMeshes.mesh(piece.kind, piece.variant)
 	var axis := Vector3.UP.cross(dir).normalized()
 	var r := Basis(axis, _rng.randf_range(1.2, 1.55)) * Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6))
 	mesh.transform = Transform3D(r, dir * _rng.randf_range(0.8, 1.8) + Vector3.UP * 0.25) \
@@ -603,12 +970,17 @@ func _wreck_root(piece: Piece) -> Node3D:
 	return root
 
 
-func _burst(at: Vector3, direction: Vector3, amount: int) -> void:
+func _burst(at: Vector3, direction: Vector3, amount: int, debris := &"verre") -> void:
 	var p := _shards[_shard_next]
 	_shard_next = (_shard_next + 1) % SHARDS
 	p.amount = amount
 	ParticleBuffer.blank(p)
 	p.global_position = at
+	# Matériau lumineux : assombri la nuit, sauf le verre et les braises.
+	p.color = DEBRIS[debris]
+	if debris != &"verre" and debris != &"braises":
+		p.color = p.color.darkened(0.65 * DayNight.night)
+	p.scale_amount_max = 1.2 if debris == &"verre" else 2.6
 	var d := Vector3(direction.x, 0.0, direction.z)
 	p.direction = (d.normalized() + Vector3.UP * 0.6).normalized() if d.length_squared() > 0.01 else Vector3.UP
 	p.restart()
@@ -671,6 +1043,13 @@ static func _add_to(grid: Dictionary, p: Vector3, item: RefCounted) -> void:
 	(grid[key] as Array).append(item)
 
 
+static func _add_index(grid: Dictionary, p: Vector3, index: int) -> void:
+	var key := _cell(p)
+	if not grid.has(key):
+		grid[key] = []
+	(grid[key] as Array).append(index)
+
+
 static func _near(grid: Dictionary, p: Vector3, radius: float) -> Array:
 	var out: Array = []
 	var a := _cell(p - Vector3(radius, 0, radius))
@@ -690,13 +1069,20 @@ static func _stub_mesh(kind: StringName) -> ArrayMesh:
 		return _stubs[kind]
 	var kit := MeshKit.new()
 	match kind:
-		&"lampadaire", &"feu":
+		&"lampadaire", &"feu", &"horloge":
 			kit.add_cylinder(0.16, 0.16, 0.4, 6, Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0)), PropMeshes.DARK)
 			kit.add_cylinder(0.11, 0.1, 0.5, 6, Transform3D(Basis.IDENTITY, Vector3(0, 0.25, 0)), PropMeshes.METAL)
 		&"cabine":
 			kit.add_box(Vector3(1.0, 0.06, 1.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0)), PropMeshes.METAL)
 			kit.add_box(Vector3(0.9, 0.02, 0.9), Transform3D(Basis.IDENTITY, Vector3(0, 0.07, 0)), Color(0.1, 0.1, 0.11))
-		&"terrasse", &"bistrot", &"etal", &"palettes", &"cartons", &"barriere", &"panneau_travaux":
+		&"panneau_rue":
+			kit.add_cylinder(0.05, 0.035, 0.3, 6, Transform3D(Basis.IDENTITY, Vector3(0, 0.15, 0)), PropMeshes.METAL)
+		&"arbre":
+			kit.add_cylinder(0.18, 0.15, 0.4, 7, Transform3D(Basis.IDENTITY, Vector3(0, 0.2, 0)), PropMeshes.WOOD.darkened(0.3))
+			kit.add_box(Vector3(1.1, 0.03, 1.1), Transform3D(Basis.IDENTITY, Vector3(0, 0.015, 0)), PropMeshes.DARK)
+		&"haie", &"bougainvillier", &"cactus", &"bac_fleurs", &"sacs", &"kiosque", &"cabine_bain":
+			_rubble(kit, kind)
+		&"terrasse", &"bistrot", &"dominos", &"etal", &"palettes", &"caisses_poisson", &"filets", &"banc", &"velos", &"douche", &"arret_bus":
 			# Débris : éclats de bois, une chaise, des papiers.
 			for k in 5:
 				var a := TAU * k / 5.0 + 0.4
@@ -707,8 +1093,29 @@ static func _stub_mesh(kind: StringName) -> ArrayMesh:
 			var red := Color(0.85, 0.12, 0.1)
 			kit.add_cylinder(0.12, 0.12, 0.22, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.11, 0)), red)
 			kit.add_cylinder(0.14, 0.13, 0.05, 8, Transform3D(Basis.IDENTITY, Vector3(0, 0.22, 0)), red.darkened(0.4))
-	_stubs[kind] = kit.commit(MeshKit.vertex_color_material(0.75))
+	_stubs[kind] = kit.commit(PropMeshes.material())
 	return _stubs[kind]
+
+
+## Tas de miettes de ce qui s'est effondré : morceaux, terre, feuilles, planches.
+static func _rubble(kit: MeshKit, kind: StringName) -> void:
+	var colors: Array = {
+		&"haie": [StreetMeshes.LEAF, StreetMeshes.LEAF.darkened(0.3), StreetMeshes.WOOD],
+		&"bougainvillier": [StreetMeshes.LEAF, Color(0.9, 0.12, 0.55, 0.6), StreetMeshes.CLAY],
+		&"cactus": [StreetMeshes.CLAY, StreetMeshes.SOIL, Color(0.25, 0.5, 0.28, 0.6)],
+		&"bac_fleurs": [StreetMeshes.STONE, StreetMeshes.SOIL, StreetMeshes.LEAF],
+		&"sacs": [Color(0.1, 0.1, 0.11), Color(0.9, 0.88, 0.8), Color(0.75, 0.2, 0.15)],
+		&"kiosque": [PropMeshes.WOOD, Color(0.93, 0.9, 0.82), PropMeshes.METAL],
+		&"cabine_bain": [StreetMeshes.PLANK, StreetMeshes.CREAM, StreetMeshes.TEAL],
+	}[kind]
+	var wide := 1.1 if kind == &"kiosque" or kind == &"cabine_bain" else 0.6
+	var planks := wide > 1.0
+	for k in 16:
+		var a := k * 2.4
+		var r := wide * sqrt((k + 0.5) / 16.0)
+		var size := Vector3(0.9, 0.05, 0.16) if planks and k % 2 == 0 else Vector3(0.24, 0.12, 0.18) * (1.0 - 0.03 * k)
+		var tilt := Basis(Vector3.UP, a * 1.3) * Basis(Vector3.RIGHT, 0.25 * (k % 3 - 1))
+		kit.add_box(size, Transform3D(tilt, Vector3(cos(a) * r, 0.05 + 0.14 * (1.0 - r / wide), sin(a) * r)), colors[k % 3])
 
 
 ## Vitrine brisée (taille `half`) : fond noir et éclats de verre en dents de

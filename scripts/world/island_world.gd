@@ -246,6 +246,8 @@ func _ready() -> void:
 	breakables.map = map
 	breakables.prop_slots = builder.prop_slots
 	breakables.pool_slots = builder.pool_slots
+	breakables.palm_slots = builder.palm_slots
+	breakables.pickups = pickups
 	breakables.traffic = traffic
 	breakables.shops = shops
 	breakables.tracked = actor_position
@@ -693,6 +695,10 @@ func _apply_command_line() -> void:
 			# pare-chocs, l'autre en feu qui saute (--degats=boum : tout de suite).
 			var now := arg.ends_with("=boum")
 			get_tree().create_timer(1.0).timeout.connect(_debug_damage.bind(now))
+		elif arg.begins_with("--abattre"):
+			# Captures : le palmier le plus proche tombe, de côté pour elle, N s
+			# après le chargement (`--near=palmier,10 --abattre=2`).
+			get_tree().create_timer(maxf(arg.trim_prefix("--abattre").trim_prefix("=").to_float(), 0.5)).timeout.connect(_debug_fell)
 		elif arg.begins_with("--casse"):
 			# Captures : tout casser autour d'elle une fois posée.
 			var radius := arg.trim_prefix("--casse").trim_prefix("=").to_float()
@@ -1140,6 +1146,11 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"crique":
 		for camp: Dictionary in map.wild_coast["camps"]:
 			spots.append([camp["position"], camp["yaw"]])
+	elif kind == &"palmier":
+		for palm: Transform3D in map.palms:
+			var zone := map.zone_at(palm.origin.x, palm.origin.z)
+			if zone and zone.id == &"plage" and map.coast_distance_at(palm.origin.x, palm.origin.z) > 45.0 and map.road_clearance_at(palm.origin.x, palm.origin.z).x > 14.0:
+				spots.append([palm.origin, 0.0])
 	elif kind == &"mirador":
 		for spot: Dictionary in map.wild_coast["lookouts"]:
 			spots.append([spot["position"], float(spot["yaw"]) + PI])
@@ -1677,6 +1688,16 @@ func _overview(v: PackedFloat64Array) -> void:
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		if not String(node.name).begins_with("Palmiers"):
 			(node as GeometryInstance3D).visibility_range_end = 0.0
+
+
+func _debug_fell() -> void:
+	var best: Breakables.Piece = null
+	for piece in breakables.pieces:
+		if piece.species >= 0 and not piece.broken and (best == null
+				or piece.position.distance_to(player.global_position) < best.position.distance_to(player.global_position)):
+			best = piece
+	if best:
+		breakables.break_piece(best, (best.position - player.global_position).cross(Vector3.UP).normalized() * 12.0)
 
 
 ## De l'eau assez profonde pour un bateau près de `from` (d'abord devant, vers

@@ -32,6 +32,22 @@ static func create(map: IslandMap) -> Boomboxes:
 	return b
 
 
+## Boombox cassées (positions arrondies) : elles se taisent.
+static var _muted := {}
+
+
+static func mute(at: Vector3, quiet: bool) -> void:
+	var key := Vector3i(at.round())
+	if quiet:
+		_muted[key] = true
+	else:
+		_muted.erase(key)
+
+
+func _exit_tree() -> void:
+	_muted.clear()
+
+
 func _ready() -> void:
 	player = AudioStreamPlayer3D.new()
 	player.bus = Settings.AMBIENCE_BUS
@@ -52,7 +68,7 @@ func nearest(at: Vector3) -> int:
 	var best_d := RANGE * RANGE
 	for i in spots.size():
 		var d := at.distance_squared_to(spots[i])
-		if d < best_d:
+		if d < best_d and not _muted.has(Vector3i(spots[i].round())):
 			best_d = d
 			best = i
 	return best

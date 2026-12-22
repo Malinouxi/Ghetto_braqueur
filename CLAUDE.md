@@ -376,7 +376,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   des MultiMesh du mobilier (`IslandBuilder.prop_slots`) ; casser = instance à l'échelle
   zéro + forme coupée + épave, réparé loin de l'héroïne. Vitres : `EventBus.bullet_hit`,
   `Vehicle.shatter_glass`, `ShopSite.shatter`, uniform d'instance `shatter` de
-  `glass.gdshader`. Cabine démolie : `Breakables.point_broken(idx)`.
+  `glass.gdshader`. Cabine démolie (ou banc, table) : `Breakables.point_broken(idx)`.
 - Sauvegarde (`core/save_game.gd`) : un emplacement JSON `user://partie.json`, versionné
   (`SaveGame.VERSION`, `migrate()` à compléter à chaque changement de format), écrit via un
   fichier temporaire. Relue une fois au lancement (`IslandWorld._load_save`), on réapparaît
@@ -749,6 +749,22 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   (`CLIFF_DISTANCE`, l'eau vaut atterrissage), trésor `flags["grotte_trouvee"]`. Magasins
   de `L.STORES` épinglés par `at`. Captures : `--near=grotte|crique|mirador|saut_falaise`,
   `--at="Puente de la Calanque"`.
+- Rues vivantes : `Palms` (`island/palms.gd`, `shaders/palm.gdshader` : alpha = souplesse au
+  vent, 0 = tronc) : quatre espèces (`species_at` selon le quartier), un maillage de près et un
+  de loin par morceau de `SMALL_CHUNK` (même `custom_aabb`, bascule à `PALM_DETAIL`).
+  `StreetMeshes` : mobilier ajouté (`SOLID` = collision, `VARIANTS`) et modèles de quartier des
+  lampadaires, bancs et poubelles (`PropMeshes.variant_for` : un seul par quartier, sinon les
+  appels de dessin doublent). `shaders/prop.gdshader` : matière par l'alpha de la couleur
+  (`PropMeshes.TAG_*`). `StreetDressing` (sel 193, dernière passe, hérite de `StreetClutter`) :
+  tables `CURB`, `BACK`, `WALL` par quartier, jamais au milieu du trottoir. Casse : tout est
+  dans `Breakables.RULES` (façon, vitesse, ralentissement, rayon, balles, débris) : **un nouveau
+  type de mobilier y a sa ligne** (`test_street_dressing.gd` le vérifie) ; `bullet_line` et
+  `strike` appelés par `Combat`, `Breakables.current`. Palmier abattu : `FallingPalm`
+  (`palm_speed(masse)`). `Vehicle.exploded` : `Player._can_take` et `enter_vehicle` refusent,
+  `blown_out` l'éjecte. Galerie : `res://scenes/test/prop_gallery.tscn` (`--page=N`,
+  `--palmiers`, `--casse`). Captures : `--near=<type>`, `--near=palmier,8 --abattre=1`.
+  Distance d'affichage d'un MultiMesh : mesurée au **centre** de sa boîte, donc jamais plus
+  courte que la demi-diagonale du morceau.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
@@ -769,7 +785,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
     131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`, 157 `StreetSounds`,
-    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`, 181 `L.STORES`, 191 `WildCoast`) pour ne
+    193 `StreetDressing`, 163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`, 181 `L.STORES`, 191 `WildCoast`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
@@ -809,6 +825,8 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   la base ; dedans 140 (mairie), 148 (musée), 149 (école), 164 (bunker). Les modèles des
   véhicules sont lus au chargement (`VehicleModel.preload_models`) : relire un maillage
   importé en cours de partie attend le fil de rendu (pic de 430 ms).
+  Rues vivantes : 624 appels à la planque (575 avant), 634 au centre-ville (588), 436 à la
+  plage (389), 426 dans Les Hauts (380) ; triangles inchangés.
   Mesures bruitées (physique de 5 à 12 ms pour une même version) : comparer à la version
   précédente sur la même machine, plusieurs fois, au besoin sans rendu avec `--headless`.
   Fuites : `--endurance=30` (sans rendu), comparer objets et mémoire d'un même lieu.

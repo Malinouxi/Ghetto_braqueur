@@ -505,6 +505,12 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   les jet-skis de la Grande Plage se **louent** (ou se volent) ; les bateaux qui font le tour
   de l'île au large s'arrêtent devant elle et se **braquent** (le patron saute à l'eau) ;
   « Aborder » pour passer d'un bateau à l'autre. Un bateau qui chavire jette Marisol à l'eau.
+- **Rues vivantes** : quatre espèces de **palmiers** selon le quartier, qui bougent au vent et
+  **tombent pour de bon** quand on leur fonce dedans (gare à qui est dessous). 24 objets de
+  rue en plus : parcmètres, distributeurs, journaux, bornes, horloges, haies, bougainvilliers,
+  cactus, cabines de bain, transats, douches, vélos, braseros, canapés, fûts qui explosent...
+  **Presque tout le mobilier casse**, en voiture, à la batte ou au pistolet, et revient quand
+  tu es loin. On ne monte plus dans une voiture qui a sauté.
 - **Côte sauvage** (du volcan aux Hauts) : falaises, calanques, criques de sable, arche et
   aiguilles en mer, une **grotte marine** et son trésor (2 500 $), un **pont** au-dessus d'une
   calanque. Cinq **miradors** au bout des caps et des collines (100 $ chacun, 1 500 $ pour les

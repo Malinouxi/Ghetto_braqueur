@@ -1448,6 +1448,9 @@ func explode() -> void:
 		_fire.emitting = false
 	health = 0.0
 	EventBus.vehicle_exploded.emit(self)
+	if is_player_driven() and driver.has_method(&"blown_out"):
+		# Elle est soufflée dehors : on ne reste pas assise dans une carcasse.
+		driver.call(&"blown_out", self)
 	cut = Vector2(data.body_size.z * 0.5 - 0.22, data.body_size.z * 0.5 - 0.22)
 	add_dent(Vector3(0.0, data.ground_clearance + data.body_size.y + 0.3, 0.0), 0.2)
 	_apply_damage_visuals()

@@ -35,16 +35,34 @@ const ROOF_VISIBILITY := 700.0
 ## Rayon du bassin de la fontaine des ronds-points (m).
 const FOUNTAIN_RADIUS := 2.4
 const PALM_VISIBILITY := 420.0
+## Palmiers détaillés en deçà, simplifiés au-delà.
+const PALM_DETAIL := 150.0
+## Côté des morceaux du petit mobilier et des palmiers (m) : la distance
+## d'affichage se mesure au centre du morceau, donc jamais plus courte que sa
+## demi-diagonale (sinon un objet disparaît sous son nez).
+const SMALL_CHUNK := 128.0
+const SMALL_VISIBILITY := 130.0
+const TINY_VISIBILITY := 100.0
+## Tout petits objets, au ras du sol.
+const PROP_TINY: Array[StringName] = [&"herbes", &"cartons", &"sacs", &"glaciere", &"boombox", &"cactus", &"borne", &"parcmetre", &"journaux", &"caddie",
+		&"poubelle_renversee", &"palettes"]
+## Au-delà de cette distance d'affichage, un objet va dans les grands morceaux.
+const BIG_FROM := 200.0
 const PROP_VISIBILITY := {&"lampadaire": 420.0, &"arret_bus": 260.0, &"cabine": 220.0, &"serviette": 220.0, &"parasol": 300.0,
 		&"sacs": 120.0, &"pneus": 120.0, &"carcasse": 260.0, &"feu": 320.0, &"poteau": 380.0,
 		&"etal": 140.0, &"kiosque": 200.0, &"terrasse": 180.0, &"bistrot": 120.0, &"cartons": 100.0, &"linge": 160.0,
 		&"herbes": 60.0, &"cales": 220.0, &"caisses_poisson": 110.0, &"filets": 110.0,
 		&"dominos": 120.0, &"perron": 140.0, &"boombox": 100.0, &"benne": 120.0, &"palettes": 100.0, &"rampe": 160.0,
-		&"cone": 140.0, &"barriere": 200.0, &"panneau_travaux": 200.0}
+		&"cone": 140.0, &"barriere": 200.0, &"panneau_travaux": 200.0,
+		&"arbre": 260.0, &"horloge": 260.0, &"cabine_bain": 260.0}
 ## Petits objets sans ombre portée.
 const PROP_NO_SHADOW: Array[StringName] = [&"serviette", &"bouche_incendie", &"sacs", &"pneus", &"cartons",
 		&"herbes", &"linge", &"caisses_poisson", &"filets", &"bistrot",
-		&"dominos", &"boombox", &"palettes", &"cone"]
+		&"dominos", &"boombox", &"palettes", &"cone",
+		&"poubelle", &"parcmetre", &"journaux", &"borne", &"panneau_rue", &"glaciere", &"transat", &"longue_vue", &"poubelle_renversee",
+		&"caddie", &"velos", &"cactus", &"bac_fleurs", &"fut", &"haie", &"bobine", &"boite_lettres", &"douche"]
+## Allumés la nuit : lampadaires, cabines, abribus, distributeurs, braseros...
+const PROP_LIT: Array[StringName] = [&"lampadaire", &"cabine", &"arret_bus", &"barriere", &"distributeur", &"horloge", &"brasero"]
 ## Groupe des objets éclairés la nuit (lampadaires, cabines, abribus).
 const STREET_LIGHTS := &"street_lights"
 const LIGHT_POOL_SHADER := preload("res://shaders/light_pool.gdshader")
@@ -89,11 +107,13 @@ var map: IslandMap
 var root := Node3D.new()
 var height_texture: ImageTexture
 
-## Objets cassables (Breakables.KINDS) : où ils sont dessinés et leur collision.
-## Prop -> [MultiMesh, n° d'instance, RID du corps (ou vide), n° de la forme (ou -1)].
+## Objets cassables (Breakables.breaks) : où ils sont dessinés et leur collision.
+## Prop -> [MultiMesh, n° d'instance, RID du corps (ou vide), n° de la forme (ou -1), modèle].
 var prop_slots := {}
 ## Lampadaire -> [MultiMesh, n° d'instance, Transform3D] de sa flaque de lumière.
 var pool_slots := {}
+## Palmiers : voir Breakables.palm_slots.
+var palm_slots: Array = []
 
 var _road_materials := {}
 ## Quartiers simplifiés vus de loin (J7).
@@ -966,39 +986,65 @@ func _build_roundabouts() -> void:
 
 # --- Palmiers ----------------------------------------------------------------------
 
+## Un maillage détaillé de près, un simplifié au-delà (Palms), par espèce et par
+## bout d'île de `SMALL_CHUNK` m.
 func _build_palms() -> void:
-	var by_chunk := {}
+	var groups := {}
 	for xform in map.palms:
-		var chunk := _chunk_of(xform.origin)
-		if not by_chunk.has(chunk):
-			by_chunk[chunk] = []
-		by_chunk[chunk].append(xform)
-	var mesh := palm_mesh()
+		var species := Palms.species_at(map, xform)
+		var key := [species, _small_chunk_of(xform.origin)]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(xform)
 	var node := Node3D.new()
 	node.name = "Palmiers"
 	root.add_child(node)
-	var body := _new_body("Palmiers_collisions", null, Surfaces.Type.WOOD)
+	var bodies := {}
 	var trunk := CylinderShape3D.new()
 	trunk.radius = 0.3
 	trunk.height = 5.0
-	var palm_shapes: Array[Shape3D] = [trunk]
-	body.set_meta(&"shapes", palm_shapes)
-	for chunk: Vector2i in by_chunk:
-		var list: Array = by_chunk[chunk]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = list.size()
+	var shapes: Array[Shape3D] = [trunk]
+	for key: Array in groups:
+		var list: Array = groups[key]
+		var chunk: Vector2i = key[1]
+		var meshes: Array[MultiMesh] = []
+		for far_away: bool in [false, true]:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = Palms.mesh(key[0], far_away)
+			mm.instance_count = list.size()
+			for i in list.size():
+				mm.set_instance_transform(i, list[i])
+			meshes.append(mm)
+			var instance := MultiMeshInstance3D.new()
+			instance.name = "Palmiers%s_%d_%d_%d" % ["Loin" if far_away else "", key[0], chunk.x, chunk.y]
+			instance.multimesh = mm
+			# Même centre pour les deux : jamais les deux à la fois, ni aucun.
+			instance.visibility_range_begin = PALM_DETAIL if far_away else 0.0
+			instance.visibility_range_end = PALM_VISIBILITY if far_away else PALM_DETAIL
+			instance.custom_aabb = _palms_box(list)
+			if far_away:
+				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(instance)
 		for i in list.size():
 			var xform: Transform3D = list[i]
-			mm.set_instance_transform(i, xform)
+			var body := chunk_body(bodies, "Palmiers_collisions", _chunk_of(xform.origin), Surfaces.Type.WOOD)
 			PhysicsServer3D.body_add_shape(body.get_rid(), trunk.get_rid(),
 					Transform3D(Basis.IDENTITY, xform.origin + Vector3(0, 2.5, 0)))
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "Palmiers_%d_%d" % [chunk.x, chunk.y]
-		instance.multimesh = mm
-		instance.visibility_range_end = PALM_VISIBILITY
-		node.add_child(instance)
+			palm_slots.append([xform, key[0], meshes[0], meshes[1], i, body.get_rid(), PhysicsServer3D.body_get_shape_count(body.get_rid()) - 1])
+	for chunk: Vector2i in bodies:
+		(bodies[chunk] as StaticBody3D).set_meta(&"shapes", shapes)
+
+
+static func _palms_box(list: Array) -> AABB:
+	var box := AABB((list[0] as Transform3D).origin, Vector3.ZERO)
+	for xform: Transform3D in list:
+		box = box.expand(xform.origin).expand(xform.origin + Vector3.UP * 10.0)
+	return box.grow(4.0)
+
+
+func _small_chunk_of(p: Vector3) -> Vector2i:
+	return Vector2i(floori((p.x - map.origin.x) / SMALL_CHUNK), floori((p.z - map.origin.y) / SMALL_CHUNK))
 
 
 ## Mobilier urbain et plage : un MultiMesh par type (et coloris) et par
@@ -1007,8 +1053,14 @@ func _build_props() -> void:
 	var groups := {}
 	for i in map.props.size():
 		var prop := map.props[i]
-		var variant := (i * 7919) % PropMeshes.variants(prop.kind)
-		var key := [prop.kind, variant, _chunk_of(prop.position)]
+		var zone := map.zones[prop.zone_index - 1] if prop.zone_index > 0 else null
+		var variant := PropMeshes.variant_for(prop, i, zone)
+		var small := float(PROP_VISIBILITY.get(prop.kind, 160.0)) < BIG_FROM
+		var chunk := _small_chunk_of(prop.position) if small else _chunk_of(prop.position)
+		if small and not PropMeshes.by_district(prop.kind):
+			# Un seul coloris par morceau : autant d'appels de dessin en moins.
+			variant = posmod(hash(chunk) + String(prop.kind).length(), PropMeshes.variants(prop.kind))
+		var key := [prop.kind, variant, chunk]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(prop)
@@ -1041,20 +1093,21 @@ func _build_props() -> void:
 			var rid := RID()
 			var shape := -1
 			if not collision.is_empty():
-				var body := chunk_body(bodies, "Mobilier_collisions", key[2], Surfaces.Type.CONCRETE)
+				var body := chunk_body(bodies, "Mobilier_collisions", _chunk_of(prop.position), Surfaces.Type.CONCRETE)
 				rid = body.get_rid()
 				PhysicsServer3D.body_add_shape(rid, (collision[0] as Shape3D).get_rid(),
 						xform * Transform3D(Basis.IDENTITY, collision[1]))
 				shape = PhysicsServer3D.body_get_shape_count(rid) - 1
-			if kind in Breakables.KINDS:
-				prop_slots[prop] = [mm, i, rid, shape]
+			if Breakables.breaks(kind):
+				prop_slots[prop] = [mm, i, rid, shape, key[1]]
 		var instance := MultiMeshInstance3D.new()
 		instance.name = "%s_%d_%d" % [kind, key[2].x, key[2].y]
 		instance.multimesh = mm
-		instance.visibility_range_end = PROP_VISIBILITY.get(kind, 160.0)
+		var reach := float(PROP_VISIBILITY.get(kind, 160.0))
+		instance.visibility_range_end = reach if reach >= BIG_FROM else (TINY_VISIBILITY if kind in PROP_TINY else SMALL_VISIBILITY)
 		if kind in PROP_NO_SHADOW:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind == &"lampadaire" or kind == &"cabine" or kind == &"arret_bus" or kind == &"barriere":
+		if kind in PROP_LIT:
 			instance.add_to_group(STREET_LIGHTS)
 		node.add_child(instance)
 	for chunk: Vector2i in bodies:
@@ -1133,72 +1186,6 @@ static func palm_spots(island: IslandMap) -> Array:
 		if rng.randf() < zone.palm_spots:
 			spots.append([p, zone.neon_colors[rng.randi() % zone.neon_colors.size()]])
 	return spots
-
-
-## Palmier low-poly (tronc courbé + 7 palmes), environ 7 m de haut.
-static func palm_mesh() -> ArrayMesh:
-	# Modèles (6/6) : tronc courbé à anneaux, collerette de vieilles palmes,
-	# noix de coco, neuf palmes en trois segments pliés en V qui retombent, et
-	# trois jeunes palmes dressées au cœur.
-	var trunk := MeshKit.new()
-	var leaves := MeshKit.new()
-	var bark := Color(0.47, 0.35, 0.23)
-	var y := 0.0
-	var top := Vector3.ZERO
-	var segments := 8
-	for k in segments:
-		var h := 7.2 / segments
-		var r0 := lerpf(0.3, 0.17, float(k) / segments)
-		var r1 := lerpf(0.3, 0.17, float(k + 1) / segments)
-		var x := 0.06 * pow(k * 4.0 / segments, 2.0)
-		var shade := 1.0 if k % 2 == 0 else 0.88
-		trunk.add_cylinder(r0, r1, h, 7, Transform3D(Basis.IDENTITY, Vector3(x, y + h * 0.5, 0)),
-				Color(bark.r * shade, bark.g * shade, bark.b * shade), false)
-		# Anneau de l'écorce (cicatrice de palme).
-		trunk.add_cylinder(r1 + 0.025, r1 + 0.025, 0.06, 7, Transform3D(Basis.IDENTITY, Vector3(x, y + h - 0.03, 0)),
-				bark.darkened(0.3), false)
-		y += h
-		top = Vector3(x, y, 0)
-	trunk.add_cylinder(0.32, 0.3, 0.25, 7, Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0)), bark.darkened(0.15), false)
-	# Collerette brune de vieilles palmes sèches sous la couronne.
-	for k in 6:
-		var b := Basis(Vector3.UP, TAU * k / 6.0)
-		var dry := Color(0.5, 0.4, 0.22)
-		var from := top + Vector3(0, -0.25, 0)
-		var to := top + b * Vector3(0.9, -1.2, 0)
-		var side := b * Vector3(0, 0, 0.18)
-		leaves.add_triangle(from - side, to, from + side, dry)
-	# Noix de coco.
-	for k in 4:
-		var b := Basis(Vector3.UP, TAU * k / 4.0 + 0.5)
-		trunk.add_cylinder(0.13, 0.1, 0.22, 6, Transform3D(Basis.IDENTITY, top + b * Vector3(0.22, -0.2, 0)),
-				Color(0.36, 0.26, 0.12))
-	# Palmes : nervure en trois segments, deux pans pliés en V, pointe qui retombe.
-	var fronds := 9
-	for k in fronds:
-		var b := Basis(Vector3.UP, TAU * k / fronds + 0.3)
-		var lift := 0.15 * float(k % 3)
-		var green := Color(0.17, 0.48 + 0.06 * (k % 3), 0.2)
-		var dark := green.darkened(0.25)
-		var spine: Array[Vector3] = [top, top + b * Vector3(1.1, 0.45 + lift, 0), top + b * Vector3(2.2, 0.15 + lift, 0),
-				top + b * Vector3(3.1, -0.9 + lift, 0)]
-		var widths: Array[float] = [0.08, 0.55, 0.45, 0.0]
-		for i in 3:
-			var a := spine[i]
-			var c := spine[i + 1]
-			var wa := b * Vector3(0, -0.12 * widths[i], widths[i])
-			var wc := b * Vector3(0, -0.12 * widths[i + 1], widths[i + 1])
-			var droop := Vector3(0, -0.12, 0)
-			# Pan gauche et pan droit (double face : matériau sans culling).
-			leaves.add_quad(a, c, c + wc + droop, a + wa + droop, green)
-			leaves.add_quad(a, a - wa + droop, c - wc + droop, c, dark)
-	for k in 3:
-		var b := Basis(Vector3.UP, TAU * k / 3.0 + 1.0)
-		var tip := top + b * Vector3(0.6, 1.6, 0)
-		var side := b * Vector3(0, 0, 0.16)
-		leaves.add_triangle(top - side, tip, top + side, Color(0.35, 0.62, 0.22))
-	var mesh := trunk.commit(MeshKit.vertex_color_material(0.9))
-	return leaves.commit(MeshKit.vertex_color_material(0.8, false, true), mesh)
 
 
 ## Corps du terrain : répond à la question « quel sol à cet endroit ? ».

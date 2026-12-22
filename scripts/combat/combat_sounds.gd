@@ -42,6 +42,12 @@ static func _make(id: StringName) -> AudioStreamWAV:
 			return _glass(rng)
 		&"tole":
 			return _crunch(rng)
+		&"bois":
+			return _splinter(rng, 0.35, 5)
+		&"craquement":
+			return _splinter(rng, 1.3, 26)
+		&"chute_arbre":
+			return _shot(rng, 1.1, 5.0, 48.0, 0.8)
 		&"jet_eau":
 			return _water(rng)
 		&"explosion":
@@ -225,6 +231,26 @@ static func _crunch(rng: RandomNumberGenerator) -> AudioStreamWAV:
 		var groan := sin(TAU * (330.0 - t * 160.0) * t + sin(TAU * 23.0 * t) * 2.0) * exp(-t * 4.0) * 0.35
 		var ring := sin(TAU * 1240.0 * t) * exp(-t * 12.0) * 0.2
 		samples[i] = (bang + groan + ring) * 0.9
+	return _wav(samples)
+
+
+## Bois qui casse : une rafale de craquements secs sur un choc sourd.
+static func _splinter(rng: RandomNumberGenerator, length: float, cracks: int) -> AudioStreamWAV:
+	var n := int(RATE * length)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		low = lerpf(low, rng.randf_range(-1.0, 1.0), 0.12)
+		samples[i] = low * exp(-t * 12.0) * 1.2
+	for k in cracks:
+		var first := int(pow(rng.randf(), 1.6) * (length - 0.08) * RATE) if k > 0 else 0
+		var gain := rng.randf_range(0.25, 0.7)
+		var tone := rng.randf_range(500.0, 1700.0)
+		for i in range(first, mini(first + int(RATE * 0.05), n)):
+			var u := float(i - first) / RATE
+			samples[i] += (rng.randf_range(-1.0, 1.0) * 0.7 + sin(TAU * tone * u) * 0.5) * exp(-u * 130.0) * gain
 	return _wav(samples)
 
 
