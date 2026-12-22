@@ -13,7 +13,12 @@ const MIN_AIRTIME := 0.8
 const MIN_DISTANCE := 15.0
 ## Pas décollé au bout de ce temps : on oublie le saut (s).
 const TAKEOFF_WINDOW := 1.2
+## Sous cette altitude, un plongeon a touché l'eau (m).
+const SPLASH_LEVEL := 0.8
 const REWARD := 150
+## Tremplins de falaise (Jump.cliff) : distance à couvrir, prime.
+const CLIFF_DISTANCE := 26.0
+const CLIFF_REWARD := 400
 ## Ralenti du premier passage : vitesse du temps, durée maximale (s, réelles).
 const SLOW_MOTION := 0.4
 const SLOW_MOTION_MAX := 2.5
@@ -92,6 +97,12 @@ func _ramp_under(vehicle: Vehicle) -> int:
 ## Suit le saut en cours : décollage, temps en l'air, atterrissage.
 func track(vehicle: Vehicle, delta: float) -> void:
 	_since_armed += delta
+	# Plongeon du haut d'une falaise : l'eau juge le saut, dans n'importe quel sens.
+	if _took_off and map.jumps[armed].sea and vehicle.global_position.y < SPLASH_LEVEL:
+		var q := vehicle.global_position
+		land(armed, airtime, Vector2(q.x - _lip.x, q.z - _lip.z).length(), true)
+		_disarm()
+		return
 	var flying := vehicle.grounded_wheels == 0
 	if flying:
 		if not _took_off:
@@ -118,7 +129,8 @@ func track(vehicle: Vehicle, delta: float) -> void:
 ## Juge un saut (appelé à l'atterrissage ; public pour les tests).
 func land(index: int, time_in_air: float, distance: float, upright: bool) -> bool:
 	_end_slow_motion()
-	var success := upright and time_in_air >= MIN_AIRTIME and distance >= MIN_DISTANCE
+	var cliff := map != null and index < map.jumps.size() and map.jumps[index].cliff
+	var success := upright and time_in_air >= MIN_AIRTIME and distance >= (CLIFF_DISTANCE if cliff else MIN_DISTANCE)
 	if not success:
 		if time_in_air >= MIN_AIRTIME * 0.5 and not done(index):
 			EventBus.toast_requested.emit("Saut raté !" if upright else "Saut raté : sur le toit, ça ne compte pas.")
@@ -127,8 +139,9 @@ func land(index: int, time_in_air: float, distance: float, upright: bool) -> boo
 		EventBus.toast_requested.emit("Joli saut (%.0f m). Déjà fait, pas de prime." % distance)
 		return true
 	GameState.flags[flag(index)] = true
-	GameState.add_money(REWARD)
-	EventBus.toast_requested.emit("SAUT UNIQUE ! %d/%d · %.0f m · +%d $" % [done_count(), total(), distance, REWARD])
+	var reward := CLIFF_REWARD if cliff else REWARD
+	GameState.add_money(reward)
+	EventBus.toast_requested.emit("%s ! %d/%d · %.0f m · +%d $" % ["SAUT DE LA MORT" if cliff else "SAUT UNIQUE", done_count(), total(), distance, reward])
 	return true
 
 

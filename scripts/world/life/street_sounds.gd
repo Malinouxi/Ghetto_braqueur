@@ -61,7 +61,10 @@ static func create(island: IslandMap) -> StreetSounds:
 		if rng.randf() >= WINDOW_SHARE:
 			continue
 		var out := Basis(Vector3.UP, b.yaw).z * b.front
-		s.windows.append(b.position + out * (b.size.z * 0.5 + 0.2) + Vector3.UP * WINDOW_LIFT)
+		var at := b.position + out * (b.size.z * 0.5 + 0.2) + Vector3.UP * WINDOW_LIFT
+		# Rue en pente : à l'étage vu du trottoir, pas du bas de l'immeuble.
+		at.y = maxf(at.y, island.ground_at(at.x, at.z) + WINDOW_LIFT - 0.6)
+		s.windows.append(at)
 	for sign: Dictionary in NeonSigns.plan(island):
 		s.neons.append(sign["center"])
 		var buzz := 0

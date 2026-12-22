@@ -60,6 +60,8 @@ const ROAD_LIFT := IslandMap.ROAD_LIFT
 const SAND_COLOR := Color(0.93, 0.84, 0.62)
 const DIRT_COLOR := Color(0.55, 0.42, 0.28)
 const MUD_COLOR := Color(0.3, 0.22, 0.15)
+const CLIFF_COLOR := Color(0.3, 0.23, 0.19)
+const CLIFF_LIGHT_COLOR := Color(0.5, 0.4, 0.31)
 const ROCK_COLOR := Color(0.38, 0.35, 0.34)
 ## Volcan (J6) : jungle au pied, broussailles plus haut, roche noire au sommet,
 ## cendre dans le cratère. Brousse : plaques d'herbe sèche (IslandMap.tint).
@@ -141,6 +143,7 @@ func build(tree: SceneTree, progress := Callable()) -> void:
 	StreetInfraBuilder.build(self)
 	NeonSigns.build(self)
 	WildsBuilder.build(self)
+	WildCoastBuilder.build(self)
 	DocksBuilder.build(self)
 	SeasideBuilder.build(self)
 	GolfBuilder.build(self)
@@ -317,6 +320,9 @@ static func ground_color(map: IslandMap, k: int, h: float) -> Color:
 		Surfaces.Type.GRAVEL:
 			if zone.id != &"volcan":
 				color = ROCK_COLOR
+			if map.coast[k] < 60.0:
+				# Falaises de la côte sauvage : basalte brun, plus clair par bandes.
+				color = CLIFF_COLOR.lerp(CLIFF_LIGHT_COLOR, tint)
 		Surfaces.Type.CONCRETE:
 			color = CONCRETE_COLOR
 	return Color(color.r * jitter, color.g * jitter, color.b * jitter)
@@ -396,7 +402,7 @@ func _build_roads() -> void:
 			var base := Vector3(p.x, y, p.z)
 			var shoulder_y := Vector3(0, -(ROAD_LIFT + IslandGenerator.ROAD_SINK - IslandMap.SHOULDER_EDGE), 0)
 			# Sur le viaduc, les bas-côtés restent à plat jusqu'au parapet.
-			if road.elevated and ViaductBuilder.lift_at(road, stations[idx]) > IslandMap.Road.RAISED_FROM:
+			if ViaductBuilder.lift_at(road, stations[idx]) > IslandMap.Road.RAISED_FROM:
 				shoulder_y = Vector3.ZERO
 			var cross := [
 				base - right * (hw + SHOULDER) + shoulder_y,

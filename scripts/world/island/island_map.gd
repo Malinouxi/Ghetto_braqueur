@@ -105,6 +105,9 @@ var rocks: Array[Rock] = []
 var jumps: Array[Jump] = []
 var wild_spots := {}
 var rally_gates: Array[RallyGate] = []
+## Côte sauvage (jalon « Relief », WildCoast) : grotte et magot, miradors,
+## campements des criques.
+var wild_coast := {}
 ## Variation du sol par sommet (0 à 255 : herbe sèche, mousse...), tirée d'un bruit.
 var tint := PackedByteArray()
 ## Port et aérodrome (J6, voir Docks) : boîtes posées (conteneurs, caisses),
@@ -184,6 +187,9 @@ class Road:
 	## hauteur de la chaussée au-dessus du profil qu'elle aurait au sol, par point.
 	var elevated := false
 	var lift := PackedFloat32Array()
+	## Route au sol qui passe un pont (jalon « Relief », `IslandLayout.BRIDGES`) :
+	## `lift` n'est pas nul sur sa portée, et le tablier compte comme le sol.
+	var bridge := false
 	## Rue ajoutée au jalon « Rues » (`added` du plan) : on s'y gare deux fois
 	## moins que sur les grandes rues.
 	var added := false
@@ -413,6 +419,10 @@ class Jump:
 	## droit, avant gauche, avant droit (le plan incliné suit le relief).
 	var ground := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var zone_index := 0
+	## Tremplin de falaise (WildCoast) : plus large et plus haut ; `sea` : le saut
+	## finit dans l'eau, et il compte.
+	var cliff := false
+	var sea := false
 
 	func right() -> Vector3:
 		return Vector3(-forward.z, 0.0, forward.x)
@@ -913,7 +923,9 @@ func index_roads() -> void:
 			# Le tablier d'un viaduc n'est pas le sol : on marche dessous.
 			if road.raised(i - 1) or road.raised(i):
 				_index_segment(road.points[i - 1], road.points[i], road.half_width + SHOULDER, true)
-				continue
+				# Un pont porte la route et ses trottoirs : c'est le sol.
+				if not road.bridge:
+					continue
 			_index_segment(road.points[i - 1], road.points[i], road.half_width)
 	for j in junctions:
 		_index_segment(j.position, j.position, j.radius)

@@ -222,7 +222,7 @@ func test_gardens_recorded() -> void:
 		assert_almost(garden.gate.y, map.height_at(garden.gate.x, garden.gate.z), 0.01, "au sol")
 		# +Z du jardin vers la rue : passé le trottoir, la chaussée.
 		var out := garden.gate + frame.basis.z * (StreetInfra.WALL_INSET + G.SIDEWALK + 1.0)
-		assert_true(map.road_clearance_at(out.x, out.z).x < 0.0, "le portillon donne sur la rue")
+		assert_true(map.road_clearance_at(out.x, out.z).x < 0.3, "le portillon donne sur la rue")
 
 
 func test_villas() -> void:

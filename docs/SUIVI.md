@@ -32,11 +32,47 @@ Où on en est, ce que le joueur a dit après ses tests sur le Poco F5, et par qu
 | Retours (demandes du joueur après la 1.7.0) | ✅ terminé (5 étapes, **version 1.8.0**), à tester sur le téléphone (liste plus bas) |
 | Retours d'après la 1.9 (police, magasins, appareils de fuite, intérieurs) | ✅ terminé (4 étapes, dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Conduite revue (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
+| Relief (demandé pendant l'acte 4) | ✅ terminé (dans la version 1.9.0), à tester sur le téléphone (liste plus bas) |
 | Acte 4 « Les Hauts » (plan « Fun ») | 🔨 en cours : étapes 1 à 3 sur 6 faites (version 1.9.0 à la fin) |
 
-Dernier commit : « Conduite revue : volant dosé, dérapages tenus, sauts à plat ».
-944 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
+Dernier commit : « Relief : côte découpée, collines, grotte, pont et sauts de falaise ».
+953 tests, 0 échec. **Prochaine étape : Acte 4 (4/6)**, préparer la fête, l'équipe de braquage
 ([`PLAN_FUN.md`](PLAN_FUN.md), partie 4).
+
+## Relief (22 décembre 2026)
+
+Demande du joueur : du relief et une côte plus accidentée. Ses choix : côte nord et nord-est ;
+relief au volcan, dans la campagne, Les Hauts, les Palmiers et le ghetto ; « marqué mais
+roulable » ; criques et grotte, tremplins de falaise, pont et points de vue.
+
+- **Côte** du volcan aux Hauts : caps, calanques, falaises de 15 à 30 m, sept criques de sable
+  (tentes, pêcheurs, chalutiers échoués), aiguilles et arche en mer.
+- **Collines** : six dans les quartiers (11 à 24 m, rues en marches d'escalier, carrefours
+  plats ; 22 % au plus, sur un pâté de l'Avenida Central), crêtes, ravines et un ravin dans la
+  campagne, colline du Mirador del Cerro (une route en lacets y monte).
+- **Pont** de la corniche au-dessus d'une calanque ; on passe dessous en bateau.
+- **Grotte marine** (côte nord, en bateau ou à la nage) : 2 500 $ une fois.
+- **Cinq miradors** (100 $ chacun, 1 500 $ pour les cinq), trois pistes vers les caps.
+- **Cinq tremplins de falaise** (400 $) : quatre plongeons en mer, un saut de ravin.
+
+La grande plage, le port, les boutiques, les magasins et les bâtiments publics n'ont pas bougé,
+sauf la station du volcan (49 m). Des immeubles, places de parking, cassettes et sauts
+uniques ont changé de place dans les quartiers à collines : une partie en cours garde ses
+compteurs. La vie des rues, les missions et les courses sont vérifiées par les tests, pas
+jouées de bout en bout.
+
+À tester sur le téléphone :
+
+1. FPS sur la corniche, au pont et au Mirador del Cerro (toute la ville visible) ?
+2. Avenida Central entre le ghetto et les Palmiers, à fond : les bosses font-elles décoller ?
+   Agréable, ou trop raide ?
+3. La montée en lacets du Mirador : passe-t-elle en berline ? en camion ?
+4. La grotte (GPS : Puente de la Calanque, puis la côte vers l'est en bateau) : on trouve
+   l'entrée ? On y voit assez la nuit ?
+5. Un tremplin de falaise (au bout du Cap Loco) : le saut est compté en touchant l'eau ?
+6. Le saut du ravin, près de la corniche à l'ouest du volcan : il passe à quelle vitesse ?
+7. Les poursuites et la circulation dans les rues en pente : des voitures coincées ?
+8. Une crique à pied ou à la nage : peut-on toujours en ressortir ?
 
 ## Conduite revue (22 décembre 2026)
 

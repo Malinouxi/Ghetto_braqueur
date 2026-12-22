@@ -98,10 +98,12 @@ func test_vegetation_keeps_off_roads_and_sites() -> void:
 
 func test_unique_jumps_have_room() -> void:
 	var map := _map()
-	assert_between(map.jumps.size(), 6, Wilds.JUMP_COUNT, "sauts uniques (%d)" % map.jumps.size())
-	for i in map.jumps.size():
+	# Les tremplins de falaise (WildCoast) viennent à la suite : test_relief.gd.
+	var count := map.jumps.size() - WildCoast.CLIFF_JUMPS.size()
+	assert_between(count, 6, Wilds.JUMP_COUNT, "sauts uniques (%d)" % count)
+	for i in count:
 		var j := map.jumps[i]
-		for k in range(i + 1, map.jumps.size()):
+		for k in range(i + 1, count):
 			assert_true(_flat(j.position).distance_to(_flat(map.jumps[k].position)) >= Wilds.JUMP_SPACING, "sauts espacés")
 		var lip := _flat(j.position)
 		assert_true(map.road_clearance_at(lip.x, lip.y).x > Wilds.JUMP_OFFSET - 1.5, "tremplin hors de la route")

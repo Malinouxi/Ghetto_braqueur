@@ -77,6 +77,7 @@ var air_race: AirRace
 ## Courses de rue la nuit (Bitume 6/6), une par lieu de L.STREET_RACES.
 var street_races: Array[StreetRace] = []
 var stunt_jumps: StuntJumps
+var lookouts: Lookouts
 ## Score de cascades (Bitume).
 var stunt_score: StuntScore
 ## Tremplins flottants (J7).
@@ -231,6 +232,9 @@ func _ready() -> void:
 	if map.islet.has("stash"):
 		pickups.place_stash(Islet.STASH_FLAG, map.islet["stash"] + Vector3.UP * 0.95, Islet.STASH_MONEY,
 				"La caisse des contrebandiers : %d $ sous les bananes. Les bananes, on les laisse." % Islet.STASH_MONEY)
+	if map.wild_coast.has("cave"):
+		pickups.place_stash(WildCoast.STASH_FLAG, map.wild_coast["cave"]["stash"] + Vector3.UP * 0.95, WildCoast.STASH_MONEY,
+				"Le trésor du Capitán Pata de Palo : %d $. Il t'en veut, mais il ne dit rien." % WildCoast.STASH_MONEY)
 	police = Police.new()
 	police.name = "Police"
 	police.map = map
@@ -341,6 +345,11 @@ func _ready() -> void:
 	stunt_jumps.name = "SautsUniques"
 	stunt_jumps.map = map
 	add_child(stunt_jumps)
+	lookouts = Lookouts.new()
+	lookouts.name = "Miradors"
+	lookouts.map = map
+	lookouts.tracked = actor_position
+	add_child(lookouts)
 	sea_jumps = SeaJumps.new()
 	sea_jumps.name = "TremplinsFlottants"
 	add_child(sea_jumps)
@@ -1121,6 +1130,19 @@ func _go_near(kind: StringName, distance: float) -> void:
 	elif kind == &"saut":
 		for j in map.jumps:
 			spots.append([j.position - j.forward * j.length, atan2(j.forward.x, j.forward.z)])
+	elif kind == &"saut_falaise":
+		for j in map.jumps:
+			if j.cliff:
+				spots.append([j.position - j.forward * j.length, atan2(j.forward.x, j.forward.z)])
+	elif kind == &"grotte":
+		# Sur la plage au fond de la grotte, face à l'entrée.
+		spots.append([map.wild_coast["cave"]["stash"], 0.0])
+	elif kind == &"crique":
+		for camp: Dictionary in map.wild_coast["camps"]:
+			spots.append([camp["position"], camp["yaw"]])
+	elif kind == &"mirador":
+		for spot: Dictionary in map.wild_coast["lookouts"]:
+			spots.append([spot["position"], float(spot["yaw"]) + PI])
 	elif kind == &"cabane" and map.wild_spots.has(Wilds.CABIN):
 		var cabin: Dictionary = map.wild_spots[Wilds.CABIN]
 		spots.append([cabin["position"], cabin["yaw"]])

@@ -49,7 +49,7 @@ const GROUND_SPOTS := [
 const WATER_SPOTS := [
 	[Vector2(-250.0, 985.0), PI],  # devant la Grande Plage
 	[Vector2(-1290.0, 420.0), PI * 0.5],  # la côte ouest, sous le ghetto
-	[Vector2(150.0, -1130.0), 0.0],  # la côte nord, derrière le volcan
+	[Vector2(385.0, -1120.0), 0.0],  # la côte nord, à l'entrée d'une calanque
 	[Vector2(1375.0, 60.0), -PI * 0.5],  # la Corniche
 ]
 ## Toits d'immeubles : [autour d'où, fichier]. Une échelle sur la façade.

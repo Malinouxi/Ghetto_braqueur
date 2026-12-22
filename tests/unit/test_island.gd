@@ -53,15 +53,22 @@ const LANDMARK_ZONES := {
 	"Musée d'Art et d'Histoire": &"centre",
 	"Base militaire Punta Pólvora": &"aerodrome",
 	"Casino Le Flamant Rose": &"riche",
+	# Miradors (jalon « Relief »).
+	"Mirador del Cerro": &"riche",
+	"Cap Loco": &"volcan",
+	"Puente de la Calanque": &"volcan",
+	"Punta Brava": &"volcan",
+	"Cap Este": &"riche",
 }
 ## Pente maximale tolérée par type de route.
 ## Depuis le raccord des routes aux carrefours (plus de marche au bord du
 ## disque), une route qui part en pente rattrape un peu plus vite son profil :
 ## Quai des Yachts 12,6 %, Piste du Volcan au-dessus du V de v_2 28,4 %.
 const MAX_GRADE := {
-	&"avenue": 0.12,
+	# Avenues et rues : les collines du jalon « Relief » (quelques pâtés à 20 %).
+	&"avenue": 0.225,
 	&"voie_rapide": 0.085,
-	&"rue": 0.13,
+	&"rue": 0.225,
 	&"route": 0.15,
 	&"piste": 0.3,
 	&"piste_avion": 0.01,
@@ -137,7 +144,7 @@ func test_roads_stay_on_land_with_gentle_slopes() -> void:
 		for i in range(1, road.points.size()):
 			var a := road.points[i - 1]
 			var b := road.points[i]
-			assert_true(map.coast_distance_at(b.x, b.z) > 10.0, "%s loin de l'eau" % road.name)
+			assert_true(road.raised(i) or map.coast_distance_at(b.x, b.z) > 10.0, "%s loin de l'eau" % road.name)
 			var flat := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 			if flat > 0.5:
 				var grade := absf(b.y - a.y) / flat
@@ -719,6 +726,11 @@ static func largest_block(map: IslandMap, rect: Rect2, step: float) -> float:
 	return best * step * step
 
 
+## Une rue du jalon « Rues » (pas une piste de cap ni la montée du mirador).
+static func _town_street(road: Dictionary) -> bool:
+	return road["type"] != &"piste" and not road.get("climbs", false)
+
+
 func test_streets_cut_the_big_blocks() -> void:
 	var map := _map()
 	# Du ghetto (Rue du Garage) au bout des Palmiers (Rue de la Mairie), de la
@@ -729,7 +741,7 @@ func test_streets_cut_the_big_blocks() -> void:
 	assert_true(biggest < 20000.0, "plus de pâté de 200 m de côté (%.0f m²)" % biggest)
 	var added := 0
 	for road: Dictionary in IslandLayoutScript.ROADS:
-		if road.get("added", false):
+		if road.get("added", false) and _town_street(road):
 			added += 1
 			assert_eq(road["type"], &"rue", "%s : une rue" % road["name"])
 	assert_eq(added, 11, "onze rues ajoutées")
@@ -739,7 +751,7 @@ func test_added_streets_are_lined_with_buildings() -> void:
 	var map := _map()
 	var names := {}
 	for road: Dictionary in IslandLayoutScript.ROADS:
-		if road.get("added", false):
+		if road.get("added", false) and _town_street(road):
 			names[road["name"]] = 0
 	for b in map.buildings:
 		if b.row != 0:

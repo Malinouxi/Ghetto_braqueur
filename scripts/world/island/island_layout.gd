@@ -29,10 +29,33 @@ const SEED := 1980
 ## écrite avec des tableaux littéraux se relit remplie de zéros.)
 const COAST := [
 	[
-		Vector2(-1300, -1000), Vector2(-1100, -1090), Vector2(-800, -1110), Vector2(-400, -1080),
-		Vector2(-50, -1130), Vector2(300, -1090), Vector2(650, -1010), Vector2(950, -860),
-		Vector2(1150, -660), Vector2(1290, -400), Vector2(1340, -100), Vector2(1330, 200),
-		Vector2(1260, 400),
+		Vector2(-1300, -1000), Vector2(-1100, -1090), Vector2(-800, -1110), Vector2(-560, -1098),
+		# Côte sauvage du nord et de l'est (jalon « Relief ») : des caps et des
+		# calanques, les falaises de `Relief`. D'ouest en est :
+		Vector2(-475, -1118), Vector2(-430, -1160), Vector2(-388, -1156), Vector2(-366, -1100),
+		Vector2(-346, -1052), Vector2(-338, -1004), Vector2(-315, -994), Vector2(-294, -1008), Vector2(-290, -1060),
+		Vector2(-304, -1108), Vector2(-268, -1160), Vector2(-214, -1172), Vector2(-182, -1134),
+		# La calanque du pont : l'eau passe sous la corniche.
+		Vector2(-150, -1112), Vector2(-140, -1040), Vector2(-150, -968), Vector2(-142, -910), Vector2(-124, -898),
+		Vector2(-106, -914), Vector2(-104, -968), Vector2(-96, -1040), Vector2(-84, -1108),
+		Vector2(-52, -1156), Vector2(10, -1172), Vector2(62, -1146), Vector2(84, -1102),
+		# Le cap de la grotte : son entaille est couverte par CoastBuilder.
+		Vector2(132, -1118), Vector2(186, -1146), Vector2(186, -1070), Vector2(214, -1070), Vector2(214, -1146),
+		Vector2(262, -1150), Vector2(296, -1116), Vector2(338, -1084), Vector2(368, -1018),
+		Vector2(388, -982), Vector2(418, -988), Vector2(424, -1052), Vector2(446, -1108),
+		Vector2(492, -1148), Vector2(558, -1160), Vector2(592, -1116), Vector2(604, -1056),
+		Vector2(628, -1014), Vector2(662, -990), Vector2(700, -998), Vector2(718, -1046),
+		Vector2(762, -1062), Vector2(822, -1040), Vector2(842, -986), Vector2(846, -920),
+		Vector2(836, -866), Vector2(850, -824), Vector2(884, -828), Vector2(906, -878), Vector2(940, -930),
+		Vector2(1002, -944), Vector2(1048, -900), Vector2(1044, -838), Vector2(1008, -776),
+		Vector2(986, -722), Vector2(1000, -682), Vector2(1034, -684), Vector2(1076, -738),
+		Vector2(1136, -768), Vector2(1188, -738), Vector2(1200, -680), Vector2(1178, -604),
+		Vector2(1164, -540), Vector2(1180, -500), Vector2(1214, -506), Vector2(1250, -548),
+		Vector2(1308, -536), Vector2(1346, -480), Vector2(1342, -400), Vector2(1298, -336),
+		Vector2(1262, -270), Vector2(1270, -226), Vector2(1302, -218), Vector2(1334, -246),
+		Vector2(1362, -204), Vector2(1364, -140), Vector2(1340, -70), Vector2(1310, -10),
+		Vector2(1278, 40), Vector2(1280, 82), Vector2(1322, 104), Vector2(1350, 140), Vector2(1346, 205),
+		Vector2(1312, 262), Vector2(1290, 330), Vector2(1260, 400),
 		# Bassin de la marina (entrée à l'est, entre deux jetées).
 		# (Le mur ouest du bassin passe sous la dalle du quai, à 4 m du bord de
 		# l'esplanade, et dépasse ses deux bouts : la grille de 8 m reste à terre.)
@@ -170,9 +193,9 @@ const BOAT_RACE: Array[Vector2] = [
 	Vector2(210, 1032), Vector2(-56, 1038), Vector2(-322, 1023), Vector2(-585, 992), Vector2(-844, 933),
 	Vector2(-1082, 815), Vector2(-1253, 614), Vector2(-1348, 367), Vector2(-1368, 103), Vector2(-1369, -163),
 	Vector2(-1405, -426), Vector2(-1419, -690), Vector2(-1403, -956), Vector2(-1237, -1137), Vector2(-981, -1197),
-	Vector2(-716, -1203), Vector2(-450, -1184), Vector2(-186, -1211), Vector2(78, -1215), Vector2(341, -1182),
-	Vector2(601, -1123), Vector2(846, -1022), Vector2(1068, -882), Vector2(1248, -686), Vector2(1373, -452),
-	Vector2(1425, -192), Vector2(1433, 73), Vector2(1388, 333),
+	Vector2(-716, -1203), Vector2(-450, -1184), Vector2(-186, -1245), Vector2(78, -1255), Vector2(341, -1245),
+	Vector2(601, -1235), Vector2(846, -1130), Vector2(1068, -1000), Vector2(1240, -810), Vector2(1395, -600),
+	Vector2(1437, -430), Vector2(1450, -192), Vector2(1440, 73), Vector2(1388, 333),
 ]
 
 ## Circuit des Anneaux (J7, AirRace) : départ au bout ouest de la piste,
@@ -182,7 +205,7 @@ const BOAT_RACE: Array[Vector2] = [
 ## ne la voit pas en premier au départ).
 const AIR_RACE_START := Vector2(-1150, -960)
 const AIR_RACE: Array[Vector3] = [
-	Vector3(-380, 25, -1000), Vector3(-20, 30, -1060), Vector3(450, 30, -1120), Vector3(1000, 30, -760),
+	Vector3(-380, 16, -1000), Vector3(-20, 30, -1060), Vector3(450, 30, -1120), Vector3(1000, 30, -760),
 	Vector3(1150, 30, -250), Vector3(860, 30, -85), Vector3(640, 25, 292), Vector3(980, 30, 520),
 	Vector3(600, 20, 1000), Vector3(150, 15, 860), Vector3(-400, 15, 860), Vector3(-850, 25, 650),
 	Vector3(-1150, 30, 300), Vector3(-1300, 30, -90), Vector3(-1350, 30, -600), Vector3(-1050, 20, -1050),
@@ -194,7 +217,7 @@ const AIR_RACE: Array[Vector3] = [
 ## sur la côte est. (Tableau non typé : voir COAST.)
 const SEA_JUMPS := [
 	[-680.0, 918.0, 90.0], [-150.0, 970.0, 90.0], [330.0, 975.0, -90.0],
-	[1520.0, 1175.0, 0.0], [-600.0, -1140.0, -90.0], [1385.0, -100.0, 180.0],
+	[1520.0, 1175.0, 0.0], [-600.0, -1140.0, -90.0], [1425.0, -80.0, 180.0],
 ]
 
 ## Types de routes : demi-largeur (m), surface, lissage du profil (m), marquage.
@@ -295,6 +318,14 @@ const NODES := {
 	&"b_4": Vector2(100, 165), &"p4_b": Vector2(225, 165), &"b_5": Vector2(300, 165),
 	# Calle del Sol (z ≈ 575), du bas du ghetto à la Rue de la Banque.
 	&"f_0": Vector2(-765, 575), &"f_1": Vector2(-560, 575),
+	# Jalon « Relief » : la montée en lacets du mirador, dans la boucle du Chemin
+	# des Villas (hm_0 sur sa ligne droite), et les pistes des caps (cw_0, ce_0
+	# et cn_0 sur des lignes droites de la corniche).
+	&"hm_0": Vector2(625, -235), &"hm_1": Vector2(690, -222), &"hm_2": Vector2(748, -196), &"hm_3": Vector2(752, -238),
+	&"hm_4": Vector2(692, -272), &"hm_5": Vector2(700, -316), &"hm_6": Vector2(768, -304), &"hm_7": Vector2(808, -268),
+	&"cw_0": Vector2(-225, -930.0 - 70.0 * 225.0 / 600.0), &"cw_1": Vector2(-232, -1020), &"cw_2": Vector2(-222, -1110),
+	&"cn_0": Vector2(1010, -475), &"cn_1": Vector2(1090, -570), &"cn_2": Vector2(1128, -680),
+	&"ce_0": Vector2(1160, -165), &"ce_1": Vector2(1230, -158), &"ce_2": Vector2(1312, -165),
 }
 
 const ROADS: Array[Dictionary] = [
@@ -303,8 +334,8 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Boulevard du Front de Mer", "type": &"avenue", "nodes": [
 		&"plage_w", &"plage_g", &"plage_1", &"plage_2", &"plage_3", &"plage_4", &"marina_w"]},
 	{"name": "Route de la Corniche", "type": &"route", "nodes": [
-		&"marina_w", &"marina_n", &"riche_se", &"riche_e", &"riche_ne", &"jungle_e", &"volcan_ne",
-		&"cap_n", &"aero_e", &"aero_s", &"port_n"]},
+		&"marina_w", &"marina_n", &"riche_se", &"riche_e", &"ce_0", &"riche_ne", &"cn_0", &"jungle_e", &"volcan_ne",
+		&"cap_n", &"cw_0", &"aero_e", &"aero_s", &"port_n"]},
 	{"name": "Piste d'envol", "type": &"piste_avion", "nodes": [&"rw_w", &"rw_m", &"rw_e"]},
 	{"name": "Chemin de l'Aérodrome", "type": &"rue", "nodes": [&"aero_s", &"rw_m"]},
 	{"name": "Avenida Central", "type": &"avenue", "nodes": [
@@ -326,7 +357,7 @@ const ROADS: Array[Dictionary] = [
 		&"m_n2", &"m_a2", &"s_7", &"m_c2", &"b_3", &"d_20", &"d_21", &"d_22", &"plage_2"]},
 	{"name": "Rue du Vidéo-Club", "type": &"rue", "nodes": [&"m_n3", &"m_a3", &"s_9", &"m_c3", &"b_4", &"d_30", &"d_31", &"d_32"]},
 	{"name": "Rue de la Mairie", "type": &"rue", "nodes": [&"m_n4", &"m_a4", &"s_11", &"m_c4", &"b_5", &"d_40", &"d_41", &"d_42", &"plage_3"]},
-	{"name": "Chemin des Villas", "type": &"rue", "nodes": [&"r_a1", &"r_n1", &"r_n2", &"riche_ne"]},
+	{"name": "Chemin des Villas", "type": &"rue", "nodes": [&"r_a1", &"hm_0", &"r_n1", &"r_n2", &"riche_ne"]},
 	{"name": "Allée des Millionnaires", "type": &"rue", "nodes": [&"r_a2", &"r_s1", &"riche_se"]},
 	{"name": "Allée du Golf", "type": &"rue", "nodes": [&"r_a1", &"r_c1", &"golf_c", &"marina_n"]},
 	{"name": "Impasse Fortuna", "type": &"rue", "nodes": [&"r_a2", &"r_v1"]},
@@ -362,6 +393,20 @@ const ROADS: Array[Dictionary] = [
 	{"name": "Calle del Gallo", "type": &"rue", "added": true, "nodes": [&"c_n", &"c_a", &"c_m", &"c_0", &"c_1", &"c_2", &"c_3"]},
 	{"name": "Paseo de la Iglesia", "type": &"rue", "added": true, "nodes": [&"c_1", &"b_0", &"b_2", &"b_3", &"b_4", &"p4_b", &"b_5"]},
 	{"name": "Calle del Sol", "type": &"rue", "added": true, "nodes": [&"f_0", &"f_1", &"d_02"]},
+	# Jalon « Relief » : la route en lacets du mirador (`climbs` : le relief ne
+	# s'efface pas devant elle, elle le gravit) et les pistes des caps.
+	{"name": "Subida del Mirador", "type": &"rue", "added": true, "bare": true, "climbs": true, "nodes": [
+		&"hm_0", &"hm_1", &"hm_2", &"hm_3", &"hm_4", &"hm_5", &"hm_6", &"hm_7"]},
+	{"name": "Piste du Cap Loco", "type": &"piste", "added": true, "nodes": [&"cw_0", &"cw_1", &"cw_2"]},
+	{"name": "Piste de Punta Brava", "type": &"piste", "added": true, "nodes": [&"cn_0", &"cn_1", &"cn_2"]},
+	{"name": "Piste du Cap Este", "type": &"piste", "added": true, "nodes": [&"ce_0", &"ce_1", &"ce_2"]},
+]
+
+## Ponts (jalon « Relief ») : [centre, demi-portée (m)] sur une route au sol. Le
+## profil passe tout droit au-dessus du vide, le terrain reste creusé dessous ;
+## dessiné par ViaductBuilder.
+const BRIDGES := [
+	[Vector2(-126, -968), 44.0],
 ]
 
 ## Lieux nommés (téléportation du menu de debug, missions plus tard).
@@ -413,16 +458,17 @@ const SHOPS: Array[Dictionary] = [
 ]
 
 ## Magasins d'après la 1.9 (armureries, vêtements) : placés après les services
-## (IslandGenerator._place_stores, tirage à part), pour que rien d'avant ne bouge.
+## (tirage à part), pour que rien d'avant ne bouge. `at` : leur place connue,
+## essayée d'abord (jalon « Relief » : une rue de plus ne les déplace plus).
 const STORES: Array[Dictionary] = [
-	{"id": &"coronel", "kind": &"armurerie", "near": "Centre-ville", "distance": 280.0, "zone": &"centre"},
-	{"id": &"anzuelo", "kind": &"armurerie", "near": "Port", "distance": 200.0, "zone": &"port"},
-	{"id": &"dinamita", "kind": &"armurerie", "near": "Quartier des Palmiers", "distance": 230.0, "zone": &"moyen"},
-	{"id": &"safari", "kind": &"armurerie", "near": "Les Hauts", "distance": 200.0, "zone": &"riche"},
-	{"id": &"trapos", "kind": &"mode", "near": "Planque (Ghetto)", "distance": 160.0, "zone": &"ghetto"},
-	{"id": &"flamenca", "kind": &"mode", "near": "Centre-ville", "distance": 120.0, "zone": &"centre"},
-	{"id": &"sirena", "kind": &"mode", "near": "Grande Plage", "distance": 90.0},
-	{"id": &"fortuna_mode", "kind": &"mode", "near": "Les Hauts", "distance": 110.0, "zone": &"riche"},
+	{"id": &"coronel", "kind": &"armurerie", "near": "Centre-ville", "distance": 280.0, "zone": &"centre", "at": Vector2(191, 294)},
+	{"id": &"anzuelo", "kind": &"armurerie", "near": "Port", "distance": 200.0, "zone": &"port", "at": Vector2(-943, -261)},
+	{"id": &"dinamita", "kind": &"armurerie", "near": "Quartier des Palmiers", "distance": 230.0, "zone": &"moyen", "at": Vector2(174, -164)},
+	{"id": &"safari", "kind": &"armurerie", "near": "Les Hauts", "distance": 200.0, "zone": &"riche", "at": Vector2(1047, -163)},
+	{"id": &"trapos", "kind": &"mode", "near": "Planque (Ghetto)", "distance": 160.0, "zone": &"ghetto", "at": Vector2(-400, 178)},
+	{"id": &"flamenca", "kind": &"mode", "near": "Centre-ville", "distance": 120.0, "zone": &"centre", "at": Vector2(-64, 540)},
+	{"id": &"sirena", "kind": &"mode", "near": "Grande Plage", "distance": 90.0, "at": Vector2(-240, 792)},
+	{"id": &"fortuna_mode", "kind": &"mode", "near": "Les Hauts", "distance": 110.0, "zone": &"riche", "at": Vector2(752, -114)},
 ]
 
 ## Services publics (J4), placés comme les boutiques près d'un lieu nommé :

@@ -505,6 +505,11 @@ en poche (ou là où on s'était arrêté, si une partie est sauvegardée).
   les jet-skis de la Grande Plage se **louent** (ou se volent) ; les bateaux qui font le tour
   de l'île au large s'arrêtent devant elle et se **braquent** (le patron saute à l'eau) ;
   « Aborder » pour passer d'un bateau à l'autre. Un bateau qui chavire jette Marisol à l'eau.
+- **Côte sauvage** (du volcan aux Hauts) : falaises, calanques, criques de sable, arche et
+  aiguilles en mer, une **grotte marine** et son trésor (2 500 $), un **pont** au-dessus d'une
+  calanque. Cinq **miradors** au bout des caps et des collines (100 $ chacun, 1 500 $ pour les
+  cinq), cinq **tremplins de falaise** (400 $, le plongeon en mer compte). Des collines et des
+  rues en pente au ghetto, aux Palmiers et dans Les Hauts.
 - **Îlot des Contrebandiers** : crique et ponton, phare dont le faisceau tourne la nuit,
   cabane, caisses, contrebandiers armés qui gardent un **magot** (2 500 $).
 - **Hélicoptères** : **Colibrí 500** à l'aérodrome, **Ángel de Urgencias** sur le toit de

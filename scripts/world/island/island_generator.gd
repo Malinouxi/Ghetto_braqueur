@@ -34,6 +34,12 @@ const JUNCTION_EXTRA_GRADE := 0.025
 ## Deux routes qui partent en V du même carrefour suivent le même profil tant
 ## qu'elles se chevauchent, sur cette longueur au plus.
 const JUNCTION_CROWD_MAX := 60.0
+## Palier plat autour d'un carrefour, au-delà de son disque, sur une colline (m).
+const CITY_LANDING := 5.0
+## Le terrain reste au moins d'autant sous un tablier (m).
+const DECK_CLEARANCE := 0.9
+## Un viaduc rejoint la pente de la colline sur cette longueur (m).
+const CITY_RAMP := 50.0
 ## Pas d'échantillonnage des routes (m).
 const SAMPLE_STEP := 4.0
 ## Trottoir entre la chaussée et les bâtiments (m).
@@ -134,6 +140,7 @@ func generate() -> IslandMap:
 	_zone_fields()
 	_lap("quartiers")
 	_compute_heights()
+	Relief.add_wild(map, _planned_axes())
 	_lap("altitude")
 	_build_chains()
 	_flatten_under_roads()
@@ -147,6 +154,8 @@ func generate() -> IslandMap:
 	seaside.reserve(self)
 	var golf := GolfCourse.new()
 	golf.reserve(self)
+	var wild_coast := WildCoast.new()
+	wild_coast.reserve(self)
 	_before_rings = true
 	_place_shops()
 	_place_services()
@@ -174,6 +183,7 @@ func generate() -> IslandMap:
 	_place_landmarks()
 	_lap("graphe")
 	Wilds.new().place(self)
+	wild_coast.place(self)
 	_lap("tout-terrain")
 	docks.place(self)
 	_lap("port")
@@ -444,6 +454,18 @@ func _compute_heights() -> void:
 			var p := map.vertex_position(i, j)
 			var d := map.coast[k]
 			var beach := maxf(_beach[k], 4.0)
+			var base := _base[k]
+			# Côte sauvage (Relief) : plateau relevé et falaise, sauf au fond des
+			# criques, en sable et en pente.
+			var wild := Relief.wild_coast(p) if absf(d) < Relief.CLIFF_INLAND.y else 0.0
+			if wild > 0.0:
+				beach = lerpf(beach, Relief.CLIFF_SHORE, wild)
+				base += Relief.CLIFF_LIFT * wild * (1.0 - smoothstep(Relief.CLIFF_INLAND.x, Relief.CLIFF_INLAND.y, d))
+				for cove: Array in Relief.COVES:
+					var gap := p.distance_to(cove[0])
+					var reach: float = cove[1]
+					if gap < reach + 20.0:
+						beach = lerpf(float(cove[2]), beach, smoothstep(reach * 0.45, reach + 20.0, gap))
 			var h: float
 			# L'altitude est continue au rivage (0 m pile au bord de l'eau) : un
 			# saut entre deux sommets ferait suivre à la ligne d'eau les mailles
@@ -452,13 +474,16 @@ func _compute_heights() -> void:
 				var t := smoothstep(0.0, beach, d)
 				var bumps := _noise.get_noise_2d(p.x, p.y) * _relief[k]
 				var shore := SHORE_HEIGHT * clampf(d / SHORE_RAMP, 0.0, 1.0)
-				h = lerpf(shore, _base[k] + bumps, t)
+				h = lerpf(shore, base + bumps, t)
 				h += volcano_height(p) * smoothstep(0.0, 40.0, d)
 				h += quarry_height(p)
 				h += Islet.hill_height(p) * smoothstep(0.0, 30.0, d)
 				# Terre-plein du port, esplanade de la marina : plats, au niveau du quai.
 				h = lerpf(h, L.PORT_LEVEL, Docks.port_flatten(p))
 				h = lerpf(h, L.MARINA_LEVEL, Seaside.marina_flatten(p))
+				var cave := WildCoast.cave_floor(p)
+				if not is_nan(cave):
+					h = cave
 			else:
 				# Fonds marins : pente douce devant une plage, chute rapide de
 				# 5 m au pied d'une falaise ou d'un quai.
@@ -507,6 +532,28 @@ func _smoothed_height(p: Vector2, radius: float) -> float:
 
 
 # --- 4. Routes ------------------------------------------------------------------
+
+## Axes des routes du plan que les collines sauvages laissent en paix (toutes,
+## sauf celles qui les gravissent).
+func _planned_axes() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for def in L.ROADS:
+		if def.get("climbs", false):
+			continue
+		var pts := PackedVector2Array()
+		for node: StringName in def["nodes"]:
+			pts.append(L.NODES[node])
+		out.append(_chaikin(pts, 2))
+	return out
+
+
+## Pont (`L.BRIDGES`) qui porte la route en `p` : [centre, demi-portée], ou vide.
+static func _bridge_at(p: Vector2) -> Array:
+	for bridge: Array in L.BRIDGES:
+		if p.distance_to(bridge[0]) < float(bridge[1]):
+			return bridge
+	return []
+
 
 func _build_chains() -> void:
 	# Un carrefour est un point utilisé par plusieurs routes, ou une extrémité.
@@ -568,6 +615,11 @@ func _build_chains() -> void:
 	for j in map.junctions:
 		_ease_into_junction(j)
 	_build_legacy()
+	_climb_city_hills()
+	Relief.add_city_hills(map)
+	for road in map.roads:
+		if road.bridge:
+			_lift_bridge(road)
 	# Hauteur au-dessus du terrain naturel, sous l'axe et sous les deux bords :
 	# là où la chaussée passe dessous, on creuse comme pour une route ordinaire.
 	for road: IslandMap.Road in _viaduct_ground:
@@ -580,6 +632,59 @@ func _build_chains() -> void:
 			for k: float in [-1.0, 1.0]:
 				ground = maxf(ground, map.height_at(p.x + side.x * k, p.z + side.y * k))
 			road.lift[i] = maxf(p.y - ground, 0.0)
+
+
+## Les collines des villes (Relief.CITY_HILLS) s'ajoutent au profil des routes
+## une fois raccordées aux carrefours : le disque de chacun reste plat, et la
+## montée se fait entre les deux, sur toute la longueur qui reste (en marches
+## d'escalier, comme à San Francisco).
+func _climb_city_hills() -> void:
+	var flat := {}
+	for j in map.junctions:
+		j.position.y += Relief.city_height(Vector2(j.position.x, j.position.z))
+		flat[j.node] = j.radius + CITY_LANDING
+	for road in map.roads:
+		var n := road.points.size()
+		var total := road.length()
+		var a := minf(float(flat.get(road.from_node, 0.0)), total * 0.3)
+		var z := minf(float(flat.get(road.to_node, 0.0)), total * 0.3)
+		var rise := PackedFloat32Array()
+		var any := false
+		for i in n:
+			var s := clampf((road.distances[i] - a) / maxf(total - a - z, 1.0), 0.0, 1.0) * total
+			var k := clampi(road.distances.bsearch(s), 1, n - 1)
+			var t := (s - road.distances[k - 1]) / maxf(road.distances[k] - road.distances[k - 1], 0.0001)
+			var p := road.points[k - 1].lerp(road.points[k], clampf(t, 0.0, 1.0))
+			rise.append(Relief.city_height(Vector2(p.x, p.z)))
+			any = any or rise[i] > 0.0
+		if not any:
+			continue
+		if road.elevated:
+			# Le viaduc suit la colline elle-même (le terrain dessous n'est pas
+			# aplani) ; il quitte en douceur le palier de ses carrefours.
+			for i in n:
+				var p := road.points[i]
+				var own := Relief.city_height(Vector2(p.x, p.z))
+				var from := lerpf(rise[0], own, smoothstep(a, a + CITY_RAMP, road.distances[i]))
+				rise[i] = lerpf(rise[n - 1], from, smoothstep(z, z + CITY_RAMP, total - road.distances[i]))
+		var smooth := _moving_average(rise, 1)
+		for i in n:
+			var s := road.distances[i]
+			var on_disc := s < a - CITY_LANDING + JUNCTION_SHOULDER or total - s < z - CITY_LANDING + JUNCTION_SHOULDER
+			var p := road.points[i]
+			p.y += rise[i] if on_disc or i == 0 or i == n - 1 else smooth[i]
+			road.points[i] = p
+
+
+## Hauteur du tablier d'un pont au-dessus du terrain creusé dessous (0 hors de
+## la portée : là, la route est posée au sol comme les autres).
+func _lift_bridge(road: IslandMap.Road) -> void:
+	road.lift.resize(road.points.size())
+	road.lift.fill(0.0)
+	for i in road.points.size():
+		var p := road.points[i]
+		if not _bridge_at(Vector2(p.x, p.z)).is_empty():
+			road.lift[i] = maxf(p.y - map.height_at(p.x, p.z), 0.0)
 
 
 ## Le disque d'un carrefour est plat, à la hauteur du nœud : une route qui y
@@ -826,6 +931,21 @@ func _add_chain(road_def: Dictionary, nodes: Array[StringName]) -> void:
 	hs.resize(n)
 	for i in n:
 		hs[i] = _smoothed_height(pts[i], road.half_width + 4.0)
+	# Pont : la route passe tout droit au-dessus du vide.
+	if type != &"piste" and type != &"piste_avion":
+		var first := -1
+		for i in n:
+			if _bridge_at(pts[i]).is_empty():
+				continue
+			if first < 0:
+				first = i
+			if i == n - 1 or _bridge_at(pts[i + 1]).is_empty():
+				var a := hs[maxi(first - 1, 0)]
+				var b := hs[mini(i + 1, n - 1)]
+				for m in range(first, i + 1):
+					hs[m] = lerpf(a, b, float(m - first + 1) / float(i - first + 2))
+				road.bridge = true
+				first = -1
 	var window := maxi(int(spec["smooth"] / SAMPLE_STEP), 1)
 	hs = _moving_average(_moving_average(hs, window), window)
 	var start_fix: float = _node_height.get(road.from_node, hs[0]) - hs[0]
@@ -1011,6 +1131,22 @@ func _flatten_under_roads() -> void:
 			if Docks.in_port_apron(vp) or Seaside.in_marina_esplanade(vp):
 				continue
 			map.heights[k] = lerpf(map.heights[k], target[k], weight[k])
+	_clear_under_decks()
+
+
+## Le remblai d'un bout de pont ou de viaduc déborde sous les premières
+## travées : là où la route monte, il dépassait du tablier.
+func _clear_under_decks() -> void:
+	for road in map.roads:
+		var reach := road.half_width + map.cell
+		for i in road.lift.size():
+			if not (road.raised(i - 2) and road.raised(i + 2)):
+				continue
+			var p := road.points[i]
+			for j in range(ceili((p.z - reach - map.origin.y) / map.cell), floori((p.z + reach - map.origin.y) / map.cell) + 1):
+				for q in range(ceili((p.x - reach - map.origin.x) / map.cell), floori((p.x + reach - map.origin.x) / map.cell) + 1):
+					var k := j * map.width + q
+					map.heights[k] = minf(map.heights[k], p.y - DECK_CLEARANCE)
 
 
 ## Écart vertical maximal entre les points `i` à `k` et la corde qui les relie.
@@ -1084,6 +1220,12 @@ func _compute_surfaces() -> void:
 						absf(map.heights[k + w] - map.heights[k - w])) / (2.0 * map.cell)
 			if Docks.in_port_apron(p) or Docks.in_airfield_apron(p) or Seaside.in_marina_esplanade(p, 2.0):
 				surface = Surfaces.Type.CONCRETE
+			elif map.coast[k] < 60.0 and Relief.wild_coast(p) > 0.5:
+				# Côte sauvage : sable des criques, roche nue sur les falaises.
+				if h < 3.5 and (Relief.in_cove(p) or not is_nan(WildCoast.cave_floor(p))):
+					surface = Surfaces.Type.SAND
+				elif slope > 0.55 or map.coast[k] < 9.0:
+					surface = Surfaces.Type.GRAVEL
 			elif zone.sandy_shore and map.coast[k] < _beach[k] * 0.7 + 8.0 and h < 3.5:
 				surface = Surfaces.Type.SAND
 			elif p.distance_to(L.QUARRY_CENTER) < L.QUARRY_RADIUS * 0.8:
@@ -1171,12 +1313,30 @@ func _place_shops(specs: Array = L.SHOPS, salt := 31) -> void:
 			push_warning("Boutique %s : lieu inconnu « %s »" % [spec["id"], spec["near"]])
 			continue
 		var placed := false
-		for c: Array in _spots_near(near, spec["distance"], rng):
+		var spots := _spots_near(near, spec["distance"], rng)
+		if spec.has("at"):
+			_nearest_first(spots, spec["at"], ShopModel.size_of(spec["kind"]).z * 0.5)
+		for c: Array in spots:
 			if _try_shop(spec, c[1], c[2], c[3]):
 				placed = true
 				break
 		if not placed:
 			push_warning("Boutique %s : pas de place près de « %s »" % [spec["id"], spec["near"]])
+
+
+## Trie des places candidates : celle dont le magasin (`depth` m derrière le
+## trottoir) tomberait le plus près de `at` d'abord.
+func _nearest_first(spots: Array, at: Vector2, depth: float) -> void:
+	var roads := _placement_roads()
+	for c: Array in spots:
+		var road := roads[c[1]]
+		var idx: int = c[2]
+		var a := road.points[idx - 1]
+		var b := road.points[idx + 1]
+		var t := Vector2(b.x - a.x, b.z - a.z).normalized()
+		var p := Vector2(road.points[idx].x, road.points[idx].z)
+		c[0] = (p + Vector2(-t.y, t.x) * float(c[3]) * (road.half_width + SIDEWALK + 1.0 + depth)).distance_to(at)
+	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 
 
 ## Bords de rue (avec immeubles, ou des genres `types`) autour de `near`, les

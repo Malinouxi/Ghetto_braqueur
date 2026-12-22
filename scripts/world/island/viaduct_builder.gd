@@ -76,7 +76,7 @@ static func build(builder: IslandBuilder) -> void:
 	var faces := {}
 	var boxes := []
 	for road in map.roads:
-		if not road.elevated:
+		if road.lift.is_empty():
 			continue
 		_build_deck(builder, road, kits, lit, faces)
 		for pillar: Array in pillars(map, road):

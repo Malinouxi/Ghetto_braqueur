@@ -734,6 +734,21 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
   `PoliceHeli` : méthodes `_her_position`, `_ground_height`, `_crew_look`, `_fire`..., appareil
   `data`), `HitCart` (voiturette de tueurs), tir commun `HitHeli.shot`.
   `stage(run)` d'une étape = sa mise en scène pour `--mission=<id>,<n>`.
+- Relief (demandé pendant l'acte 4) : `Relief` (`island/relief.gd`) : `CITY_HILLS` (bosses en
+  cos² ajoutées à l'identique au terrain, `add_city_hills`, et aux routes **après** leur
+  lissage, `IslandGenerator._climb_city_hills` : carrefours plats, montée entre les deux ;
+  jamais sous une boutique ou un service : `test_relief.gd`), `add_wild` (`WILD_HILLS`,
+  ravines, ravin `BARRANCO` : terrain seul, effacé près des routes et de `CALM_SPOTS`), côte
+  sauvage `wild_coast(p)` (falaises), `COVES` (criques en pente douce). Pont : `L.BRIDGES`,
+  `Road.bridge` + `Road.lift` (`_lift_bridge`), tablier compté comme route **et** comme pont
+  dans `index_roads`, dessiné par `ViaductBuilder` ; `_clear_under_decks` garde le terrain
+  sous les tabliers. `WildCoast` (sel 191 : `reserve()` après le golf, `place()` après
+  `Wilds`) → `map.wild_coast` (grotte `cave_floor`/`in_cave`, `lookouts`, `camps`) et sauts
+  `Jump.cliff`/`sea` en fin de `map.jumps` ; `WildCoastBuilder` (rochers `_tunnel` : grotte et
+  arche). En jeu : `Lookouts` (« Miradors », `flags["mirador_<id>"]`), `StuntJumps`
+  (`CLIFF_DISTANCE`, l'eau vaut atterrissage), trésor `flags["grotte_trouvee"]`. Magasins
+  de `L.STORES` épinglés par `at`. Captures : `--near=grotte|crique|mirador|saut_falaise`,
+  `--at="Puente de la Calanque"`.
 - Tests : `tests/unit/test_*.gd` (classe `TestSuite`, `assert_eq`, `assert_true`...), lancés
   par la scène `tests/run_tests.tscn` (les autoloads sont donc disponibles).
 
@@ -754,7 +769,7 @@ tools/shot.sh /tmp/shots/x.png res://scenes/world/island.tscn --at=Centre-ville 
     de `WildsBuilder`, `DocksBuilder` et `SeasideBuilder` ; sels 103 `Seaside` (+7 :
     couleurs des bateaux amarrés), 109 `GolfCourse`, 113 `Villas`, 127 centre commercial,
     131 météo, 137 `Islet`, 139 `NeonSigns`, 149 `StreetClutter`, 151 `StreetLife`, 157 `StreetSounds`,
-    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`, 181 `L.STORES`) pour ne
+    163 `BuildingMassing`, 167 `AlleyClutter`, 173 `Roadworks`, 179 `Collectibles`, 181 `L.STORES`, 191 `WildCoast`) pour ne
     pas décaler le reste de l'île ;
   - **tirages locaux** (depuis J6 (3/6)) : le décor repart d'une graine propre à chaque tronçon
     de route (`Road.key()`), immeuble ou bout de grille (`IslandGenerator.local_seed(passe,
